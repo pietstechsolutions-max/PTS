@@ -394,8 +394,8 @@ function runTest() {
     const FS = () => window.__film ? window.__film.stats() : null; const t0 = performance.now();
     while (FS() && FS().loaded < FS().N && performance.now() - t0 < 20000) { testOut = "TEST: waiting for film " + FS().loaded + "/" + FS().N; await wait(250); }
     const loadS = ((performance.now() - t0) / 1000).toFixed(1), s0 = FS();
-    const all = [], longs = []; let run = true, prev = performance.now();
-    const rec = t => { const d = t - prev; all.push(d); if (d > 30 && all.length > 3) longs.push(Math.round(d) + "ms@" + Math.round(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight) * 100) + "%"); prev = t; if (run) requestAnimationFrame(rec); };
+    const all = [], pos = []; let run = true, prev = performance.now();
+    const rec = t => { all.push(t - prev); pos.push(Math.round(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight) * 1000) / 10); prev = t; if (run) requestAnimationFrame(rec); };
     requestAnimationFrame(rec);
     const endY = document.documentElement.scrollHeight - innerHeight; let n = 0;
     while (scrollY < endY - 2 && n < 900) {
@@ -408,11 +408,15 @@ function runTest() {
     const s = stats(all.slice(2)), F = FS();
     // the screen's own pace = the fastest tenth of the frames; a stutter is a frame that took more than 1.5 of those
     const srt = all.slice(2).sort((x, y) => x - y), pace = srt.length ? srt[Math.floor(srt.length * 0.1)] : 16.7, stut = srt.filter(x => x > pace * 1.5).length;
+    // where on the page each stutter happened (a stutter with no place is a guess), and the second film's own numbers
+    const where = []; for (let i = 2; i < all.length; i++) if (all[i] > pace * 1.5) where.push(Math.round(all[i]) + "ms@" + pos[i] + "%");
+    const F2 = window.__films && window.__films[1] ? window.__films[1].stats() : null;
     testOut = "TEST DONE  film loaded in " + loadS + "s  wheel steps " + n +
       "\n screen pace " + pace.toFixed(1) + "ms (" + Math.round(1000 / pace) + " pictures a second)  stutters " + stut + " of " + srt.length +
       "\n rAF " + all.length + "  p50 " + s.p50.toFixed(1) + "ms  p95 " + s.p95.toFixed(1) + "ms  max " + s.max.toFixed(0) + "ms  >25ms " + s.slow +
       (F ? "\n film draws " + (F.draws - (s0 ? s0.draws : 0)) + "  waits " + (F.waits - (s0 ? s0.waits : 0)) + "  biggest frame jump " + F.maxIdxJump + "  peak decoded " + F.peakMB + " MB  level " + F.level + (F.lenisOff ? " (smooth wheel off)" : "") : "") +
-      (longs.length ? "\n slow frames at: " + longs.slice(0, 6).join("  ") : "");
+      (F2 ? "\n business film: frames " + F2.loaded + "/" + F2.N + "  waits " + F2.waits + "  level " + F2.level : "") +
+      (where.length ? "\n stutters at (page %): " + where.slice(0, 6).join("  ") : "");
     hudT = 0;
   })();
 }
