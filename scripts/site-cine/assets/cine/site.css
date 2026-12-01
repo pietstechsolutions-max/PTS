@@ -805,3 +805,54 @@ h2.h2 em,.tour h2 em{font-style:normal;color:#00E1FF}
 @media(max-width:760px){.skipf{bottom:auto;top:98px;right:14px;font-size:11.5px;padding:8px 11px}}
 /* v10: the closing words sit over the last frame of the business film (bright menu screens), so the whole picture dims with them */
 .act.home .cap.c.low::before{content:"";position:absolute;inset:-12% 0;z-index:-1;background:linear-gradient(180deg,rgba(1,14,48,.62) 0%,rgba(1,12,42,.8) 45%,rgba(1,10,36,.9) 100%)}
+
+/* ---------- v11: depth scenes all the way down (scene.js). One sticky stage per section; shots cross-fade as you scroll ---------- */
+.scn{position:relative;height:calc(var(--n,3) * 105vh + 100vh);background:#040b1f}
+.scn-stage{position:sticky;top:0;height:100vh;height:100svh;overflow:clip}
+.scn-poster,.scn-gl{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.scn-gl{opacity:0;transition:opacity .45s var(--ease)}
+.scn-ready .scn-gl{opacity:1}
+.scn-stage::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:linear-gradient(180deg,rgba(4,11,31,.62) 0,rgba(4,11,31,.18) 26%,rgba(4,11,31,0) 46%,rgba(4,11,31,.25) 64%,rgba(4,11,31,.9) 100%)}
+.scn-head{position:absolute;z-index:2;left:var(--pad);right:var(--pad);top:max(96px,12vh);max-width:min(640px,86vw)}
+.scn-head .label{margin-bottom:12px;color:#00E1FF}
+.scn-head .h2{font-size:clamp(30px,3.6vw,54px);max-width:16ch}
+.scn-cap{position:absolute;z-index:2;left:var(--pad);bottom:max(56px,9vh);max-width:min(560px,86vw);opacity:0;transform:translate3d(0,16px,0);
+  transition:opacity .5s var(--ease),transform .5s var(--ease);pointer-events:none}
+.scn-cap.on{opacity:1;transform:none}
+.scn-cap small{display:block;font-family:var(--m);font-weight:500;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#00E1FF;margin-bottom:8px}
+.scn-cap h3{margin:0 0 8px;font-family:var(--d);font-weight:700;font-size:clamp(24px,2.4vw,36px);line-height:1.08;letter-spacing:-.02em;color:#fff}
+.scn-cap p{margin:0;color:#dbe4f1;font-size:clamp(16px,1.2vw,18px);line-height:1.5;text-shadow:0 1px 14px rgba(0,0,0,.6)}
+.scn-dots{position:absolute;z-index:2;right:var(--pad);bottom:max(60px,9.4vh);display:flex;gap:6px}
+.scn-dots i{display:block;width:26px;height:3px;border-radius:3px;background:rgba(255,255,255,.28);transition:background .3s}
+.scn-dots i.on{background:var(--grad)}
+.scn-ai{position:absolute;z-index:2;right:var(--pad);top:max(100px,12.4vh);font-size:12px;color:rgba(255,255,255,.62)}
+@media(max-width:760px){.scn{height:calc(var(--n,3) * 100vh + 100vh)}.scn-head{top:84px}.scn-ai{top:auto;bottom:18px;right:var(--pad);font-size:11px}
+  .scn-dots{left:var(--pad);right:auto;bottom:max(34px,5vh)}.scn-cap{bottom:max(64px,10vh)}}
+/* reduced motion: every shot as a plain picture with its words */
+.scn-static .scn{height:auto}.scn-static .scn-stage{position:relative;height:auto;min-height:0}
+.scn-static .scn-gl,.scn-static .scn-dots{display:none}.scn-static .scn-poster{position:relative;height:56vh}
+.scn-static .scn-cap{position:relative;left:auto;bottom:auto;opacity:1;transform:none;margin:18px var(--pad) 28px}
+.scn-static .scn-head{position:relative;top:auto;left:auto;margin:0 var(--pad);padding-top:48px}
+.scn-static .scn-stage::after{display:none}
+.scn-rmimg{display:none}.scn-static .scn-rmimg{display:block;width:100%;max-width:720px;border-radius:14px;margin:0 0 14px}
+.scn-static .scn-poster{display:none}
+
+.scn-head{transition:opacity .5s var(--ease),transform .5s var(--ease)}
+@media(max-width:760px){.scn-later .scn-head{opacity:0;transform:translateY(-14px);pointer-events:none}}
+/* v11 reduced motion: the scene becomes a plain grid of pictures with captions */
+.scn-static .scn-stage{position:relative;height:auto;min-height:0;max-width:var(--wrap);margin:0 auto;padding:clamp(56px,7vw,96px) var(--pad);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px 32px;overflow:visible}
+.scn-static .scn-stage>picture{display:none}
+.scn-static .scn-head{position:relative;top:auto;left:auto;right:auto;margin:0;padding:0;grid-column:1/-1;opacity:1;transform:none;max-width:none}
+.scn-static .scn-ai{position:static;grid-column:1/-1;order:99;margin:0}
+.scn-static .scn-cap{position:relative;left:auto;right:auto;bottom:auto;opacity:1;transform:none;margin:0;max-width:none;width:auto}
+.scn-static .scn-rmimg{aspect-ratio:16/9;object-fit:cover;max-width:none}
+/* v11 layout fixes from the overlap check: the AI line sits under the dots (bottom right), captions keep clear of the dots,
+   and on phones everything stays above the Call / Text / Get a quote bar */
+.scn-ai{top:auto;bottom:max(28px,4.2vh);right:var(--pad);font-size:12px}
+@media(max-width:1100px){.scn-cap{max-width:min(560px,calc(100vw - 2 * var(--pad) - 260px))}}
+@media(max-width:760px){
+  .scn-cap{bottom:118px;max-width:none;right:var(--pad)}
+  .scn-dots{display:none}
+  .scn-ai{left:var(--pad);right:var(--pad);bottom:86px;font-size:11px}
+}

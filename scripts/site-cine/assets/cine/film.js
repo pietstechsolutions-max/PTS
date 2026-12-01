@@ -28,7 +28,9 @@
     if (RM || !N) { doc.classList.add('film-static'); api.start = function () {}; return api; }   // nothing to download or draw: start() must not reach pump()
     var ctx = cv.getContext('2d', { alpha: false });
     var LIMIT = { bitmaps: PHONE ? 14 : 36, radius: PHONE ? 5 : 10, conc: PHONE ? 4 : 6, decodes: 2 };
-    var dprCaps = [PHONE ? 1.5 : 2, 1.25, 1, 1];
+    var EMBED = (function () { try { return window.self !== window.top; } catch (e) { return true; } })();
+    // v11: inside an app frame (the Claude app shows the demo in one) draw at 1x: the frame shares the GPU with the app
+    var dprCaps = EMBED ? [1, 1, 1, 1] : [PHONE ? 1.5 : 2, 1.25, 1, 1];
     var blobs = new Map(), bmp = new Map(), inflight = 0, decoding = 0, queued = new Set();   // all keyed by unit (file), not by frame
     var CAN_BMP = typeof createImageBitmap === 'function' && typeof fetch === 'function' && location.protocol !== 'file:';
     // geometry: measured on load / real resize only, never inside the frame loop
