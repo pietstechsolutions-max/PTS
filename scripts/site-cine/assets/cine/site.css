@@ -554,7 +554,7 @@ h2.h2 em,.tour h2 em{font-style:normal;color:#00E1FF}
 /* story: sticky picture + steps (scrollama pattern) */
 .sgrid{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,.68fr);gap:clamp(28px,4vw,64px);align-items:start;margin-top:clamp(30px,4vw,56px)}
 .gfx{position:sticky;top:max(96px,calc(50vh - 236px));z-index:2}
-.lay{position:absolute;inset:0;opacity:0;transition:opacity .8s var(--ease)}
+.lay{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .8s var(--ease),visibility 0s .8s}   /* hidden layers are not painted: only the shown picture costs raster */
 .lay>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .lay-ph{display:grid;place-items:center;background:radial-gradient(55% 75% at 50% 55%,rgba(122,61,255,.38),transparent 70%),radial-gradient(40% 50% at 20% 20%,rgba(2,215,245,.18),transparent 70%),#071a4a}
 .lay-ph .phone{position:absolute;top:5%;bottom:5%;left:50%;transform:translateX(-50%);height:auto;width:auto;max-width:none;filter:none;box-shadow:inset 0 0 0 1.5px #6d727b,inset 0 0 0 4px #121318,0 0 0 1px #3a3d44,0 30px 60px -20px rgba(0,0,0,.8)}
@@ -566,7 +566,7 @@ h2.h2 em,.tour h2 em{font-style:normal;color:#00E1FF}
 .st .n{font-family:var(--m);font-weight:500;font-size:12px;letter-spacing:.14em;color:#00E1FF}
 .st h3{margin:10px 0 0;font-size:clamp(24px,2.3vw,34px);line-height:1.1;font-weight:700;letter-spacing:-.015em}
 .st p{margin:12px 0 0;color:var(--mute);font-size:17px;line-height:1.6;max-width:42ch}
-.rm .lay,.rm .st,.rm .gcap span{transition:none}
+.rm .lay,.rm .st,.rm .gcap span{transition:none!important}
 @media(max-width:860px){
   .sgrid{grid-template-columns:1fr;gap:0}
   .gfx{top:76px;margin:0 calc(-1 * var(--pad));padding:10px var(--pad) 14px;background:linear-gradient(180deg,#08194f 88%,rgba(8,25,79,0))}
@@ -656,6 +656,7 @@ h2.h2 em,.tour h2 em{font-style:normal;color:#00E1FF}
 .band:not(.qband) .gcard,.band:not(.qband) .tile,.band:not(.qband) .area,.band:not(.qband) .hubc{background:linear-gradient(160deg,rgba(255,255,255,.065),rgba(255,255,255,.02))}
 .band:not(.qband) .rowi:hover{background:linear-gradient(90deg,rgba(2,215,245,.08),transparent 60%)}
 .story[data-on="0"] :is(.lay,.hs,.fx,.gcap span)[data-k~="0"],.story[data-on="1"] :is(.lay,.hs,.fx,.gcap span)[data-k~="1"],.story[data-on="2"] :is(.lay,.hs,.fx,.gcap span)[data-k~="2"],.story[data-on="3"] :is(.lay,.hs,.fx,.gcap span)[data-k~="3"],.story[data-on="4"] :is(.lay,.hs,.fx,.gcap span)[data-k~="4"],.story[data-on="5"] :is(.lay,.hs,.fx,.gcap span)[data-k~="5"],.story[data-on="6"] :is(.lay,.hs,.fx,.gcap span)[data-k~="6"]{opacity:1}
+.story[data-on="0"] .lay[data-k~="0"],.story[data-on="1"] .lay[data-k~="1"],.story[data-on="2"] .lay[data-k~="2"],.story[data-on="3"] .lay[data-k~="3"],.story[data-on="4"] .lay[data-k~="4"],.story[data-on="5"] .lay[data-k~="5"],.story[data-on="6"] .lay[data-k~="6"]{visibility:visible;transition:opacity .8s var(--ease),visibility 0s}
 .chap.live.story[data-on="0"] .hs[data-k~="0"] i::after,.chap.live.story[data-on="1"] .hs[data-k~="1"] i::after,.chap.live.story[data-on="2"] .hs[data-k~="2"] i::after,.chap.live.story[data-on="3"] .hs[data-k~="3"] i::after,.chap.live.story[data-on="4"] .hs[data-k~="4"] i::after,.chap.live.story[data-on="5"] .hs[data-k~="5"] i::after,.chap.live.story[data-on="6"] .hs[data-k~="6"] i::after{animation:hsp 2.2s ease-out infinite}
 /* v8 perf: device mockups without filter/blend layers (they cost the most on the first scroll past the software band) */
 .dev{filter:none}

@@ -274,6 +274,12 @@ $$(".story").forEach(S => {
   }), {rootMargin: "-56% 0px -42% 0px", threshold: 0});
   steps.forEach(st => sio.observe(st));
 });
+// decode pictures a screen or two before they arrive, so the first paint of a chapter is not a hitch
+if ("IntersectionObserver" in window) {
+  const pio = new IntersectionObserver(en => en.forEach(x => { if (!x.isIntersecting) return; pio.unobserve(x.target);
+    $$("img[loading=lazy]", x.target).forEach(im => { im.loading = "eager"; if (im.decode) im.decode().catch(() => {}); }); }), {rootMargin: "1000px 0px"});
+  $$(".after > section").forEach(s => pio.observe(s));
+}
 const SCN = {warm: [["#FFD39A"], "#FFC47E"], holiday: [["#ff2b2b", "#22d860"], "#ff8a6a", 1], halloween: [["#ff7a12", "#8a4dff"], "#ff8f40"],
              game: [["#2a63ff", "#ff7a12"], "#5b84ff"], july: [["#ff2b3a", "#ffffff", "#2f62ff"], "#c3ccff", 1]};
 $$(".lfig").forEach(F => {
