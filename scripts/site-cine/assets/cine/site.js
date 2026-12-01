@@ -1,0 +1,307 @@
+/* Piets site v8 — scroll film by the Piets scroll-film engine (film.js, piets-cinematic-site skill), captions/rails/reveals here.
+   Add #perf for a live meter, #perftest (or type "piettest" on the page) to run the scroll test. */
+{
+"use strict";
+const RM = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+const TOUCH = !!(window.matchMedia && matchMedia("(hover: none) and (pointer: coarse)").matches);
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const root = document.documentElement;
+const HASH = (location.hash || "").toLowerCase();
+let PERF = HASH === "#perf" || HASH === "#perftest";
+if (RM) root.classList.add("rm");
+
+/* ---------- smooth wheel: the film engine owns Lenis (desktop Chrome / Edge / Firefox only) ---------- */
+// App webviews (Electron, e.g. the Claude desktop app) and Safari paint at an uneven or 60 Hz pace,
+// so there the browser's own scrolling stays in charge.
+const UA = navigator.userAgent || "";
+const APPVIEW = /Electron\//.test(UA);
+const SAFARI = /^((?!chrome|chromium|crios|fxios|edg|android).)*safari/i.test(UA);
+const WANT_LENIS = !RM && !TOUCH && HASH !== "#native" && ((!APPVIEW && !SAFARI) || HASH === "#lenis");
+const FILMS = [];
+const L = () => { const f = FILMS[0]; return f && f.lenis ? f.lenis() : null; };
+const goTop = y => { const l = L(); l ? l.scrollTo(y, {duration: 1.2}) : scrollTo({top: y, behavior: RM ? "auto" : "smooth"}); };
+
+/* ---------- anchors ---------- */
+document.addEventListener("click", e => {
+  const a = e.target.closest('a[href^="#"]'); if (!a) return;
+  const id = a.getAttribute("href").slice(1);
+  if (!id) { if (a.hasAttribute("data-top")) { e.preventDefault(); goTop(0); } return; }
+  const el = document.getElementById(id); if (!el) return;
+  e.preventDefault(); setMenu(false);
+  goTop(el.getBoundingClientRect().top + scrollY - 70);
+});
+
+/* ---------- header + drawer ---------- */
+const top = $(".top"), menuBtn = $(".menu");
+function setMenu(on) {
+  document.body.classList.toggle("open", on);
+  if (menuBtn) menuBtn.setAttribute("aria-expanded", on ? "true" : "false");
+  root.style.overflow = on ? "hidden" : "";
+  const l = L(); if (l) on ? l.stop() : l.start();
+}
+if (menuBtn) menuBtn.addEventListener("click", () => setMenu(!document.body.classList.contains("open")));
+addEventListener("keydown", e => { if (e.key === "Escape") setMenu(false); });
+
+/* ---------- word reveal + reveal on view + count up ---------- */
+$$(".words").forEach(h => {
+  const parts = [];
+  const wrap = t => t.split(/(\s+)/).map(w => w.trim() ? '<span class="w"><span>' + esc(w) + "</span></span>" : w).join("");
+  h.childNodes.forEach(n => {
+    if (n.nodeType === 3) parts.push(wrap(n.textContent));
+    else if (n.nodeName === "BR") parts.push("<br>");
+    else if (n.nodeName === "EM") parts.push("<em>" + wrap(n.textContent) + "</em>");
+    else parts.push(n.outerHTML);
+  });
+  h.innerHTML = parts.join("");
+  $$(".w>span", h).forEach((s, i) => s.style.transitionDelay = (0.05 + i * 0.05) + "s");
+});
+function count(el) {
+  const to = +el.dataset.count, t0 = performance.now(), d = 1600;
+  if (RM) { el.textContent = to; return; }
+  const step = t => { const k = clamp((t - t0) / d, 0, 1), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(to * e); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+const io = new IntersectionObserver(en => en.forEach(x => {
+  if (!x.isIntersecting) return;
+  x.target.classList.add("in"); io.unobserve(x.target);
+  if (x.target.dataset.count) count(x.target);
+}), {threshold: 0.15, rootMargin: "0px 0px -6% 0px"});
+$$(".rv,.words:not(.now),[data-count]").forEach(el => io.observe(el));
+requestAnimationFrame(() => setTimeout(() => $$(".words.now").forEach(el => el.classList.add("in")), 160));
+
+/* ---------- ambient loops and videos run only while on screen ---------- */
+const lio = new IntersectionObserver(en => en.forEach(x => x.target.classList.toggle("live", x.isIntersecting)), {threshold: 0});
+$$("[data-live]").forEach(el => lio.observe(el));
+const vio = new IntersectionObserver(en => en.forEach(x => { const v = x.target; if (x.isIntersecting && !RM) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } else v.pause(); }), {threshold: 0.4});
+$$("video[data-auto]").forEach(v => { v.muted = true; v.playsInline = true; vio.observe(v); });
+$$("[data-nytime]").forEach(el => {
+  const f = () => { try { el.textContent = new Intl.DateTimeFormat("en-US", {timeZone: "America/New_York", hour: "numeric", minute: "2-digit"}).format(new Date()); } catch (e) {} };
+  f(); setInterval(f, 30000);
+});
+
+/* ---------- film: one PietsFilm per act (desktop 1280x720 set, portrait phone set) ---------- */
+function startFilm(act) {
+  const first = +act.dataset.first, last = +act.dataset.last, pk = +(act.dataset.pk || 2);
+  const pad = i => String(i).padStart(3, "0"), d = act.dataset.d.replace(/\/?$/, "/"), p = (act.dataset.p || "").replace(/\/?$/, "/");
+  const frames = [], phone = [];
+  for (let i = first; i <= last; i++) { frames.push(d + "f" + pad(i) + ".webp"); if (act.dataset.p && i % pk === 0) phone.push(p + "f" + pad(i) + ".webp"); }
+  const f = window.PietsFilm({section: $(".ftrack", act) || act, canvas: $("canvas", act), frames, phone, lenis: WANT_LENIS && !FILMS.length, focus: [0.5, 0.5]});
+  FILMS.push(f); return f;
+}
+
+/* ---------- layout cache (measured on load/resize only) ---------- */
+let VW = innerWidth, VH = innerHeight;
+const acts = $$(".act").map(act => {
+  const stage = $(".stage", act);
+  return {act, stage, film: window.PietsFilm ? startFilm(act) : null, top: 0, h: 0, g: -1, live: false,
+    caps: $$(".cap", act).map(el => ({el, a: +el.dataset.a, b: +el.dataset.b, x: +(el.dataset.x || 0), v: -1})),
+    end: +(act.dataset.end || 1), seamAt: +(act.dataset.seam || -1),
+    oa: +((act.dataset.open || "0.012,0.05").split(",")[0]), ob: +((act.dataset.open || "0.012,0.05").split(",")[1]),
+    open: $(".open-c", act), cue: $(".cue", act), bar: $(".prog i", act), seam: $(".seam", act)};
+});
+const rails = $$(".rail").map(r => ({r, track: $(".track", r), line: $(".meta .line i", r), top: 0, span: 0, h: 0, p: -1}));
+const stepLists = $$(".steplist").map(L => ({L, top: 0, h: 0, lis: $$("li", L).map(li => ({li, top: 0, lit: false}))}));
+const mbar = $(".mbar"), firstPanel = $(".after");
+let panelTop = 0;
+$$(".drawer,.rail .track").forEach(el => el.setAttribute("data-lenis-prevent", ""));
+const docTop = el => el.getBoundingClientRect().top + scrollY;
+
+function measure() {
+  VW = innerWidth; VH = innerHeight;
+  rails.forEach(R => {
+    if (RM || VW < 760) { R.r.style.height = ""; R.track.style.transform = ""; R.r.classList.add("swipe"); R.span = 0; return; }
+    R.r.classList.remove("swipe");
+    R.span = Math.max(0, R.track.scrollWidth - VW); R.r.style.height = (VH + R.span) + "px";
+  });
+  acts.forEach(A => { A.top = docTop(A.act); A.h = A.act.offsetHeight; A.g = -1; });
+  rails.forEach(R => { R.top = docTop(R.r); R.h = R.r.offsetHeight; R.p = -1; });
+  stepLists.forEach(S => { S.top = docTop(S.L); S.h = S.L.offsetHeight; S.lis.forEach(x => x.top = docTop(x.li)); });
+  panelTop = firstPanel ? docTop(firstPanel) : 0;
+  dirty = true;
+}
+let rz = 0, lastBodyH = 0;
+addEventListener("resize", () => {
+  // phones fire resize when the address bar shows or hides; ignore height-only nudges so nothing jumps
+  if (TOUCH && innerWidth === VW && Math.abs(innerHeight - VH) < 160) return;
+  clearTimeout(rz); rz = setTimeout(measure, 120);
+});
+addEventListener("load", measure);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
+new ResizeObserver(() => { const h = document.body.offsetHeight; if (Math.abs(h - lastBodyH) < 2) return; lastBodyH = h; clearTimeout(rz); rz = setTimeout(measure, 150); }).observe(document.body);
+
+/* ---------- live meter (#perf) ---------- */
+const FT = new Float32Array(240); let ftn = 0;
+let hud = null;
+function hudOn() {
+  if (hud) return; PERF = true;
+  hud = document.createElement("div");
+  hud.style.cssText = "position:fixed;left:10px;top:84px;z-index:200;font:12px/1.45 ui-monospace,Menlo,monospace;color:#d8f7ff;background:rgba(0,0,0,.82);padding:8px 10px;border-radius:8px;pointer-events:none;white-space:pre;max-width:92vw";
+  document.body.appendChild(hud);
+}
+if (PERF) hudOn();
+function stats(arr) { const a = Array.from(arr).filter(x => x > 0).sort((x, y) => x - y); if (!a.length) return {p50: 0, p95: 0, max: 0, slow: 0}; return {p50: a[a.length >> 1], p95: a[Math.floor(a.length * .95)], max: a[a.length - 1], slow: a.filter(x => x > 25).length}; }
+let hudT = 0, testOut = "";
+function hudDraw(now) {
+  if (!hud || now - hudT < 250) return; hudT = now;
+  const s = stats(FT), F = window.__film ? window.__film.stats() : null;
+  hud.textContent = "scroll " + (L() ? "smooth (Lenis)" : "native") + (APPVIEW ? " app" : "") + (SAFARI ? " safari" : "") + "  dpr " + (devicePixelRatio || 1).toFixed(1) +
+    "\nframe p50 " + s.p50.toFixed(1) + "ms  p95 " + s.p95.toFixed(1) + "ms  max " + s.max.toFixed(0) + "ms  >25ms " + s.slow + "/240" +
+    (F ? "\nfilm " + (F.phoneSet ? "phone" : "desktop") + " set  loaded " + F.loaded + "/" + F.N + "  at " + F.lastDrawn + "  decoded " + F.decoded + " (peak " + F.peakMB + " MB)  waits " + F.waits + "  level " + F.level : "") +
+    (testOut ? "\n" + testOut : "");
+}
+
+/* ---------- the loop ---------- */
+let dirty = true, lastY = -1, lastT = performance.now();
+addEventListener("scroll", () => { dirty = true; }, {passive: true});
+function frame(now) {
+  const dtMs = now - lastT, dt = Math.min(0.05, dtMs / 1000); lastT = now;
+  FT[ftn++ % FT.length] = dtMs;
+  const y = scrollY;
+  if (y !== lastY || dirty) {
+    for (const A of acts) {
+      const span = A.h - VH; const g = span > 0 ? clamp((y - A.top) / span, 0, 1) : 0;
+      A.live = y + VH > A.top && y < A.top + A.h;
+      if (!A.live && A.g >= 0) continue;
+      A.g = g;
+      if (A.bar) A.bar.style.transform = "scaleX(" + g.toFixed(4) + ")";
+      if (A.open) { const o = 1 - sstep(A.oa, A.ob, g); A.open.style.opacity = o.toFixed(3); A.open.style.transform = "translate3d(0," + (-sstep(0, A.ob * 1.2, g) * 60).toFixed(1) + "px,0)"; A.open.style.visibility = o < 0.01 ? "hidden" : "visible"; }
+      if (A.cue) A.cue.style.opacity = (1 - sstep(0, 0.02, g)).toFixed(3);
+      if (A.seam && A.seamAt > 0) { const s = A.seamAt; A.seam.style.opacity = (sstep(s - 0.018, s, g) * (1 - sstep(s, s + 0.026, g)) * 0.85).toFixed(3); }
+      if (!RM) for (const c of A.caps) {
+        const w = 0.016, v = sstep(c.a, c.a + w, g) * (1 - sstep(c.b - w, c.b, g));
+        if (Math.abs(v - c.v) < 0.003) continue; c.v = v;
+        c.el.style.opacity = v.toFixed(3); c.el.classList.toggle("on", v > 0.6);
+        c.el.style.visibility = v < 0.005 ? "hidden" : "visible";
+        const sx = VW < 760 ? 0 : c.x;   // phones: captions rise, they do not slide in from the edge
+        c.el.style.transform = "translate3d(" + ((1 - v) * 40 * sx).toFixed(1) + "px," + ((1 - v) * (sx ? 0 : 22)).toFixed(1) + "px,0)";
+      }
+    }
+    if (top) top.classList.toggle("solid", firstPanel ? y + 80 > panelTop : y > 10);
+    if (mbar) mbar.classList.toggle("on", y > VH * 0.6);
+    if (!RM && VW >= 760) for (const R of rails) {
+      if (y + VH < R.top || y > R.top + R.h) continue;
+      const span = R.h - VH, p = span > 0 ? clamp((y - R.top) / span, 0, 1) : 0;
+      if (Math.abs(p - R.p) < 0.0005) continue; R.p = p;
+      R.track.style.transform = "translate3d(" + (-p * R.span).toFixed(1) + "px,0,0)";
+      if (R.line) R.line.style.transform = "scaleX(" + p.toFixed(4) + ")";
+    }
+    for (const S of stepLists) {
+      if (y + VH < S.top - 200 || y > S.top + S.h + 200) continue;
+      const line = y + VH * 0.62; S.L.style.setProperty("--p", clamp((line - S.top) / S.h, 0, 1).toFixed(4));
+      for (const x of S.lis) { const lit = line > x.top + 8; if (lit !== x.lit) { x.lit = lit; x.li.classList.toggle("lit", lit); } }
+    }
+    lastY = y; dirty = false;
+  }
+  hudDraw(now);
+  requestAnimationFrame(frame);
+}
+measure();
+requestAnimationFrame(frame);
+
+/* ---------- #perftest: wheel through the whole page like a person would, then report ---------- */
+function runTest() {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  hudOn();
+  (async () => {
+    const FS = () => window.__film ? window.__film.stats() : null; const t0 = performance.now();
+    while (FS() && FS().loaded < FS().N && performance.now() - t0 < 20000) { testOut = "TEST: waiting for film " + FS().loaded + "/" + FS().N; await wait(250); }
+    const loadS = ((performance.now() - t0) / 1000).toFixed(1), s0 = FS();
+    const all = [], longs = []; let run = true, prev = performance.now();
+    const rec = t => { const d = t - prev; all.push(d); if (d > 30 && all.length > 3) longs.push(Math.round(d) + "ms@" + Math.round(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight) * 100) + "%"); prev = t; if (run) requestAnimationFrame(rec); };
+    requestAnimationFrame(rec);
+    const endY = document.documentElement.scrollHeight - innerHeight; let n = 0;
+    while (scrollY < endY - 2 && n < 900) {
+      const l = L();
+      if (l) window.dispatchEvent(new WheelEvent("wheel", {deltaY: 100, deltaMode: 0, bubbles: true, cancelable: true}));
+      else scrollBy(0, 100);
+      n++; testOut = "TEST: scrolling " + Math.round(scrollY / endY * 100) + "%"; await wait(70);
+    }
+    await wait(1500); run = false;
+    const s = stats(all.slice(2)), F = FS();
+    testOut = "TEST DONE  film loaded in " + loadS + "s  wheel steps " + n +
+      "\n rAF " + all.length + "  p50 " + s.p50.toFixed(1) + "ms  p95 " + s.p95.toFixed(1) + "ms  max " + s.max.toFixed(0) + "ms  >25ms " + s.slow +
+      (F ? "\n film draws " + (F.draws - (s0 ? s0.draws : 0)) + "  waits " + (F.waits - (s0 ? s0.waits : 0)) + "  biggest frame jump " + F.maxIdxJump + "  peak decoded " + F.peakMB + " MB  level " + F.level + (F.lenisOff ? " (smooth wheel off)" : "") : "") +
+      (longs.length ? "\n slow frames at: " + longs.slice(0, 6).join("  ") : "");
+    hudT = 0;
+  })();
+}
+if (HASH === "#perftest") runTest();
+// same meter and test where the address bar cannot be changed (e.g. a page shown inside another page): type "pietperf" or "piettest"
+let keyBuf = "";
+addEventListener("keydown", e => {
+  if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  keyBuf = (keyBuf + (e.key || "")).slice(-8).toLowerCase();
+  if (keyBuf === "pietperf") hudOn();
+  if (keyBuf === "piettest") { const l = L(); if (l) l.scrollTo(0, {immediate: true}); else scrollTo(0, 0); setTimeout(runTest, 400); }
+});
+
+/* ---------- quote forms ---------- */
+const LIVE = /(^|\.)pietstechsolutions\.com$/.test(location.hostname) || /\.vercel\.app$/.test(location.hostname);
+$$("form.lead").forEach(form => {
+  const msg = $(".msg", form), btn = $("button[type=submit]", form);
+  const say = (t, ok) => { msg.textContent = t; msg.className = "msg show " + (ok ? "ok" : "err"); };
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(form).entries());
+    let bad = false;
+    ["name", "phone"].forEach(n => { const f = form.elements[n], wrap = f.closest(".field"), v = (f.value || "").trim(); const isBad = !v || (n === "phone" && v.replace(/\D/g, "").length < 10); wrap.classList.toggle("bad", isBad); if (isBad) bad = true; });
+    if (bad) { say("Please add your name and a 10-digit phone number so we can call you back.", false); return; }
+    if (!LIVE) { say("This is a preview of the new website, so nothing was sent. Call or text 631-871-5957 and you will reach Piets directly.", false); return; }
+    btn.disabled = true; const label = btn.textContent; btn.textContent = "Sending…";
+    try {
+      const body = {name: d.name, phone: d.phone, email: d.email || "", town: d.town || "", service: d.service || "", message: d.message || "", website: d.website || "", source: "website-cinematic", page: location.pathname, referrer: document.referrer || ""};
+      const r = await fetch("/api/leads", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.ok) { say("You're in. We'll reach out shortly. Questions? Call or text 631-871-5957 any time.", true); form.reset(); }
+      else say((j && j.error) || "That did not go through. Please call or text 631-871-5957.", false);
+    } catch (x) { say("That did not go through. Please call or text 631-871-5957.", false); }
+    btn.disabled = false; btn.textContent = label;
+  });
+});
+
+/* ---------- v8: the tour below the film (stories, lights, network). IntersectionObserver only: no scroll reads ---------- */
+$$(".story").forEach(S => {
+  const steps = $$(".st", S);
+  const sio = new IntersectionObserver(en => en.forEach(x => {
+    // above the first step again (a jump back up): show the first picture, not the last one
+    if (!x.isIntersecting) { if (x.target === steps[0] && x.rootBounds && x.boundingClientRect.top > x.rootBounds.bottom && S.dataset.on !== "0") { S.dataset.on = "0"; steps.forEach((st, i) => st.classList.toggle("on", !i)); } return; }
+    const k = x.target.dataset.k; if (S.dataset.on === k) return;
+    S.dataset.on = k; steps.forEach(st => st.classList.toggle("on", st === x.target));
+  }), {rootMargin: "-56% 0px -42% 0px", threshold: 0});
+  steps.forEach(st => sio.observe(st));
+});
+const SCN = {warm: [["#FFD39A"], "#FFC47E"], holiday: [["#ff2b2b", "#22d860"], "#ff8a6a", 1], halloween: [["#ff7a12", "#8a4dff"], "#ff8f40"],
+             game: [["#2a63ff", "#ff7a12"], "#5b84ff"], july: [["#ff2b3a", "#ffffff", "#2f62ff"], "#c3ccff", 1]};
+$$(".lfig").forEach(F => {
+  const bulbs = $$(".b,.up", F), pills = $$("[data-scene]", F).filter(p => p.tagName === "BUTTON"), zones = $$("[data-zone]", F), sec = F.closest(".chap");
+  const keys = pills.map(p => p.dataset.scene); let user = false, idx = 0;
+  const set = k => {
+    const S = SCN[k]; if (!S) return; const c = S[0];
+    bulbs.forEach((b, i) => b.style.setProperty("--c", c[Math.floor(i / 2) % c.length]));
+    F.style.setProperty("--s", S[1]); F.classList.toggle("tw", !!S[2]); F.dataset.sc = k;
+    pills.forEach(p => { const on = p.dataset.scene === k; p.classList.toggle("on", on); p.setAttribute("aria-pressed", String(on)); });
+  };
+  pills.forEach(p => p.addEventListener("click", () => { user = true; idx = keys.indexOf(p.dataset.scene); set(p.dataset.scene); }));
+  zones.forEach(z => z.addEventListener("click", () => {
+    const on = !z.classList.contains("on"); z.classList.toggle("on", on); z.setAttribute("aria-pressed", String(on));
+    F.dataset.off = zones.filter(x => !x.classList.contains("on")).map(x => x.dataset.zone).join(" ");
+  }));
+  set(keys[0]);
+  if (!RM) setInterval(() => { if (user || !sec || !sec.classList.contains("live") || document.hidden) return; idx = (idx + 1) % keys.length; set(keys[idx]); }, 3600);
+});
+$$(".fo").forEach(F => {   // backup internet: main up -> main out, backup on -> main back (a class every 3 s, no running animation)
+  const sec = F.closest(".chap"); let k = 0;
+  if (!RM) setInterval(() => { if (!sec || !sec.classList.contains("live") || document.hidden) return; k = (k + 1) % 3; F.setAttribute("data-st", String(k)); }, 3000);
+});
+$$(".nfig").forEach(F => {
+  const btns = $$("button[data-mode]", F); let user = false;
+  const set = m => { F.dataset.mode = m; btns.forEach(b => { const on = b.dataset.mode === m; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }); };
+  btns.forEach(b => b.addEventListener("click", () => { user = true; set(b.dataset.mode); }));
+  const nio = new IntersectionObserver(en => en.forEach(x => { if (!x.isIntersecting) return; nio.disconnect(); if (!RM) setTimeout(() => { if (!user) set("aps"); }, 2600); }), {threshold: 0.6});
+  nio.observe(F);
+});
+}

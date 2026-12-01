@@ -192,6 +192,7 @@ const FX_TAGS = FX_VISUAL
   ? '<link rel="stylesheet" href="/assets/fx/piets-fx.css">\n<script src="/assets/js/fieldhq-intake.js" defer></script>\n<script type="module" src="/assets/fx/piets-fx.js"></script>\n'
   : '<script src="/assets/js/fieldhq-intake.js" defer></script>\n';
 function injectFx(html) {
+  if (html.includes('/assets/cine/site.js')) return html;   // cinematic pages (scripts/site-cine) carry their own look and scroll
   if (html.includes('/assets/js/fieldhq-intake.js') || html.includes('/assets/fx/piets-fx.js') || !/<\/head>/i.test(html)) return html;
   if (!FX_VISUAL) return html.replace(/<\/head>/i, FX_TAGS + '</head>');
   const mode = /\/assets\/css\/main\.css/.test(html) ? 'fx fx-theme' : 'fx fx-lite';
@@ -224,6 +225,10 @@ function walk(dir) {
    before the clean-URL / asset-version pass so v3 pages replace the generated ones. Remove the folder to go back. ---- */
 const V3 = join(ROOT, 'scripts', 'site-v3');
 if (existsSync(V3)) { cpSync(V3, PUB, { recursive: true, force: true }); console.log('Laid scripts/site-v3 over public'); }
+/* ---- Nov 30 2026: cinematic site (scripts/site-cine/) - home + 13 service/company pages with the scroll film,
+   laid over v3. Pages it does not include stay v3. Remove the folder to go back. ---- */
+const CINE = join(ROOT, 'scripts', 'site-cine');
+if (existsSync(CINE)) { cpSync(CINE, PUB, { recursive: true, force: true }); console.log('Laid scripts/site-cine over public'); }
 resetAssetVersions();
 walk(PUB);
 
