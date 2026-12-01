@@ -38,7 +38,7 @@ export const SITE = {
 
 export const SERVICES = [
   { id: 'security-cameras', short: 'Security Cameras', name: 'Security Camera Systems', icon: 'CAM',
-    pitch: 'IP camera systems with crisp 4K video, night vision and remote viewing from your phone. Designed, installed and supported locally.' },
+    pitch: 'IP camera systems with 4K options, night vision and remote viewing from your phone. Designed, installed and supported locally.' },
   { id: 'it-support', short: 'IT Support & Repair', name: 'IT Support & Computer/Printer Repair', icon: 'IT',
     pitch: 'Slow PCs, printer headaches, email issues, malware cleanup — on site or remotely. Homes and small businesses.' },
   { id: 'networking-wifi', short: 'Networking & Wi-Fi', name: 'Networking & Wi-Fi Upgrades', icon: 'WIFI',
@@ -132,7 +132,7 @@ ${extraScripts}
 }
 
 export function banner() {
-  const msg = `<span>New: the Piet Box &mdash; plug it in, we handle the rest</span><i></i><span>Free on-site or video demo</span><i></i><span>No required cloud fees</span><i></i><span>Service &amp; repair for all major camera systems</span><i></i><span>Questions? We're here 24/7</span><i></i>`;
+  const msg = `<span>New: the Piet Box &mdash; plug it in, we handle the rest</span><i></i><span>Free on-site or video demo</span><i></i><span>No required cloud fees</span><i></i><span>Service &amp; repair for all camera systems</span><i></i><span>Questions? We're here 24/7</span><i></i>`;
   return `<div class="announcement" data-announcement>
   <div class="announcement__track" aria-hidden="true"><div class="announcement__run">${msg}${msg}</div><div class="announcement__run">${msg}${msg}</div></div>
   <p class="sr-only">New: the Piet Box. Free on-site or video demo. No required cloud fees. Questions? We're here 24/7.</p>

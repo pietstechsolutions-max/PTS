@@ -67,7 +67,7 @@ ${footer()}`;
 
 /* ---------------- SERVICES ---------------- */
 const SERVICE_DETAIL = {
-  'security-cameras': { bullets: ['4K IP cameras and recorders, plus service and repair of all major brands', 'Color night vision, smart motion & people/vehicle detection', 'View live and recorded video from your phone, anywhere', 'Local recording — no required monthly cloud fees', 'Homes, storefronts, restaurants, warehouses, multi-family', 'Free on-site or video-call demo before you buy'], cta: 'See a camera system live', ctaText: 'We’ll bring a demo camera and show you exactly what you’ll see on your phone — day and night.' },
+  'security-cameras': { bullets: ['IP cameras and recorders with 4K options, plus service and repair of any brand', 'Color night vision, smart motion & people/vehicle detection', 'View live and recorded video from your phone, anywhere', 'Local recording — no required monthly cloud fees', 'Homes, storefronts, restaurants, warehouses, multi-family', 'Free on-site or video-call demo before you buy'], cta: 'See a camera system live', ctaText: 'We’ll bring a demo camera and show you exactly what you’ll see on your phone — day and night.' },
   'it-support': { bullets: ['Slow computer tune-ups, upgrades and data migration', 'Printer setup, wireless printing and repair', 'Virus & malware removal, security hardening', 'Email, Microsoft 365 and Google Workspace help', 'Backups that actually restore', 'On-site or remote — whichever is faster'], cta: 'Get it fixed today', ctaText: 'Most software issues are solved remotely within the hour. Hardware problems get an honest repair-or-replace answer.' },
   'networking-wifi': { bullets: ['Wi-Fi surveys that find the real dead zones', 'Business-grade access points with seamless roaming', 'Proper routers, switches, VLANs and guest networks', 'Mesh done right (wired backhaul, not band-aids)', 'Outdoor Wi-Fi for patios, pools and yards', 'ISP coordination and speed troubleshooting'], cta: 'Fix your Wi-Fi for good', ctaText: 'Tell us the square footage and where it drops out. We’ll design a network that covers every corner.' },
   'structured-cabling': { bullets: ['Cat6 / Cat6A data drops, tested and labeled', 'Fiber runs between buildings and floors', 'Patch panels, racks and clean cable management', 'Camera, access-point and TV wiring', 'New construction pre-wire and retrofits', 'Coax, speaker and low-voltage cleanup'], cta: 'Get a cabling quote', ctaText: 'Send a rough count of drops and a floor plan or photos — we’ll quote fast and walk the site for free.' },
@@ -537,7 +537,7 @@ ${nav('commercial')}
         <div class="scope-item">
           <div class="scope-icon">${icon('CAM')}</div>
           <h3>Security Camera Systems</h3>
-          <p>IP camera systems with 4K resolution, night vision and remote viewing, plus service and repair of the major brands. Designed for indoor and outdoor commercial environments.</p>
+          <p>IP camera systems with 4K options, night vision and remote viewing, plus service and repair of all cameras, any brand. Designed for indoor and outdoor commercial environments.</p>
         </div>
         <div class="scope-item">
           <div class="scope-icon">${icon('WIFI')}</div>

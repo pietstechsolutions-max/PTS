@@ -223,7 +223,7 @@
    
    // Fallback answer bank - only using facts from FACTS.md
    const FALLBACK_ANSWERS = {
-     cameras: 'We install professional IP camera systems with 4K options, night vision, and phone viewing, and we work on all cameras, Wi-Fi or hardwired, from any major brand. Every quote is tailored to your site — we offer free demos in person or by video call.',
+     cameras: 'We install professional IP camera systems with 4K options, night vision, and phone viewing, and we work on all cameras, Wi-Fi or hardwired, any brand. Every quote is tailored to your site — we offer free demos in person or by video call.',
      wifi: 'We provide business-grade access points, routers and switches to eliminate dead zones. We create clean, documented network closets and set up guest networks. Every quote is tailored to your site — we offer free demos.',
      cabling: 'We install Cat6/Cat6A and fiber structured cabling, labeled and tested for new builds and retrofits. We serve offices, warehouses, restaurants, and homes. Every quote is tailored to your site — we offer free demos.',
      'access control': 'We install keypads, fobs, mobile credentials, and video intercoms for offices, multi-family and commercial doors. Every quote is tailored to your site — we offer free demos.',
