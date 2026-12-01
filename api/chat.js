@@ -14,7 +14,7 @@ const FACTS = `
 - Licensed & insured.
 - Free demos — in person or by video call. References available on request.
 - Every quote is tailored to the site — no one-size packages.
-- InVid Tech Paramont authorized installer. Cameras/recorders: InVid Tech Paramont series (4K options, night vision, phone viewing).
+- Cameras: no single house brand. We install professional IP camera systems (4K options, night vision, phone viewing) picked for each property, and we service and repair all the major systems: Hikvision, Dahua, Lorex, Uniview, Reolink, Ubiquiti, Swann, Amcrest, Night Owl and more.
 - Camera systems: no required monthly cloud fees. Managed plans are optional — no contract required to get service.
 - Grown by word of mouth; clients come back and refer friends (do NOT quantify).
 - Owner-operated: the person who quotes the job is the person who installs it (say "you deal directly with the installer", no names).
@@ -24,7 +24,7 @@ const FACTS = `
 - Smart-home brochure PDF for the download gate: /assets/docs/Piets_Home_Assistant_Brochure.pdf (already provided).
 
 ## Services (id → name → pitch)
-- security-cameras → Security Camera Systems → InVid Tech Paramont IP camera systems, 4K options, night vision, phone viewing, designed and installed locally. Clear coverage plans; recorder sized for the storage you need.
+- security-cameras → Security Camera Systems → IP camera systems (install, service and repair of all major brands), 4K options, night vision, phone viewing, designed and installed locally. Clear coverage plans; recorder sized for the storage you need.
 - networking-wifi → Networking & Wi-Fi → Business-grade access points, routers and switches; dead zones gone; guest networks; clean, documented network closets.
 - structured-cabling → Structured Cabling → Cat6/Cat6A and fiber, labeled and tested; new builds and retrofits; offices, warehouses, restaurants, homes.
 - access-control → Access Control & Intercoms → Keypads, fobs, mobile credentials, video intercoms for offices, multi-family and commercial doors.
@@ -84,7 +84,7 @@ function buildSystemPrompt() {
 5. Offer free demos (in person or video call).
 6. Offer to take name and phone for a callback.
 7. Always mention the phone number: 631-871-5957.
-8. Spell "InVid Tech Paramont" correctly (never "Paramount").
+8. Never present one camera brand as ours: we install professional systems and service and repair all the major brands.
 9. Say "we" or "Piets Technology Solutions" - never use the owner's personal name.
 10. If asked about pricing, quotes, visits, or to talk to a person, gather name and phone and suggest contacting us directly.
 

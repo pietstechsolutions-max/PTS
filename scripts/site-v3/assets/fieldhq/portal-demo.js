@@ -32,7 +32,7 @@
       { biz: 'Sample Deli', what: 'Piet Box · 2 TVs', st: 3, when: 'Oct 6' }, { biz: 'Sample Dental', what: 'Website + Field HQ', st: 0, when: 'Oct 8' } ] };
   var PSTAGES = ['Lead sent', 'Quote out', 'Scheduled', 'Installed'];
   var role = (root.getAttribute('data-default-role') === 'partner') ? 'partner' : 'client', page = role === 'partner' ? 'phome' : 'home';
-  var LINES = [['Paramont 4K camera (sample)', 4, 0], ['NVR recorder + drive (sample)', 1, 0], ['Install, setup & training', 1, 0]];
+  var LINES = [['4K camera (sample)', 4, 0], ['NVR recorder + drive (sample)', 1, 0], ['Install, setup & training', 1, 0]];
   function V() {
     if (role === 'client') {
       if (page === 'home') return '<h4>Hi Jordan</h4><p class="sub">Sample Home · your Piets portal</p><div class="grid">' +

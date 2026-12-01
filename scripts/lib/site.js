@@ -38,7 +38,7 @@ export const SITE = {
 
 export const SERVICES = [
   { id: 'security-cameras', short: 'Security Cameras', name: 'Security Camera Systems', icon: 'CAM',
-    pitch: 'InVid Tech Paramont IP camera systems with crisp 4K video, night vision and remote viewing from your phone. Designed, installed and supported locally.' },
+    pitch: 'IP camera systems with crisp 4K video, night vision and remote viewing from your phone. Designed, installed and supported locally.' },
   { id: 'it-support', short: 'IT Support & Repair', name: 'IT Support & Computer/Printer Repair', icon: 'IT',
     pitch: 'Slow PCs, printer headaches, email issues, malware cleanup — on site or remotely. Homes and small businesses.' },
   { id: 'networking-wifi', short: 'Networking & Wi-Fi', name: 'Networking & Wi-Fi Upgrades', icon: 'WIFI',
@@ -132,10 +132,10 @@ ${extraScripts}
 }
 
 export function banner() {
-  const msg = `<span>New: the Piet Box &mdash; plug it in, we handle the rest</span><i></i><span>Free on-site or video demo</span><i></i><span>No required cloud fees</span><i></i><span>InVid Tech Paramont authorized installer</span><i></i><span>Questions? We're here 24/7</span><i></i>`;
+  const msg = `<span>New: the Piet Box &mdash; plug it in, we handle the rest</span><i></i><span>Free on-site or video demo</span><i></i><span>No required cloud fees</span><i></i><span>Service &amp; repair for all major camera systems</span><i></i><span>Questions? We're here 24/7</span><i></i>`;
   return `<div class="announcement" data-announcement>
   <div class="announcement__track" aria-hidden="true"><div class="announcement__run">${msg}${msg}</div><div class="announcement__run">${msg}${msg}</div></div>
-  <p class="sr-only">New: the Piet Box. Free on-site or video demo. No required cloud fees. InVid Tech Paramont authorized installer. Questions? We're here 24/7.</p>
+  <p class="sr-only">New: the Piet Box. Free on-site or video demo. No required cloud fees. Questions? We're here 24/7.</p>
   <button class="announcement__close" type="button" data-close-announcement aria-label="Close announcement"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><path d="M6 18L18 6M6 6l12 12"/></svg></button>
 </div>`;
 }
@@ -287,7 +287,7 @@ export function footer() {
       </div>
     </div>
     <div class="site-footer__legal">
-      <p>© <span data-year>2026</span> ${esc(SITE.legalName)}. All rights reserved. Licensed &amp; insured. InVid Tech Paramont authorized installer.</p>
+      <p>© <span data-year>2026</span> ${esc(SITE.legalName)}. All rights reserved. Licensed &amp; insured.</p>
       <p class="site-footer__ai">Some content on this site was drafted with AI assistance. Spot a mistake or have a suggestion? Tell us at ${SITE.email} and we'll fix it.</p>
     </div>
   </div>

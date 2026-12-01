@@ -67,7 +67,7 @@ ${footer()}`;
 
 /* ---------------- SERVICES ---------------- */
 const SERVICE_DETAIL = {
-  'security-cameras': { bullets: ['InVid Tech Paramont 4K IP cameras and NVRs', 'Color night vision, smart motion & people/vehicle detection', 'View live and recorded video from your phone, anywhere', 'Local recording — no required monthly cloud fees', 'Homes, storefronts, restaurants, warehouses, multi-family', 'Free on-site or video-call demo before you buy'], cta: 'See a Paramont system live', ctaText: 'We’ll bring a demo camera and show you exactly what you’ll see on your phone — day and night.' },
+  'security-cameras': { bullets: ['4K IP cameras and recorders, plus service and repair of all major brands', 'Color night vision, smart motion & people/vehicle detection', 'View live and recorded video from your phone, anywhere', 'Local recording — no required monthly cloud fees', 'Homes, storefronts, restaurants, warehouses, multi-family', 'Free on-site or video-call demo before you buy'], cta: 'See a camera system live', ctaText: 'We’ll bring a demo camera and show you exactly what you’ll see on your phone — day and night.' },
   'it-support': { bullets: ['Slow computer tune-ups, upgrades and data migration', 'Printer setup, wireless printing and repair', 'Virus & malware removal, security hardening', 'Email, Microsoft 365 and Google Workspace help', 'Backups that actually restore', 'On-site or remote — whichever is faster'], cta: 'Get it fixed today', ctaText: 'Most software issues are solved remotely within the hour. Hardware problems get an honest repair-or-replace answer.' },
   'networking-wifi': { bullets: ['Wi-Fi surveys that find the real dead zones', 'Business-grade access points with seamless roaming', 'Proper routers, switches, VLANs and guest networks', 'Mesh done right (wired backhaul, not band-aids)', 'Outdoor Wi-Fi for patios, pools and yards', 'ISP coordination and speed troubleshooting'], cta: 'Fix your Wi-Fi for good', ctaText: 'Tell us the square footage and where it drops out. We’ll design a network that covers every corner.' },
   'structured-cabling': { bullets: ['Cat6 / Cat6A data drops, tested and labeled', 'Fiber runs between buildings and floors', 'Patch panels, racks and clean cable management', 'Camera, access-point and TV wiring', 'New construction pre-wire and retrofits', 'Coax, speaker and low-voltage cleanup'], cta: 'Get a cabling quote', ctaText: 'Send a rough count of drops and a floor plan or photos — we’ll quote fast and walk the site for free.' },
@@ -76,7 +76,7 @@ const SERVICE_DETAIL = {
   'ip-phones': { bullets: ['Cloud VoIP with auto-attendant and call queues', 'Desk phones, cordless and mobile apps', 'Voicemail-to-email, call recording and texting', 'Keep your existing number', 'Fax, paging and door-intercom integration', 'Often cheaper than your current landline bill'], cta: 'Get a phone system quote', ctaText: 'Tell us how many users and lines you need. We’ll show you a demo and the monthly numbers.' },
   'menu-boards': { bullets: ['Commercial displays mounted and wired cleanly', 'Update menus and prices from your phone', 'Scheduled breakfast / lunch / dinner boards', 'Promo videos and specials rotation', 'Works with most POS systems', 'Single screen or full wall'], cta: 'Upgrade your menu boards', ctaText: 'Send a photo of your counter. We’ll design a board layout and quote the screens, mounts and wiring.' },
   'ghost-kitchen': { bullets: ['Order tablets for every delivery platform', 'Kitchen printers and KDS screens', 'Fast, reliable Wi-Fi and wired network', 'Cameras for security and food-safety review', 'Phones, intercom and door access', 'Open-day support so nothing slips'], cta: 'Open your ghost kitchen faster', ctaText: 'We’ll build the full tech list for your space and have you taking orders on day one.' },
-  'access-control': { bullets: ['Keypads, fobs, cards and mobile credentials', 'Video intercoms for lobbies and gates', 'Door strikes, maglocks and request-to-exit', 'Schedules, audit logs and remote unlock', 'Integrates with Paramont cameras', 'Offices, multi-family, gyms, warehouses'], cta: 'Control who gets in', ctaText: 'One door or twenty — we’ll walk the site and design a system you can manage from your phone.' },
+  'access-control': { bullets: ['Keypads, fobs, cards and mobile credentials', 'Video intercoms for lobbies and gates', 'Door strikes, maglocks and request-to-exit', 'Schedules, audit logs and remote unlock', 'Integrates with your cameras', 'Offices, multi-family, gyms, warehouses'], cta: 'Control who gets in', ctaText: 'One door or twenty — we’ll walk the site and design a system you can manage from your phone.' },
   'remote-support': { bullets: ['Secure remote support screen-share sessions', 'No account needed — just a one-time code', 'Software fixes, printer setups, email, updates', 'Camera and network checks without a visit', 'Fast: most sessions under 30 minutes', 'Available to clients anywhere'], cta: 'Start a remote session', ctaText: 'Call or text and we’ll send you the remote support link. You watch everything we do on screen.' },
   'tech-support-247': { bullets: ['Call or text any hour, any day', 'Emergencies get immediate attention', 'Camera, network, POS and phone outages', 'Remote first, on-site when needed', 'Clear communication and follow-up', "Questions? We're here 24/7"], cta: 'Need help right now?', ctaText: 'Call 631-871-5957. If it’s down, we’re on it.' },
   'managed-services': { bullets: ['Remote monitoring of networks, cameras and PCs', 'Priority support with guaranteed response', 'Monthly camera health checks and cleanups', 'Patching, backups and security updates', 'Vendor coordination (ISP, POS, phones)', 'Flat monthly fee — Basic, Pro or Business'], cta: 'Compare monthly plans', ctaText: 'See the three plans on the home page, or ask us to tailor one for your business.' },
@@ -84,7 +84,7 @@ const SERVICE_DETAIL = {
 
 function servicesPage() {
   const title = 'Services — Cameras, IT, Wi-Fi, Cabling, POS | Piets Tech';
-  const description = 'InVid Tech Paramont cameras, IT support, Wi-Fi, cabling, smart home, POS, business phones, access control and 24/7 support. Free demos.';
+  const description = 'Security cameras, IT support, Wi-Fi, cabling, smart home, POS, business phones, access control and 24/7 support. Free demos.';
   const ld = [breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Services', path: '/services.html' }]),
     ...SERVICES.map(s => ({ '@context': 'https://schema.org', '@type': 'Service', name: s.name, description: s.pitch, url: SITE.url + '/services.html#' + s.id, serviceType: s.name,
       provider: { '@type': 'LocalBusiness', name: SITE.name, telephone: SITE.phoneE164, url: SITE.url },
@@ -94,7 +94,7 @@ function servicesPage() {
   // Service-specific checklists based ONLY on FACTS.md
   const SERVICE_CHECKLISTS = {
     'security-cameras': [
-      'InVid Tech Paramont IP camera systems',
+      'IP camera install, service and repair',
       '4K options available',
       'Night vision',
       'View from your phone',
@@ -238,11 +238,11 @@ const LOC_COPY = {
       title: 'Security Cameras & IT Support Long Island | Suffolk & Nassau',
       description: 'Security camera installation, IT support, Wi-Fi upgrades, cabling and POS across Suffolk and Nassau County. Free demos, 24/7 support. Call 631-871-5957.',
       h1: 'Security Cameras, IT Support &amp; Wi-Fi on Long Island',
-      intro: 'Piets Technology Solutions is based right here in Suffolk County. From Huntington to Riverhead and across Nassau, we install InVid Tech Paramont camera systems, fix Wi-Fi dead zones, run clean cabling and support small businesses 24/7.',
+      intro: 'Piets Technology Solutions is based right here in Suffolk County. From Huntington to Riverhead and across Nassau, we install, service and repair camera systems, fix Wi-Fi dead zones, run clean cabling and support small businesses 24/7.',
       para: 'Long Island homes and businesses have their own tech challenges: big split-levels with Wi-Fi that dies upstairs, waterfront properties that need weatherproof cameras, strip-mall restaurants that need POS and menu boards running through the dinner rush. We live and work here, and you deal directly with the installer. Whether you’re a homeowner in Smithtown, a deli in Bay Shore or an office in Hauppauge, you get the same thing: a free demo, a straight quote and a clean install.',
       faq: [
         { q: 'Do you cover all of Long Island?', a: "Yes — Suffolk and Nassau County. Questions? We're here 24/7 at 631-871-5957." },
-        { q: 'Do you install cameras in Suffolk County homes?', a: 'Yes. A typical layout covers the driveway, front door, backyard and side yards with InVid Tech Paramont cameras. We’ll walk the property and show you a live demo first.' },
+        { q: 'Do you install cameras in Suffolk County homes?', a: 'Yes. A typical layout covers the driveway, front door, backyard and side yards with the right camera for each spot. We’ll walk the property and show you a live demo first.' },
         { q: 'Can you fix Wi-Fi in a large Long Island house?', a: 'Yes. We survey the house, wire access points where they belong and eliminate dead zones in the basement, upstairs bedrooms and the backyard.' },
         { q: 'Do you support restaurants and delis?', a: 'Absolutely. POS, kitchen printers, TV menu boards, cameras, phones and Wi-Fi for staff and guests. We understand you can’t be down during a rush.' },
       ] },
@@ -250,10 +250,10 @@ const LOC_COPY = {
       title: 'Security Cameras & IT Support NYC | All Five Boroughs',
       description: 'Security cameras, IT support, networking, cabling, POS and access control in Manhattan, Brooklyn, Queens, the Bronx & Staten Island. Free demos, 24/7.',
       h1: 'Security Cameras, IT &amp; Networking in New York City',
-      intro: 'Piets Technology Solutions serves all five boroughs with InVid Tech Paramont camera systems, access control, business Wi-Fi, structured cabling, POS and 24/7 support for storefronts, offices, restaurants and multi-family buildings.',
+      intro: 'Piets Technology Solutions serves all five boroughs with camera systems (install, service and repair), access control, business Wi-Fi, structured cabling, POS and 24/7 support for storefronts, offices, restaurants and multi-family buildings.',
       para: 'City jobs need an installer who respects building rules, tight schedules and tighter spaces. We work with property managers and small business owners across Manhattan, Brooklyn, Queens, the Bronx and Staten Island: cameras and video intercoms for walk-ups and lobbies, access control for offices, POS and menu boards for restaurants, and networks that hold up in dense buildings full of interference. Free video-call demos make it easy to plan before we ever set foot on site.',
       faq: [
-        { q: 'Do you install cameras in NYC apartment buildings?', a: 'Yes. InVid Tech Paramont cameras and recorders for lobbies, hallways, entrances, roofs and basements, plus video intercoms and access control so residents and managers can see and control entry from a phone.' },
+        { q: 'Do you install cameras in NYC apartment buildings?', a: 'Yes. Cameras and recorders for lobbies, hallways, entrances, roofs and basements, plus video intercoms and access control so residents and managers can see and control entry from a phone.' },
         { q: 'Can you work around building management requirements?', a: 'Yes. We provide certificates of insurance, coordinate with supers and management, and schedule around building rules and quiet hours.' },
         { q: 'Do you support NYC restaurants and ghost kitchens?', a: 'Yes. POS, kitchen printers, order tablets, menu boards, cameras and reliable Wi-Fi. We set up delivery-only kitchens to take orders from day one.' },
         { q: 'Is remote support available in NYC?', a: 'Yes. Many software, email, printer and network issues can be handled remotely.' },
@@ -262,23 +262,23 @@ const LOC_COPY = {
       title: 'Security Cameras & IT Support | Hudson Valley NY',
       description: 'Camera installation, Wi-Fi upgrades, cabling, smart home and IT support in Westchester, Putnam, Dutchess and Orange County. Free demos, 24/7 support.',
       h1: 'Security Cameras, Wi-Fi &amp; IT Support in the Hudson Valley',
-      intro: 'From White Plains to Poughkeepsie and Newburgh, Piets Technology Solutions brings InVid Tech Paramont security cameras, whole-home Wi-Fi, structured cabling, smart home automation and small business IT to the Hudson Valley.',
+      intro: 'From White Plains to Poughkeepsie and Newburgh, Piets Technology Solutions brings security cameras, whole-home Wi-Fi, structured cabling, smart home automation and small business IT to the Hudson Valley.',
       para: 'Hudson Valley properties are bigger, older and more spread out: stone walls that kill Wi-Fi, long driveways that need cameras with real range, barns and detached garages that need fiber or point-to-point links. We plan for all of it. For businesses in Westchester, Putnam, Dutchess and Orange County, we deliver the same POS, phones, cabling and managed support we provide on Long Island, with free demos on a video call so planning is easy.',
       faq: [
         { q: 'Do you cover Westchester and Putnam County?', a: 'Yes. Westchester, Putnam, Dutchess and Orange County are all in our on-site service area.' },
         { q: 'Can you get Wi-Fi to a detached garage or barn?', a: 'Yes. Depending on distance we run fiber, direct-burial Cat6 or a wireless point-to-point bridge, then add an access point in the outbuilding.' },
         { q: 'Do you do smart home installs in the Hudson Valley?', a: 'Yes. Smart home automation for lighting, shades, thermostats, locks, cameras and gates, running locally on your own hardware with no required subscriptions.' },
-        { q: 'What about long driveways and gates?', a: 'InVid Tech Paramont cameras with night vision, plus gate intercoms and access control you manage from your phone.' },
+        { q: 'What about long driveways and gates?', a: 'Cameras with night vision, plus gate intercoms and access control you manage from your phone.' },
       ] },
     'johnstown-capital-region': {
       title: 'Security Cameras & IT Support Johnstown NY | Capital Region',
       description: 'Security cameras, IT support, Wi-Fi, cabling and POS in Johnstown, Gloversville, Amsterdam, Albany and Saratoga Springs. Free demos, 24/7 support.',
       h1: 'Security Cameras &amp; IT Support in Johnstown, Gloversville, Amsterdam, Albany &amp; Saratoga',
-      intro: 'Piets Technology Solutions serves Fulton and Montgomery County and the greater Capital Region with InVid Tech Paramont camera systems, business Wi-Fi, structured cabling, POS, IP phones and 24/7 tech support.',
+      intro: 'Piets Technology Solutions serves Fulton and Montgomery County and the greater Capital Region with camera systems (install, service and repair), business Wi-Fi, structured cabling, POS, IP phones and 24/7 tech support.',
       para: 'Johnstown, Gloversville and Amsterdam businesses deserve the same tier of tech as Albany and Saratoga Springs. We bring it: camera systems for shops, farms and warehouses; Wi-Fi and cabling for offices, schools and churches; POS and menu boards for restaurants; and managed support so a small team never has to worry about IT. Remote support and video-call demos mean you get fast answers even when we’re not on site.',
       faq: [
         { q: 'Do you really come to Johnstown and Gloversville?', a: 'Yes. Johnstown, Gloversville, Amsterdam, Albany and Saratoga are in our on-site area.' },
-        { q: 'Can you install cameras on a farm or large property?', a: 'Yes. InVid Tech Paramont cameras with night vision for barns, gates and outbuildings, and recordings you can check from your phone.' },
+        { q: 'Can you install cameras on a farm or large property?', a: 'Yes. Cameras with night vision for barns, gates and outbuildings, and recordings you can check from your phone.' },
         { q: 'Do you support Capital Region small businesses monthly?', a: 'Yes. Our Basic, Pro and Business managed plans include remote monitoring, priority support and camera health checks, with on-site visits scheduled as needed.' },
         { q: 'What if I need help right away?', a: "Call or text 631-871-5957. Many issues can be handled remotely. Questions? We're here 24/7." },
       ] },
@@ -537,7 +537,7 @@ ${nav('commercial')}
         <div class="scope-item">
           <div class="scope-icon">${icon('CAM')}</div>
           <h3>Security Camera Systems</h3>
-          <p>InVid Tech Paramont IP camera systems with 4K resolution, night vision, and remote viewing capabilities. Designed for indoor and outdoor commercial environments.</p>
+          <p>IP camera systems with 4K resolution, night vision and remote viewing, plus service and repair of the major brands. Designed for indoor and outdoor commercial environments.</p>
         </div>
         <div class="scope-item">
           <div class="scope-icon">${icon('WIFI')}</div>
@@ -734,7 +734,7 @@ ${nav('remote-support')}
       </div>
       <div class="support-card">
         <h3>Camera System Checks</h3>
-        <p>InVid Tech Paramont camera system status, recording verification, remote viewing setup, motion detection testing.</p>
+        <p>Camera system status, recording verification, remote viewing setup, motion detection testing.</p>
       </div>
     </div>
   </div>
@@ -1113,7 +1113,7 @@ function partnersPage() {
     ['tv', 'The Piet Box', 'Monthly recurring. Any TV becomes a menu board, promo screen and photo wall. The easiest thing to show in a store.', '/piet-box'],
     ['browser', 'Websites', 'Build a demo in front of the client in about a minute, then Piets builds and hosts the real site.', '/websites'],
     ['portal', 'Field HQ', 'Quotes, scheduling, jobs board, invoices and a client portal for any service business.', '/apps#fieldhq'],
-    ['camera', 'Cameras, Wi-Fi, Doors', 'InVid Tech Paramont 4K systems, business Wi-Fi, access control, cabling — installed by Piets.', '/services.html'],
+    ['camera', 'Cameras, Wi-Fi, Doors', '4K camera systems, business Wi-Fi, access control, cabling — installed by Piets.', '/services.html'],
     ['hub', 'Pietvue Apps', 'MarinaVue, StableVue, PuppyVue — cameras plus the app that runs a marina, barn or kennel.', '/apps'],
   ];
   const steps = [
