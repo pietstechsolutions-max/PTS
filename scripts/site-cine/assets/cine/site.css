@@ -693,3 +693,11 @@ h2.h2 em,.tour h2 em{font-style:normal;color:#00E1FF}
 .rm .mq{-webkit-mask:none;mask:none}.rm .mq .trk{animation:none;width:auto}.rm .mq .brands{flex-wrap:wrap;row-gap:6px}.rm .mq ul[aria-hidden]{display:none}
 .brandwall .mq{margin:4px calc(-1 * clamp(18px,4%,40px)) 0}
 @media(max-width:560px){.brandwall h4{font-size:16px}.mq.sm .brands li{font-size:13px}}
+
+/* v8.3 fixes: tighter story steps (less empty scrolling), a little lighter navy under the film (Matt: "extremely dark"),
+   readable "24/7" on the last screen (the purple end of the gradient sank into the dusk photo) */
+.st{min-height:50vh}
+.sts{padding:6vh 0 16vh}
+@media(max-width:860px){.st{min-height:44vh;padding-top:4vh}.sts{padding:2vh 0 12vh}}
+.after{background:linear-gradient(180deg,#0d2a6e 0,#0a2363 1600px,#0a1f5b 40%,#0e1a5a 72%,#1B0B55 100%)}
+.fin-h em{background:linear-gradient(100deg,#00E1FF 0%,#4FB4FF 55%,#B794FF 100%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
