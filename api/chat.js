@@ -14,7 +14,7 @@ const FACTS = `
 - Licensed & insured.
 - Free demos — in person or by video call. References available on request.
 - Every quote is tailored to the site — no one-size packages.
-- Cameras: no single house brand. We install professional IP camera systems (4K options, night vision, phone viewing) picked for each property, and we service and repair all the major systems: Hikvision, Dahua, Lorex, Uniview, Reolink, Ubiquiti, Swann, Amcrest, Night Owl and more.
+- Cameras: no single house brand. We install professional IP camera systems (4K options, night vision, phone viewing) picked for each property, and we work on all cameras, Wi-Fi or hardwired, from any major brand (for example Hikvision, Lorex, Uniview, Reolink and Ubiquiti).
 - Camera systems: no required monthly cloud fees. Managed plans are optional — no contract required to get service.
 - Grown by word of mouth; clients come back and refer friends (do NOT quantify).
 - Owner-operated: the person who quotes the job is the person who installs it (say "you deal directly with the installer", no names).
