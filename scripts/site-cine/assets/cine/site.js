@@ -1,4 +1,4 @@
-/* Piets site v8 — scroll film by the Piets scroll-film engine (film.js, piets-cinematic-site skill), captions/rails/reveals here.
+/* Piets site v9 — scroll film by the Piets scroll-film engine (film.js, piets-cinematic-site skill), captions/rails/reveals here.
    Add #perf for a live meter, #perftest (or type "piettest" on the page) to run the scroll test. */
 {
 "use strict";
@@ -95,10 +95,30 @@ function startFilm(act) {
 
 /* ---------- layout cache (measured on load/resize only) ---------- */
 let VW = innerWidth, VH = innerHeight;
+// v9: labels that point at the technology in the film (positions tracked per frame, see scripts/track9.py)
+const PIN = (() => { try { return JSON.parse($("#pinsdata").textContent); } catch (e) { return {}; } })();
+const PSET = TOUCH || innerWidth < 768;   // the same test the film engine uses to pick the portrait frame set
+// a label knows which way it points (pu up, pd down, pr right, pq left; pl = text runs to the left) so it can flip when it would leave the screen
+function pinObj(el, o) {
+  const c = el.classList, dir = c.contains("pu") ? "u" : c.contains("pd") ? "d" : c.contains("pr") ? "r" : "q";
+  return Object.assign(o, {el, lab: $("b", el), lw: 0, lh: 0, dir0: dir, pl0: c.contains("pl"), dir, pl: c.contains("pl"), hi: c.contains("ph1"), v: -1});
+}
+function relBox(el, root) {   // box of el inside root, from offsets (transforms do not move it)
+  let x = 0, y = 0, n = el;
+  while (n && n !== root) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
+  if (!n) { const a = el.getBoundingClientRect(), b = root.getBoundingClientRect(); x = a.left - b.left; y = a.top - b.top; }
+  return [x, y, x + el.offsetWidth, y + el.offsetHeight];
+}
 const acts = $$(".act").map(act => {
   const stage = $(".stage", act);
-  return {act, stage, film: window.PietsFilm ? startFilm(act) : null, top: 0, h: 0, g: -1, live: false,
-    caps: $$(".cap", act).map(el => ({el, a: +el.dataset.a, b: +el.dataset.b, x: +(el.dataset.x || 0), v: -1})),
+  return {act, stage, film: window.PietsFilm && act.dataset.d ? startFilm(act) : null, still: act.classList.contains("bizact"), top: 0, h: 0, g: -1, live: false,
+    first: +(act.dataset.first || 0), last: +(act.dataset.last || 0), sw: 0, sh: 0, pset: false, shift: false,
+    pins: $$(".tpins:not(.bz) .tpin", act).map(el => pinObj(el, {d: PIN[el.dataset.pin]})).filter(p => p.d).sort((a, b) => (b.hi ? 1 : 0) - (a.hi ? 1 : 0)),
+    bpins: $$(".tpins.bz .tpin", act).map(el => pinObj(el, {s: +el.dataset.s, x: +el.dataset.x, y: +el.dataset.y})),
+    blocks: [],
+    biz: $$(".biz", act).map(el => ({el, img: $("img", el), a: +el.dataset.a, b: +el.dataset.b, pa: +(el.dataset.pa || 800), pb: +(el.dataset.pb || 800), v: -1, sc: 1, s0: 1, W: 0, H: 0, T: 0, top0: 0, pan: false})),
+    caps: $$(".cap", act).map(el => ({el, a: +el.dataset.a, a0: +el.dataset.a, am: +(el.dataset.am || 0), b: +el.dataset.b, x: +(el.dataset.x || 0), v: -1})),
+    placed: [],
     end: +(act.dataset.end || 1), seamAt: +(act.dataset.seam || -1),
     oa: +((act.dataset.open || "0.012,0.05").split(",")[0]), ob: +((act.dataset.open || "0.012,0.05").split(",")[1]),
     open: $(".open-c", act), cue: $(".cue", act), bar: $(".prog i", act), seam: $(".seam", act)};
@@ -117,7 +137,21 @@ function measure() {
     R.r.classList.remove("swipe");
     R.span = Math.max(0, R.track.scrollWidth - VW); R.r.style.height = (VH + R.span) + "px";
   });
-  acts.forEach(A => { A.top = docTop(A.act); A.h = A.act.offsetHeight; A.g = -1; });
+  acts.forEach(A => { A.top = docTop(A.act); A.h = A.act.offsetHeight; A.g = -1;
+    A.sw = A.stage ? A.stage.clientWidth : VW; A.sh = A.stage ? A.stage.clientHeight : VH; A.pset = PSET && !!A.act.dataset.p;
+    A.home = A.act.classList.contains("home");
+    A.shift = (A.home || A.act.classList.contains("mini")) && !A.pset && !RM && A.sw >= 1024 && A.sw / A.sh >= 1.3;
+    // business stills: sized here so the loop can pan them (tall screens see about a third of the picture, so it travels along the counter)
+    for (const B of A.biz) { B.s0 = Math.max(A.sw / 1600, A.sh / 900); B.W = 1600 * B.s0; B.H = 900 * B.s0; B.top0 = (A.sh - B.H) / 2; B.pan = A.sw / A.sh < 1.2;
+      const st = B.img.style; st.right = st.bottom = "auto"; st.left = ((A.sw - B.W) / 2).toFixed(1) + "px"; st.top = B.top0.toFixed(1) + "px"; st.width = B.W.toFixed(1) + "px"; st.height = B.H.toFixed(1) + "px"; B.v = -1; }
+    if (A.stage && (A.pins.length || A.bpins.length)) {
+      for (const p of A.pins.concat(A.bpins)) { p.lw = p.lab.offsetWidth; p.lh = p.lab.offsetHeight; }
+      for (const c of A.caps) { c.box = relBox(c.el.firstElementChild || c.el, A.stage); c.a = VW < 760 && c.am ? c.am : c.a0; c.v = -1; }
+      A.blocks = A.open ? Array.from(A.open.children).filter(k => k.offsetWidth).map(k => {   // the headline block, as wide as its words (a row of buttons is not as wide as the page)
+        const bx = relBox(k, A.stage), kr = k.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(k); const rr = rg.getBoundingClientRect();
+        if (rr.width > 0 && rr.width < bx[2] - bx[0]) { bx[0] += Math.max(0, rr.left - kr.left); bx[2] = bx[0] + rr.width; }
+        return bx; }) : [];
+    } });
   rails.forEach(R => { R.top = docTop(R.r); R.h = R.r.offsetHeight; R.p = -1; });
   stepLists.forEach(S => { S.top = docTop(S.L); S.h = S.L.offsetHeight; S.lis.forEach(x => x.top = docTop(x.li)); });
   panelTop = firstPanel ? docTop(firstPanel) : 0;
@@ -154,6 +188,92 @@ function hudDraw(now) {
     (testOut ? "\n" + testOut : "");
 }
 
+/* ---------- v9: pins + business scenes (called from the loop; reads nothing from layout) ---------- */
+function setPin(p, v, x, y) {
+  if (v <= 0.01) { if (p.v !== 0) { p.v = 0; p.el.style.opacity = "0"; p.el.classList.remove("on"); } return; }
+  if (!(p.v > 0)) p.el.classList.add("on");
+  p.v = v; p.el.style.opacity = v.toFixed(2); p.el.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0)";
+}
+function pinBox(p, dir, pl, x, y, gap) {
+  const w = p.lw, h = p.lh;
+  if (dir === "u") return pl ? [x + 18 - w, y - gap - h, x + 18, y - gap] : [x - 18, y - gap - h, x - 18 + w, y - gap];
+  if (dir === "d") return pl ? [x + 18 - w, y + gap, x + 18, y + gap + h] : [x - 18, y + gap, x - 18 + w, y + gap + h];
+  if (dir === "r") return [x + 33, y - 14, x + 33 + w, y - 14 + h];
+  return [x - 33 - w, y - 14, x - 33, y - 14 + h];
+}
+const hit = (a, b, m) => a[0] < b[2] + m && a[2] > b[0] - m && a[1] < b[3] + m && a[3] > b[1] - m;
+// can this label sit here? inside the picture, clear of the menu bar, the caption card on screen and the headline
+function pinOk(A, bx, x, y, g, top, bot) {
+  if (bx[0] < 8 || bx[2] > A.sw - 8 || bx[1] < top || bx[3] > A.sh - bot) return false;
+  const dot = [x - 8, y - 8, x + 8, y + 8];
+  for (const c of A.caps) if (c.v > 0.2 && c.box && (hit(bx, c.box, 10) || hit(dot, c.box, 4))) return false;
+  if (A.open && g < A.ob) for (const b of A.blocks) if (hit(bx, b, 10) || hit(dot, b, 4)) return false;
+  for (const b of A.placed) if (hit(bx, b, 5)) return false;   // not on a label (or a dot) that is already placed this frame
+  return true;
+}
+const PCLS = {u: "pu", d: "pd", r: "pr", q: "pq"};
+function fitPin(A, p, x, y, g) {
+  const small = VW <= 760, gap = small ? 29 : 37, top = small ? 112 : 84, bot = small ? 96 : 40;
+  if (x < 14 || x > A.sw - 14 || y < top - 8 || y > A.sh - bot) return false;
+  const dot = [x - 8, y - 8, x + 8, y + 8];
+  for (const b of A.placed) if (hit(dot, b, 2)) return false;
+  let bx = pinBox(p, p.dir, p.pl, x, y, gap);
+  if (pinOk(A, bx, x, y, g, top, bot)) { A.placed.push(bx, dot); return true; }   // stay as it is while it fits (no flicker)
+  const d0 = p.dir0, l0 = p.pl0, v = d0 === "u" ? "d" : "u";
+  const tries = (d0 === "u" || d0 === "d") ? [[d0, l0], [d0, !l0], [v, l0], [v, !l0], ["r", false], ["q", false]]
+    : [[d0, false], [d0 === "r" ? "q" : "r", false], ["d", false], ["d", true], ["u", false], ["u", true]];
+  for (const t of tries) if (pinOk(A, bx = pinBox(p, t[0], t[1], x, y, gap), x, y, g, top, bot)) {
+    p.dir = t[0]; p.pl = t[1]; A.placed.push(bx, dot);
+    p.el.className = "tpin " + PCLS[p.dir] + (p.pl ? " pl" : "") + (p.hi ? " ph1" : "") + (p.v > 0 ? " on" : "");
+    return true;
+  }
+  return false;
+}
+function placePins(A, g) {
+  const fp = A.first + clamp(g / A.end, 0, 1) * (A.last - A.first);
+  let ox = 0, os = 1;
+  if (A.shift) { const k = A.home ? 1 - sstep(0, 0.07, g) : 1;   // home eases back to centre as the film starts; an inner page keeps its picture beside the headline
+    ox = (0.085 * A.sw + Math.max(0, 1280 - A.sw) * 0.22) * k; os = 1 + 0.17 * k;
+    if (k !== A.k) { A.k = k; A.stage.style.setProperty("--ox", ox.toFixed(1) + "px"); A.stage.style.setProperty("--os", os.toFixed(4)); } }
+  else if (A.stage.style.getPropertyValue("--os") !== "1") { A.stage.style.setProperty("--ox", "0px"); A.stage.style.setProperty("--os", "1"); A.k = -1; }
+  const fw = A.pset ? 540 : 1280, fh = A.pset ? 960 : 720, S = Math.max(A.sw / fw, A.sh / fh) * os, cx = A.sw / 2 + ox, cy = A.sh / 2;
+  const filmOn = !A.biz.length || g < A.biz[0].a + 0.012;
+  A.placed.length = 0;
+  const clear = (A.sw >= 1024 || !A.open) ? 1 : sstep(A.oa + (A.ob - A.oa) * 0.5, A.ob, g);   // where the headline sits on the picture, the labels wait for it to leave
+  for (const p of A.pins) {
+    const t = p.d.t, n = t.length / 2, i = fp - p.d.a; let v = 0, x = 0, y = 0;
+    if (filmOn && i >= 0 && i <= n - 1) {
+      const i0 = Math.floor(i), i1 = Math.min(n - 1, i0 + 1), u = i - i0;
+      let X = t[2 * i0] + (t[2 * i1] - t[2 * i0]) * u, Y = t[2 * i0 + 1] + (t[2 * i1 + 1] - t[2 * i0 + 1]) * u;
+      if (A.pset) { X = (X * 1.5 - 656) * 0.8882; Y = Y * 1.3333; }
+      x = cx + (X - fw / 2) * S; y = cy + (Y - fh / 2) * S;
+      v = Math.min(1, p.d.a <= A.first ? 1 : i / 3, p.d.a + n - 1 >= A.last ? 1 : (n - 1 - i) / 3) * clear;
+      if (v > 0.01 && !fitPin(A, p, x, y, g)) v = 0;
+    }
+    setPin(p, v, x, y);
+  }
+  for (let k = 0; k < A.biz.length; k++) {
+    const B = A.biz[k], v = A.still ? 1 : sstep(B.a, B.a + 0.022, g);
+    const pp = clamp((g - B.a - 0.03) / (Math.min(B.b, 0.85) - B.a - 0.06), 0, 1), e = pp * pp * (3 - 2 * pp);
+    B.sc = 1.03 + 0.11 * clamp((g - B.a) / (B.b - B.a), 0, 1);
+    const maxT = Math.max(0, (B.W * B.sc - A.sw) / 2);
+    // tall screens travel along the picture from one focus to the next; wide screens drift from its left edge to its right edge
+    B.T = B.pan ? clamp(-((B.pa + (B.pb - B.pa) * e) - 800) * B.s0 * B.sc, -maxT, maxT) : maxT * (1 - 2 * e);
+    if (v !== B.v) { B.v = v; B.el.style.opacity = v.toFixed(3); B.el.style.visibility = v < 0.005 ? "hidden" : "visible"; }
+    if (v > 0) B.img.style.transform = "translate3d(" + B.T.toFixed(1) + "px,0,0) scale(" + B.sc.toFixed(4) + ")";
+  }
+  for (const p of A.bpins) {
+    const B = A.biz[p.s]; let v = 0, x = 0, y = 0;
+    if (B && B.v > 0.9) {
+      const nx = A.biz[p.s + 1], out = nx ? 1 - sstep(nx.a - 0.012, nx.a, g) : 1 - sstep(0.83, 0.848, g);
+      const S2 = B.s0 * B.sc; x = A.sw / 2 + (p.x - 800) * S2 + B.T; y = B.top0 + p.y * S2;
+      v = A.still ? out : Math.min(sstep(B.a + 0.012, B.a + 0.024, g), out);
+      if (v > 0.01 && !fitPin(A, p, x, y, g)) v = 0;
+    }
+    setPin(p, v, x, y);
+  }
+}
+
 /* ---------- the loop ---------- */
 let dirty = true, lastY = -1, lastT = performance.now();
 addEventListener("scroll", () => { dirty = true; }, {passive: true});
@@ -179,6 +299,7 @@ function frame(now) {
         const sx = VW < 760 ? 0 : c.x;   // phones: captions rise, they do not slide in from the edge
         c.el.style.transform = "translate3d(" + ((1 - v) * 40 * sx).toFixed(1) + "px," + ((1 - v) * (sx ? 0 : 22)).toFixed(1) + "px,0)";
       }
+      if (A.pins.length || A.biz.length) placePins(A, g);
     }
     if (top) top.classList.toggle("solid", firstPanel ? y + 80 > panelTop : y > 10);
     if (mbar) mbar.classList.toggle("on", y > VH * 0.6);
