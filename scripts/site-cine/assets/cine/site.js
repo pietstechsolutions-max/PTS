@@ -71,7 +71,8 @@ const io = new IntersectionObserver(en => en.forEach(x => {
   if (x.target.dataset.count) count(x.target);
 }), {threshold: 0.15, rootMargin: "0px 0px -6% 0px"});
 $$(".rv,.words:not(.now),[data-count]").forEach(el => io.observe(el));
-requestAnimationFrame(() => setTimeout(() => $$(".words.now").forEach(el => el.classList.add("in")), 160));
+// first-screen headline: a plain timer, not requestAnimationFrame, so it also shows in a tab that is not drawing yet (background tab, sleeping display)
+setTimeout(() => $$(".words.now").forEach(el => el.classList.add("in")), 220);
 
 /* ---------- ambient loops and videos run only while on screen ---------- */
 const lio = new IntersectionObserver(en => en.forEach(x => x.target.classList.toggle("live", x.isIntersecting)), {threshold: 0});
