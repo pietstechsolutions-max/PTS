@@ -213,8 +213,16 @@ function hudDraw(now) {
 }
 
 /* ---------- v9: pins + business scenes (called from the loop; reads nothing from layout) ---------- */
-function setPin(p, v, x, y) {
-  if (v <= 0.01) { if (p.v !== 0) { p.v = 0; p.el.style.opacity = "0"; p.el.classList.remove("on"); } return; }
+// has: the label still has a place on the picture, so while it fades out it keeps riding its target (a label left standing still points at the wrong thing as the film moves on)
+// hard: the picture under it is no longer its own (the other film, the closing screen): it goes at once, with no fade
+function setPin(p, v, x, y, has, hard) {
+  if (v <= 0.01) {
+    if (p.v !== 0) { p.v = 0; p.el.style.opacity = "0"; p.el.classList.remove("on"); }
+    if (hard) { if (!p.cut) { p.cut = true; p.el.classList.add("cut"); } }
+    else if (has) p.el.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0)";
+    return;
+  }
+  if (p.cut) { p.cut = false; p.el.classList.remove("cut"); }
   if (!(p.v > 0)) p.el.classList.add("on");
   p.v = v; p.el.style.opacity = v.toFixed(2); p.el.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0)";
 }
@@ -280,20 +288,30 @@ function placePins(A, g) {
   for (const p of A.pins) {
     // p.d.f === 2: a label of the business film. On the home page that is the second film; on a page that opens with it, it is the page's own film.
     const sec = two && p.d.f === 2, fr = sec ? fp2 : fp, F0 = sec ? A.f2first : A.first, F1 = sec ? A.f2last : A.last;
-    const on = sec ? (A.c2r && A.c2v > 0.9 && g < A.f2b - 0.002) : (two ? g < A.f2a + 0.002 : filmOn) && (two || (p.d.f || 1) === A.fno);
-    const t = p.d.t, n = t.length / 2, i = fr - p.d.a; let v = 0, x = 0, y = 0;
-    if (on && i >= 0 && i <= n - 1) {
-      const i0 = Math.floor(i), i1 = Math.min(n - 1, i0 + 1), u = i - i0;
+    const on = sec ? (A.c2r && A.c2v > 0.9 && g < A.f2b - 0.002) : (two ? g < A.f2a - 0.004 : filmOn) && (two || (p.d.f || 1) === A.fno);
+    const t = p.d.t, n = t.length / 2, i = fr - p.d.a, GR = 12; let v = 0, x = 0, y = 0, has = false;
+    if (on && i > -GR && i < n - 1 + GR) {
+      const ic = clamp(i, 0, n - 1), i0 = Math.floor(ic), i1 = Math.min(n - 1, i0 + 1), u = ic - i0;
       let X = t[2 * i0] + (t[2 * i1] - t[2 * i0]) * u, Y = t[2 * i0 + 1] + (t[2 * i1 + 1] - t[2 * i0 + 1]) * u;
+      if (i !== ic && n > 4) {   // just past either end of its track: carry on at the speed the target was moving
+        const e = i < 0 ? 0 : n - 1, k = i < 0 ? 4 : n - 5, d = i - ic;
+        X += (t[2 * e] - t[2 * k]) / (e - k) * d; Y += (t[2 * e + 1] - t[2 * k + 1]) / (e - k) * d;
+      }
       if (A.pset) {   // the phone set is a 608-px-wide slice of the 1920 source; the business film moves its slice (PIN._x0c, one value per frame)
         let x0 = 656;
         if (p.d.f === 2 && PIN._x0c) { const q = clamp(Math.round(fr), 0, PIN._x0c.length - 1); x0 = PIN._x0c[q]; }
         X = (X * 1.5 - x0) * 0.8882; Y = Y * 1.3333; }
-      x = cx + (X - fw / 2) * S; y = cy + (Y - fh / 2) * S;
-      v = Math.min(1, p.d.a <= F0 ? 1 : i / 3, p.d.a + n - 1 >= F1 ? 1 : (n - 1 - i) / 3) * (sec ? 1 - sstep(A.f2b - 0.014, A.f2b - 0.003, g) : clear);
-      if (v > 0.01 && !fitPin(A, p, x, y, g)) v = 0;
+      x = cx + (X - fw / 2) * S; y = cy + (Y - fh / 2) * S; has = true;
+      if (i === ic) {
+        const small = VW <= 760, tp = small ? 104 : 76, bt = small ? 96 : 40;
+        const edge = clamp(Math.min(x - 14, A.sw - 14 - x, y - tp, A.sh - bt - y) / 44, 0, 1);   // a target close to the edge of the picture is on its way out: its label fades with the distance, not with a timer
+        const ends = Math.min(1, p.d.a <= F0 ? 1 : i / 8, p.d.a + n - 1 >= F1 ? 1 : (n - 1 - i) / 8);
+        const gate = sec ? sstep(A.f2a + 0.009, A.f2a + 0.016, g) * (1 - sstep(A.f2b - 0.016, A.f2b - 0.004, g)) : clear * (two ? 1 - sstep(A.f2a - 0.014, A.f2a - 0.005, g) : 1);
+        v = ends * gate * edge;
+        if (v > 0.01 && !fitPin(A, p, x, y, g)) v = 0;
+      }
     }
-    setPin(p, v, x, y);
+    setPin(p, v, x, y, has, !on || !has);   // no place on the picture any more (film far past its track): gone at once
   }
   for (let k = 0; k < A.biz.length; k++) {
     const B = A.biz[k], v = A.still ? 1 : sstep(B.a, B.a + 0.022, g);

@@ -1,4 +1,4 @@
-Piets website v10 - generator and test sources (behave7.py, behave10.py, build.py, extract.py, film7.py, gap.py, gate10.py, pack10.py, qa.py, qa2.py, qa10.py, track9.py, track10.py, v8parts.py, probe8.py, shots8.py, weight8.py, debrand.py, content.json)
+Piets website v10.1 - generator and test sources (behave7.py, behave10.py, build.py, extract.py, film7.py, form10.py, gap.py, gate10.py, ghost10.py, pack10.py, qa.py, qa2.py, qa10.py, track9.py, track10.py, v8parts.py, probe8.py, shots8.py, weight8.py, debrand.py, content.json)
 Piets Technology Solutions Inc - 631-871-5957
 
 ====================================================================================================
@@ -109,7 +109,7 @@ C = json.load(open("/home/claude/work/content.json"))
 # (the brand list sits only in .brands spans). Lighting, smart home and networking stay brand-neutral.
 CAM_BRANDS = ["Hikvision", "Ring", "Lorex", "Arlo", "Uniview", "Google Nest", "Reolink", "Eufy", "Ubiquiti", "Dahua", "Swann", "Amcrest", "Night Owl"]   # Matt: "we work on all cameras wifi and hardwired"; he named Hikvision, Lorex, Uniview, Reolink, Ubiquiti; the rest are the other main wired + Wi-Fi brands (research Nov 30). Shown only as a slow scrolling line of names, never logos
 CAM_FAQ_A = ("No single brand. We install professional IP camera systems picked for your property, with 4K options, night vision and viewing "
-             "from your phone, and no required monthly cloud fees. And we work on all cameras, Wi-Fi or hardwired, from any major brand.")
+             "from your phone, and no required monthly cloud fees. We also service and repair all cameras, Wi-Fi or hardwired, any brand.")
 REWRITE = [
  ("We are an InVid Tech Paramont authorized installer: IP cameras and recorders with 4K options, night vision and viewing from your phone, with no required monthly cloud fees.", CAM_FAQ_A),
  ("We are an InVid Tech Paramont authorized installer: IP cameras and recorders with 4K options, night vision and viewing from your phone — with no required monthly cloud fees.", CAM_FAQ_A),
@@ -119,18 +119,27 @@ REWRITE = [
  ("InVid Tech Paramont IP camera systems for homes and businesses: 4K options, night vision and viewing from your phone, with no required monthly cloud fees. Designed, installed and supported by a local installer based in Suffolk County.",
   "IP camera systems for homes and businesses: 4K options, night vision and viewing from your phone, with no required monthly cloud fees. New systems designed, installed and supported by a local installer based in Suffolk County, plus service and repair for the one you already have."),
  ("InVid Tech Paramont IP cameras (authorized installer)", "Professional IP cameras picked for your property, not one house brand"),
- ("InVid Tech Paramont IP systems with 4K options, night vision and phone viewing.", "IP camera systems with 4K options, night vision and phone viewing, plus service and repair of the major brands."),
- ("InVid Tech Paramont IP systems with 4K options, night vision and viewing from your phone.", "IP camera systems with 4K options, night vision and viewing from your phone, plus service and repair of the major brands."),
+ ("InVid Tech Paramont IP systems with 4K options, night vision and phone viewing.", "IP camera systems with 4K options, night vision and phone viewing, plus service and repair of all cameras, Wi-Fi or hardwired."),
+ ("InVid Tech Paramont IP systems with 4K options, night vision and viewing from your phone.", "IP camera systems with 4K options, night vision and viewing from your phone, plus service and repair of all cameras, Wi-Fi or hardwired."),
  ("InVid Tech Paramont camera system status,", "Camera system status,"),
- ("InVid Tech Paramont IP camera systems with 4K resolution, night vision, and remote viewing capabilities.", "IP camera systems with 4K resolution, night vision and remote viewing, plus service and repair of the major brands."),
+ ("InVid Tech Paramont IP camera systems with 4K resolution, night vision, and remote viewing capabilities.", "IP camera systems with 4K options, night vision and remote viewing, plus service and repair of all cameras, Wi-Fi or hardwired."),
  ("InVid Tech Paramont cameras, IT support,", "Security cameras, IT support,"),
- ("InVid Tech Paramont IP camera systems with crisp 4K video", "IP camera systems with crisp 4K video"),
- ("InVid Tech Paramont cameras with 4K options, night vision and phone viewing. No required cloud fees.", "Cameras with 4K options, night vision and phone viewing, plus service and repair of the major brands. No required cloud fees."),
+ ("InVid Tech Paramont IP camera systems with crisp 4K video", "IP camera systems with 4K options"),
+ ("InVid Tech Paramont cameras with 4K options, night vision and phone viewing. No required cloud fees.", "Cameras with 4K options, night vision and phone viewing, plus service and repair of all cameras, Wi-Fi or hardwired. No required cloud fees."),
  ("Works with InVid Tech Paramont, Home Assistant, RustDesk, Cat6 / Cat6A & fiber,", "Works with the major camera, network and smart home systems, plus Cat6 / Cat6A & fiber,"),
  # v8.3: no product names for the tools Piets uses either; the camera page says install AND repair
  ("Get it free at rustdesk.com, then open it.", "Download it free with the button below, then open it."),
  ("Security Camera Installation on Long Island", "Security Camera Installation & Repair on Long Island"),
  ("Security Camera Install on Long Island | Piets Tech Solutions", "Security Camera Install & Repair on Long Island | Piets Tech Solutions"),
+ # v10.1 proofread (Dec 1): Piets now sends a tech to jobs, so "the person who quotes your job installs it" is no longer safe to promise; "team" is true either way
+ ("When you work with Piets Technology Solutions, you're dealing directly with the person who quotes, installs, and supports your technology systems. No salespeople — the person who quotes your job installs it.",
+  "When you work with Piets Technology Solutions, you're dealing directly with the team that quotes, installs and supports your technology systems. No salespeople."),
+ ("designed, installed and supported by the person who quotes your job.", "designed, installed and supported by one local team."),
+ ("you deal directly with the installer", "you deal directly with the team doing the work"),
+ ("You deal directly with the installer", "You deal directly with the team doing the work"),
+ # new systems are wired, but the page also says we service Wi-Fi cameras: the answer has to say both
+ ("Wired. Each camera gets one cable that carries power and data, so there are no batteries to charge and no Wi-Fi dropouts.",
+  "For a new system, wired. Each camera gets one cable that carries power and data, so there are no batteries to charge and no Wi-Fi dropouts. We still service the Wi-Fi cameras you already have."),
 ]
 def _rw(o):
     if isinstance(o, dict): return {k: _rw(v) for k, v in o.items()}
@@ -144,7 +153,7 @@ def _rw(o):
 C = _rw(C)
 _left = [x for x in json.dumps(C, ensure_ascii=False).split('"') if "InVid" in x or "Paramont" in x]
 assert not _left, _left
-LIVE = "https://www.pietstechsolutions.com"
+LIVE = "https://pietstechsolutions.com"   # v10.1: the live site, its sitemap and its canonical links all use the address without www
 PHONE = "631-871-5957"; TEL = "tel:+16318715957"; SMS = "sms:+16318715957"; EMAIL = "pietstechsolutions@gmail.com"
 REBUILT = ["index.html", "services.html", "security-cameras.html", "wifi-networking.html", "it-support.html", "structured-cabling.html",
            "access-control.html", "smart-home.html", "lighting.html", "remote-support.html", "commercial.html", "about.html", "plans.html", "contact.html"]
@@ -228,7 +237,7 @@ def ext(page):  # class for links that leave the rebuilt set
 # ---------------------------------------------------------------- services (wording from the live Services page)
 SVC = [
  # key, name, page, line, image
- ("security-cameras", "Security Cameras", "security-cameras.html", "IP camera systems with 4K options, night vision and phone viewing — new installs, plus service and repair of the major brands.", fimg(58)),
+ ("security-cameras", "Security Cameras", "security-cameras.html", "IP camera systems with 4K options, night vision and phone viewing — new installs, plus service and repair of all cameras, Wi-Fi or hardwired.", fimg(58)),
  ("networking-wifi", "Networking & Wi-Fi", "wifi-networking.html", "Kill dead zones for good. Business-grade access points, proper routers and switches, and a network that just works.", fimg(104)),
  ("it-support", "IT Support & Repair", "it-support.html", "Slow PCs, printer headaches, email issues, malware cleanup — on site or remotely.", A + "img/ph-it.webp"),
  ("structured-cabling", "Structured Cabling", "structured-cabling.html", "Clean, labeled, tested Cat6/Cat6A and fiber runs for offices, warehouses, restaurants and homes.", fimg(22)),
@@ -254,8 +263,15 @@ def phone(src, alt):
 def tv(src, alt):
     return f'<div class="dev tv"><span class="glow"></span><div class="frame"><div class="scr"><img src="{src}" alt="{e(alt)}" loading="lazy"><span class="gl"></span></div></div><div class="stand"></div></div>'
 
+V3HEAD = json.load(open("/home/claude/work/v3head.json"))   # each live page's own canonical address and share picture (read from the live page set, Dec 1)
 def head(title, desc, path):
-    canon = LIVE + ("/" if path == "index.html" else "/" + path)
+    v3 = V3HEAD.get(path, {})
+    canon = v3.get("canon") or (LIVE + ("/" if path == "index.html" else "/" + path))
+    img = v3.get("img") or (LIVE + "/assets/og/og-home.jpg")
+    alt = (v3.get("alt") or "Piets Technology Solutions. Call 631-871-5957.").replace("Security Camera Install on Long Island", "Security Camera Install & Repair on Long Island")
+    # v10.1: the rebuilt pages had lost what the live pages carry for link previews, phones and feeds (share picture, large-card tags, PNG icons, manifest, RSS)
+    live_only = "" if MODE != "site" else ('<link rel="icon" href="/assets/brand/favicon-64.png" type="image/png" sizes="64x64">\n<link rel="apple-touch-icon" href="/assets/brand/logo-mark.png">\n'
+                                             '<link rel="manifest" href="/manifest.webmanifest">\n<link rel="alternate" type="application/rss+xml" title="Piets Technology Solutions Blog" href="https://pietstechsolutions.com/rss.xml">\n')
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -264,10 +280,13 @@ def head(title, desc, path):
 <title>{e(title)}</title>
 <meta name="description" content="{e(desc)}">
 <link rel="canonical" href="{canon}">
-<meta name="theme-color" content="#06080d">
-<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="website"><meta property="og:url" content="{canon}">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#011F5D">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Piets Technology Solutions"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{canon}">
+<meta property="og:image" content="{img}"><meta property="og:image:alt" content="{e(alt)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{e(title)}"><meta name="twitter:description" content="{e(desc)}"><meta name="twitter:image" content="{img}">
 <link rel="icon" href="{A}img/logo-mark.svg" type="image/svg+xml">
-<link rel="preload" href="{A}fonts/bricolage-800.woff2" as="font" type="font/woff2" crossorigin>
+{live_only}<link rel="preload" href="{A}fonts/bricolage-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{A}site.css">
 <script type="application/ld+json">{{"@context":"https://schema.org","@type":"LocalBusiness","name":"Piets Technology Solutions Inc","telephone":"+1-631-871-5957","email":"{EMAIL}","url":"{LIVE}/","areaServed":["Suffolk County","Nassau County","New York City","Hudson Valley","Capital Region"],"slogan":"Wi-Fi, Wires, Whatever — Piet Makes It Better"}}</script>
 </head>
@@ -326,7 +345,7 @@ def footer():
     </div>
     <div class="legal">
       <p>© 2026 Piets Technology Solutions Inc. All rights reserved. Licensed &amp; insured. Questions? We're here 24/7 · {PHONE}</p>
-      <p>Some content on this site was drafted with AI assistance. Spot a mistake or have a suggestion? Tell us at {EMAIL} and we'll fix it. {'The house films on this site are AI-generated illustrations, not real homes.' if REAL else 'The house and room in the film are a 3D illustration, not a real home; the TV and phone show real Piets app screens.' + (' The night drive-by at the bottom of the page is an AI-generated illustration, not a real home.' if vid else '')}</p>
+      <p>Some content on this site was drafted with AI assistance. Spot a mistake or have a suggestion? Tell us at {EMAIL} and we'll fix it. {'The house and business films on this site are AI-generated illustrations, not real homes or businesses.' if REAL else 'The house and room in the film are a 3D illustration, not a real home; the TV and phone show real Piets app screens.' + (' The night drive-by at the bottom of the page is an AI-generated illustration, not a real home.' if vid else '')}</p>
       {'' if REAL else """<p>Film credits: night sky “Moonless Golf”, Poly Haven (CC0). Sofa “Sheen Wood Leather Sofa” and plants “Diffuse Transmission Plant” © 2024 Darmstadt Graphics Group GmbH, CC BY 4.0, via the Khronos glTF Sample Assets. Brick and hardwood textures from the three.js examples (MIT). Grass texture from OpenGameArt.org, listed by three.js as “Dark grass” by qubodup (CC BY 3.0).</p>"""}
     </div>
   </div>
@@ -341,7 +360,7 @@ def footer():
 </html>
 """
 
-def quote(title="Get a Tailored Plan — and a Free Demo.", lede="Tell us about your project. You deal directly with the installer, start to finish.", service=""):
+def quote(title="Get a Tailored Plan — and a Free Demo.", lede="Tell us about your project. You deal directly with the team doing the work, start to finish.", service=""):
     opts = '<option value="">Choose a service…</option>' + "".join(f'<option value="{k}"{" selected" if k == service else ""}>{e(n)}</option>' for k, n in SVC_OPTS)
     return f"""<section class="band qband" id="quote" data-live>
   <div class="qbg" aria-hidden="true"><img src="{fpath(f128(35))}" alt="" loading="lazy" decoding="async"></div>
@@ -476,6 +495,18 @@ def linkify(s):
     ds = L("design-studio.html"); x = ext("design-studio.html")
     s = s.replace("in the Design Studio.", f'in the <a href="{ds}"{x}>Design Studio</a>.')
     s = s.replace("Try the free Coverage Planner", f'Try the free <a href="{ds}"{x}>Coverage Planner</a>')
+    # v10.1 proofread: the live pages link these words; the rebuilt pages had dropped the links
+    def lk(page): return f'href="{L(page)}"{ext(page)}'
+    for words, page in (("How many security cameras does a Long Island home need?", "blog/how-many-security-cameras-long-island-home.html"),
+                        ("Do you need a permit for security cameras in Suffolk County?", "blog/permit-for-security-cameras-suffolk-county.html"),
+                        ("Wi-Fi dead zones: why your router isn’t enough", "blog/wifi-dead-zones-why-your-router-isnt-enough.html")):
+        s = s.replace("Our guide " + words, f'Our guide <a {lk(page)}>{words}</a>').replace("More in " + words, f'More in <a {lk(page)}>{words}</a>')
+    s = s.replace("See restaurant Wi-Fi setup.", f'See <a {lk("blog/restaurant-wifi-setup-hudson-valley.html")}>restaurant Wi-Fi setup</a>.')
+    s = s.replace("See commercial projects.", f'See <a {lk("commercial.html")}>commercial projects</a>.')
+    s = s.replace("With remote support you open", f'With <a {lk("remote-support.html")}>remote support</a> you open')
+    s = s.replace("cameras together with access control and the network", f'cameras together with <a {lk("access-control.html")}>access control</a> and the network')
+    # the old brochure link went to a form the rebuilt home page no longer has: send it to the quote form on the same page
+    s = s.replace("room by room. Get the Smart-Home Brochure.", 'room by room. <a href="#quote">Ask for the smart home brochure</a> with your quote request.')
     return s
 def nbh(s):  # keep "Wi-Fi" on one line
     i = s.find("<body"); head_, body = s[:i], s[i:]
@@ -562,7 +593,7 @@ def home():
     <div class="cap" data-a="{gH(6.4)}" data-b="{gH(8.4)}" data-x="-1"><div class="card"><p class="label"><span class="leds"></span>Lighting</p><h2>Lights on the roofline, run from your phone.</h2><p>Permanent track under the fascia that changes color for every holiday, or a seasonal install with takedown. Homes and storefronts.</p><a class="more" href="{L('lighting.html')}"{ext('lighting.html')}>Holiday &amp; permanent lighting <span class="arr">→</span></a></div></div>
     <div class="cap r mob-low" data-a="{gH(9.4)}" data-b="{gH(11.8)}" data-x="1"><div class="card"><p class="label"><span class="leds"></span>Security cameras</p><h2>Cameras that work, day and night.</h2><p>New systems with 4K options and night vision, plus service and repair of all cameras, Wi-Fi or hardwired. No required cloud fees.</p><a class="more" href="{L('security-cameras.html')}"{ext('security-cameras.html')}>Security cameras <span class="arr">→</span></a></div></div>
     <div class="cap c" data-a="{gH(12.9)}" data-b="{gH(14.3)}" data-x="0"><p class="big-line">Come in.</p></div>
-    <div class="cap r mob-low" data-a="{gH(14.5)}" data-am="{gH(15.3)}" data-b="{gH(15.9)}" data-x="1"><div class="card"><p class="label"><span class="leds"></span>Doors, gates &amp; access</p><h2>Know who's at the door, and let them in.</h2><p>Doorbell cameras, smart locks, keypads, driveway gates and intercoms, planned with your cameras.</p><a class="more" href="{L('access-control.html')}"{ext('access-control.html')}>Access control <span class="arr">→</span></a></div></div>
+    <div class="cap r sky mob-low" data-a="{gH(14.5)}" data-am="{gH(15.3)}" data-b="{gH(15.9)}" data-x="1"><div class="card"><p class="label"><span class="leds"></span>Doors, gates &amp; access</p><h2>Know who's at the door, and let them in.</h2><p>Doorbell cameras, smart locks, keypads, driveway gates and intercoms, planned with your cameras.</p><a class="more" href="{L('access-control.html')}"{ext('access-control.html')}>Access control <span class="arr">→</span></a></div></div>
     <div class="cap mob-low" data-a="{gH(16.4)}" data-b="{gH(18.0)}" data-x="-1"><div class="card"><p class="label"><span class="leds"></span>Networking &amp; Wi-Fi</p><h2>Whole-home Wi-Fi. Dead zones gone.</h2><p>Business-grade access points, routers and switches on clean, labeled cable runs.</p><a class="more" href="{L('wifi-networking.html')}"{ext('wifi-networking.html')}>Networking &amp; Wi-Fi <span class="arr">→</span></a></div></div>
     <div class="cap r mob-low" data-a="{gH(18.2)}" data-b="{gH(20.0)}" data-x="1"><div class="card"><p class="label"><span class="leds"></span>Smart home</p><h2>One app for the whole house.</h2><p>Lights, locks, shades, thermostats and cameras together, running at home with no required monthly fee.</p><a class="more" href="{L('smart-home.html')}"{ext('smart-home.html')}>Smart home <span class="arr">→</span></a></div></div>
     <div class="cap sky mob-low" data-a="{gC(0.25)}" data-am="{gC(1.5)}" data-b="{gC(3.4)}" data-x="-1"><div class="card"><p class="label"><span class="leds"></span>At work</p><h2>The same team, at your business.</h2><p>Driveway gates, cameras, access control, Wi-Fi, registers and menu boards<span class="wide">, for restaurants, stores, offices and franchises</span>.</p><a class="more" href="{L('commercial.html')}"{ext('commercial.html')}>Commercial <span class="arr">→</span></a></div></div>
@@ -628,7 +659,7 @@ def home():
 {quote()}
 </div>
 """
-    write("index.html", page("index.html", "Security Cameras, IT & Wi-Fi Support | Piets Tech Solutions", "Cameras, Wi-Fi, cabling, access control, phones, POS and smart home on Long Island and across New York — designed, installed and supported by the person who quotes your job. Questions? We're here 24/7.", "index.html", body))
+    write("index.html", page("index.html", "Security Cameras, IT & Wi-Fi Support | Piets Tech Solutions", "Cameras, Wi-Fi, cabling, access control, phones, POS and smart home on Long Island and across New York — designed, installed and supported by one local team. Questions? We're here 24/7.", "index.html", body))
 
 # ================================================================ service pages (identical structure on the live site)
 HERO = {  # first,last frame for the scrubbed hero, portrait focus keys
@@ -754,12 +785,12 @@ def services_hub():
         cards += f'<a class="hubc rv" href="{L(pg)}"{ext(pg)}><div class="ph"><img src="{img}" alt="" loading="lazy"></div><div class="tx"><h3>{e(h2)}</h3><p>{e(" ".join(s["intro"]))}</p><ul>{tags}</ul><span class="go">See details →</span></div></a>'
     body += f'<div class="after"><section class="band"><div class="wrap"><div class="head"><div><p class="label rv"><span class="leds"></span>All services</p><h2 class="h2 words">Fourteen Services, One Point of Contact.</h2></div><p class="lede rv">Pick one to see what is included, how we work and the questions people ask. Or skip ahead and get a quote.</p></div><div class="hub">{cards}</div></div></section>'
     body += steps() + duo() + quote() + "</div>"
-    write("services.html", page("services.html", p["title"] + " | Piets Tech Solutions", p["desc"] or "Everything low-voltage, from one local team.", "services.html", body))
+    write("services.html", page("services.html", p["title"] if "Piets Tech Solutions" in p["title"] else p["title"] + " | Piets Tech Solutions", p["desc"] or "Everything low-voltage, from one local team.", "services.html", body))
 
 def contact_page():
     p = C["contact.html"]; first, last, fx = hero("contact.html")
     body = mini_act(first, last, f'<a href="{L("index.html")}">Home</a> / <span>Contact</span>', "Talk to Piets.", "Tell us what you need and we'll follow up with a straight answer and a free demo — in person or on a video call. References available.", ["Questions? We're here 24/7"], cta=False)
-    body += '<div class="after">' + quote(title="Send Us a Message.", lede="Call, text, email or use the form. You deal directly with the installer, start to finish.") + "</div>"
+    body += '<div class="after">' + quote(title="Send Us a Message.", lede="Call, text, email or use the form. You deal directly with the team doing the work, start to finish.") + "</div>"
     write("contact.html", page("contact.html", p["title"], p["desc"] or p["lead"], "contact.html", body))
 
 home()
@@ -899,6 +930,66 @@ json.dump({"kind": "video", "v": 7, "fps": FPS, "N": j, "pk": PK, "t": times, "s
 print("desktop frames", j, "MB", round(ds / 1e6, 2), "| phone frames", len(glob.glob(f'{SITE}/film/p/*.webp')), "MB", round(ps / 1e6, 2), "| in-betweens", len(need_mid))
 
 ====================================================================================================
+FILE: form10.py
+====================================================================================================
+# form10.py - drive the quote form end to end (empty, short phone, preview host, live host with the lead API mocked: success and failure)
+import asyncio, json
+from playwright.async_api import async_playwright
+LOCAL = "http://127.0.0.1:8765/"
+async def fill(p, name, phone, town="Riverhead 11901", note="Test from the form check"):
+    f = p.locator("form.lead").first
+    await f.locator("[name=name]").fill(name); await f.locator("[name=phone]").fill(phone)
+    if await f.locator("[name=town]").count(): await f.locator("[name=town]").fill(town)
+    if await f.locator("[name=message]").count(): await f.locator("[name=message]").fill(note)
+    return f
+async def main():
+    out = {}
+    async with async_playwright() as pw:
+        b = await pw.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
+        for pg in ("index.html", "contact.html", "smart-home.html"):
+            for W in (1440, 390):
+                ctx = await b.new_context(viewport={"width": W, "height": 900 if W > 500 else 844}); p = await ctx.new_page(); errs = []
+                p.on("pageerror", lambda x: errs.append(str(x)[:120]))
+                await p.goto(LOCAL + pg); await p.wait_for_timeout(1200)
+                f = p.locator("form.lead").first; await f.scroll_into_view_if_needed(); await p.wait_for_timeout(600)
+                r = {}
+                await f.locator("button[type=submit]").click(); await p.wait_for_timeout(250)
+                r["empty"] = [await f.locator(".msg").inner_text(), await f.locator(".field.bad").count()]
+                await fill(p, "Test Person", "631555"); await f.locator("button[type=submit]").click(); await p.wait_for_timeout(250)
+                r["short_phone"] = [await f.locator(".msg").inner_text(), await f.locator(".field.bad").count()]
+                await fill(p, "Test Person", "(631) 555-0100"); await f.locator("button[type=submit]").click(); await p.wait_for_timeout(250)
+                r["preview_host"] = [await f.locator(".msg").inner_text(), await f.locator(".field.bad").count()]
+                hp = f.locator("[name=website]")
+                r["honeypot"] = [await hp.count(), (await hp.is_visible()) if await hp.count() else None]
+                r["service_options"] = await f.locator("select[name=service] option").count() if await f.locator("select[name=service]").count() else 0
+                r["service_preselected"] = await f.locator("select[name=service]").input_value() if r["service_options"] else ""
+                r["errors"] = errs[:2]; out[f"{pg} {W}"] = r; await ctx.close()
+        # live host: every file comes from the local build, the lead API is mocked (nothing is sent anywhere)
+        for mode in ("ok", "fail"):
+            ctx = await b.new_context(viewport={"width": 1440, "height": 900}); p = await ctx.new_page(); sent = []
+            async def handle(route):
+                req = route.request; u = req.url.replace("https://pts-check.vercel.app/", "")
+                if u.startswith("api/leads"):
+                    sent.append(json.loads(req.post_data or "{}"))
+                    if mode == "ok": await route.fulfill(status=200, content_type="application/json", body='{"ok":true}')
+                    else: await route.fulfill(status=502, content_type="application/json", body='{"ok":false,"error":"Could not send right now. Please call or text 631-871-5957."}')
+                    return
+                try:
+                    r = await ctx.request.get(LOCAL + (u or "index.html")); await route.fulfill(status=r.status, body=await r.body(), headers={"content-type": r.headers.get("content-type", "text/html")})
+                except Exception: await route.abort()
+            await p.route("https://pts-check.vercel.app/**", handle)
+            await p.goto("https://pts-check.vercel.app/contact.html"); await p.wait_for_timeout(1500)
+            f = await fill(p, "Test Person", "(631) 555-0100"); sel = f.locator("select[name=service]")
+            if await sel.count(): await sel.select_option(index=2)
+            await f.locator("button[type=submit]").click(); await p.wait_for_timeout(700)
+            out["live_host_" + mode] = {"message": await f.locator(".msg").inner_text(), "msg_class": await f.locator(".msg").get_attribute("class"), "posted": sent[:1],
+                                         "name_after": await f.locator("[name=name]").input_value(), "button_enabled": await f.locator("button[type=submit]").is_enabled()}
+            await ctx.close()
+        await b.close()
+    print(json.dumps(out, indent=1)); json.dump(out, open("/home/claude/work/gate10/form10.json", "w"), indent=1)
+asyncio.run(main())
+
+====================================================================================================
 FILE: gap.py
 ====================================================================================================
 # gap.py <frames folder> [--every K]   -> worst gaps in px at 1280 wide (Farneback flow, 75th percentile)
@@ -991,6 +1082,61 @@ async def main():
             await ctx.close()
         await b.close()
     json.dump(res, open(OUT + "/gate.json", "w"), indent=1)
+asyncio.run(main())
+
+====================================================================================================
+FILE: ghost10.py
+====================================================================================================
+# ghost10.py - v10.1: while the film is moving FAST, no label may show over a picture that is not its own,
+# and no label may stand still while its target moves on. Samples every animation frame during fast wheel scrolls.
+import asyncio, json, sys
+from playwright.async_api import async_playwright
+BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8765/"
+SAMPLE = """() => { window.__gs = []; const a = document.querySelector('#film'), f2 = a.querySelector('.ftrack.f2'), c2 = a.querySelector('canvas.c2'), st = a.querySelector('.stage');
+  const F2A = +f2.dataset.a, F2B = +f2.dataset.b, pins = [...a.querySelectorAll('.tpin')].map(el => ({el, biz: (el.dataset.pin || '').startsWith('c_'), k: el.dataset.pin, last: '', still: 0}));
+  const top = a.getBoundingClientRect().top + scrollY, span = a.offsetHeight - innerHeight; let prevY = scrollY;
+  (function loop() { const g = (scrollY - top) / span, moved = Math.abs(scrollY - prevY); prevY = scrollY; const c2o = +getComputedStyle(c2).opacity; const bad = [];
+    for (const p of pins) { const cs = getComputedStyle(p.el), o = cs.visibility === 'hidden' ? 0 : +cs.opacity;
+      if (o > 0.12) {
+        if (!p.biz && c2o > 0.35) bad.push(['house label over the business picture', p.k, +o.toFixed(2), +g.toFixed(4)]);
+        if (p.biz && c2o < 0.5) bad.push(['business label over the house picture', p.k, +o.toFixed(2), +g.toFixed(4)]);
+        if (p.biz && g > F2B + 0.004) bad.push(['business label over the closing screen', p.k, +o.toFixed(2), +g.toFixed(4)]);
+        const tf = p.el.style.transform; p.still = (tf === p.last && moved > 30) ? p.still + 1 : 0; p.last = tf;
+        if (p.still >= 3) bad.push(['label standing still while the film moves', p.k, +o.toFixed(2), +g.toFixed(4)]);
+      } else { p.still = 0; p.last = p.el.style.transform; } }
+    if (bad.length) window.__gs.push(...bad); window.__gn = (window.__gn || 0) + 1; if (!window.__gstop) requestAnimationFrame(loop); })(); return [F2A, F2B]; }"""
+async def main():
+    res = {}
+    async with async_playwright() as pw:
+        b = await pw.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
+        for tag, W, H, mob in [("desk1440", 1440, 900, False), ("desk1280", 1280, 720, False), ("phone390", 390, 844, True)]:
+            ctx = await b.new_context(viewport={"width": W, "height": H}, is_mobile=mob, has_touch=mob, device_scale_factor=2 if mob else 1); p = await ctx.new_page()
+            await p.goto(BASE + "index.html"); await p.wait_for_timeout(2500)
+            # let both films load: walk the act once slowly
+            for g in (0.2, 0.45, 0.6, 0.8, 0.0):
+                await p.evaluate("(g) => { const a = document.querySelector('#film'); const t = a.getBoundingClientRect().top + scrollY; scrollTo(0, t + (a.offsetHeight - innerHeight) * g); }", g); await p.wait_for_timeout(900)
+            await p.evaluate(SAMPLE); await p.mouse.move(W / 2, H / 2)
+            total = await p.evaluate("document.querySelector('#film').offsetHeight")
+            # three passes down and up at different speeds (px per wheel event, ms between events)
+            for step, gap in ((260, 16), (520, 16), (900, 30)):
+                y = 0
+                while y < total + 400:
+                    if mob: await p.evaluate(f"scrollBy(0,{step})")
+                    else: await p.mouse.wheel(0, step)
+                    await p.wait_for_timeout(gap); y += step
+                await p.wait_for_timeout(700)
+                while y > -400:
+                    if mob: await p.evaluate(f"scrollBy(0,{-step})")
+                    else: await p.mouse.wheel(0, -step)
+                    await p.wait_for_timeout(gap); y -= step
+                await p.wait_for_timeout(700)
+            out = await p.evaluate("(() => { window.__gstop = 1; return [window.__gn, window.__gs]; })()")
+            kinds = {}
+            for k in out[1]: kinds.setdefault(k[0], []).append(k[1:])
+            res[tag] = {"frames_sampled": out[0], "problems": {k: [len(v), v[:3]] for k, v in kinds.items()}}
+            await ctx.close()
+        await b.close()
+    print(json.dumps(res, indent=1)); json.dump(res, open("/home/claude/work/gate10/ghost10.json", "w"), indent=1)
 asyncio.run(main())
 
 ====================================================================================================
@@ -1547,7 +1693,7 @@ def tour_intro():
   <div class="wrap">
     <p class="label node rv"><span class="leds"></span>The tour · what's in this house</p>
     <h2 class="h2 words">Everything You Just Flew Past, <em>Explained.</em></h2>
-    <p class="lede rv">Lights on the roofline, a camera over the porch, a smart front door, a wired living room. One installer does all of it. Here's what each piece does and how we put it in, in plain words.</p>
+    <p class="lede rv">Lights on the roofline, a camera over the porch, a smart front door, a wired living room. One local team does all of it. Here's what each piece does and how we put it in, in plain words.</p>
     <nav class="tchips" aria-label="Chapters">{ch}</nav>
     <p class="fine rv">{AI_NOTE}</p>
   </div>
@@ -1587,7 +1733,7 @@ def lights_block(full=False):
         <span class="spill roof" data-z="roof"></span><span class="spill porch" data-z="porch"></span>
         <div class="bulbs" aria-hidden="true"><div class="ga">{"".join(b[0::2])}</div><div class="gb">{"".join(b[1::2])}</div>{cols}</div></div>
       <figcaption><div class="ctl"><span class="k">Scene</span>{sc}</div><div class="ctl"><span class="k">Zones</span>{zn}</div>
-      <p class="fine">Lights drawn over our {AI_NOTE[0].lower() + AI_NOTE[1:]}</p></figcaption>
+      <p class="fine">Lights drawn over our {AI_NOTE}</p></figcaption>
     </figure>
     <div class="pts">{cards}</div>
     <div class="cta rv"><a class="btn pri" href="{L('lighting.html')}"{ext('lighting.html')}>See Lighting <span class="arr">→</span></a><a class="btn ghost" href="{L('design-studio.html')}"{ext('design-studio.html')}>Try It on a Photo of Your House</a></div>
@@ -1648,7 +1794,7 @@ def cams_story(full=False):
      ("One cable does two jobs.", "Each camera gets one network cable that carries its power in and its video out. No batteries to charge, no Wi-Fi to drop. Runs are hidden where we can and labeled at both ends."),
      ("It sees in the dark.", "After dark the cameras switch to infrared night vision: the picture turns black and white, and the yard still shows up with every light off. 4K options give you more detail to zoom into on a recording."),
      ("The recorder keeps the footage.", "A recorder in a closet saves video around the clock to surveillance-grade drives built for nonstop recording. Your estimate states how many days it keeps, as a plain range like 14–21 days, and offers a bigger drive if you want longer."),
-     ("On your phone. No monthly fee.", "Live view and playback from anywhere, with no required cloud fees. We set the app up on your phone before we leave and show you how to find a clip, and we answer 24/7 after."),
+     ("On your phone. No required cloud fees.", "Live view and playback from anywhere. We set the app up on your phone before we leave and show you how to find a clip, and we answer 24/7 after."),
      ("Already have cameras? We fix those too.", "We work on all cameras, Wi-Fi or hardwired, any brand. Can't see them on your phone, recorder beeping, cameras offline? We fix what's worth fixing and only suggest new gear when it makes more sense."),
     ]
     lays = [
@@ -1808,7 +1954,7 @@ SMART_WORKS = ["Philips Hue", "Lutron Caséta", "Google Nest", "ecobee", "Zigbee
 def brands_band(kind):
     if kind == "cams":
         lab, h2, lede, items = ("Any camera, any brand", "We Work on All Cameras. <em>Wi-Fi or Hardwired.</em>",
-            "New systems we put in are wired, because a cable doesn't drop out. But we work on all cameras: Wi-Fi or hardwired, from any major brand. Can't see them on your phone, recorder beeping, cameras offline? We fix what's worth fixing before suggesting anything new.", CAM_BRANDS)
+            "New systems we put in are wired, because a cable doesn't drop out. But we work on all cameras: Wi-Fi or hardwired, any brand. Can't see them on your phone, recorder beeping, cameras offline? We fix what's worth fixing before suggesting anything new.", CAM_BRANDS)
     else:
         lab, h2, lede, items = ("Works with what you have", "Keep the Smart Gear <em>You Already Own.</em>",
             "No house brand. The hub runs at your house and talks to the big names and the common standards, so the lights, thermostats and locks you already bought can join the same app.", SMART_WORKS)
