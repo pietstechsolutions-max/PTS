@@ -707,9 +707,11 @@ h2.h2 em,.tour h2 em{font-style:normal;color:#00E1FF}
    - .tpin labels are tracked to the lights, cameras, door, driveway, access point... frame by frame (scripts/track9.py)
    - after the living room the same pinned stage shows two business scenes (.biz) with their own pins
    transform/opacity only. */
-.act.home{height:calc(var(--fl,254) * 20px / .62 + 100vh)}
+.act.home{height:calc(var(--alen,9868) * 1px + 100vh)}   /* v10: house film + business film + closing screen; the lengths come from the page (build.py) */
 .rm .act.home{height:auto}   /* reduced motion: the film is one still picture, so the act is only as tall as its words */
-.act.home .ftrack{height:calc(62% + 38vh)}
+.act.home .ftrack{height:calc(var(--e1,.5148) * (100% - 100vh) + 100vh)}
+.act.home .ftrack.f2{top:calc(var(--f2a,.527) * (100% - 100vh));height:calc((var(--f2b,.8885) - var(--f2a,.527)) * (100% - 100vh) + 100vh)}
+.act .stage canvas.c2,.act .stage img.p2{opacity:0;visibility:hidden;transition:none}   /* the business film; site.js fades it in over the last house frame */
 .act.home .stage .poster,.act.home .stage canvas,.act.mini .stage .poster,.act.mini .stage canvas{transform:translate3d(var(--ox,0px),0,0) scale(var(--os,1));transform-origin:50% 50%}
 @media(min-width:1024px) and (min-aspect-ratio:13/10){
   .act.home .stage,.act.mini .stage{--ox:calc(8.5vw + max(0px,(1280px - 100vw) * .22));--os:1.17}   /* inner pages keep the picture right of their headline for the whole short film */
@@ -792,3 +794,13 @@ h2.h2 em,.tour h2 em{font-style:normal;color:#00E1FF}
 .faqg .faq{max-width:none}
 @media(max-width:900px){.faqg{grid-template-columns:1fr;gap:26px}.faqside{position:static}.faqdev{display:none}.faqcall{max-width:none;margin-top:14px}}
 @media(max-width:760px){.tpin .wide{display:none}}
+/* ===== v10 (Matt, Dec 1): the business film ===== */
+@media(min-width:761px){.cap.sky{align-items:flex-start;padding-top:clamp(98px,13vh,132px)}}
+.skipf{position:absolute;right:var(--pad);bottom:18px;z-index:6;font-size:12.5px;font-weight:600;line-height:1;color:rgba(255,255,255,.82);padding:9px 13px;border-radius:99px;background:rgba(2,16,54,.62);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);text-decoration:none;opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s linear .3s}
+.skipf.on{opacity:1;visibility:visible;transition:opacity .3s}
+.skipf::after{content:"";position:absolute;inset:-8px -6px}   /* the look stays small; the place a finger can hit is 44 px tall */
+.skipf:hover{color:#fff;background:rgba(122,61,255,.5)}
+.rm .skipf{display:none}
+@media(max-width:760px){.skipf{bottom:auto;top:98px;right:14px;font-size:11.5px;padding:8px 11px}}
+/* v10: the closing words sit over the last frame of the business film (bright menu screens), so the whole picture dims with them */
+.act.home .cap.c.low::before{content:"";position:absolute;inset:-12% 0;z-index:-1;background:linear-gradient(180deg,rgba(1,14,48,.62) 0%,rgba(1,12,42,.8) 45%,rgba(1,10,36,.9) 100%)}

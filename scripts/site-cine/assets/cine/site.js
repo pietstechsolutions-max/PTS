@@ -85,12 +85,20 @@ $$("[data-nytime]").forEach(el => {
 });
 
 /* ---------- film: one PietsFilm per act (desktop 1280x720 set, portrait phone set) ---------- */
-function startFilm(act) {
-  const first = +act.dataset.first, last = +act.dataset.last, pk = +(act.dataset.pk || 2);
-  const pad = i => String(i).padStart(3, "0"), d = act.dataset.d.replace(/\/?$/, "/"), p = (act.dataset.p || "").replace(/\/?$/, "/");
-  const frames = [], phone = [];
-  for (let i = first; i <= last; i++) { frames.push(d + "f" + pad(i) + ".webp"); if (act.dataset.p && i % pk === 0) phone.push(p + "f" + pad(i) + ".webp"); }
-  const f = window.PietsFilm({section: $(".ftrack", act) || act, canvas: $("canvas", act), frames, phone, lenis: WANT_LENIS && !FILMS.length, focus: [0.5, 0.5]});
+function startFilm(src, section, canvas, defer) {
+  // src carries the film's data: folders (data-d desktop, data-p phone), first/last frame, every pk-th frame in the phone set,
+  // and data-per = frames packed into one file (2 x 2 sheets). Without data-per the old one-file-per-frame names are used.
+  const first = +src.dataset.first, last = +src.dataset.last, pk = +(src.dataset.pk || 2), per = +(src.dataset.per || 0);
+  const pad = i => String(i).padStart(3, "0"), d = src.dataset.d.replace(/\/?$/, "/"), p = (src.dataset.p || "").replace(/\/?$/, "/");
+  const o = {section, canvas, lenis: WANT_LENIS && !FILMS.length, focus: [0.5, 0.5], defer: !!defer};
+  if (per) {
+    o.sheets = {url: u => d + "s" + pad(u) + ".webp", per, cols: 2, offset: first, count: last - first + 1};
+    if (src.dataset.p) { const j0 = Math.ceil(first / pk), j1 = Math.floor(last / pk); o.phoneSheets = {url: u => p + "s" + pad(u) + ".webp", per, cols: 2, offset: j0, count: j1 - j0 + 1}; }
+  } else {
+    o.frames = []; o.phone = [];
+    for (let i = first; i <= last; i++) { o.frames.push(d + "f" + pad(i) + ".webp"); if (src.dataset.p && i % pk === 0) o.phone.push(p + "f" + pad(i) + ".webp"); }
+  }
+  const f = window.PietsFilm(o);
   FILMS.push(f); return f;
 }
 
@@ -112,7 +120,13 @@ function relBox(el, root) {   // box of el inside root, from offsets (transforms
 }
 const acts = $$(".act").map(act => {
   const stage = $(".stage", act);
-  return {act, stage, film: window.PietsFilm && act.dataset.d ? startFilm(act) : null, still: act.classList.contains("bizact"), top: 0, h: 0, g: -1, live: false,
+  const f2 = $(".ftrack.f2", act);   // a second film in the same pinned stage (home: the business fly-through after the house)
+  return {act, stage, film: window.PietsFilm && act.dataset.d ? startFilm(act, $(".ftrack", act) || act, $("canvas", act)) : null,
+    film2: window.PietsFilm && f2 ? startFilm(f2, f2, $("canvas.c2", act), true) : null, c2: $("canvas.c2", act),
+    f2a: f2 ? +f2.dataset.a : 2, f2b: f2 ? +f2.dataset.b : 2, f2first: f2 ? +f2.dataset.first : 0, f2last: f2 ? +f2.dataset.last : 0, c2v: -1, c2r: false, f2go: false, p2: $("img.p2", act),
+    fno: +(act.dataset.film || 1),   // which film this act plays on its own: 1 house, 2 business
+    skipf: $(".skipf", act), skv: false, skipBox: null,
+    still: act.classList.contains("bizact"), top: 0, h: 0, g: -1, live: false,
     first: +(act.dataset.first || 0), last: +(act.dataset.last || 0), sw: 0, sh: 0, pset: false, shift: false,
     pins: $$(".tpins:not(.bz) .tpin", act).map(el => pinObj(el, {d: PIN[el.dataset.pin]})).filter(p => p.d).sort((a, b) => (b.hi ? 1 : 0) - (a.hi ? 1 : 0)),
     bpins: $$(".tpins.bz .tpin", act).map(el => pinObj(el, {s: +el.dataset.s, x: +el.dataset.x, y: +el.dataset.y})),
@@ -124,6 +138,13 @@ const acts = $$(".act").map(act => {
     oa: +((act.dataset.open || "0.012,0.05").split(",")[0]), ob: +((act.dataset.open || "0.012,0.05").split(",")[1]),
     open: $(".open-c", act), cue: $(".cue", act), bar: $(".prog i", act), seam: $(".seam", act)};
 });
+if (FILMS.length) { window.__film = FILMS[0]; window.__films = FILMS; }   // tests and the meter read the first film
+function go2(A) { if (A.f2go || RM) return; A.f2go = true; if (A.p2 && A.p2.dataset.src) A.p2.src = A.p2.dataset.src; A.film2.start(); }   // the second film: its first picture as a stand-in, then its frames
+// It starts downloading when the visitor is within a third of the act of it (placePins), or as soon as the first film has every file, whichever comes first,
+// so on a slow line the two films never compete for the connection.
+if (!RM) addEventListener("load", () => { const iv = setInterval(() => { let left = 0;
+  for (const A of acts) if (A.film2 && !A.f2go) { const s = A.film && A.film.stats ? A.film.stats() : null; if (!s || s.loaded >= s.N) go2(A); else left++; }
+  if (!left) clearInterval(iv); }, 1500); });   // the second film starts downloading once the first has had its head start
 const rails = $$(".rail").map(r => ({r, track: $(".track", r), line: $(".meta .line i", r), top: 0, span: 0, h: 0, p: -1}));
 const stepLists = $$(".steplist").map(L => ({L, top: 0, h: 0, lis: $$("li", L).map(li => ({li, top: 0, lit: false}))}));
 const mbar = $(".mbar"), firstPanel = $(".after");
@@ -140,7 +161,8 @@ function measure() {
   });
   acts.forEach(A => { A.top = docTop(A.act); A.h = A.act.offsetHeight; A.g = -1;
     A.sw = A.stage ? A.stage.clientWidth : VW; A.sh = A.stage ? A.stage.clientHeight : VH; A.pset = PSET && !!A.act.dataset.p;
-    A.home = A.act.classList.contains("home");
+    A.home = A.act.classList.contains("home"); A.k = -1;
+    A.pics = A.stage ? $$(".poster,canvas", A.stage) : [];
     A.shift = (A.home || A.act.classList.contains("mini")) && !A.pset && !RM && A.sw >= 1024 && A.sw / A.sh >= 1.3;
     // business stills: sized here so the loop can pan them (tall screens see about a third of the picture, so it travels along the counter)
     for (const B of A.biz) { B.s0 = Math.max(A.sw / 1600, A.sh / 900); B.W = 1600 * B.s0; B.H = 900 * B.s0; B.top0 = (A.sh - B.H) / 2; B.pan = A.sw / A.sh < 1.2;
@@ -148,6 +170,7 @@ function measure() {
     if (A.stage && (A.pins.length || A.bpins.length)) {
       for (const p of A.pins.concat(A.bpins)) { p.lw = p.lab.offsetWidth; p.lh = p.lab.offsetHeight; }
       for (const c of A.caps) { c.box = relBox(c.el.firstElementChild || c.el, A.stage); c.a = VW < 760 && c.am ? c.am : c.a0; c.v = -1; }
+      A.skipBox = A.skipf ? relBox(A.skipf, A.stage) : null;
       A.blocks = A.open ? Array.from(A.open.children).filter(k => k.offsetWidth).map(k => {   // the headline block, as wide as its words (a row of buttons is not as wide as the page)
         const bx = relBox(k, A.stage), kr = k.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(k); const rr = rg.getBoundingClientRect();
         if (rr.width > 0 && rr.width < bx[2] - bx[0]) { bx[0] += Math.max(0, rr.left - kr.left); bx[2] = bx[0] + rr.width; }
@@ -185,7 +208,7 @@ function hudDraw(now) {
   const s = stats(FT), F = window.__film ? window.__film.stats() : null;
   hud.textContent = "scroll " + (L() ? "smooth (Lenis)" : "native") + (APPVIEW ? " app" : "") + (SAFARI ? " safari" : "") + "  dpr " + (devicePixelRatio || 1).toFixed(1) +
     "\nframe p50 " + s.p50.toFixed(1) + "ms  p95 " + s.p95.toFixed(1) + "ms  max " + s.max.toFixed(0) + "ms  >25ms " + s.slow + "/240" +
-    (F ? "\nfilm " + (F.phoneSet ? "phone" : "desktop") + " set  loaded " + F.loaded + "/" + F.N + "  at " + F.lastDrawn + "  decoded " + F.decoded + " (peak " + F.peakMB + " MB)  waits " + F.waits + "  level " + F.level : "") +
+    (F ? "\nfilm " + (F.phoneSet ? "phone" : "desktop") + " set  loaded " + F.loaded + "/" + F.N + "  at " + F.lastDrawn + "  decoded " + F.decoded + " (peak " + F.peakMB + " MB)  waits " + F.waits + "  level " + F.level + (F.base ? "  pace " + F.base + "ms" : "") : "") +
     (testOut ? "\n" + testOut : "");
 }
 
@@ -210,11 +233,12 @@ function pinOk(A, bx, x, y, g, top, bot) {
   for (const c of A.caps) if (c.v > 0.2 && c.box && (hit(bx, c.box, 10) || hit(dot, c.box, 4))) return false;
   if (A.open && g < A.ob) for (const b of A.blocks) if (hit(bx, b, 10) || hit(dot, b, 4)) return false;
   for (const b of A.placed) if (hit(bx, b, 5)) return false;   // not on a label (or a dot) that is already placed this frame
+  if (A.skipBox && A.skv && hit(bx, A.skipBox, 6)) return false;   // not on the "skip the film" link
   return true;
 }
 const PCLS = {u: "pu", d: "pd", r: "pr", q: "pq"};
 function fitPin(A, p, x, y, g) {
-  const small = VW <= 760, gap = small ? 29 : 37, top = small ? 112 : 84, bot = small ? 96 : 40;
+  const small = VW <= 760, gap = small ? 29 : 37, top = small ? 112 : 84, bot = small ? 96 : 40;   // the phone's top band holds the credit line; the skip link is avoided by its own box
   if (x < 14 || x > A.sw - 14 || y < top - 8 || y > A.sh - bot) return false;
   const dot = [x - 8, y - 8, x + 8, y + 8];
   for (const b of A.placed) if (hit(dot, b, 2)) return false;
@@ -235,20 +259,38 @@ function placePins(A, g) {
   let ox = 0, os = 1;
   if (A.shift) { const k = A.home ? 1 - sstep(0, 0.07, g) : 1;   // home eases back to centre as the film starts; an inner page keeps its picture beside the headline
     ox = (0.085 * A.sw + Math.max(0, 1280 - A.sw) * 0.22) * k; os = 1 + 0.17 * k;
-    if (k !== A.k) { A.k = k; A.stage.style.setProperty("--ox", ox.toFixed(1) + "px"); A.stage.style.setProperty("--os", os.toFixed(4)); } }
-  else if (A.stage.style.getPropertyValue("--os") !== "1") { A.stage.style.setProperty("--ox", "0px"); A.stage.style.setProperty("--os", "1"); A.k = -1; }
+    // written straight onto the two pictures: a CSS variable on the stage would make the browser restyle every label and card inside it on every frame
+    if (k !== A.k) { A.k = k; const tf = "translate3d(" + ox.toFixed(1) + "px,0,0) scale(" + os.toFixed(4) + ")"; for (const el of A.pics) el.style.transform = tf; } }
+  else if (A.k !== -2) { A.k = -2; for (const el of A.pics) el.style.transform = "none"; }
   const fw = A.pset ? 540 : 1280, fh = A.pset ? 960 : 720, S = Math.max(A.sw / fw, A.sh / fh) * os, cx = A.sw / 2 + ox, cy = A.sh / 2;
   const filmOn = !A.biz.length || g < A.biz[0].a + 0.012;
   A.placed.length = 0;
+  // second film in the same stage (home: the business fly-through): its picture fades in over the house, its labels use its own frames
+  const two = !!A.film2, fp2 = two ? A.f2first + clamp((g - A.f2a) / (A.f2b - A.f2a), 0, 1) * (A.f2last - A.f2first) : 0;
+  if (two) {
+    if (!A.f2go && g > A.f2a - 0.3) go2(A);
+    const v2 = sstep(A.f2a - 0.004, A.f2a + 0.014, g), rdy = !!A.film2.ready;
+    if (v2 !== A.c2v || rdy !== A.c2r) {   // the stand-in picture fades in with the scroll; the film's canvas joins it as soon as its first frames are in
+      A.c2v = v2; A.c2r = rdy; const o = v2.toFixed(3), vis = v2 < 0.005 ? "hidden" : "visible";
+      if (A.p2) { A.p2.style.opacity = o; A.p2.style.visibility = vis; }
+      A.c2.style.opacity = rdy ? o : "0"; A.c2.style.visibility = rdy ? vis : "hidden";
+    }
+  }
   const clear = (A.sw >= 1024 || !A.open) ? 1 : sstep(A.oa + (A.ob - A.oa) * 0.5, A.ob, g);   // where the headline sits on the picture, the labels wait for it to leave
   for (const p of A.pins) {
-    const t = p.d.t, n = t.length / 2, i = fp - p.d.a; let v = 0, x = 0, y = 0;
-    if (filmOn && i >= 0 && i <= n - 1) {
+    // p.d.f === 2: a label of the business film. On the home page that is the second film; on a page that opens with it, it is the page's own film.
+    const sec = two && p.d.f === 2, fr = sec ? fp2 : fp, F0 = sec ? A.f2first : A.first, F1 = sec ? A.f2last : A.last;
+    const on = sec ? (A.c2r && A.c2v > 0.9 && g < A.f2b - 0.002) : (two ? g < A.f2a + 0.002 : filmOn) && (two || (p.d.f || 1) === A.fno);
+    const t = p.d.t, n = t.length / 2, i = fr - p.d.a; let v = 0, x = 0, y = 0;
+    if (on && i >= 0 && i <= n - 1) {
       const i0 = Math.floor(i), i1 = Math.min(n - 1, i0 + 1), u = i - i0;
       let X = t[2 * i0] + (t[2 * i1] - t[2 * i0]) * u, Y = t[2 * i0 + 1] + (t[2 * i1 + 1] - t[2 * i0 + 1]) * u;
-      if (A.pset) { X = (X * 1.5 - 656) * 0.8882; Y = Y * 1.3333; }
+      if (A.pset) {   // the phone set is a 608-px-wide slice of the 1920 source; the business film moves its slice (PIN._x0c, one value per frame)
+        let x0 = 656;
+        if (p.d.f === 2 && PIN._x0c) { const q = clamp(Math.round(fr), 0, PIN._x0c.length - 1); x0 = PIN._x0c[q]; }
+        X = (X * 1.5 - x0) * 0.8882; Y = Y * 1.3333; }
       x = cx + (X - fw / 2) * S; y = cy + (Y - fh / 2) * S;
-      v = Math.min(1, p.d.a <= A.first ? 1 : i / 3, p.d.a + n - 1 >= A.last ? 1 : (n - 1 - i) / 3) * clear;
+      v = Math.min(1, p.d.a <= F0 ? 1 : i / 3, p.d.a + n - 1 >= F1 ? 1 : (n - 1 - i) / 3) * (sec ? 1 - sstep(A.f2b - 0.014, A.f2b - 0.003, g) : clear);
       if (v > 0.01 && !fitPin(A, p, x, y, g)) v = 0;
     }
     setPin(p, v, x, y);
@@ -282,6 +324,7 @@ function frame(now) {
   const dtMs = now - lastT, dt = Math.min(0.05, dtMs / 1000); lastT = now;
   FT[ftn++ % FT.length] = dtMs;
   const y = scrollY;
+  for (const A of acts) if (A.film2 && !RM && !!A.film2.ready !== A.c2r) dirty = true;   // the second film's first frames just arrived: show it now, even if the page is not moving (a jump or a reload lands here)
   if (y !== lastY || dirty) {
     for (const A of acts) {
       const span = A.h - VH; const g = span > 0 ? clamp((y - A.top) / span, 0, 1) : 0;
@@ -300,7 +343,8 @@ function frame(now) {
         const sx = VW < 760 ? 0 : c.x;   // phones: captions rise, they do not slide in from the edge
         c.el.style.transform = "translate3d(" + ((1 - v) * 40 * sx).toFixed(1) + "px," + ((1 - v) * (sx ? 0 : 22)).toFixed(1) + "px,0)";
       }
-      if (A.pins.length || A.biz.length) placePins(A, g);
+      if (A.skipf) { const sv = g > 0.03 && g < A.f2b - 0.004; if (sv !== A.skv) { A.skv = sv; A.skipf.classList.toggle("on", sv); } }
+      if (A.pins.length || A.biz.length || A.film2) placePins(A, g);
     }
     if (top) top.classList.toggle("solid", firstPanel ? y + 80 > panelTop : y > 10);
     if (mbar) mbar.classList.toggle("on", y > VH * 0.6);
@@ -344,7 +388,10 @@ function runTest() {
     }
     await wait(1500); run = false;
     const s = stats(all.slice(2)), F = FS();
+    // the screen's own pace = the fastest tenth of the frames; a stutter is a frame that took more than 1.5 of those
+    const srt = all.slice(2).sort((x, y) => x - y), pace = srt.length ? srt[Math.floor(srt.length * 0.1)] : 16.7, stut = srt.filter(x => x > pace * 1.5).length;
     testOut = "TEST DONE  film loaded in " + loadS + "s  wheel steps " + n +
+      "\n screen pace " + pace.toFixed(1) + "ms (" + Math.round(1000 / pace) + " pictures a second)  stutters " + stut + " of " + srt.length +
       "\n rAF " + all.length + "  p50 " + s.p50.toFixed(1) + "ms  p95 " + s.p95.toFixed(1) + "ms  max " + s.max.toFixed(0) + "ms  >25ms " + s.slow +
       (F ? "\n film draws " + (F.draws - (s0 ? s0.draws : 0)) + "  waits " + (F.waits - (s0 ? s0.waits : 0)) + "  biggest frame jump " + F.maxIdxJump + "  peak decoded " + F.peakMB + " MB  level " + F.level + (F.lenisOff ? " (smooth wheel off)" : "") : "") +
       (longs.length ? "\n slow frames at: " + longs.slice(0, 6).join("  ") : "");
