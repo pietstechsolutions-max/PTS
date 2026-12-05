@@ -980,3 +980,25 @@ html.world-on body{background:transparent}
 /* long feature tags wrap inside their card instead of running into the next card */
 .hubc .tag{white-space:normal;max-width:100%;line-height:1.35}
 .hubc .tag{border-radius:12px}
+
+/* ===== v12.5 (Matt, Dec 4 9:20 PM: "reread the chat ... make sure everything got covered") ===== */
+/* phones: every card is full width. v12.4's last-row rules were stronger than its phone rule and left two cards squeezed side by side */
+@media(max-width:620px){
+  .cards>*,.cards>:nth-child(n),.cards>:nth-child(3n+1):nth-last-child(1),.cards>:nth-child(3n+1):nth-last-child(2),.cards>:nth-child(3n+2):nth-last-child(1),.cards>:nth-child(2n+1):nth-last-child(1){grid-column:span 12}
+}
+/* phones: service-area cards two across and short (they were four tall, mostly empty boxes) */
+@media(max-width:560px){.areas{grid-template-columns:1fr 1fr;gap:10px}.area{min-height:0;padding:18px 16px}.area h3{font-size:19px}.area p{font-size:14px}.area .go{padding-top:12px;font-size:14px}}
+/* Safari-engine check (WebKit, Dec 4): the glow behind the TV picture reached 2 px past the screen edge on phones, which lets the page slide sideways */
+@media(max-width:860px){.shotdev .tv .glow{inset:-4% 0 -14%}}
+/* v12.5 first phone screen: the hero words must never ride up under the Residential/Commercial tabs or the AI label (it did on big phones, 430 wide, and on very small ones) */
+@media(max-width:760px){
+  .top.jr ~ main .act .open-c{padding-top:164px}
+}
+@media(max-width:760px) and (max-height:860px){.open-c .ticks{display:none}}
+@media(max-width:760px) and (max-height:720px){.open-c .where{display:none}}
+@media(max-width:760px) and (max-height:520px){.open-c{padding-bottom:26px}}
+@media(max-width:340px){.act.home .open-c h1.hero,.open-c h1.hero{font-size:31px}}
+/* v12.5: same rule on tablets and laptops (the label above the headline sat under the tabs at 1024x768), and on a phone held sideways */
+@media(orientation:landscape) and (max-height:480px){.act.home .open-c h1.hero,.open-c h1.hero{max-width:28ch;font-size:30px}}
+/* v12.5: short laptop windows (about 700-760 tall): the little app pictures under the buttons touched the AI label. Slightly smaller headline and pictures in that band only */
+@media(min-width:1024px) and (min-height:700px) and (max-height:760px){.act.home .open-c h1.hero{font-size:clamp(34px,min(4.1vw,6.2vh),68px)}.act.home .hdeck{max-width:min(30vw,372px);margin-top:12px}.open-c .sub{margin-top:14px}}
