@@ -1002,3 +1002,92 @@ html.world-on body{background:transparent}
 @media(orientation:landscape) and (max-height:480px){.act.home .open-c h1.hero,.open-c h1.hero{max-width:28ch;font-size:30px}}
 /* v12.5: short laptop windows (about 700-760 tall): the little app pictures under the buttons touched the AI label. Slightly smaller headline and pictures in that band only */
 @media(min-width:1024px) and (min-height:700px) and (max-height:760px){.act.home .open-c h1.hero{font-size:clamp(34px,min(4.1vw,6.2vh),68px)}.act.home .hdeck{max-width:min(30vw,372px);margin-top:12px}.open-c .sub{margin-top:14px}}
+
+/* ===== v12.6 interactive menu (Matt, Dec 4 10:55 PM: "make a interactive menu bar instead of that basic one") =====
+   Computers: Services and Software open a panel with pictures; a soft pill slides to the tab you point at.
+   Phones and tablets: a full menu sheet with Residential / Commercial at the top and fold-out Services and Software.
+   No blur anywhere (blur over the moving film is what made old versions stutter); only opacity and transform move. */
+.nav{align-items:center}
+.nav a{position:relative;z-index:1;display:inline-flex;align-items:center;gap:7px}
+.nav a:hover,.nav a[aria-current=page]{background:none;color:#fff}
+.nav a[aria-current=page]::after{content:"";position:absolute;left:14px;right:14px;bottom:3px;height:2px;border-radius:2px;background:var(--grad)}
+.nav .car{flex:none;width:7px;height:7px;margin-left:1px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .3s var(--ease);opacity:.85}
+.nav a[aria-expanded=true] .car{transform:translateY(2px) rotate(225deg)}
+.nav-ind{position:absolute;left:0;top:50%;z-index:0;height:38px;width:var(--w,0px);margin-top:-19px;border-radius:99px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.13);transform:translateX(var(--x,0px));opacity:0;transition:transform .36s var(--ease),width .36s var(--ease),opacity .22s;pointer-events:none}
+.nav-ind.on{opacity:1}
+.top.mm-open{background:rgba(5,10,31,.985);border-color:rgba(255,255,255,.08)}
+.top.mm-open::before{opacity:0}
+.top.mm-open .aud{opacity:0;visibility:hidden;pointer-events:none}
+.mega{position:absolute;left:0;right:0;top:100%;z-index:5;padding:0 var(--pad);visibility:hidden;opacity:0;transform:translateY(-10px);pointer-events:none;transition:opacity .24s var(--ease),transform .3s var(--ease),visibility 0s .3s}
+.mega.on{visibility:visible;opacity:1;transform:none;pointer-events:auto;transition-delay:0s}
+.mm-in{position:relative;max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:10px 28px;padding:26px 26px 16px;border-radius:0 0 26px 26px;background:linear-gradient(180deg,#050c2b,#0a0c3c 68%,#170b49);box-shadow:0 34px 70px rgba(0,4,20,.62),inset 0 0 0 1px rgba(255,255,255,.09);max-height:calc(100vh - 92px);overflow:auto;overscroll-behavior:contain}
+.mm-in::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--grad)}
+.mm-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 18px;align-content:start}
+.mm-col h4{margin:0 0 8px;padding:0 10px;font:500 11px/1.2 var(--m);letter-spacing:.14em;text-transform:uppercase;color:#7fdcff}
+.mi{display:flex;align-items:center;gap:12px;padding:6px 10px;border-radius:14px;color:#dfe7f6;font:600 14.5px/1.25 var(--f);text-decoration:none;transition:background .2s,color .2s}
+.mi img{flex:none;width:46px;height:46px;border-radius:11px;object-fit:cover;background:#0e1b47;box-shadow:0 0 0 1px rgba(255,255,255,.1);transition:transform .35s var(--ease)}
+.mi:hover,.mi:focus-visible,.mi.cur{background:rgba(255,255,255,.075);color:#fff}
+.mi:hover img,.mi:focus-visible img{transform:scale(1.07)}
+.mm-pv,.sw{display:flex;flex-direction:column;gap:5px;padding:10px 10px 14px;border-radius:20px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09);color:#fff;text-decoration:none;align-self:start;transition:background .25s,transform .35s var(--ease),box-shadow .25s}
+.mm-pv:hover,.sw:hover,.sw:focus-visible{background:rgba(255,255,255,.085);box-shadow:inset 0 0 0 1px rgba(127,220,255,.4)}
+.sw:hover,.sw:focus-visible{transform:translateY(-4px)}
+.mm-pic{display:block;aspect-ratio:16/9;border-radius:13px;overflow:hidden;background:#0e1b47}
+.mm-pic img{display:block;width:100%;height:100%;object-fit:cover}
+.mm-pv b,.sw b{margin:7px 4px 0;font:700 18px/1.15 var(--d);letter-spacing:-.01em}
+.mm-line{margin:0 4px;font:400 13.5px/1.45 var(--f);color:#b9c6de}
+.mm-pv .go{margin:5px 4px 0;font:600 13.5px/1.2 var(--f);color:#7fdcff}
+.mm-pv.swap .mm-pic img{animation:mmswap .32s var(--ease)}
+@keyframes mmswap{from{opacity:.2;transform:scale(1.05)}to{opacity:1;transform:none}}
+.mm-sw{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.mm-foot{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 24px;margin-top:6px;padding-top:13px;border-top:1px solid rgba(255,255,255,.09);font:600 13.5px/1.3 var(--f)}
+.mm-foot a{color:#e6eefc;text-decoration:none;padding:4px 0}
+.mm-foot a:hover,.mm-foot a:focus-visible{color:#7fdcff}
+.mm-note{margin-left:auto;font:400 12px/1.3 var(--f);color:#8f9db8}
+.mm-foot .mm-tel{color:#fff}
+.mega.on .mi,.mega.on .sw,.mega.on .mm-pv{animation:mmin .42s var(--ease) both;animation-delay:calc(var(--i,0)*16ms)}
+@keyframes mmin{from{opacity:0;transform:translateY(9px)}}
+.mm-scrim{position:fixed;inset:0;z-index:78;background:rgba(1,6,22,.56);opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
+.mm-scrim.on{opacity:1;visibility:visible;transition-delay:0s}
+@media(max-width:1240px){.mm-in{grid-template-columns:minmax(0,1fr) 270px;gap:10px 18px;padding:22px 18px 14px}.mi{gap:10px;padding:6px 8px;font-size:14px}.mi img{width:42px;height:42px}.mm-cols{gap:4px 8px}}
+@media(max-width:1080px){.mega,.mm-scrim,.nav-ind{display:none}}
+/* phone and tablet menu sheet */
+.drawer{padding:92px var(--pad) calc(28px + env(safe-area-inset-bottom,0px));gap:0;overscroll-behavior:contain}
+.dw-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.dw-seg a{display:flex;flex-direction:column;gap:4px;padding:13px 16px;border-radius:18px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.13);color:#fff;text-decoration:none}
+.dw-seg b{font:700 18px/1.1 var(--d)}
+.dw-seg small{font:500 10.5px/1.2 var(--m);letter-spacing:.14em;text-transform:uppercase;color:#a9c4f0}
+.dw-seg a[aria-current]{background:var(--grad);box-shadow:0 8px 24px rgba(122,61,255,.35)}
+.dw-seg a[aria-current] small{color:#fff}
+.drawer a.big,.dw-t{font-size:clamp(24px,6.4vw,36px);padding:9px 0}
+.dw-t{display:flex;align-items:center;justify-content:space-between;width:100%;margin:0;background:none;border:0;border-bottom:1px solid var(--line);color:#fff;text-align:left;cursor:pointer;font-family:var(--d);font-weight:700;letter-spacing:-.01em;line-height:1.5}
+.drawer a.big{line-height:1.5}
+.drawer a.big[aria-current]{color:#7fdcff}
+.dw-t i{position:relative;flex:none;width:34px;height:34px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.24);transition:transform .35s var(--ease),background .25s}
+.dw-t i::before,.dw-t i::after{content:"";position:absolute;left:10px;right:10px;top:16px;height:2px;border-radius:2px;background:#fff;transition:transform .35s var(--ease)}
+.dw-t i::after{transform:rotate(90deg)}
+.dw-acc.on .dw-t i{background:rgba(255,255,255,.12);transform:rotate(180deg)}
+.dw-acc.on .dw-t i::after{transform:rotate(0deg)}
+.dw-p{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s var(--ease)}
+.dw-pi{min-height:0;overflow:hidden;visibility:hidden;transition:visibility 0s .4s}
+.dw-acc.on .dw-p{grid-template-rows:1fr}
+.dw-acc.on .dw-pi{visibility:visible;transition-delay:0s}
+.dw-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:12px 0 4px}
+.dw-i{display:flex;align-items:center;gap:10px;min-height:58px;padding:7px 8px;border-radius:14px;background:rgba(255,255,255,.055);color:#eaf0fb;font:600 13.5px/1.2 var(--f);text-decoration:none}
+.dw-i:active{background:rgba(255,255,255,.12)}
+.dw-i img{flex:none;width:44px;height:44px;border-radius:10px;object-fit:cover;background:#0e1b47}
+.dw-all{display:inline-block;padding:10px 0 14px;font:600 14.5px/1.2 var(--f);color:#7fdcff;text-decoration:none}
+.drawer .row{margin-top:18px}
+.open .drawer>*{animation:dwin .5s var(--ease) both}
+.open .drawer>:nth-child(2){animation-delay:.04s}.open .drawer>:nth-child(3){animation-delay:.08s}.open .drawer>:nth-child(4){animation-delay:.12s}.open .drawer>:nth-child(5){animation-delay:.16s}.open .drawer>:nth-child(6){animation-delay:.2s}.open .drawer>:nth-child(7){animation-delay:.24s}.open .drawer>:nth-child(8){animation-delay:.28s}
+@keyframes dwin{from{opacity:0;transform:translateY(14px)}}
+.open .mbar{visibility:hidden}
+@media(min-width:700px) and (max-width:1080px){.dw-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:340px){.dw-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.mega,.mega.on .mi,.mega.on .sw,.mega.on .mm-pv,.mm-pv.swap .mm-pic img,.nav-ind,.mm-scrim,.dw-p,.dw-t i,.open .drawer>*{transition:none!important;animation:none!important}}
+/* v12.6: while the phone menu is open, the page's own Residential/Commercial tabs step away (they sat on top of the sheet), and the sheet is fully solid (the headline ghosted through at 99%) */
+.open .top .aud{opacity:0!important;visibility:hidden!important;pointer-events:none}
+.drawer{background:linear-gradient(180deg,#011F5D,#1B0B55)}
+/* demo copy only: links that leave the demo carry the same small arrow the footer uses */
+.mi.ext::after,.dw-i.ext::after{margin-left:auto;padding-left:6px}
+.sw.ext::after,.mm-foot .ext::after,.dw-all.ext::after{content:none}
+.sw.ext b::after{content:" \2197";font-weight:400;color:var(--mute)}

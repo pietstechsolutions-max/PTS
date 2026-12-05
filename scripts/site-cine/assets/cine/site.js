@@ -25,6 +25,12 @@ const FILMS = [];
 const L = () => { const f = FILMS[0]; return f && f.lenis ? f.lenis() : null; };
 const goTop = y => { const l = L(); l ? l.scrollTo(y, {duration: 1.2}) : scrollTo({top: y, behavior: RM ? "auto" : "smooth"}); };
 
+/* ---------- page-to-page fade: if the browser skips a fade (slow load, tab in the background), it must never show up as an error ---------- */
+["pagereveal", "pageswap"].forEach(ev => addEventListener(ev, e => {
+  const vt = e.viewTransition; if (!vt) return;
+  [vt.ready, vt.finished, vt.updateCallbackDone].forEach(pr => { if (pr && pr.catch) pr.catch(() => {}); });
+}));
+
 /* ---------- anchors ---------- */
 document.addEventListener("click", e => {
   const a = e.target.closest('a[href^="#"]'); if (!a) return;
@@ -35,16 +41,109 @@ document.addEventListener("click", e => {
   goTop(el.getBoundingClientRect().top + scrollY - 70);
 });
 
-/* ---------- header + drawer ---------- */
-const top = $(".top"), menuBtn = $(".menu");
+/* ---------- header: interactive menu (v12.6) + phone menu sheet ---------- */
+const top = $(".top"), menuBtn = $(".menu"), drawer = $("#drawer");
+const lazyPics = scope => { if (scope) $$("img[data-src]", scope).forEach(im => { im.src = im.dataset.src; im.removeAttribute("data-src"); }); };
 function setMenu(on) {
+  if (on === document.body.classList.contains("open")) return;
+  if (on) lazyPics(drawer);
   document.body.classList.toggle("open", on);
-  if (menuBtn) menuBtn.setAttribute("aria-expanded", on ? "true" : "false");
+  if (menuBtn) { menuBtn.setAttribute("aria-expanded", on ? "true" : "false"); menuBtn.setAttribute("aria-label", on ? "Close menu" : "Menu"); }
   root.style.overflow = on ? "hidden" : "";
+  ["main", "body>footer", ".mbar"].forEach(q => { const el = $(q); if (el) el.inert = on; });   // nothing behind the open sheet can be tabbed to or tapped
   const l = L(); if (l) on ? l.stop() : l.start();
+  if (!on && drawer) $$(".dw-acc.on", drawer).forEach(a => { a.classList.remove("on"); $(".dw-t", a).setAttribute("aria-expanded", "false"); });
 }
 if (menuBtn) menuBtn.addEventListener("click", () => setMenu(!document.body.classList.contains("open")));
-addEventListener("keydown", e => { if (e.key === "Escape") setMenu(false); });
+if (drawer) {
+  drawer.addEventListener("click", e => { if (e.target.closest("a")) setMenu(false); });
+  $$(".dw-t", drawer).forEach(b => b.addEventListener("click", () => {
+    const acc = b.parentElement, on = !acc.classList.contains("on");
+    $$(".dw-acc", drawer).forEach(a => { a.classList.remove("on"); $(".dw-t", a).setAttribute("aria-expanded", "false"); });
+    acc.classList.toggle("on", on); b.setAttribute("aria-expanded", on ? "true" : "false");
+  }));
+}
+/* computers: drop-down panels. Hover or tap a tab with a caret; arrow keys, Esc and Tab all work. */
+const megaMQ = matchMedia("(min-width:1081px)");
+const navEl = $(".nav"), navInd = $(".nav-ind"), scrim = $(".mm-scrim");
+let mmOpen = "", mmT = 0, mmY = 0, mmLazy = false;
+const trigOf = m => $('.nav a[data-m="' + m + '"]'), panelOf = m => document.getElementById("mm-" + m);
+function moveInd(a) {
+  if (!navInd) return;
+  if (!a) { navInd.classList.remove("on"); return; }
+  navInd.style.setProperty("--x", a.offsetLeft + "px"); navInd.style.setProperty("--w", a.offsetWidth + "px"); navInd.classList.add("on");
+}
+let navAt = null;   // the tab the pointer or the keyboard is on right now
+const restInd = () => moveInd(mmOpen ? trigOf(mmOpen) : navAt);
+const mmPics = () => { if (!mmLazy) { mmLazy = true; $$(".mega").forEach(lazyPics); } };
+function openMega(m, focusFirst) {
+  clearTimeout(mmT);
+  const p = panelOf(m); if (!megaMQ.matches || !p || !top) return;
+  mmPics();
+  if (mmOpen && mmOpen !== m) closeMega(true);
+  mmOpen = m; mmY = scrollY;
+  p.classList.add("on"); trigOf(m).setAttribute("aria-expanded", "true");
+  top.classList.add("mm-open"); if (scrim) scrim.classList.add("on");
+  moveInd(trigOf(m));
+  if (focusFirst) { const f = $(".mi,.sw", p); if (f) f.focus({ preventScroll: true }); }
+}
+function closeMega(keep) {
+  clearTimeout(mmT);
+  if (!mmOpen) return;
+  panelOf(mmOpen).classList.remove("on"); trigOf(mmOpen).setAttribute("aria-expanded", "false");
+  mmOpen = "";
+  if (keep !== true) { top.classList.remove("mm-open"); if (scrim) scrim.classList.remove("on"); restInd(); }
+}
+if (navEl && top) {
+  $$("a", navEl).forEach(a => {
+    const m = a.dataset.m; let touch = false;
+    a.addEventListener("pointerenter", e => {
+      if (e.pointerType !== "mouse") return;
+      mmPics(); navAt = a; moveInd(a); clearTimeout(mmT);
+      mmT = setTimeout(() => m ? openMega(m) : closeMega(), m ? 70 : 140);
+    });
+    a.addEventListener("focus", () => { navAt = a; moveInd(a); });
+    if (!m) return;
+    a.addEventListener("pointerdown", e => { touch = e.pointerType !== "mouse"; });
+    a.addEventListener("click", e => { if (touch && megaMQ.matches && mmOpen !== m) { e.preventDefault(); openMega(m); } touch = false; });   // touch screens: first tap opens, second tap follows the link
+    a.addEventListener("keydown", e => { if (e.key === "ArrowDown" || e.key === " ") { e.preventDefault(); openMega(m, true); } });
+  });
+  navEl.addEventListener("pointerleave", () => { navAt = navEl.contains(document.activeElement) ? document.activeElement : null; restInd(); });
+  navEl.addEventListener("focusout", e => { if (!navEl.contains(e.relatedTarget)) { navAt = null; restInd(); } });
+  top.addEventListener("pointerleave", e => { if (e.pointerType !== "mouse" || !mmOpen) return; clearTimeout(mmT); mmT = setTimeout(closeMega, 240); });
+  top.addEventListener("focusout", e => { if (mmOpen && e.relatedTarget && !top.contains(e.relatedTarget)) closeMega(); });
+  $$(".mega", top).forEach(p => {
+    p.setAttribute("data-lenis-prevent", "");
+    p.addEventListener("pointerenter", () => clearTimeout(mmT));
+    p.addEventListener("keydown", e => {
+      const items = $$(".mi,.sw,.mm-foot a", p), i = items.indexOf(document.activeElement), t = trigOf(p.dataset.m);
+      if (e.key === "Escape") { e.stopPropagation(); closeMega(); t.focus(); }
+      else if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+      else if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); i <= 0 ? t.focus() : items[i - 1].focus(); }
+    });
+  });
+  const pv = $("#mm-svc .mm-pv");
+  if (pv) {   // the big picture on the right follows the service you point at
+    const pvImg = $("img", pv), pvB = $("b", pv), pvL = $(".mm-line", pv);
+    const showSvc = a => {
+      if (a.classList.contains("cur")) return;
+      $$("#mm-svc .mi.cur").forEach(x => x.classList.remove("cur")); a.classList.add("cur");
+      const im = $("img", a), src = im.getAttribute("src") || im.dataset.src;
+      if (pvImg.dataset.src) pvImg.removeAttribute("data-src");
+      pvImg.src = src; pvB.textContent = $("span", a).textContent; pvL.textContent = a.dataset.line; pv.href = a.href;
+      pv.classList.remove("swap"); void pv.offsetWidth; pv.classList.add("swap");
+    };
+    const first = $("#mm-svc .mi"); if (first) first.classList.add("cur");
+    $$("#mm-svc .mi").forEach(a => { a.addEventListener("pointerenter", () => showSvc(a)); a.addEventListener("focus", () => showSvc(a)); });
+  }
+  if (scrim) scrim.addEventListener("click", () => closeMega());
+  document.addEventListener("pointerdown", e => { if (mmOpen && !top.contains(e.target)) closeMega(); });
+  addEventListener("scroll", () => { if (mmOpen && Math.abs(scrollY - mmY) > 90) closeMega(); }, { passive: true });
+  const mqChange = () => { closeMega(); if (megaMQ.matches) setMenu(false); };
+  megaMQ.addEventListener ? megaMQ.addEventListener("change", mqChange) : megaMQ.addListener(mqChange);
+  addEventListener("pageshow", () => { closeMega(); restInd(); });
+}
+addEventListener("keydown", e => { if (e.key === "Escape") { setMenu(false); if (mmOpen) { const t = trigOf(mmOpen); closeMega(); if (top.contains(document.activeElement)) t.focus(); } } });
 
 /* ---------- word reveal + reveal on view + count up ---------- */
 $$(".words").forEach(h => {
