@@ -27,24 +27,25 @@
     pan:   [1.08, 1.10, -0.035, 0.035, 0, 0, -1, 1, 0, 0],
     panl:  [1.08, 1.10, 0.035, -0.035, 0, 0, 1, -1, 0, 0],
     rise:  [1.08, 1.11, 0, 0, 0.03, -0.03, 0, 0, -1, 1],
+    clip:  [1.03, 1.03, 0, 0, 0, 0, 0, 0, 0, 0],   // v12.2: a shot that is a real clip moves by itself; the camera holds still
     orbit: [1.07, 1.09, -0.02, 0.02, 0.006, -0.006, -1.2, 1.2, 0.2, -0.2]
   };
   var VS = 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}';
   var FS = [
     '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 v;',   // phones: mediump texture coordinates look blocky
     'uniform sampler2D tA,dA,tB,dB;uniform vec2 res,imA,imB,fA,fB;uniform vec4 cA,cB,kA,kB;uniform float mixv,dim;uniform vec3 tint;',
-    'uniform float blur;',
+    'uniform float blur;uniform vec4 lA,lB;',   // lA/lB: which quarter of a 2 x 2 clip sheet to read (0,0,1,1 = the whole still)
     // a soft depth-of-field behind ordinary sections: centre + 8 taps, only when blur is on
-    'vec3 tap(sampler2D t,vec2 w){return texture2D(t,clamp(w,.002,.998)).rgb;}',
-    'vec3 soft(sampler2D t,vec2 w,float r){if(r<.0004)return tap(t,w);vec2 a=vec2(r,0.),b=vec2(0.,r*res.x/res.y),c=(a+b)*.72,d=(a-b)*.72;',
-    ' return tap(t,w)*.2+(tap(t,w+a)+tap(t,w-a)+tap(t,w+b)+tap(t,w-b)+tap(t,w+c)+tap(t,w-c)+tap(t,w+d)+tap(t,w-d))*.1;}',
-    'vec3 shot(sampler2D t,sampler2D d,vec2 im,vec2 f,vec4 c,vec4 k){',
+    'vec3 tap(sampler2D t,vec2 w,vec4 l){return texture2D(t,l.xy+clamp(w,.003,.997)*l.zw).rgb;}',
+    'vec3 soft(sampler2D t,vec2 w,float r,vec4 l){if(r<.0004)return tap(t,w,l);vec2 a=vec2(r,0.),b=vec2(0.,r*res.x/res.y),c=(a+b)*.72,d=(a-b)*.72;',
+    ' return tap(t,w,l)*.2+(tap(t,w+a,l)+tap(t,w-a,l)+tap(t,w+b,l)+tap(t,w-b,l)+tap(t,w+c,l)+tap(t,w-c,l)+tap(t,w+d,l)+tap(t,w-d,l))*.1;}',
+    'vec3 shot(sampler2D t,sampler2D d,vec2 im,vec2 f,vec4 c,vec4 k,vec4 l){',
     ' float rs=res.x/res.y,ri=im.x/im.y;vec2 s=rs>ri?vec2(1.,ri/rs):vec2(rs/ri,1.);',
     ' vec2 h=s*.5/c.x;vec2 cc=clamp(f+c.yz,h,1.-h);vec2 u=cc+(v-.5)*s/c.x;',
     ' vec2 o=k.xy*.018;float z=texture2D(d,u).r;vec2 w=u-o*(z-.45);',
     ' z=texture2D(d,w).r;w=u-o*(z-.45);',
-    ' return soft(t,w,blur*.011);}',
-    'void main(){vec3 a=shot(tA,dA,imA,fA,cA,kA);vec3 b=mixv>0.001?shot(tB,dB,imB,fB,cB,kB):a;',
+    ' return soft(t,w,blur*.011,l);}',
+    'void main(){vec3 a=shot(tA,dA,imA,fA,cA,kA,lA);vec3 b=mixv>0.001?shot(tB,dB,imB,fB,cB,kB,lB):a;',
     ' vec3 col=mix(a,b,smoothstep(0.,1.,mixv));',
     // one grade for every picture so they read as one film: cool the highlights a touch, deep ink blacks (not flat navy)
     ' col*=vec3(.97,.99,1.04);col=mix(vec3(.010,.018,.045),vec3(1.),col);',
@@ -82,6 +83,7 @@
     this.dots = [].slice.call(sec.querySelectorAll('.scn-dots i'));
     this.poster = sec.querySelector('.scn-poster'); this.src = sec.querySelector('.scn-stage source');
     this.n = this.ids.length; this.ci = -1;
+    this.clip = (sec.getAttribute('data-clip') || '').split(',').map(function (x) { return +x || 0; });   // frames per shot that is a clip, 0 = still
   }
   Scene.prototype.measure = function () {
     var r = this.sec.getBoundingClientRect(); this.top = r.top + (window.scrollY || pageYOffset);
@@ -136,7 +138,7 @@
     // before the first scene: hold its first shot, creeping in
     if (y < S[0].top) {
       s = S[0]; var u0 = clamp((y - W.afterTop + vh) / Math.max(1, s.top - W.afterTop + vh), 0, 1);
-      return {a: [s, 0, cam(s.moves[0], 0, -0.03 * (1 - u0))], b: null, mixv: 0, dim: dim};
+      return {a: [s, 0, cam(s.moves[0], 0, -0.03 * (1 - u0)), clipF(s, 0, 0)], b: null, mixv: 0, dim: dim};
     }
     for (j = 0; j < S.length; j++) {
       s = S[j];
@@ -144,20 +146,20 @@
         st = s.state(y);
         var past = clamp((y - s.top - s.span) / vh, 0, 1);   // the stage is scrolling away: keep the camera alive
         var ta = st.i === s.n - 1 ? linger(st.t) * 0.9 + past * 0.1 : linger(st.t) * 0.9;
-        var A = [s, st.i, cam(s.moves[st.i], ta, 0)], B = null;
-        if (st.mixv > 0) B = [s, st.i + 1, cam(s.moves[st.i + 1], 0, 0)];
+        var A = [s, st.i, cam(s.moves[st.i], ta, 0), clipF(s, st.i, (st.t - 0.04) / 0.84)], B = null;
+        if (st.mixv > 0) B = [s, st.i + 1, cam(s.moves[st.i + 1], 0, 0), clipF(s, st.i + 1, 0)];
         return {a: A, b: B, mixv: st.mixv, dim: dim};
       }
       var nx = S[j + 1];
       if (nx && y > s.end && y < nx.top) {   // between two scenes: drift on, then dissolve into the next scene
         var u = clamp((y - s.end) / (nx.top - s.end), 0, 1), li = s.n - 1;
-        return {a: [s, li, cam(s.moves[li], 1, 0.035 * u)], b: [nx, 0, cam(nx.moves[0], 0, -0.03 * (1 - u))],
+        return {a: [s, li, cam(s.moves[li], 1, 0.035 * u), clipF(s, li, 1)], b: [nx, 0, cam(nx.moves[0], 0, -0.03 * (1 - u)), clipF(nx, 0, 0)],
                 mixv: sstep(0.3, 0.8, u), dim: dim};
       }
     }
     s = S[S.length - 1];   // after the last scene: keep drifting on its last shot
     var ue = clamp((y - s.end) / Math.max(vh, W.docH - s.end), 0, 1);
-    return {a: [s, s.n - 1, cam(s.moves[s.n - 1], 1, 0.035 * ue)], b: null, mixv: 0, dim: dim};
+    return {a: [s, s.n - 1, cam(s.moves[s.n - 1], 1, 0.035 * ue), clipF(s, s.n - 1, 1)], b: null, mixv: 0, dim: dim};
   }
 
   function size() {
@@ -205,16 +207,86 @@
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     var loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     var u = {};
-    'tA dA tB dB res imA imB fA fB cA cB kA kB mixv dim tint blur'.split(' ').forEach(function (k) { u[k] = gl.getUniformLocation(pr, k); });
+    'tA dA tB dB res imA imB fA fB cA cB kA kB mixv dim tint blur lA lB'.split(' ').forEach(function (k) { u[k] = gl.getUniformLocation(pr, k); });
     gl.uniform1i(u.tA, 0); gl.uniform1i(u.dA, 1); gl.uniform1i(u.tB, 2); gl.uniform1i(u.dB, 3);
     W.gl = gl; W.u = u; W.tex = {};
     doc.classList.add('world-on');
     measure();
     W.cv.addEventListener('webglcontextlost', function (e) {
       e.preventDefault(); W.gl = null; W.tex = {}; W.ready = false; doc.classList.remove('world-ready');
+      Object.keys(CL).forEach(function (id) { CL[id].tex = null; CL[id].sheet = -1; CL[id].upq = false; });
       if (++W.lost > 2) fallback(); else setTimeout(init, 800);
     }, false);
   }
+
+  // ---- v12.2 (Matt, Dec 4: "i pay for a paid subscription through higgsfield figure it out"): real motion clips.
+  // A shot can be a short clip (Higgsfield, started on the same still). Its frames come 4 to a file (2 x 2 sheets); the sheet that
+  // holds the frame the scroll asks for is decoded off the main thread and put on the GPU (one upload per frame at most),
+  // and the shader reads the right quarter. Until a sheet is ready the nearest frame already on the GPU stays (never blank);
+  // until the first one is ready, the still is shown. Phones get smaller sheets. The governor's last step turns clips off.
+  var CL = {}, CLN = {};
+  S.forEach(function (s) { s.ids.forEach(function (id, i) { if (s.clip[i]) CLN[id] = s.clip[i]; }); });
+  function pad3(i) { return (i < 10 ? '00' : i < 100 ? '0' : '') + i; }
+  function clipF(s, i, p) { var n = s.clip[i]; return n ? Math.round(clamp(p, 0, 1) * (n - 1)) : -1; }
+  function clipOf(id) {
+    var n = CLN[id]; if (!n || W.noClip || !CAN_BMP) return null;
+    return CL[id] || (CL[id] = {id: id, n: n, U: Math.ceil(n / 4), blobs: [], bm: {}, dec: {}, tex: null, sheet: -1, w: 16, h: 9, fetching: false, upq: false, used: 0});
+  }
+  function clipFetch(c) {   // every sheet as a small compressed file, two at a time, in order
+    if (c.fetching) return; c.fetching = true;
+    var dir = BASE + 'clip/' + c.id + '/' + (phoneSet() ? 'h' : 'd') + '/', next = 0, live = 0;
+    function more() {
+      while (live < 2 && next < c.U) (function (u) {
+        live++;
+        fetch(dir + 's' + pad3(u) + '.webp').then(function (r) { return r.ok ? r.blob() : null; })
+          .then(function (b) { c.blobs[u] = b; live--; W.last = ''; more(); }, function () { live--; more(); });
+      })(next++);
+    }
+    more();
+  }
+  function clipNeed(c, f) {
+    c.used = performance.now(); clipFetch(c);
+    var u = Math.floor(f / 4);
+    if (c.sheet === u) return;
+    if (c.bm[u]) { if (!c.upq) { c.upq = true; UPQ.push(function () { clipUpload(c, u); }); } return; }
+    if (c.dec[u] || !c.blobs[u]) return;
+    c.dec[u] = true;
+    createImageBitmap(c.blobs[u]).then(function (b) {
+      c.dec[u] = false; c.bm[u] = b; W.last = '';
+      Object.keys(c.bm).forEach(function (k) {   // keep at most 3 decoded sheets per clip
+        if (Object.keys(c.bm).length > 3 && +k !== u && +k !== c.sheet) { if (c.bm[k].close) c.bm[k].close(); delete c.bm[k]; }
+      });
+    }, function () { c.dec[u] = false; });
+  }
+  function clipUpload(c, u) {
+    c.upq = false; var gl = W.gl, b = c.bm[u]; if (!gl || !b) return;
+    var t0 = performance.now();
+    if (!c.tex) {
+      c.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, c.tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    } else gl.bindTexture(gl.TEXTURE_2D, c.tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b);
+    c.sheet = u; c.w = b.width / 2; c.h = b.height / 2; W.last = '';
+    STAT.up = Math.max(STAT.up, performance.now() - t0); STAT.ups++; STAT.clipUps = (STAT.clipUps || 0) + 1;
+  }
+  function clipFree(keep) {   // clips that are far away give back their GPU memory (the small files stay)
+    var gl = W.gl, now = performance.now();
+    Object.keys(CL).forEach(function (id) {
+      var c = CL[id]; if (keep.indexOf(id) >= 0 || now - c.used < 4000) return;
+      if (c.tex && gl) gl.deleteTexture(c.tex); c.tex = null; c.sheet = -1;
+      Object.keys(c.bm).forEach(function (k) { if (c.bm[k].close) c.bm[k].close(); }); c.bm = {};
+    });
+  }
+  // the clip frame to show for this shot right now (nearest one on the GPU), or null for the still
+  function clipShow(id, f) {
+    if (f < 0) return null; var c = clipOf(id); if (!c) return null;
+    clipNeed(c, f); if (!c.tex || c.sheet < 0) return null;
+    var g = clamp(f, c.sheet * 4, Math.min(c.n - 1, c.sheet * 4 + 3)), k = g % 4;
+    return {c: c, g: g, l: [(k % 2) * 0.5, Math.floor(k / 2) * 0.5, 0.5, 0.5]};
+  }
+
   function load(id) {
     var key = id + W.set;
     if (!id || W.tex[key]) return W.tex[key];
@@ -273,25 +345,37 @@
     var keep = [idA]; if (idB) keep.push(idB);
     upcoming(y).forEach(function (id) { if (keep.indexOf(id) < 0) keep.push(id); });
     keep.forEach(load); trim(keep);
+    keep.forEach(function (id) { var c = clipOf(id); if (c) clipFetch(c); }); clipFree(keep);
     var TA = W.tex[idA + W.set], TB = idB ? W.tex[idB + W.set] : null, mixv = st.mixv;
-    if (!TA || !TA.ok) { if (TB && TB.ok && mixv > 0.5) { TA = TB; A = B; TB = null; mixv = 0; } else return; }
-    if (mixv > 0 && (!TB || !TB.ok || idB === idA)) mixv = 0;
+    var CA = clipShow(idA, A[3]), CB = B ? clipShow(idB, B[3]) : null;
+    var okA = !!((TA && TA.ok) || CA), okB = !!((TB && TB.ok) || CB);
+    if (!okA) { if (okB && mixv > 0.5) { TA = TB; CA = CB; A = B; idA = idB; TB = null; CB = null; okB = false; mixv = 0; } else return; }
+    if (mixv > 0 && (!okB || idB === idA)) mixv = 0;
     sx += (mx - sx) * 0.06; sy += (my - sy) * 0.06;
     var a = A[2], b = B ? B[2] : a, tint = tintAt(y);
-    var key = [idA, idB, a.s.toFixed(4), a.x.toFixed(4), a.kx.toFixed(3), mixv.toFixed(3), st.dim.toFixed(3), sx.toFixed(3), sy.toFixed(3), tint[2].toFixed(3), W.cv.width, W.noBlur ? 1 : 0].join('|');
+    var key = [idA, idB, a.s.toFixed(4), a.x.toFixed(4), a.kx.toFixed(3), mixv.toFixed(3), st.dim.toFixed(3), sx.toFixed(3), sy.toFixed(3), tint[2].toFixed(3), W.cv.width, W.noBlur ? 1 : 0,
+               CA ? CA.c.sheet + ':' + CA.g : '', CB ? CB.c.sheet + ':' + CB.g : ''].join('|');
     if (key === W.last) return;
     W.last = key;
     var fa = W.set === 'p' ? 0.5 : A[0].fx[A[1]], fb = B ? (W.set === 'p' ? 0.5 : B[0].fx[B[1]]) : fa;   // portrait pictures are already cropped around the subject
+    if (CA) fa = A[0].fx[A[1]]; if (CB) fb = B[0].fx[B[1]];   // clip frames are landscape everywhere: crop around the subject
     var lean = 0.5, ox = sx * 0.006, oy = sy * 0.004;
     gl.uniform2f(u.res, W.cv.width, W.cv.height);
-    gl.uniform2f(u.imA, TA.w, TA.h); gl.uniform2f(u.fA, fa, 0.5);
-    gl.uniform4f(u.cA, a.s, a.x + ox, a.y + oy, 0); gl.uniform4f(u.kA, a.kx + sx * lean, a.ky + sy * lean * 0.7, 0, 0);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, TA.t); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, TA.d);
+    // shot A: a clip frame (one quarter of its sheet, no parallax) or the still with its depth
+    gl.uniform2f(u.imA, CA ? CA.c.w : TA.w, CA ? CA.c.h : TA.h); gl.uniform2f(u.fA, fa, 0.5);
+    gl.uniform4f(u.cA, a.s, a.x + ox, a.y + oy, 0);
+    if (CA) gl.uniform4f(u.kA, 0, 0, 0, 0); else gl.uniform4f(u.kA, a.kx + sx * lean, a.ky + sy * lean * 0.7, 0, 0);
+    if (CA) gl.uniform4f(u.lA, CA.l[0], CA.l[1], CA.l[2], CA.l[3]); else gl.uniform4f(u.lA, 0, 0, 1, 1);
+    var tA = CA ? CA.c.tex : TA.t, dA = (TA && TA.ok) ? TA.d : tA;
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tA); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, dA);
     if (mixv > 0) {
-      gl.uniform2f(u.imB, TB.w, TB.h); gl.uniform2f(u.fB, fb, 0.5);
-      gl.uniform4f(u.cB, b.s, b.x + ox, b.y + oy, 0); gl.uniform4f(u.kB, b.kx + sx * lean, b.ky + sy * lean * 0.7, 0, 0);
-      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, TB.t); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, TB.d);
-    } else { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, TA.t); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, TA.d); }
+      gl.uniform2f(u.imB, CB ? CB.c.w : TB.w, CB ? CB.c.h : TB.h); gl.uniform2f(u.fB, fb, 0.5);
+      gl.uniform4f(u.cB, b.s, b.x + ox, b.y + oy, 0);
+      if (CB) gl.uniform4f(u.kB, 0, 0, 0, 0); else gl.uniform4f(u.kB, b.kx + sx * lean, b.ky + sy * lean * 0.7, 0, 0);
+      if (CB) gl.uniform4f(u.lB, CB.l[0], CB.l[1], CB.l[2], CB.l[3]); else gl.uniform4f(u.lB, 0, 0, 1, 1);
+      var tB = CB ? CB.c.tex : TB.t, dB = (TB && TB.ok) ? TB.d : tB;
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tB); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, dB);
+    } else { gl.uniform4f(u.lB, 0, 0, 1, 1); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tA); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, dA); }
     gl.uniform1f(u.mixv, mixv); gl.uniform1f(u.dim, st.dim); gl.uniform1f(u.blur, W.noBlur ? 0 : st.dim / DIM); gl.uniform3f(u.tint, tint[0], tint[1], tint[2]);
     var t0 = performance.now();
     if (!window.__scnNoDraw) gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -335,14 +419,14 @@
     if (!W.gl && !W.failed && y + vh * 3 > W.afterTop) init();   // reader got here before the idle warm-up
     if (W.gl && visible) { draw(y); drew = true; }
     // governor: if frames run long while the world draws, draw fewer pixels
-    if (prev && drew && !document.hidden) { var dt = now - prev; slow = dt > 36 ? slow + 1 : Math.max(0, slow - 0.25); if (slow > 20 && STAT.level < 3) {
+    if (prev && drew && !document.hidden) { var dt = now - prev; slow = dt > 36 ? slow + 1 : Math.max(0, slow - 0.25); if (slow > 20 && STAT.level < 4) {
         // step 1: no more than 1 pixel per CSS pixel; step 2: draw 70% and let the browser scale it; step 3: no soft focus
-        if (dprMax > 1 && STAT.level === 0) dprMax = 1; else if (RSCALE === 1) RSCALE = 0.7; else W.noBlur = true;   // v12b step 3: plain (sharp) picture, 1 tap instead of 9
-        STAT.level = W.noBlur ? 3 : (dprMax === 1 && RSCALE < 1 ? 2 : 1); slow = 0; size();
+        if (dprMax > 1 && STAT.level === 0) dprMax = 1; else if (RSCALE === 1) RSCALE = 0.7; else if (!W.noBlur) W.noBlur = true; else W.noClip = true;   // step 3: no soft focus; step 4: stills instead of clips
+        STAT.level = W.noClip ? 4 : W.noBlur ? 3 : (dprMax === 1 && RSCALE < 1 ? 2 : 1); slow = 0; size();
       } }
     prev = now;
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
-  window.__scenes = S; window.__world = W; window.__scnStat = STAT;
+  window.__scenes = S; window.__world = W; window.__scnStat = STAT; window.__clips = CL;
 })();
