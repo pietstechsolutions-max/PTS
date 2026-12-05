@@ -130,3 +130,47 @@ html.p3d-off .ch-in,html.p3d-lost .ch-in{position:relative;height:auto;min-heigh
 html.p3d-off .rail13,html.p3d-off .prog13,html.p3d-off .pins13,html.p3d-lost .pins13{display:none}
 html.p3d-off .ch-in::before,html.p3d-lost .ch-in::before{display:none}
 @media(prefers-reduced-motion:reduce){html.p3d-on .ch:not(.hero) .ch-t>*{transition:none;transform:none}.cue13 span{animation:none}.card13 img,.row13{transition:none}}
+
+/* ===== v13.1 "Studio" look (Dec 5 2026 — Matt: "the website does not have to stick to those colors, if it looks better different colors do it").
+   A light studio for the product, then the lights go down for the signal. The brand's cyan, blue and violet stay as light and accents only. ===== */
+html.v13{background:#eceff4}
+html.v13.v13-dk{background:#08090d}
+.bg13{background:radial-gradient(60% 55% at 66% 46%,rgba(255,255,255,.7),rgba(255,255,255,0) 70%),linear-gradient(180deg,#f1f3f7,#d5dbe5)}
+html.v13-tall .bg13{background:radial-gradient(90% 40% at 50% 34%,rgba(255,255,255,.7),rgba(255,255,255,0) 70%),linear-gradient(180deg,#f1f3f7,#d5dbe5)}
+html.v13-dk .bg13{background:radial-gradient(60% 50% at 60% 45%,rgba(68,86,124,.3),transparent 70%),linear-gradient(180deg,#171a22,#08090d)}
+.ch{--ink:#fff;--ink2:#d7dfee;--kick:#9fe6ff}
+.ch[data-tone=l]{--ink:#0a1230;--ink2:#424e69;--kick:#0b55c9}
+.kick13{color:var(--kick)}
+h1.big13,h2.t13,.go13{color:var(--ink)}
+.lead13{color:var(--ink2)}
+.ch[data-tone=l] h1.big13,.ch[data-tone=l] h2.t13{text-shadow:none}
+h1.big13 em{padding-bottom:.06em;color:#1e5cf2;background:linear-gradient(100deg,#0a7bf2 0%,#2b5bf5 45%,#7A3DFF 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.ch[data-tone=l] .kick13::before{background:linear-gradient(90deg,#0a7bf2,#7A3DFF)}
+.ch[data-tone=l] .go13:hover{color:#0b55c9}
+.ch[data-tone=l] .cue13{color:#3a4662}.ch[data-tone=l] .cue13 span{background:linear-gradient(#0b55c9,rgba(11,85,201,0))}
+.ch[data-tone=l] .btn.ghost{background:#0a1230;color:#fff;box-shadow:none}
+/* the shade under the words on tall screens follows the studio, and leaves with the words */
+html.v13-tall .ch-in::before{opacity:0;transition:opacity .45s;background:linear-gradient(180deg,rgba(9,10,14,0),rgba(9,10,14,.8) 40%,rgba(9,10,14,.95))}
+html.v13-tall .ch.on .ch-in::before{opacity:1}
+html.v13-tall .ch[data-tone=l] .ch-in::before{background:linear-gradient(180deg,rgba(232,236,242,0),rgba(232,236,242,.86) 38%,rgba(232,236,242,.97))}
+html.v13-tall .ch.end .ch-in::before{background:linear-gradient(180deg,rgba(9,10,14,.2),rgba(9,10,14,.82) 30%,rgba(9,10,14,.9))}
+/* before the 3D is ready, and when it cannot run, each chapter carries its own studio colour so its words are always readable */
+html.v13:not(.p3d-ready) .ch,html.p3d-off .ch,html.p3d-lost .ch{background:linear-gradient(180deg,#171a22,#08090d)}
+html.v13:not(.p3d-ready) .ch[data-tone=l],html.p3d-off .ch[data-tone=l],html.p3d-lost .ch[data-tone=l]{background:linear-gradient(180deg,#f1f3f7,#d5dbe5)}
+/* labels, chapter dots and the header in the light studio */
+.pin13.lt span{background:#fff;color:#0a1230;box-shadow:0 0 0 1px rgba(10,18,48,.08),0 10px 26px -12px rgba(10,18,48,.45)}
+.pin13.lt::before{background:rgba(10,18,48,.4)}
+.pin13.lt i{background:#0b55c9;box-shadow:0 0 0 3px rgba(11,85,201,.18)}
+.rail13 i{background:rgba(10,18,48,.26)}
+.rail13 button.on i{background:#0b55c9;box-shadow:0 0 0 4px rgba(11,85,201,.16)}
+html.v13-dk .rail13 i{background:rgba(255,255,255,.38)}
+html.v13-dk .rail13 button.on i{background:#02D7F5;box-shadow:0 0 12px #02D7F5}
+html.v13 .top .brand b,html.v13 .top .tel,html.v13 .top .tel span,html.v13 .top .brand small{transition:color .4s}
+html.v13:not(.v13-dk) .top::before{opacity:0}
+html.v13:not(.v13-dk) .top .brand b,html.v13:not(.v13-dk) .top .tel{color:#0a1230}
+html.v13:not(.v13-dk) .top .brand small,html.v13:not(.v13-dk) .top .tel span{color:#4a566f}
+html.v13:not(.v13-dk) .top.solid{background:rgba(247,249,252,.95);border-color:rgba(10,18,48,.1)}
+/* after the run */
+.after13{background:linear-gradient(180deg,#08090d 0%,#101219 55%,#0a0b10 100%)}
+.card13,html.v13-tall .card13 span{background:#14161d}
+html.v13.v13-dk .top.solid{background:rgba(11,12,17,.965);border-color:rgba(255,255,255,.08)}

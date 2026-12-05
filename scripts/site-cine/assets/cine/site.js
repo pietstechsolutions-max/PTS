@@ -531,6 +531,7 @@ function runTest() {
       (F ? "\n film draws " + (F.draws - (s0 ? s0.draws : 0)) + "  waits " + (F.waits - (s0 ? s0.waits : 0)) + "  biggest frame jump " + F.maxIdxJump + "  peak decoded " + F.peakMB + " MB  level " + F.level + (F.lenisOff ? " (smooth wheel off)" : "") : "") +
       (F2 ? "\n business film: frames " + F2.loaded + "/" + F2.N + "  waits " + F2.waits + "  level " + F2.level : "") +
       (window.__scnStat ? "\n scenes: pictures loaded " + window.__scnStat.ups + "  slowest load " + Math.round(window.__scnStat.up) + "ms  slowest draw " + window.__scnStat.draw.toFixed(1) + "ms  quality step " + window.__scnStat.level + "  warm-up " + (window.__scnStat.warm || 0) + "ms" : "") +
+      (window.__p3d ? (() => { const q = window.__p3d.stats(); return "\n 3D: pictures drawn " + q.draws + "  quality step " + q.level + " (0 is best)  slow pictures " + q.slowFrames + " of " + q.frames + "  slowest " + Math.round(q.maxDt) + "ms  draw calls " + q.calls; })() : "") +
       (where.length ? "\n stutters at (page %): " + where.slice(0, 6).join("  ") : "");
     hudT = 0;
   })();
