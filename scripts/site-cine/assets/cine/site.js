@@ -45,7 +45,7 @@ document.addEventListener("click", e => {
 const top = $(".top"), menuBtn = $(".menu"), drawer = $("#drawer");
 const lazyPics = scope => { if (scope) $$("img[data-src]", scope).forEach(im => { im.src = im.dataset.src; im.removeAttribute("data-src"); }); };
 function setMenu(on) {
-  if (on === document.body.classList.contains("open")) return;
+  if (!drawer || on === document.body.classList.contains("open")) return;   // v12.7: the phone sheet is gone; the bar is the menu at every size
   if (on) lazyPics(drawer);
   document.body.classList.toggle("open", on);
   if (menuBtn) { menuBtn.setAttribute("aria-expanded", on ? "true" : "false"); menuBtn.setAttribute("aria-label", on ? "Close menu" : "Menu"); }
@@ -66,7 +66,7 @@ if (drawer) {
 /* computers: drop-down panels. Hover or tap a tab with a caret; arrow keys, Esc and Tab all work. */
 const megaMQ = matchMedia("(min-width:1081px)");
 const navEl = $(".nav"), navInd = $(".nav-ind"), scrim = $(".mm-scrim");
-let mmOpen = "", mmT = 0, mmY = 0, mmLazy = false;
+let mmOpen = "", mmT = 0, mmY = 0, mmLazy = false, barOff = false, barY = 0;
 const trigOf = m => $('.nav a[data-m="' + m + '"]'), panelOf = m => document.getElementById("mm-" + m);
 function moveInd(a) {
   if (!navInd) return;
@@ -78,7 +78,7 @@ const restInd = () => moveInd(mmOpen ? trigOf(mmOpen) : navAt);
 const mmPics = () => { if (!mmLazy) { mmLazy = true; $$(".mega").forEach(lazyPics); } };
 function openMega(m, focusFirst) {
   clearTimeout(mmT);
-  const p = panelOf(m); if (!megaMQ.matches || !p || !top) return;
+  const p = panelOf(m); if (!p || !top) return;
   mmPics();
   if (mmOpen && mmOpen !== m) closeMega(true);
   mmOpen = m; mmY = scrollY;
@@ -107,7 +107,11 @@ if (navEl && top) {
     a.addEventListener("focus", () => { navAt = a; moveInd(a); });
     if (!m) return;
     a.addEventListener("pointerdown", e => { touch = e.pointerType !== "mouse"; });
-    a.addEventListener("click", e => { if (touch && megaMQ.matches && mmOpen !== m) { e.preventDefault(); openMega(m); } touch = false; });   // touch screens: first tap opens, second tap follows the link
+    a.addEventListener("click", e => {   // touch: the first tap opens the panel; a second tap follows the link on wide screens and closes the panel on narrow ones
+      if (!touch) return; touch = false;
+      if (mmOpen !== m) { e.preventDefault(); openMega(m); }
+      else if (!megaMQ.matches) { e.preventDefault(); closeMega(); }
+    });
     a.addEventListener("keydown", e => { if (e.key === "ArrowDown" || e.key === " ") { e.preventDefault(); openMega(m, true); } });
   });
   navEl.addEventListener("pointermove", e => { const a = e.target.closest && e.target.closest(".nav a"); if (a && a._enter) a._enter(e); });   // safety net: a pointer that is already over a tab when the page gets its first mouse event
@@ -143,7 +147,7 @@ if (navEl && top) {
   if (scrim) scrim.addEventListener("click", () => closeMega());
   document.addEventListener("pointerdown", e => { if (mmOpen && !top.contains(e.target)) closeMega(); });
   addEventListener("scroll", () => { if (mmOpen && Math.abs(scrollY - mmY) > 90) closeMega(); }, { passive: true });
-  const mqChange = () => { closeMega(); if (megaMQ.matches) setMenu(false); };
+  const mqChange = () => { closeMega(); restInd(); };
   megaMQ.addEventListener ? megaMQ.addEventListener("change", mqChange) : megaMQ.addListener(mqChange);
   addEventListener("pageshow", () => { closeMega(); restInd(); });
 }
@@ -262,7 +266,8 @@ function measure() {
     R.r.classList.remove("swipe");
     R.span = Math.max(0, R.track.scrollWidth - VW); R.r.style.height = (VH + R.span) + "px";
   });
-  if (AUD.el) { const r = AUD.el.getBoundingClientRect(); AUD.box = r.width ? [r.left, r.top, r.right, r.bottom] : null; }
+  if (AUD.el) { const r = AUD.el.getBoundingClientRect(), nv = VW <= 1080 && navEl ? navEl.getBoundingClientRect() : null;
+    AUD.box = r.width ? (nv && nv.width ? [Math.min(r.left, nv.left), nv.top, Math.max(r.right, nv.right), r.bottom] : [r.left, r.top, r.right, r.bottom]) : null; }
   acts.forEach(A => { A.top = docTop(A.act); A.h = A.act.offsetHeight; A.g = -1;
     A.sw = A.stage ? A.stage.clientWidth : VW; A.sh = A.stage ? A.stage.clientHeight : VH; A.pset = PSET && !!A.act.dataset.p;
     A.home = A.act.classList.contains("home"); A.k = -1;
@@ -471,7 +476,9 @@ function frame(now) {
       if (A.pins.length || A.biz.length || A.film2) placePins(A, g);
     }
     if (top) top.classList.toggle("solid", firstPanel ? y + 80 > panelTop : y > 10);
-    if (top) { const audOn = y <= (VW < 760 ? 40 : VH * 0.3); top.classList.toggle("aud-off", !audOn); AUD.on = audOn; }   // v12: the Residential / Commercial tabs show at the top of the page only
+    if (top) { const audOn = y <= (VW < 760 ? 40 : VH * 0.3); top.classList.toggle("aud-off", !audOn); AUD.on = audOn;
+      if (VW > 1080 || y < 48) barOff = false; else if (y > barY + 6 && !mmOpen) barOff = true; else if (y < barY - 6) barOff = false;
+      barY = y; top.classList.toggle("bar-off", barOff); }   // v12: the Residential / Commercial tabs show at the top of the page only
     if (mbar) mbar.classList.toggle("on", y > VH * 0.6);
     if (!RM && VW >= 760) for (const R of rails) {
       if (y + VH < R.top || y > R.top + R.h) continue;

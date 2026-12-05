@@ -1091,3 +1091,85 @@ html.world-on body{background:transparent}
 .mi.ext::after,.dw-i.ext::after{margin-left:auto;padding-left:6px}
 .sw.ext::after,.mm-foot .ext::after,.dw-all.ext::after{content:none}
 .sw.ext b::after{content:" \2197";font-weight:400;color:var(--mute)}
+
+/* ===== v12.7 (Matt, Dec 5 1:14 AM: "you gotta do better maybe where its up top right above the residential and commercial") =====
+   The menu is ONE visible bar at every screen size, sitting directly above the Residential / Commercial tabs.
+   Before this, anything narrower than 1081 px (a side pane, a tablet, a phone) hid it behind a round button. */
+.navwrap{position:relative;display:flex;align-items:center;margin-left:auto}
+.nav{margin-left:0;padding:4px;gap:2px;border-radius:999px;background:rgba(2,12,40,.68);box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+.nav a{padding:9px 14px}
+.nav-ind{height:36px;margin-top:-18px;background:rgba(255,255,255,.12)}
+.nav a[aria-current=page]::after{bottom:4px}
+.navwrap .aud{left:auto;right:0;top:calc(100% + 24px);transform:none}   /* computers: right under the bar, lined up with its right end */
+.menu{display:none!important}
+@media(max-width:1080px){
+  .nav{display:flex}
+  .navwrap{position:absolute;left:0;right:0;top:100%;justify-content:center;margin:0;pointer-events:none;transition:opacity .28s var(--ease),transform .34s var(--ease),visibility 0s}
+  .navwrap>*{pointer-events:auto}
+  .navwrap .nav{margin-top:2px;padding:3px;background:rgba(2,12,40,.92);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 10px 30px rgba(1,8,30,.35)}
+  .nav a{padding:8px 13px}
+  .nav-ind{display:block;height:34px;margin-top:-17px}
+  .navwrap .aud{left:50%;right:auto;top:calc(100% + 6px);transform:translateX(-50%)}   /* narrow screens: centred, directly under the bar */
+  .top.bar-off .navwrap{opacity:0;visibility:hidden;transform:translateY(-10px);transition:opacity .22s,transform .3s var(--ease),visibility 0s .3s}
+  .top.bar-off .navwrap>*{pointer-events:none}
+  .top .btn.pri{display:inline-flex;margin-left:auto}
+  .mm-scrim{display:block}
+  .mega{display:block;top:calc(100% + 50px);padding:0 12px}
+  .mm-in{grid-template-columns:minmax(0,1fr);gap:8px;padding:18px 14px 12px;border-radius:22px;max-height:calc(100vh - 150px);max-height:calc(100svh - 150px)}
+  .mm-in::before{display:none}
+  .mm-pv{display:none}
+  .mm-sw{gap:10px}
+  .mm-note{margin-left:0;flex-basis:100%;order:9}
+}
+@media(max-width:700px){
+  .mm-cols{grid-template-columns:1fr;gap:10px}
+  .mm-col{display:grid;grid-template-columns:1fr 1fr;gap:5px 6px}
+  .mm-col h4{grid-column:1/-1;margin:2px 0 1px;padding:0 6px}
+  .mi{padding:6px;gap:9px;font-size:13.5px;line-height:1.2;background:rgba(255,255,255,.05)}
+  .mi img{width:40px;height:40px;border-radius:10px}
+  .mm-sw{grid-template-columns:1fr 1fr}
+  .sw{padding:8px 8px 11px}.sw b,.mm-pv b{font-size:15.5px;margin-top:5px}.mm-line{font-size:12.5px}
+  .mm-foot{gap:4px 16px;font-size:13px}
+}
+@media(max-width:560px){.top .btn.pri{padding:9px 14px;font-size:13.5px}}
+@media(max-width:460px){.nav a[href*="commercial"]{display:none}.nav a{padding:8px 12px;font-size:13.5px}}   /* phones: Commercial lives in the tabs right below the bar and in the Services panel */
+@media(max-width:350px){.nav a{padding:8px 8px;font-size:12.5px}.top .btn.pri{padding:8px 11px;font-size:12.5px}}
+/* first screen: make room for the bar above the tabs */
+@media(max-width:1080px) and (min-width:761px){.top.jr ~ main .act .open-c{padding-top:184px}}
+@media(max-width:760px){.top.jr:not(.aud-off) ~ main .act .credit{top:170px}.top.jr ~ main .act .open-c{padding-top:198px}}
+@media(max-width:560px){.top.jr:not(.aud-off) ~ main .act .credit{top:160px}.top.jr ~ main .act .open-c{padding-top:186px}}
+@media(prefers-reduced-motion:reduce){.navwrap{transition:none!important}}
+/* v12.7 look of the bar: a solid pill with the brand's cyan-to-purple edge; the sliding pill carries the same tint */
+.nav{background:linear-gradient(180deg,#0a1846,#050d2c) padding-box,linear-gradient(100deg,rgba(2,215,245,.6),rgba(1,111,214,.35) 55%,rgba(122,61,255,.65)) border-box;border:1px solid transparent;box-shadow:0 8px 26px rgba(1,8,30,.4)}
+.navwrap .nav{background:linear-gradient(180deg,#0a1846,#050d2c) padding-box,linear-gradient(100deg,rgba(2,215,245,.6),rgba(1,111,214,.35) 55%,rgba(122,61,255,.65)) border-box;box-shadow:0 8px 26px rgba(1,8,30,.4)}
+.nav-ind{background:linear-gradient(100deg,rgba(2,215,245,.24),rgba(1,111,214,.2) 55%,rgba(122,61,255,.32));box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.nav a[aria-expanded=true]{color:#fff}
+.nav a[aria-expanded=true] .car{color:#5fe3ff;opacity:1}
+/* v12.7 phones: the AI label always sits below the menu bar's slot (the bar comes back when you scroll up), so the label is never covered */
+@media(max-width:760px){.credit{top:130px}}
+@media(max-width:560px){.credit{top:120px}}
+/* v12.7 other pages: their top block starts below the bar's slot too (on phones also below the AI label) */
+@media(max-width:1080px) and (min-width:761px){.act.mini .open-c{padding-top:134px}}
+@media(max-width:760px){.act.mini .open-c{padding-top:158px}}
+@media(max-width:560px){.act.mini .open-c{padding-top:148px}}
+/* v12.7 very short phones: the buttons were cut off by up to 25 px once the bar took its row */
+@media(max-width:760px) and (max-height:520px){.act.home .open-c h1.hero,.open-c h1.hero{font-size:27px}.open-c .cta{margin-top:12px}.open-c .cta .btn{padding-top:11px;padding-bottom:11px}}
+@media(max-width:340px) and (max-height:520px){.act.home .open-c h1.hero,.open-c h1.hero{font-size:24.5px}}
+/* v12.7 fine-tuning after the sweeps: the AI label is a paragraph with its own 11 px top margin, so its real box sat 11 px lower than "top" said */
+@media(max-width:760px){.top.jr:not(.aud-off) ~ main .act .credit{top:159px}.credit{top:122px}}
+@media(max-width:560px){.top.jr:not(.aud-off) ~ main .act .credit{top:149px}.credit{top:112px}.top.jr ~ main .act .open-c{padding-top:184px}}
+@media(max-width:760px) and (max-height:520px){.top.jr ~ main .act .open-c{padding-top:180px}.open-c .cta{margin-top:8px}}
+/* side panes and tablets on short windows: the small app pictures would reach the AI label, so they step away there */
+@media(max-width:1080px) and (min-width:761px) and (max-height:860px){.act.home .hdeck{display:none}}
+/* v12.7 a phone held sideways (very short screen): the bar stays, the Residential/Commercial tabs step away (Commercial is in the bar at that width), and the top block starts right under the bar */
+@media(max-width:1080px) and (max-height:440px){
+  .navwrap .aud{display:none}
+  .top.jr ~ main .act .open-c,.act.mini .open-c{padding-top:134px}
+  .open-c .crumbs{display:none}
+}
+@media(max-width:760px) and (max-height:440px){
+  .top.jr:not(.aud-off) ~ main .act .credit,.credit{top:117px}
+  .top.jr ~ main .act .open-c,.act.mini .open-c{padding-top:152px}
+}
+@media(max-width:350px){.mm-col{grid-template-columns:1fr}.mm-sw{grid-template-columns:1fr 1fr;gap:8px}}   /* very small phones: one service per row so no name is cut */
+@media(max-width:340px) and (max-height:520px){.open-c .cta{gap:6px}.open-c .cta .btn{padding-top:9px;padding-bottom:9px;min-height:0}}
