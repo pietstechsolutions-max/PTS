@@ -173,3 +173,4 @@ html,body{background:#050d24}
    world underneath (same picture), so there is no blurred in-between and no dip to dark */
 .scene-first:not(.sheet-up) .after > .abg + .scn .scn-stage .scn-poster{opacity:1}
 .world-gl{transition:opacity .12s linear}
+.scene-first .after > .abg + .scn .scn-stage .scn-poster{transition:opacity .32s linear}   /* a quick hand-over: the still and the moving picture are framed a little differently */
