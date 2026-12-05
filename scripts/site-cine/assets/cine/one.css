@@ -174,3 +174,25 @@ html,body{background:#050d24}
 .scene-first:not(.sheet-up) .after > .abg + .scn .scn-stage .scn-poster{opacity:1}
 .world-gl{transition:opacity .12s linear}
 .scene-first .after > .abg + .scn .scn-stage .scn-poster{transition:opacity .32s linear}   /* a quick hand-over: the still and the moving picture are framed a little differently */
+
+/* ---- v15 (Dec 5 2026): every service page opens on its own niche scene; headline wording follows the live site ---- */
+.svc15 .scn-head h1{font-size:clamp(34px,4.7vw,86px);line-height:1;max-width:17ch;text-wrap:balance}
+.svc15 .scn-head .crumbs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 1.2em;font-family:var(--m);font-weight:500;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.72)}
+.svc15 .scn-head .crumbs a{color:#fff;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.35)}
+.svc15 .scn-head .lead14{max-width:56ch}
+.tick15{margin:1.2em 0 0;font-family:var(--m);font-weight:500;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.78)}
+.hero14 .scn-head h1{text-wrap:balance}
+@media (max-width:760px){
+  .svc15 .scn-head h1{font-size:clamp(30px,9.2vw,54px);max-width:none}
+  .svc15 .scn-head .crumbs{display:none}
+  .tick15{display:none}
+}
+@media (max-height:560px){
+  .svc15 .scn-head h1{font-size:clamp(22px,3.3vw,40px);max-width:32ch}
+  .svc15 .scn-head .crumbs,.svc15 .scn-head .cue14,.svc15 .scn-head .lead14,.tick15{display:none}
+}
+/* phones: the opening words sit on a soft dark band so they read over a bright screen or a busy picture */
+@media (max-width:760px){
+  .svc15 .scn-head::before{content:"";position:absolute;z-index:-1;left:calc(-1*var(--pad));right:calc(-1*var(--pad));top:-64px;bottom:-60px;pointer-events:none;
+    background:linear-gradient(180deg,rgba(5,13,36,0) 0,rgba(5,13,36,.8) 64px,rgba(5,13,36,.92) 100%)}
+}

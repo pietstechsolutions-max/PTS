@@ -1,0 +1,16 @@
+Website v15 - Dec 5 2026 - sources kept in the Claude workspace (not in this repo). sha256 of each file at release time.
+
+ef71f55a6128d2a8f05fdb3a10e60ab451db5a68ab0488c5b0518bb20b110016  work/scripts/build.py
+928cbe6713608eaa8609d08e14f4a80595a343eaad2f6f4a5b8826bdbb53cd68  work/scripts/v14parts.py
+c1e80e2f86692ce462acd329095ea18aa5e3a508f66061c906451f8bfeea76c2  work/scripts/v15data.py
+0c7693a3c4c302ff4693ceadfdaeba8ced5947a248789ed745a3ee1e7d608aea  work/scripts/mkshell15.py
+b02bf89a244f254aca2da4f3deddacb3816a4485e9d7306e53a322c0f33fadc3  work/scripts/release15.py
+5cd5f2b6aa3a5b3fa22b57a24c002de21b5504760d40ae9d894a9011c4e6a375  work/scripts/pub15.py
+1c62212b1ec7102f9c153bee52cf15662bebdbdca88feecbd10377a38598b082  work/scripts/gate14.py
+c63940f81e603a969052d4df8b94c3945e16de3c016e9133fca7d4b228675e7c  work/scripts/oldgate.py
+f8686661ae1c77c62e1ee085037dc73c6f1ba99af2928a448b1d8be15620d09a  work/scripts/quick15.py
+2fa72ffaed2af26f0a25edabc4630f381f9907d42ee1a66d02af7dca9f1cdb2e  v15/process15.py
+
+18 new pictures: Higgsfield, model Seedream 4.5, Unlimited mode (0 credits), 2560x1440, made Dec 5 2026 3:18-3:27 PM; originals in Downloads/piets-v15-stills on the Mac.
+Retouch: printed text removed from 4 pictures (5G router, bridge radio, ladder, drive label). Real Piets screens placed on 3 blank screens (monitor, laptop, tablet).
+Old-look pages: scripts/lib/shell14.js gives them the new bar, footer and one colour at build time (remove the applyShell14 call in build-blog.js to go back).

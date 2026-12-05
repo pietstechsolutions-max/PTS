@@ -8,6 +8,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { marked } from 'marked';
 import { SITE, SERVICES, esc, head, banner, nav, footer, breadcrumbLd, slugify, versionAssets, resetAssetVersions } from './lib/site.js';
+import { applyShell14 } from './lib/shell14.js';
 import { buildPages } from './lib/pages.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -229,6 +230,8 @@ if (existsSync(V3)) { cpSync(V3, PUB, { recursive: true, force: true }); console
    laid over v3. Pages it does not include stay v3. Remove the folder to go back. ---- */
 const CINE = join(ROOT, 'scripts', 'site-cine');
 if (existsSync(CINE)) { cpSync(CINE, PUB, { recursive: true, force: true }); console.log('Laid scripts/site-cine over public'); }
+/* ---- Dec 5 2026 (v15): the pages site-cine does not include wear its menu bar, footer and one colour (scripts/lib/shell14.js). ---- */
+applyShell14(PUB);
 resetAssetVersions();
 walk(PUB);
 
