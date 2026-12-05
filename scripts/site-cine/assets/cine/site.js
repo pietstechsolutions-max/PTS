@@ -97,17 +97,20 @@ function closeMega(keep) {
 if (navEl && top) {
   $$("a", navEl).forEach(a => {
     const m = a.dataset.m; let touch = false;
-    a.addEventListener("pointerenter", e => {
-      if (e.pointerType !== "mouse") return;
+    a._enter = e => {
+      if (e.pointerType !== "mouse" || navAt === a) return;
       mmPics(); navAt = a; moveInd(a); clearTimeout(mmT);
       mmT = setTimeout(() => m ? openMega(m) : closeMega(), m ? 70 : 140);
-    });
+    };
+    a.addEventListener("pointerenter", a._enter);
+    a.addEventListener("pointerleave", () => { if (navAt === a) navAt = null; });
     a.addEventListener("focus", () => { navAt = a; moveInd(a); });
     if (!m) return;
     a.addEventListener("pointerdown", e => { touch = e.pointerType !== "mouse"; });
     a.addEventListener("click", e => { if (touch && megaMQ.matches && mmOpen !== m) { e.preventDefault(); openMega(m); } touch = false; });   // touch screens: first tap opens, second tap follows the link
     a.addEventListener("keydown", e => { if (e.key === "ArrowDown" || e.key === " ") { e.preventDefault(); openMega(m, true); } });
   });
+  navEl.addEventListener("pointermove", e => { const a = e.target.closest && e.target.closest(".nav a"); if (a && a._enter) a._enter(e); });   // safety net: a pointer that is already over a tab when the page gets its first mouse event
   navEl.addEventListener("pointerleave", () => { navAt = navEl.contains(document.activeElement) ? document.activeElement : null; restInd(); });
   navEl.addEventListener("focusout", e => { if (!navEl.contains(e.relatedTarget)) { navAt = null; restInd(); } });
   top.addEventListener("pointerleave", e => { if (e.pointerType !== "mouse" || !mmOpen) return; clearTimeout(mmT); mmT = setTimeout(closeMega, 240); });
@@ -135,6 +138,7 @@ if (navEl && top) {
     };
     const first = $("#mm-svc .mi"); if (first) first.classList.add("cur");
     $$("#mm-svc .mi").forEach(a => { a.addEventListener("pointerenter", () => showSvc(a)); a.addEventListener("focus", () => showSvc(a)); });
+    $("#mm-svc").addEventListener("pointermove", e => { const a = e.target.closest && e.target.closest(".mi"); if (a) showSvc(a); });
   }
   if (scrim) scrim.addEventListener("click", () => closeMega());
   document.addEventListener("pointerdown", e => { if (mmOpen && !top.contains(e.target)) closeMega(); });
