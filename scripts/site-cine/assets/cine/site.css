@@ -887,3 +887,12 @@ html.world-on body{background:transparent}
 @media(max-width:560px){.aud{top:calc(100% + 8px)}.aud a{font-size:13px;padding:8px 15px}}
 @media(min-width:761px){.aud{left:auto;right:var(--pad);transform:none}}   /* desktop: under the right end of the tab row, clear of the headline on the left */
 @media(max-width:760px){.top:not(.jr) .aud{display:none}.act .credit{transition:top .35s var(--ease)}.top.jr:not(.aud-off) ~ main .act .credit{top:122px}}   /* phones: the tabs show on the two journey pages; the AI label steps below them while they show */   /* phones: the AI label steps below the tabs while they show */
+
+/* v12b (Matt, Dec 4 7:11 PM: "get rid of the bland blue background") */
+.abg{display:none}
+.world-on .after{background:none}
+.world-on .abg{display:block;position:absolute;left:0;right:0;top:0;height:calc(100vh + 520px);z-index:-1;pointer-events:none;border-radius:32px 32px 0 0;overflow:hidden;background:#050a1f center top/cover no-repeat;-webkit-mask-image:linear-gradient(#000 calc(100% - 520px),transparent);mask-image:linear-gradient(#000 calc(100% - 520px),transparent)}
+.world-on .abg::after{content:"";position:absolute;inset:0;background:radial-gradient(55% 45% at 85% 18%,rgba(122,61,255,.24),transparent 70%),radial-gradient(45% 40% at 8% 0,rgba(2,215,245,.16),transparent 70%),linear-gradient(180deg,rgba(4,9,28,.46) 0,rgba(4,9,28,.6) 55%,rgba(4,9,28,.66) 100%)}
+.top.solid{background:rgba(5,10,31,.9);border-color:rgba(255,255,255,.08)}
+.world-on .h2,.world-on .lede,.world-on .scn-head{text-shadow:0 2px 18px rgba(2,6,20,.55)}
+.world-on .foot{background:linear-gradient(180deg,#050a1f 0%,#070c26 50%,#120a34 100%)}   /* v12b: the footer ends in deep ink with a touch of purple, not bright navy */

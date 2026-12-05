@@ -33,17 +33,27 @@
   var FS = [
     '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 v;',   // phones: mediump texture coordinates look blocky
     'uniform sampler2D tA,dA,tB,dB;uniform vec2 res,imA,imB,fA,fB;uniform vec4 cA,cB,kA,kB;uniform float mixv,dim;uniform vec3 tint;',
+    'uniform float blur;',
+    // a soft depth-of-field behind ordinary sections: centre + 8 taps, only when blur is on
+    'vec3 tap(sampler2D t,vec2 w){return texture2D(t,clamp(w,.002,.998)).rgb;}',
+    'vec3 soft(sampler2D t,vec2 w,float r){if(r<.0004)return tap(t,w);vec2 a=vec2(r,0.),b=vec2(0.,r*res.x/res.y),c=(a+b)*.72,d=(a-b)*.72;',
+    ' return tap(t,w)*.2+(tap(t,w+a)+tap(t,w-a)+tap(t,w+b)+tap(t,w-b)+tap(t,w+c)+tap(t,w-c)+tap(t,w+d)+tap(t,w-d))*.1;}',
     'vec3 shot(sampler2D t,sampler2D d,vec2 im,vec2 f,vec4 c,vec4 k){',
     ' float rs=res.x/res.y,ri=im.x/im.y;vec2 s=rs>ri?vec2(1.,ri/rs):vec2(rs/ri,1.);',
     ' vec2 h=s*.5/c.x;vec2 cc=clamp(f+c.yz,h,1.-h);vec2 u=cc+(v-.5)*s/c.x;',
     ' vec2 o=k.xy*.018;float z=texture2D(d,u).r;vec2 w=u-o*(z-.45);',
     ' z=texture2D(d,w).r;w=u-o*(z-.45);',
-    ' return texture2D(t,clamp(w,.002,.998)).rgb;}',
+    ' return soft(t,w,blur*.011);}',
     'void main(){vec3 a=shot(tA,dA,imA,fA,cA,kA);vec3 b=mixv>0.001?shot(tB,dB,imB,fB,cB,kB):a;',
     ' vec3 col=mix(a,b,smoothstep(0.,1.,mixv));',
-    // one grade for every picture so they read as one film: cool the highlights a touch, lift the blacks to navy
-    ' col*=vec3(.97,.99,1.04);col=mix(vec3(.016,.03,.085),vec3(1.),col);',
-    ' vec2 q=v-.5;col*=1.-dot(q,q)*.55;col=mix(col,tint,dim);gl_FragColor=vec4(col,1.);}'
+    // one grade for every picture so they read as one film: cool the highlights a touch, deep ink blacks (not flat navy)
+    ' col*=vec3(.97,.99,1.04);col=mix(vec3(.010,.018,.045),vec3(1.),col);',
+    ' vec2 q=v-.5;col*=1.-dot(q,q)*(.55+.35*dim);',
+    // v12b (Matt, Dec 4: "get rid of the bland blue background"): behind ordinary sections the picture stays a picture,
+    // darker and soft, with the brand's cyan and purple light, instead of sinking into one flat blue
+    ' vec3 dk=col*(1.-.58*dim);dk=mix(dk,tint,dim*.3);',
+    ' dk+=dim*(vec3(.004,.05,.07)*smoothstep(.85,0.,length((v-vec2(.08,.1))*vec2(1.6,1.)))+vec3(.042,.014,.08)*smoothstep(.85,0.,length((v-vec2(.92,.92))*vec2(1.4,1.))));',
+    ' gl_FragColor=vec4(dk,1.);}'
   ].join('\n');
 
   var dprMax = EMBED ? 1 : (TOUCH ? 1.5 : 2);
@@ -51,10 +61,10 @@
   var UPQ = [], STAT = {up: 0, ups: 0, draw: 0, level: 0, warm: 0, world: 0}, RSCALE = 1;
   var portrait = function () { return innerHeight > innerWidth * 1.1; };
   var phoneSet = function () { return TOUCH || innerWidth < 768; };
-  var DIM = 0.86;          // how far the world sinks to navy behind ordinary sections
+  var DIM = 1.0;           // v12b: full 'behind the words' look (darker, softer picture); was 0.86 = sink to flat navy
   var XF = 0.22;           // last part of each shot that dissolves into the next
   // the page's own background, top to bottom (the old .after gradient), used as the tint behind sections
-  var TINT = [[0, [13, 42, 110]], [0.4, [10, 31, 91]], [0.72, [14, 26, 90]], [1, [27, 11, 85]]];
+  var TINT = [[0, [6, 13, 36]], [0.4, [5, 10, 30]], [0.72, [8, 10, 32]], [1, [16, 9, 40]]];   // v12b: deep ink, a hint of navy then purple (was saturated blue)
 
   function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
   function lerp(a, b, t) { return a + (b - a) * t; }
@@ -195,7 +205,7 @@
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     var loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     var u = {};
-    'tA dA tB dB res imA imB fA fB cA cB kA kB mixv dim tint'.split(' ').forEach(function (k) { u[k] = gl.getUniformLocation(pr, k); });
+    'tA dA tB dB res imA imB fA fB cA cB kA kB mixv dim tint blur'.split(' ').forEach(function (k) { u[k] = gl.getUniformLocation(pr, k); });
     gl.uniform1i(u.tA, 0); gl.uniform1i(u.dA, 1); gl.uniform1i(u.tB, 2); gl.uniform1i(u.dB, 3);
     W.gl = gl; W.u = u; W.tex = {};
     doc.classList.add('world-on');
@@ -268,7 +278,7 @@
     if (mixv > 0 && (!TB || !TB.ok || idB === idA)) mixv = 0;
     sx += (mx - sx) * 0.06; sy += (my - sy) * 0.06;
     var a = A[2], b = B ? B[2] : a, tint = tintAt(y);
-    var key = [idA, idB, a.s.toFixed(4), a.x.toFixed(4), a.kx.toFixed(3), mixv.toFixed(3), st.dim.toFixed(3), sx.toFixed(3), sy.toFixed(3), tint[2].toFixed(3), W.cv.width].join('|');
+    var key = [idA, idB, a.s.toFixed(4), a.x.toFixed(4), a.kx.toFixed(3), mixv.toFixed(3), st.dim.toFixed(3), sx.toFixed(3), sy.toFixed(3), tint[2].toFixed(3), W.cv.width, W.noBlur ? 1 : 0].join('|');
     if (key === W.last) return;
     W.last = key;
     var fa = W.set === 'p' ? 0.5 : A[0].fx[A[1]], fb = B ? (W.set === 'p' ? 0.5 : B[0].fx[B[1]]) : fa;   // portrait pictures are already cropped around the subject
@@ -282,7 +292,7 @@
       gl.uniform4f(u.cB, b.s, b.x + ox, b.y + oy, 0); gl.uniform4f(u.kB, b.kx + sx * lean, b.ky + sy * lean * 0.7, 0, 0);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, TB.t); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, TB.d);
     } else { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, TA.t); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, TA.d); }
-    gl.uniform1f(u.mixv, mixv); gl.uniform1f(u.dim, st.dim); gl.uniform3f(u.tint, tint[0], tint[1], tint[2]);
+    gl.uniform1f(u.mixv, mixv); gl.uniform1f(u.dim, st.dim); gl.uniform1f(u.blur, W.noBlur ? 0 : st.dim / DIM); gl.uniform3f(u.tint, tint[0], tint[1], tint[2]);
     var t0 = performance.now();
     if (!window.__scnNoDraw) gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     STAT.draw = Math.max(STAT.draw, performance.now() - t0); STAT.world++;
@@ -325,10 +335,10 @@
     if (!W.gl && !W.failed && y + vh * 3 > W.afterTop) init();   // reader got here before the idle warm-up
     if (W.gl && visible) { draw(y); drew = true; }
     // governor: if frames run long while the world draws, draw fewer pixels
-    if (prev && drew && !document.hidden) { var dt = now - prev; slow = dt > 36 ? slow + 1 : Math.max(0, slow - 0.25); if (slow > 20 && STAT.level < 2) {
-        // step 1: no more than 1 pixel per CSS pixel; step 2: draw 70% and let the browser scale it
-        if (dprMax > 1 && STAT.level === 0) dprMax = 1; else RSCALE = 0.7;
-        STAT.level = dprMax === 1 && RSCALE < 1 ? 2 : 1; slow = 0; size();
+    if (prev && drew && !document.hidden) { var dt = now - prev; slow = dt > 36 ? slow + 1 : Math.max(0, slow - 0.25); if (slow > 20 && STAT.level < 3) {
+        // step 1: no more than 1 pixel per CSS pixel; step 2: draw 70% and let the browser scale it; step 3: no soft focus
+        if (dprMax > 1 && STAT.level === 0) dprMax = 1; else if (RSCALE === 1) RSCALE = 0.7; else W.noBlur = true;   // v12b step 3: plain (sharp) picture, 1 tap instead of 9
+        STAT.level = W.noBlur ? 3 : (dprMax === 1 && RSCALE < 1 ? 2 : 1); slow = 0; size();
       } }
     prev = now;
     requestAnimationFrame(loop);
