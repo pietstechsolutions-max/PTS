@@ -154,7 +154,7 @@ html,body{background:#050d24}
 .world-on .foot,.foot{background:linear-gradient(180deg,#040b20 0%,#050d24 60%,#040a1c 100%)}
 
 /* the film behind the sheet is hidden once the sheet has covered it (scene.js sets the class) */
-.sheet-up .act{visibility:hidden}
+.sheet-up .act,.sheet-up .act *{visibility:hidden!important}
 
 /* plain layout: the hero's second caption is a normal card */
 .scn-static .hero14.g14 .scn-stage .scn-cap.cap-late{opacity:1;pointer-events:auto}
@@ -168,3 +168,8 @@ html,body{background:#050d24}
 /* one colour when the moving world is off too (no WebGL, reduced motion): the same ink, not a second navy */
 .after{background:linear-gradient(180deg,#07122e 0,#050d24 1400px,#050d24 100%)}
 .world-on .after,.world-on .after.top14{background:none}
+
+/* a sheet that opens on a scene: its first picture stays up until the sheet has covered the film, then hands over to the moving
+   world underneath (same picture), so there is no blurred in-between and no dip to dark */
+.scene-first:not(.sheet-up) .after > .abg + .scn .scn-stage .scn-poster{opacity:1}
+.world-gl{transition:opacity .12s linear}

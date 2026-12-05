@@ -423,8 +423,9 @@
     // dark band in the compositor) and let the sheet's solid backdrop dissolve into the first picture within a third of a screen
     var past = y >= W.afterTop - 1;
     if (past !== W.past) { W.past = past; doc.classList.toggle('sheet-up', past); }
-    if (W.abg === undefined) W.abg = document.querySelector('.after > .abg') || null;
-    if (W.abg && !W.failed) { var ak = W.gl && W.ready ? Math.round(clamp((y - W.afterTop) / (vh * 0.3), 0, 1) * 40) / 40 : 0; if (ak !== W.abk) { W.abk = ak; W.abg.style.opacity = 1 - ak; W.abg.style.visibility = ak >= 1 ? 'hidden' : ''; } }
+    if (W.abg === undefined) { W.abg = document.querySelector('.after > .abg') || null;
+      W.abgScene = !!(W.abg && W.abg.nextElementSibling && W.abg.nextElementSibling.classList.contains('scn')); if (W.abgScene) doc.classList.add('scene-first'); }   // the sheet opens on a scene: its own first picture covers the film, no backdrop needed
+    if (W.abg && !W.failed) { var ak = W.abgScene ? (W.gl ? 1 : 0) : (W.gl && W.ready ? Math.round(clamp((y - W.afterTop) / (vh * 0.3), 0, 1) * 40) / 40 : 0); if (ak !== W.abk) { W.abk = ak; W.abg.style.opacity = 1 - ak; W.abg.style.visibility = ak >= 1 ? 'hidden' : ''; } }
     var visible = y + vh > W.afterTop + vh * 0.9 && y < W.footTop;   // the sheet's first screen is solid (it covers the film)
     if (!W.gl && !W.failed && y + vh * 3 > W.afterTop) init();   // reader got here before the idle warm-up
     if (W.gl && visible) { draw(y); drew = true; }
