@@ -159,6 +159,7 @@ function measure() {
     R.r.classList.remove("swipe");
     R.span = Math.max(0, R.track.scrollWidth - VW); R.r.style.height = (VH + R.span) + "px";
   });
+  if (AUD.el) { const r = AUD.el.getBoundingClientRect(); AUD.box = r.width ? [r.left, r.top, r.right, r.bottom] : null; }
   acts.forEach(A => { A.top = docTop(A.act); A.h = A.act.offsetHeight; A.g = -1;
     A.sw = A.stage ? A.stage.clientWidth : VW; A.sh = A.stage ? A.stage.clientHeight : VH; A.pset = PSET && !!A.act.dataset.p;
     A.home = A.act.classList.contains("home"); A.k = -1;
@@ -233,6 +234,7 @@ function pinBox(p, dir, pl, x, y, gap) {
   if (dir === "r") return [x + 33, y - 14, x + 33 + w, y - 14 + h];
   return [x - 33 - w, y - 14, x - 33, y - 14 + h];
 }
+const AUD = {el: document.querySelector(".aud"), box: null, on: false};   // v12: the Residential / Commercial tabs (fixed in the top bar)
 const hit = (a, b, m) => a[0] < b[2] + m && a[2] > b[0] - m && a[1] < b[3] + m && a[3] > b[1] - m;
 // can this label sit here? inside the picture, clear of the menu bar, the caption card on screen and the headline
 function pinOk(A, bx, x, y, g, top, bot) {
@@ -242,6 +244,7 @@ function pinOk(A, bx, x, y, g, top, bot) {
   if (A.open && g < A.ob) for (const b of A.blocks) if (hit(bx, b, 10) || hit(dot, b, 4)) return false;
   for (const b of A.placed) if (hit(bx, b, 5)) return false;   // not on a label (or a dot) that is already placed this frame
   if (A.skipBox && A.skv && hit(bx, A.skipBox, 6)) return false;   // not on the "skip the film" link
+  if (AUD.on && AUD.box && hit(bx, AUD.box, 8)) return false;   // v12: not under the Residential / Commercial tabs
   return true;
 }
 const PCLS = {u: "pu", d: "pd", r: "pr", q: "pq"};
@@ -365,6 +368,7 @@ function frame(now) {
       if (A.pins.length || A.biz.length || A.film2) placePins(A, g);
     }
     if (top) top.classList.toggle("solid", firstPanel ? y + 80 > panelTop : y > 10);
+    if (top) { const audOn = y <= (VW < 760 ? 40 : VH * 0.3); top.classList.toggle("aud-off", !audOn); AUD.on = audOn; }   // v12: the Residential / Commercial tabs show at the top of the page only
     if (mbar) mbar.classList.toggle("on", y > VH * 0.6);
     if (!RM && VW >= 760) for (const R of rails) {
       if (y + VH < R.top || y > R.top + R.h) continue;
