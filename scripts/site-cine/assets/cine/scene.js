@@ -1,4 +1,5 @@
-/*! PietsWorld v2.0 (2026-12-04) - one continuous world behind the whole page.
+/*! PietsWorld v3.0 (2026-12-05) - one continuous world behind the whole page. v3: one blue-hour colour (no purple), and a
+   per-frame report (W.onHud) so hud.js can pin live overlays to things in the pictures.
    v1 gave each scene its own picture box, with plain sections in between. v2 draws ONE fixed full-screen
    canvas behind everything after the hero: the scenes are clear windows onto it, and every other section
    sits over the same world, dimmed to navy, while it keeps drifting and dissolving to the next shot.
@@ -51,9 +52,9 @@
     ' col*=vec3(.97,.99,1.04);col=mix(vec3(.010,.018,.045),vec3(1.),col);',
     ' vec2 q=v-.5;col*=1.-dot(q,q)*(.55+.35*dim);',
     // v12b (Matt, Dec 4: "get rid of the bland blue background"): behind ordinary sections the picture stays a picture,
-    // darker and soft, with the brand's cyan and purple light, instead of sinking into one flat blue
+    // darker and soft, with cyan and blue light (v14: no purple), instead of sinking into one flat blue
     ' vec3 dk=col*(1.-.58*dim);dk=mix(dk,tint,dim*.3);',
-    ' dk+=dim*(vec3(.004,.05,.07)*smoothstep(.85,0.,length((v-vec2(.08,.1))*vec2(1.6,1.)))+vec3(.042,.014,.08)*smoothstep(.85,0.,length((v-vec2(.92,.92))*vec2(1.4,1.))));',
+    ' dk+=dim*(vec3(.004,.05,.07)*smoothstep(.85,0.,length((v-vec2(.08,.1))*vec2(1.6,1.)))+vec3(.006,.03,.085)*smoothstep(.85,0.,length((v-vec2(.92,.92))*vec2(1.4,1.))));',
     ' gl_FragColor=vec4(dk,1.);}'
   ].join('\n');
 
@@ -65,7 +66,7 @@
   var DIM = 1.0;           // v12b: full 'behind the words' look (darker, softer picture); was 0.86 = sink to flat navy
   var XF = 0.22;           // last part of each shot that dissolves into the next
   // the page's own background, top to bottom (the old .after gradient), used as the tint behind sections
-  var TINT = [[0, [6, 13, 36]], [0.4, [5, 10, 30]], [0.72, [8, 10, 32]], [1, [16, 9, 40]]];   // v12b: deep ink, a hint of navy then purple (was saturated blue)
+  var TINT = [[0, [5, 12, 34]], [0.4, [4, 10, 30]], [0.72, [4, 10, 30]], [1, [3, 8, 26]]];   // v14: one deep blue-hour ink, top to bottom
 
   function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
   function lerp(a, b, t) { return a + (b - a) * t; }
@@ -138,7 +139,7 @@
     // before the first scene: hold its first shot, creeping in
     if (y < S[0].top) {
       s = S[0]; var u0 = clamp((y - W.afterTop + vh) / Math.max(1, s.top - W.afterTop + vh), 0, 1);
-      return {a: [s, 0, cam(s.moves[0], 0, -0.03 * (1 - u0)), clipF(s, 0, 0)], b: null, mixv: 0, dim: dim};
+      return {a: [s, 0, cam(s.moves[0], 0, -0.03 * (1 - u0)), clipF(s, 0, 0), 0, 0], b: null, mixv: 0, dim: dim};
     }
     for (j = 0; j < S.length; j++) {
       s = S[j];
@@ -146,20 +147,20 @@
         st = s.state(y);
         var past = clamp((y - s.top - s.span) / vh, 0, 1);   // the stage is scrolling away: keep the camera alive
         var ta = st.i === s.n - 1 ? linger(st.t) * 0.9 + past * 0.1 : linger(st.t) * 0.9;
-        var A = [s, st.i, cam(s.moves[st.i], ta, 0), clipF(s, st.i, (st.t - 0.04) / 0.84)], B = null;
-        if (st.mixv > 0) B = [s, st.i + 1, cam(s.moves[st.i + 1], 0, 0), clipF(s, st.i + 1, 0)];
+        var A = [s, st.i, cam(s.moves[st.i], ta, 0), clipF(s, st.i, (st.t - 0.04) / 0.84), st.t, clamp((st.t - 0.04) / 0.84, 0, 1)], B = null;
+        if (st.mixv > 0) B = [s, st.i + 1, cam(s.moves[st.i + 1], 0, 0), clipF(s, st.i + 1, 0), 0, 0];
         return {a: A, b: B, mixv: st.mixv, dim: dim};
       }
       var nx = S[j + 1];
       if (nx && y > s.end && y < nx.top) {   // between two scenes: drift on, then dissolve into the next scene
         var u = clamp((y - s.end) / (nx.top - s.end), 0, 1), li = s.n - 1;
-        return {a: [s, li, cam(s.moves[li], 1, 0.035 * u), clipF(s, li, 1)], b: [nx, 0, cam(nx.moves[0], 0, -0.03 * (1 - u)), clipF(nx, 0, 0)],
+        return {a: [s, li, cam(s.moves[li], 1, 0.035 * u), clipF(s, li, 1), 1, 1], b: [nx, 0, cam(nx.moves[0], 0, -0.03 * (1 - u)), clipF(nx, 0, 0), 0, 0],
                 mixv: sstep(0.3, 0.8, u), dim: dim};
       }
     }
     s = S[S.length - 1];   // after the last scene: keep drifting on its last shot
     var ue = clamp((y - s.end) / Math.max(vh, W.docH - s.end), 0, 1);
-    return {a: [s, s.n - 1, cam(s.moves[s.n - 1], 1, 0.035 * ue), clipF(s, s.n - 1, 1)], b: null, mixv: 0, dim: dim};
+    return {a: [s, s.n - 1, cam(s.moves[s.n - 1], 1, 0.035 * ue), clipF(s, s.n - 1, 1), 1, 1], b: null, mixv: 0, dim: dim};
   }
 
   function size() {
@@ -353,13 +354,16 @@
     if (mixv > 0 && (!okB || idB === idA)) mixv = 0;
     sx += (mx - sx) * 0.06; sy += (my - sy) * 0.06;
     var a = A[2], b = B ? B[2] : a, tint = tintAt(y);
+    var fa = W.set === 'p' ? 0.5 : A[0].fx[A[1]], fb = B ? (W.set === 'p' ? 0.5 : B[0].fx[B[1]]) : fa;   // portrait pictures are already cropped around the subject
+    if (CA) fa = A[0].fx[A[1]]; if (CB) fb = B[0].fx[B[1]];   // clip frames are landscape everywhere: crop around the subject
+    var lean = 0.5, ox = sx * 0.006, oy = sy * 0.004;
+    if (W.onHud) W.onHud({set: W.set, mixv: mixv, vis: 1 - st.dim / DIM, cw: W.cv.clientWidth || innerWidth, ch: W.cv.clientHeight || innerHeight,
+      a: {id: idA, sec: A[0].sec, i: A[1], t: A[4], cp: A[5], s: a.s, x: a.x + ox, y: a.y + oy, f: fa, w: CA ? CA.c.w : TA.w, h: CA ? CA.c.h : TA.h, clip: !!CA, fx: A[0].fx[A[1]]},
+      b: (B && mixv > 0) ? {id: idB, sec: B[0].sec, i: B[1], t: B[4], cp: B[5], s: b.s, x: b.x + ox, y: b.y + oy, f: fb, w: CB ? CB.c.w : TB.w, h: CB ? CB.c.h : TB.h, clip: !!CB, fx: B[0].fx[B[1]]} : null});
     var key = [idA, idB, a.s.toFixed(4), a.x.toFixed(4), a.kx.toFixed(3), mixv.toFixed(3), st.dim.toFixed(3), sx.toFixed(3), sy.toFixed(3), tint[2].toFixed(3), W.cv.width, W.noBlur ? 1 : 0,
                CA ? CA.c.sheet + ':' + CA.g : '', CB ? CB.c.sheet + ':' + CB.g : ''].join('|');
     if (key === W.last) return;
     W.last = key;
-    var fa = W.set === 'p' ? 0.5 : A[0].fx[A[1]], fb = B ? (W.set === 'p' ? 0.5 : B[0].fx[B[1]]) : fa;   // portrait pictures are already cropped around the subject
-    if (CA) fa = A[0].fx[A[1]]; if (CB) fb = B[0].fx[B[1]];   // clip frames are landscape everywhere: crop around the subject
-    var lean = 0.5, ox = sx * 0.006, oy = sy * 0.004;
     gl.uniform2f(u.res, W.cv.width, W.cv.height);
     // shot A: a clip frame (one quarter of its sheet, no parallax) or the still with its depth
     gl.uniform2f(u.imA, CA ? CA.c.w : TA.w, CA ? CA.c.h : TA.h); gl.uniform2f(u.fA, fa, 0.5);
@@ -415,6 +419,12 @@
     if (UPQ.length) UPQ.shift()();
     var fb = W.failed;
     for (var k = 0; k < S.length; k++) { var s = S[k]; if (y + vh * 1.5 > s.top && y < s.end + vh) s.captions(y, fb); }
+    // v14: once the sheet has reached the top, the film behind it is fully covered: take it out of the picture (it was costing a
+    // dark band in the compositor) and let the sheet's solid backdrop dissolve into the first picture within a third of a screen
+    var past = y >= W.afterTop - 1;
+    if (past !== W.past) { W.past = past; doc.classList.toggle('sheet-up', past); }
+    if (W.abg === undefined) W.abg = document.querySelector('.after > .abg') || null;
+    if (W.abg && !W.failed) { var ak = W.gl && W.ready ? Math.round(clamp((y - W.afterTop) / (vh * 0.3), 0, 1) * 40) / 40 : 0; if (ak !== W.abk) { W.abk = ak; W.abg.style.opacity = 1 - ak; W.abg.style.visibility = ak >= 1 ? 'hidden' : ''; } }
     var visible = y + vh > W.afterTop + vh * 0.9 && y < W.footTop;   // the sheet's first screen is solid (it covers the film)
     if (!W.gl && !W.failed && y + vh * 3 > W.afterTop) init();   // reader got here before the idle warm-up
     if (W.gl && visible) { draw(y); drew = true; }
