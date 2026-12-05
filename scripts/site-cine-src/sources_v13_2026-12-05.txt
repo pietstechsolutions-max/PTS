@@ -309,8 +309,9 @@ function start() {
   function buildTracks() {
     const kd = (n, s) => { const c = byName[n]; return c.a + (c.b - c.a) * c.f * s; }, kf = (n, s) => { const c = byName[n]; return c.a + (c.b - c.a) * (c.f + (1 - c.f) * s); }, W = LAY.wide;
     const S = ST, mid = (a, b, o) => [(a.x + b.x) / 2 + o[0], (a.y + b.y) / 2 + o[1], (a.z + b.z) / 2 + o[2]];
-    const bb = n => { const c = byName[n], used = c.text.offsetHeight + (parseFloat(getComputedStyle(c.inner).paddingBottom) || 0) + 16;      // how far down the screen the object may reach: the words keep the rest
-      return W ? (n === "cam" ? clamp(1 - used / LAY.vh, 0.55, 1) : 1) : (n === "end" ? 0.6 : clamp(1 - used / LAY.vh, 0.4, 0.8)); };
+    const bb = n => { const c = byName[n], used = c.text.offsetHeight + (parseFloat(getComputedStyle(c.inner).paddingBottom) || 0) + 16 + (!W && (n === "app" || n === "net") ? 34 : 0);      // these two have a label hanging under the object      // how far down the screen the object may reach: the words keep the rest
+      const stage = c.inner.offsetHeight || LAY.vh;          // the words sit at the bottom of the pinned block (small-viewport height on phones), not at the bottom of the canvas (large-viewport height)
+      return W ? (n === "cam" ? clamp((stage - used) / LAY.vh, 0.55, 1) : 1) : (n === "end" ? 0.6 : clamp((stage - used) / LAY.vh, 0.4, 0.8)); };
     const B0 = bb("hero"), B1 = bb("cam"), B2 = bb("wire"), B3 = bb("net"), B4 = bb("wifi"), B5 = bb("app"), B6 = bb("end");
     // camera: target xyz, direction to the camera xyz, room the subject needs (w, h), side (-1 left, 1 right), more room on narrow screens
     T.cam = track([
