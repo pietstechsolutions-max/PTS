@@ -45,7 +45,7 @@
             + rows([
               row('Main gate','Opens for paid slips only · auto-locks after hours',[['Armed','ok']]),
               row('Dock A door','Owner app unlock, no fob needed',[['Enabled','pur']]),
-              row('Fuel dock camera','4K Paramont · night vision',[['Online','ok']]),
+              row('Fuel dock camera','4K · night vision',[['Online','ok']]),
               row('Expired slip B-02','Fob disabled automatically on Oct 1',[['Blocked','warn']])
             ]);
         }
@@ -77,7 +77,7 @@
             ]);
         },
         'Barn cameras':function(){
-          return '<h4>Cameras &amp; Wi-Fi</h4><div class="sub">Paramont cameras, barn-wide Wi-Fi, no monthly cloud fee</div>'
+          return '<h4>Cameras &amp; Wi-Fi</h4><div class="sub">4K cameras, barn-wide Wi-Fi, no monthly cloud fee</div>'
             + '<div class="kpis">'+kpi('12','Cameras')+kpi('4','Foaling stalls')+kpi('100%','Wi-Fi coverage','good')+kpi('21d','Playback')+'</div>'
             + rows([
               row('Foaling stall 2','Motion alert to the barn manager’s phone',[['Armed','ok']]),

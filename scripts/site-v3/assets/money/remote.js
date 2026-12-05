@@ -167,7 +167,7 @@
       ['Email and accounts', 'Mail client setup, send and receive problems, spam filtering, Microsoft 365 and Google Workspace.'],
       ['Printers and devices', 'Drivers, print queues, scan-to-email, wireless printing &mdash; as long as the device is powered and on the network.'],
       ['Network checks', 'Router and Wi-Fi settings, what the machine can and cannot reach, and talking to your internet provider with you.'],
-      ['Camera Systems', 'InVid Tech Paramont recorder settings, checking that cameras are recording, and setting up viewing on your phone.'],
+      ['Camera Systems', 'Recorder settings, checking that cameras are recording, and setting up viewing on your phone.'],
       ['Showing you how', 'Walking through something on your own screen so you can do it yourself next time.']
     ];
     var cant = [

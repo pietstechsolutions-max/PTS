@@ -1,0 +1,806 @@
+Piets website v14 - the gear WORKING: one continuous trip on the home page, giant words, live overlays, one colour on every page, saved Dec 5 2026
+Piets Technology Solutions Inc - 631-871-5957
+Replaces sources_v13.1_2026-12-05.txt (the 3D camera home, kept beside this file). Build: V14=1 python3 scripts/build.py (do not set V13). scene.js is PietsWorld v3.0: one ink-blue tint, a per-frame report (W.onHud) that hud.js uses to pin overlays to the pictures, the covered hero film hidden once the sheet is up, the sheet backdrop dissolving into the first picture. site.css was recoloured in place (purple hues moved to blue); the v13.1 originals are in the build workspace archive. three.js and v13.js / v13.css are no longer shipped.
+Much of this was prepared with AI. Spot a mistake? Tell Piets at 631-871-5957 so it gets fixed.
+
+====================================================================================================
+scripts/v14parts.py (run by build.py when V14=1)
+====================================================================================================
+# v14 (Dec 5 2026, afternoon). Run by build.py only when V14=1; without it the build is unchanged.
+# Matt, 12:51-1:28 PM: "the website should be all one color unless its really cinematic/3d like some of my saved videos" ...
+# "i dont like what your doing with the camera, have everything moving around going to tvs, screens, smart homes, gates, wifi" ...
+# "maybe getting mounted, or moving around following people around, facial recognition, motion, auto tracking, wifi everywhere,
+#  gates, everything working off in wall tablets or phones" ... "make sure everything matches up with what i do and also build
+#  the tabs separately as in the menu bar up top".
+# What this does:
+#   1. HOME: one trip through a property with the gear WORKING (photo-real pictures and clips on the world engine, live overlays
+#      from hud.js, giant words). No 3D camera model, no three.js.
+#   2. EVERY TAB: the same giant words and live overlays on that page's own pictures, plus the new pictures where they belong.
+#   3. ONE colour on every page (one.css + the recoloured site.css).
+import shutil
+RES14 = "residential.html"
+AR14 = 2752 / 1536
+
+# ---- live overlays per picture (picture coordinates: 0..1 across, 0..1 down). Only things the picture really shows.
+HUD14 = {
+ "aerial": [{"k": "ring", "p": [0.49, 0.55], "r": 0.27, "sq": 0.42, "at": 0.36},
+            {"k": "tag", "p": [0.49, 0.455], "t": "Wi-Fi", "s": "every room, the yard", "up": 1, "at": 0.38},
+            {"k": "tag", "p": [0.405, 0.545], "t": "Cameras", "s": "recording", "side": "l", "at": 0.44},
+            {"k": "tag", "p": [0.605, 0.505], "t": "Lighting", "s": "on at dusk", "at": 0.5},
+            {"k": "tag", "p": [0.52, 0.895], "t": "Gate", "s": "closed", "at": 0.56}],
+ "lpr2":   [{"k": "box", "r": [[0, 0.636, 0.497, 0.058, 0.042], [0.34, 0.772, 0.532, 0.062, 0.046], [0.68, 0.795, 0.547, 0.066, 0.05], [1, 0.822, 0.561, 0.07, 0.052]], "t": "Plate", "s": "read", "at": 0.1},
+            {"k": "tag", "p": [[0, 0.335, 0.29], [1, 0.285, 0.27]], "t": "Plate camera", "s": "day and night", "side": "l", "at": 0.16},
+            {"k": "tag", "p": [[0, 0.07, 0.42], [1, 0.05, 0.44]], "t": "Gate", "s": "closed", "s2": [0.5, "opening"], "at": 0.24}],
+ "lpr":    [{"k": "box", "r": [0.362, 0.652, 0.05, 0.036], "t": "Plate", "s": "read", "at": 0.12},
+            {"k": "tag", "p": [0.80, 0.52], "t": "Gate", "s": "closed", "s2": [0.5, "opening"], "side": "l", "at": 0.2}],
+ "mount":  [{"k": "tag", "p": [0.60, 0.365], "t": "Camera", "s": "mounted", "s2": [0.45, "aimed, tested"], "side": "l", "at": 0.12},
+            {"k": "tag", "p": [0.675, 0.30], "t": "One cable", "s": "power in, video out", "at": 0.2}],
+ "track":  [{"k": "zone", "pts": [[0.405, 0.505], [0.52, 0.5], [0.70, 1.0], [0.40, 1.0]], "t": "Motion zone", "lp": [0.455, 0.70], "at": 0.08},
+            {"k": "box", "r": [0.536, 0.5, 0.078, 0.315], "t": "Person", "s": "tracking", "at": 0.18}],
+ "face":   [{"k": "face", "r": [0.437, 0.135, 0.135, 0.43], "t": "Face", "s": "recognized", "at": 0.14, "lb": 1}],
+ "tablet": [{"k": "tag", "p": [0.419, 0.40], "t": "Lights", "s": "off", "s2": [0.3, "on"], "at": 0.1},
+            {"k": "tag", "p": [0.418, 0.49], "t": "Front door", "s": "unlocked", "s2": [0.45, "locked"], "at": 0.16},
+            {"k": "tag", "p": [0.417, 0.58], "t": "Gate", "s": "open", "s2": [0.6, "closed"], "at": 0.22}],
+ "tv":     [{"k": "ring", "p": [0.39, 0.14], "r": 0.2, "sq": 0.26, "at": 0.08},
+            {"k": "tag", "p": [0.414, 0.53], "t": "Front door", "s": "live on the TV", "at": 0.16}],
+ "menu":   [{"k": "tag", "p": [0.52, 0.455], "t": "Welcome screen", "side": "l", "at": 0.1},
+            {"k": "tag", "p": [0.685, 0.455], "t": "Menu board", "s": "live", "at": 0.16},
+            {"k": "tag", "p": [0.845, 0.262], "t": "Photo wall", "s": "by QR", "up": 1, "at": 0.24}],
+ "ptz":    [{"k": "box", "r": [0.645, 0.805, 0.12, 0.10], "t": "Vehicle", "s": "tracking", "at": 0.14},
+            {"k": "tag", "p": [0.50, 0.40], "t": "PTZ", "s": "pan, tilt, zoom", "side": "l", "at": 0.2}],
+ "ptz2":   [{"k": "tag", "p": [[0, 0.43, 0.40], [1, 0.44, 0.40]], "t": "PTZ camera", "s": "watching the lot", "side": "l", "at": 0.14},
+            {"k": "tag", "p": [[0, 0.60, 0.40], [1, 0.62, 0.41]], "t": "Roofline lights", "s": "on", "at": 0.22}],
+ "bullet": [{"k": "cone", "pts": [[0.478, 0.555], [0.0, 0.74], [0.0, 1.0], [0.26, 1.0]], "at": 0.08},
+            {"k": "tag", "p": [0.52, 0.47], "t": "Recording", "s": "night vision", "at": 0.16}],
+ "bullet2": [{"k": "tag", "p": [[0, 0.462, 0.49], [1, 0.482, 0.495]], "t": "Recording", "s": "night vision", "at": 0.14},
+             {"k": "tag", "p": [[0, 0.345, 0.37], [1, 0.325, 0.36]], "t": "Roofline lights", "s": "any color", "side": "l", "at": 0.22}],
+ "turret": [{"k": "ring", "p": [0.365, 0.47], "r": 0.045, "sq": 0.8, "at": 0.1},
+            {"k": "tag", "p": [0.40, 0.40], "t": "Night vision", "s": "on", "at": 0.16}],
+ "turret2": [{"k": "cone", "pts": [[0.635, 0.42], [0.16, 1.0], [0.52, 1.0]], "at": 0.08},
+             {"k": "tag", "p": [0.665, 0.37], "t": "Front steps", "s": "covered", "at": 0.16}],
+ "ap":     [{"k": "ring", "p": [0.50, 0.335], "r": 0.2, "sq": 0.3, "at": 0.06},
+            {"k": "tag", "p": [0.535, 0.335], "t": "Access point", "s": "wired back", "at": 0.16}],
+ "ap2":    [{"k": "ring", "p": [0.50, 0.30], "r": 0.26, "sq": 0.3, "at": 0.06},
+            {"k": "tag", "p": [0.545, 0.30], "t": "Wi-Fi", "s": "every room", "at": 0.16}],
+ "rack":   [{"k": "tag", "p": [0.565, 0.47], "t": "Switch", "s": "every port labeled", "at": 0.14}],
+ "cables": [{"k": "tag", "p": [0.375, 0.44], "t": "Run", "s": "labeled, tested", "at": 0.14}],
+ "kitchen": [{"k": "tag", "p": [[0, 0.49, 0.42], [1, 0.51, 0.41]], "t": "Ticket", "s": "printed", "side": "l", "at": 0.2}],
+ "office": [{"k": "tag", "p": [0.19, 0.555], "t": "Printer", "s": "online", "at": 0.14}],
+ "phone":  [{"k": "tag", "p": [0.553, 0.40], "t": "Live view", "s": "4 cameras", "at": 0.14}],
+}
+MOVE14 = {"aerial": "push", "mount": "push", "track": "push", "face": "push", "tablet": "pan", "tv": "orbit", "menu": "pan"}
+ALT14 = {"aerial": "A two-storey house and its whole property seen from the air at dusk: a driveway gate, a garage, a pool, lights along the roofline",
+         "mount": "An installer's gloved hands fixing a white turret camera under the eave of a house with a cordless drill",
+         "track": "A security camera's view of a delivery worker carrying a box up the front walk at dusk",
+         "face": "A man standing at a front door at dusk, seen by the doorbell camera",
+         "tablet": "A touchscreen tablet set into a hallway wall, showing four camera views, with a living room beyond",
+         "tv": "A living room at dusk with a wall-mounted TV showing the front door camera",
+         "menu": "A cafe counter with three menu board TVs on the wall and a register tablet"}
+for _k in ALT14: assert _k in SC_META, "v14 picture missing: " + _k
+
+def _w14(text, i0=0):
+    out, i = [], i0
+    for ln in text.split("|"):                      # "|" = a chosen line break
+        out.append(" ".join(f'<span class="gw" style="--i:{i + k}"><i>{e(w)}</i></span>' for k, w in enumerate(tc(ln).split(" ")))); i += len(ln.split(" "))
+    return "<br>".join(out)
+def _sz14(text):
+    n = len(text.replace("|", " ").split()); c = len(text)
+    return "" if (n <= 3 and c <= 20) else (" g-m" if (n <= 5 and c <= 30) else " g-s")
+def _alt14(i): return ALT14.get(i) or (SC_CAP[i][3] if i in SC_CAP else "")
+def _go14(page, text): return f'<a class="go14" href="{L(page)}"{ext(page)}>{e(text)} <span aria-hidden="true">→</span></a>'
+
+CAP_CLS14 = {"track": ("g-r", "g-s")}     # (side, size) where the subject sits under the usual caption spot
+def scene14(ids, label, h2, caps, cls="", sid=None, head=None, ai=None, hud=None, late0=False, mv=None):
+    """One pinned scene: a picture per shot (still + depth, or a real clip), ONE giant phrase per shot, live overlays."""
+    n = len(ids)
+    moves = ",".join("clip" if i in CLIPS else (mv or {}).get(i) or MOVE14.get(i, SC_CAP[i][4] if i in SC_CAP else "push") for i in ids)
+    fx = ",".join(str(SC_META[i]["fx"]) for i in ids)
+    clip = ",".join(str(CLIPS.get(i, 0)) for i in ids)
+    hud = json.dumps([(hud or HUD14).get(i, []) for i in ids], separators=(",", ":"))
+    out = ""
+    for k, i in enumerate(ids):
+        kick, giant, line, link, extra = caps[i]
+        side, size = CAP_CLS14.get(i, ("", None))
+        body = (f'<small>{e(kick)}</small><h3 class="{(size if size is not None else _sz14(giant).strip())}">{_w14(giant)}</h3><p>{e(line)}</p>' if giant else "") + (_go14(*link) if link else "") + (extra or "")
+        out += (f'<div class="scn-cap{" on" if k == 0 else ""}{" cap0" if not giant and not extra else ""}{(" " + side) if side else ""}{" cap-late" if (late0 and k == 0) else ""}"><img class="scn-rmimg" src="{A}sc/{i}-m.webp" alt="{e(_alt14(i))}" loading="lazy" decoding="async">{body}</div>')
+    dots = "".join(f'<i{" class=on" if k == 0 else ""}></i>' for k in range(n)) if n > 1 else ""
+    first = ids[0]
+    hd = head or f'<p class="label"><span class="leds"></span>{e(label)}</p><h2 class="h2">{h2}</h2>'
+    ai = ai or ("AI-generated example pictures" + ("; the screens are real Piets screens" if any(i in ("phone", "tablet", "menu") for i in ids) else "") + ".")
+    eager = ' fetchpriority="high"' if "hero14" in cls else ' loading="lazy" decoding="async"'
+    return f"""<section class="scn g14{(' ' + cls) if cls else ''}"{(' id="' + sid + '"') if sid else ""} data-scn="{",".join(ids)}" data-moves="{moves}" data-fx="{fx}" data-clip="{clip}" data-hud="{e(hud)}" style="--n:{n}" aria-label="{e(re.sub(r'<[^>]+>', '', h2))}">
+  <div class="scn-stage">
+    <picture><source media="(max-width: 760px) and (orientation: portrait)" srcset="{A}sc/{first}-p.webp"><img class="scn-poster" src="{A}sc/{first}-m.webp" alt="{e(_alt14(first))}"{eager}></picture>
+    <div class="scn-head">{hd}</div>
+    <p class="scn-ai">{ai}</p>
+    {out}
+    <div class="scn-dots" aria-hidden="true">{dots}</div>
+  </div>
+</section>"""
+
+SVC_PIC14 = {"security-cameras": "sc/mount", "access-control": "sc/face", "smart-home": "sc/tablet", "networking-wifi": "sc/ap2", "structured-cabling": "sc/cables", "lighting": "sc/bullet2",
+             "it-support": "sc/office", "menu-boards": "sc/menu", "pos": "sc/kitchen", "ghost-kitchen": "sc/kitchen", "tech-support-247": "sc/phone", "remote-support": "sc/office", "managed-services": "sc/rack", "ip-phones": "sc/office"}
+def svc14():
+    rows = ""; pics = ""
+    for n_, (k, name, page_, line, img) in enumerate(SVC):
+        rows += f'<li><a href="{L(page_)}"{ext(page_)} data-k="{k}"{" class=on" if n_ == 0 else ""}>{e(name)}<span>See it →</span></a></li>'
+        src = A + SVC_PIC14[k] + "-m.webp"
+        pics += f'<img data-k="{k}" data-line="{e(line)}"{" class=on" if n_ == 0 else ""} {"src" if n_ == 0 else "data-src"}="{src}" alt="" loading="lazy" decoding="async">'
+    return f"""<section class="svc14" id="services" aria-label="Everything Piets does"><div class="wrap">
+  <div><p class="k14">14 services, one team</p><h2>{_w14("Everything We Do.") if False else "Everything We Do."}</h2>
+    <ul>{rows}</ul></div>
+  <figure class="pic14" aria-hidden="true"><div class="fr">{pics}<figcaption>{e(SVC[0][3])}</figcaption></div></figure>
+  <p class="note14">We service and repair the main camera systems, Wi-Fi or hardwired, including [[BRANDS]]. Pictures on this page are AI-generated examples, not real homes, businesses or people; the app, TV and menu board screens are real Piets screens.</p>
+</div></section>"""
+
+def home14():
+    tel_btn = f'<a class="btn ghost" href="{TEL}">Call {PHONE}</a>'
+    head = (f'<p class="label"><span class="leds"></span>Long Island homes and businesses</p>'
+            f'<h1>Wi-Fi, Wires, Whatever. <em>Piet Makes It Better.</em></h1>'
+            f'<p class="lead14">Cameras, gates, Wi-Fi, smart home, TVs and lighting. One local team puts it in, connects it and keeps it working.</p>'
+            f'<div class="cta14"><a class="btn pri" href="#quote">Get a free quote <span class="arr">→</span></a>{tel_btn}</div>'
+            f'<p class="cue14"><i></i>Scroll to walk the property</p>')
+    # ONE continuous trip (outside -> inside -> a business): every picture cross-fades into the next, nothing restarts
+    trip = scene14(["aerial", "lpr2", "mount", "track", "face", "ap2", "tv", "tablet", "phone", "menu", "kitchen"], "The trip", "One Property, Outside to Inside, Then a Business.", {
+        "aerial": ("The whole property", "All of It, Connected.", "Wi-Fi, cameras, lighting and the gate, put in by one team and working together.", None, ""),
+        "lpr2": ("Gates & access", "The Gate Knows Who's Coming.", "Driveway gates, keypads and intercoms, with a plate camera beside the gate so every car is on record.", ("access-control.html", "Gates and access control"), ""),
+        "mount": ("Security cameras", "Mounted Right.", "New camera systems, plus service and repair of all cameras, Wi-Fi or hardwired. One cable carries power in and video out.", ("security-cameras.html", "Security cameras"), ""),
+        "track": ("Auto tracking", "It Follows|Who Walks Up.", "On cameras that support it, the camera locks onto a person and follows them. Draw a zone and your phone gets the alert.", ("security-cameras.html", "How we lay out cameras"), ""),
+        "face": ("Face recognition", "It Knows a Face.", "On cameras and doorbells that support it, the system can tell a known face from a stranger at the door.", ("access-control.html", "Doorbells, locks and intercoms"), '<span class="ai14">The person in this picture was made with AI.</span>'),
+        "ap2": ("Networking & Wi-Fi", "Wi-Fi Everywhere.", "Access points wired to where people are: every room, the porch, the yard. Dead zones gone.", ("wifi-networking.html", "Networking and Wi-Fi"), ""),
+        "tv": ("Smart home", "The Door, on the TV.", "Lights, locks, thermostats, shades and cameras on one private smart home setup. The front door camera comes up on the living room TV.", ("smart-home.html", "Smart home"), ""),
+        "tablet": ("In-wall tablet", "Run It From the Wall.", "One screen in the hallway for the lights, the locks, the gate and the cameras. The screen in this picture is a real Piets camera screen.", ("smart-home.html", "Smart home control"), ""),
+        "phone": ("The app", "Or From Your Phone.", "Live view, playback and alerts wherever you are. The screen in this picture is the real Piets cameras app.", ("security-cameras.html", "Cameras on your phone"), ""),
+        "menu": ("Digital menu boards", "Your TVs, Working for You.", "One small box turns any TV into a menu board, an ad screen and a photo wall customers fill by QR. These are real Piet Box screens.", ("piet-box.html", "Digital menu boards"), ""),
+        "kitchen": ("POS & kitchen", "Orders Print Where the Cooks Are.", "Registers, order tablets and kitchen printers on one network that holds up through the rush.", ("payments.html", "POS and payments"), ""),
+    }, cls="hero14", sid="top", head=head, late0=True)
+    end = scene14(["aerial"], "One team", "One Team for All of It.", {
+        "aerial": ("One local team, 24/7", "Piet Makes It Better.", "Tell us what you need. You deal directly with the team doing the work, start to finish.", None,
+                   f'<a class="tel14" href="{TEL}">{PHONE}</a><div class="cta14"><a class="btn pri" href="#quote">Get a free quote <span class="arr">→</span></a><a class="btn ghost" href="{L(RES14) if MODE != "site" else "/residential"}">For homes</a><a class="btn ghost" href="{L("commercial.html")}">For businesses</a></div>'),
+    }, cls="end14", sid="end", hud={"aerial": [{"k": "ring", "p": [0.49, 0.55], "r": 0.27, "sq": 0.42, "at": 0.04}]})
+    body = '<div class="after top14">' + trip + svc14() + end
+    body += quote(title="Get a Tailored Plan and a Free Demo.", lede="Tell us about your project. We follow up with a straight answer and a free demo, in person or on a video call. References available.")
+    body += "</div>"
+    pg = page("index.html", "Piets Technology Solutions | Cameras, Wi-Fi, Smart Home, Gates & TVs on Long Island",
+              "Security cameras, gates and access control, Wi-Fi, smart home, TVs, menu boards and lighting for Long Island homes and businesses. One local team installs it and keeps it working. Call 631-871-5957.", "index.html", body)
+    return pg
+
+# ---- every other tab: give its own scenes the giant words and the live overlays, and add the new pictures where they belong
+# Which pictures each tab gets (Matt: "build the tabs separately as in the menu bar up top"). Key: page -> {scene number on that page: new list}.
+# Pictures already on the page keep that page's own words; the new ones take the words in CAP14 (page-specific first).
+PLAN14 = {
+ "security-cameras.html": {0: ["mount", "bullet", "turret", "track", "ptz", "lpr"]},
+ "access-control.html":   {0: ["lpr2", "face", "turret2", "tablet"]},
+ "smart-home.html":       {0: ["tablet", "tv", "phone", "ap2"]},
+ "wifi-networking.html":  {0: ["aerial", "ap", "ap2"]},
+ "lighting.html":         {0: ["aerial", "bullet2", "turret2", "ptz2", "phone"]},
+ "residential.html":      {1: ["mount", "bullet", "turret", "track"], 2: ["tablet", "tv", "phone"]},
+ "commercial.html":       {1: ["menu", "kitchen", "office"]},
+ "services.html":         {0: ["mount", "ptz", "lpr", "rack", "ap", "tablet", "menu", "kitchen", "phone"]},
+}
+_AIP = '<span class="ai14">The person in this picture was made with AI.</span>'
+CAP14 = {
+ "mount":  ("Installation", "Mounted Right.", "Placed for the view, sealed, and wired with one cable that carries power in and video out.", None, ""),
+ "track":  ("Auto tracking", "It Follows|Who Walks Up.", "On cameras that support it, the camera locks onto a person and follows them. Draw a zone and your phone gets the alert.", None, ""),
+ "face":   ("Face recognition", "It Knows a Face.", "On cameras and doorbells that support it, the system can tell a known face from a stranger at the door.", None, _AIP),
+ "tablet": ("In-wall tablet", "Run It From the Wall.", "One screen in the hallway for the lights, the locks, the gate and the cameras. The screen in this picture is a real Piets camera screen.", None, ""),
+ "tv":     ("On the TV", "The Door, on the TV.", "The front door camera comes up on the living room TV, so you see who is there without getting up.", None, ""),
+ "menu":   ("Digital menu boards", "Your TVs, Working for You.", "One small box turns any TV into a menu board, an ad screen and a photo wall customers fill by QR. These are real Piet Box screens.", None, ""),
+ ("wifi-networking.html", "aerial"): ("Coverage", "Wi-Fi Everywhere.", "Every room, the porch, the yard and the garage on one network, from access points wired to where people are.", None, ""),
+ ("lighting.html", "aerial"):        ("Permanent lighting", "The Whole House, Lit.", "A low track along the roofline that stays up all year. Color, brightness and schedule from your phone.", None, ""),
+ ("access-control.html", "tablet"):  ("One place to run it", "Buzz Them In From the Wall.", "The gate, the door and the cameras on one screen in the hallway, and on your phone. The screen in this picture is a real Piets camera screen.", None, ""),
+}
+HUD_PAGE14 = {   # page-specific overlays where the same picture tells a different story
+ ("wifi-networking.html", "aerial"): [{"k": "ring", "p": [0.49, 0.55], "r": 0.30, "sq": 0.42, "at": 0.06},
+                                      {"k": "tag", "p": [0.49, 0.455], "t": "Wi-Fi", "s": "every room, the yard", "up": 1, "at": 0.12}],
+ ("lighting.html", "aerial"):        [{"k": "tag", "p": [0.44, 0.40], "t": "Roofline", "s": "on at dusk", "side": "l", "at": 0.1},
+                                      {"k": "tag", "p": [0.725, 0.47], "t": "Garage", "s": "same schedule", "at": 0.18}],
+}
+def _un14(x): return html.unescape(re.sub(r"\s+", " ", x)).strip()
+def _rebuild_scene(sec, fn, k):
+    """An existing scene (v12 markup) -> the v14 scene: same pictures and words, plus the new pictures this tab gets."""
+    ids = re.search(r'data-scn="([^"]*)"', sec).group(1).split(",")
+    old_mv = dict(zip(ids, re.search(r'data-moves="([^"]*)"', sec).group(1).split(",")))
+    sid = re.search(r'^<section class="scn"[^>]*? id="([^"]*)"', sec)
+    lab = re.search(r'<p class="label"><span class="leds"></span>(.*?)</p>', sec, flags=re.S)
+    h2 = re.search(r'<h2 class="h2">(.*?)</h2>', sec, flags=re.S)
+    ai = re.search(r'<p class="scn-ai">(.*?)</p>', sec, flags=re.S)
+    assert lab and h2, (fn, k)
+    caps = {}
+    blocks = re.findall(r'<div class="scn-cap[^"]*">(.*?)</div>', sec, flags=re.S)
+    assert len(blocks) == len(ids), (fn, k, len(blocks), ids)
+    for i, b in zip(ids, blocks):
+        m = re.search(r'<small>(.*?)</small><h3>(.*?)</h3><p>(.*?)</p>(.*)$', b, flags=re.S)
+        assert m and "<" not in m.group(2) and "<" not in m.group(3), (fn, k, i, b[:200])
+        caps[i] = (_un14(m.group(1)), _un14(m.group(2)), _un14(m.group(3)), None, m.group(4).strip())
+    new_ids = PLAN14.get(fn, {}).get(k, ids)
+    hud = dict(HUD14)
+    for i in new_ids:
+        if i not in caps: caps[i] = CAP14.get((fn, i)) or CAP14[i]
+        if (fn, i) in HUD_PAGE14: hud[i] = HUD_PAGE14[(fn, i)]
+    note = "AI-generated example pictures" + ("; the screens are real Piets screens" if any(i in ("phone", "tablet", "menu") for i in new_ids) else "") + "."
+    return scene14(new_ids, _un14(lab.group(1)), h2.group(1), caps, sid=sid.group(1) if sid else None, ai=note, hud=hud, mv={i: v for i, v in old_mv.items() if v != "clip"})
+def _upgrade_scenes(s, fn):
+    k = [0]
+    def one(m):
+        out = _rebuild_scene(m.group(0), fn, k[0]); k[0] += 1; return out
+    out = re.sub(r'<section class="scn"[^>]*>.*?</section>', one, s, flags=re.S)
+    for kk in PLAN14.get(fn, {}): assert kk < k[0], (fn, "scene", kk, "not found; page has", k[0])
+    return out
+def _v14_links(s):
+    res = ("/" + RES14) if MODE == "site" else RES14
+    idx = L("index.html")
+    s = s.replace(f'<nav class="aud" aria-label="Homes or businesses"><a href="{idx}"', f'<nav class="aud" aria-label="Homes or businesses"><a href="{res}"')
+    return s.replace(f'<a href="{idx}">For homes ', f'<a href="{res}">For homes ')
+_ONE14 = {"#8d72ff": "#4f9bff", "#7A3DFF": "#458fff", "#9B6BFF": "#6aa8ff"}   # one colour: the few inline drawings that still ended in purple
+def _v14_head(s):
+    for a_, b_ in _ONE14.items(): s = s.replace(a_, b_)
+    s = s.replace(f'<link rel="stylesheet" href="{A}site.css">', f'<link rel="stylesheet" href="{A}site.css">\n<link rel="stylesheet" href="{A}one.css">', 1)
+    s = s.replace(f'<script src="{A}scene.js"></script>', f'<script src="{A}scene.js"></script>\n<script src="{A}hud.js"></script>', 1)
+    return s.replace('<meta name="theme-color" content="#011F5D">', '<meta name="theme-color" content="#050d24">', 1)
+
+if os.environ.get("V14"):
+    assert len(SVC) == 14
+    src = open(os.path.join(OUT, "index.html")).read()            # the Residential journey that journey("res") just wrote
+    canon_old = LIVE + "/"
+    res_page = src.replace(f'<link rel="canonical" href="{canon_old}">', f'<link rel="canonical" href="{LIVE}/residential">').replace(f'property="og:url" content="{canon_old}"', f'property="og:url" content="{LIVE}/residential"')
+    if RES14 not in REBUILT: REBUILT.append(RES14)
+    open(os.path.join(OUT, RES14), "w").write(res_page)
+    write("index.html", home14())
+    for fn in REBUILT:
+        fp = os.path.join(OUT, fn); old = open(fp).read(); assert len(old) > 5000, fn     # read first, then write
+        new = _v14_head(_v14_links(old if fn == "index.html" else _upgrade_scenes(old, fn)))
+        if fn == "index.html":
+            r_ = ("/" + RES14) if MODE == "site" else RES14
+            assert f'<a href="{r_}" aria-current="page">Residential</a>' in new
+            new = new.replace(f'<a href="{r_}" aria-current="page">Residential</a>', f'<a href="{r_}">Residential</a>')
+        assert "one.css" in new and (fn == "index.html" or "hud.js" in new or 'class="scn' not in new), fn
+        open(fp, "w").write(new)
+    for f in ("v13.css", "v13.js"):                                # the 3D home is retired: its files leave the site (kept in the archive)
+        p_ = os.path.join(OUT, "assets", "cine", f)
+        if os.path.exists(p_): os.makedirs("/home/claude/work/_archive/v13.1_site_files", exist_ok=True); shutil.move(p_, os.path.join("/home/claude/work/_archive/v13.1_site_files", f))
+    print("v14: home trip written; Residential journey at", RES14, "; scenes upgraded on", len(REBUILT), "pages")
+
+====================================================================================================
+assets/cine/hud.js (the live overlays)
+====================================================================================================
+/*! Piets HUD v1.0 (2026-12-05) - the gear WORKING, drawn live over the pictures.
+   Matt, Dec 5 2026: "have everything moving around ... following people around, facial recognition, motion, auto tracking,
+   wifi everywhere, gates". The world (scene.js) reports each frame which shot is on screen and where its camera is; this file
+   pins small live overlays to things inside that picture: a tracking box, a face frame, a motion zone, Wi-Fi rings, a status tag.
+   Each scene lists its overlays in data-hud (one list per shot), in picture coordinates (0..1 across, 0..1 down).
+   Rules it keeps: transform and opacity only on the moving parts (boxes also set width/height, they are absolutely placed),
+   no blur over the moving picture, nothing here is needed to read the page (aria-hidden), off under reduced motion. */
+(function () {
+  'use strict';
+  var W = window.__world;
+  if (!W) return;
+  var secs = [].slice.call(document.querySelectorAll('section.scn[data-hud]'));
+  if (!secs.length) return;
+  var AR = 2752 / 1536;                  // the stills' shape (wide pictures); the tall phone pictures are a crop of it
+  var PW = (9 / 16) / AR;                // how much of the width that tall crop keeps
+  var NS = 'http://www.w3.org/2000/svg';
+  function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
+  function sstep(a, b, x) { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+
+  var layer = el('div', 'hud'); layer.setAttribute('aria-hidden', 'true');
+  var svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'hud-svg'); layer.appendChild(svg);
+  document.body.insertBefore(layer, document.body.firstChild);   // the world canvas is put in before this, so the overlays sit just above it
+
+  // ---- build: one object per overlay, grouped by "section index:shot index"
+  var G = {};
+  secs.forEach(function (sec) {
+    var all; try { all = JSON.parse(sec.getAttribute('data-hud')); } catch (e) { all = []; }
+    sec.__hud = all.map(function (items) { return (items || []).map(make); });
+  });
+  function make(d) {
+    var o = {d: d, k: d.k, at: d.at == null ? 0.14 : d.at, e: null, on: -1, st: -1};
+    if (d.k === 'zone' || d.k === 'cone') {
+      o.e = document.createElementNS(NS, 'polygon'); o.e.setAttribute('class', 'hud-' + d.k); svg.appendChild(o.e);
+      if (d.t) { o.lab = el('div', 'hud-i hud-zlab', '<b>' + d.t + '</b>'); layer.appendChild(o.lab); }
+    } else if (d.k === 'box' || d.k === 'face') {
+      o.e = el('div', 'hud-i hud-box' + (d.k === 'face' ? ' h-face' : '') + (d.lb ? ' h-lb' : ''), '<i class="h-c h-tl"></i><i class="h-c h-tr"></i><i class="h-c h-bl"></i><i class="h-c h-br"></i>' + (d.k === 'face' ? '<i class="h-scan"></i>' : '') +
+        '<span class="h-lab"><b>' + (d.t || '') + '</b>' + (d.s ? '<em>' + d.s + '</em>' : '') + '</span>');
+      layer.appendChild(o.e);
+    } else if (d.k === 'ring') {
+      o.e = el('div', 'hud-i hud-ring', '<i></i><i></i><i></i><i></i>'); layer.appendChild(o.e);
+    } else {   // tag
+      o.e = el('div', 'hud-i hud-tag' + (d.side === 'l' ? ' h-l' : '') + (d.up ? ' h-up' : ''), '<i class="h-dot"></i><span class="h-chip"><b>' + (d.t || '') + '</b>' + (d.s ? '<em>' + d.s + '</em>' : '') + '</span>');
+      layer.appendChild(o.e);
+    }
+    return o;
+  }
+
+  // ---- picture point -> screen point, the same arithmetic the world's shader does
+  function view(sh, st) {
+    var rs = st.cw / st.ch, ri = sh.w / sh.h, sx = rs > ri ? 1 : rs / ri, sy = rs > ri ? ri / rs : 1;
+    var hx = sx * 0.5 / sh.s, hy = sy * 0.5 / sh.s;
+    var tall = st.set === 'p' && !sh.clip, x0 = tall ? clamp(sh.fx - PW / 2, 0, 1 - PW) : 0;
+    return {cx: clamp(sh.f + sh.x, hx, 1 - hx), cy: clamp(0.5 + sh.y, hy, 1 - hy), kx: sh.s / sx * st.cw, ky: sh.s / sy * st.ch, cw: st.cw, ch: st.ch, tall: tall, x0: x0};
+  }
+  function P(v, x, y) {
+    if (v.tall) x = (x - v.x0) / PW;
+    return [v.cw * 0.5 + (x - v.cx) * v.kx, v.ch * 0.5 + (y - v.cy) * v.ky, x];
+  }
+  // a value that moves with the shot: plain [..] or key frames [[p, ..], [p, ..]] read at p (0..1)
+  function along(a, p) {
+    if (typeof a[0] === 'number') return a;
+    var i = 0; while (i < a.length - 2 && p > a[i + 1][0]) i++;
+    var A = a[i], B = a[i + 1], u = clamp((p - A[0]) / Math.max(1e-6, B[0] - A[0]), 0, 1), out = [];
+    for (var k = 1; k < A.length; k++) out.push(lerp(A[k], B[k], u));
+    return out;
+  }
+  function show(o, op) {
+    op = op < 0.02 ? 0 : op > 0.98 ? 1 : Math.round(op * 50) / 50;
+    if (op !== o.on) { o.on = op; o.e.style.opacity = op; if (o.lab) o.lab.style.opacity = op; }
+    return op > 0;
+  }
+  function place(o, v, sh, wgt) {
+    var d = o.d, p = sh.clip ? sh.cp : sh.t, ap = sstep(o.at, o.at + 0.1, sh.t) * wgt, q, a, b, i;
+    if (d.to != null) ap *= 1 - sstep(d.to, d.to + 0.08, sh.t);
+    if (o.k === 'zone' || o.k === 'cone') {
+      var pts = d.pts, s = '', off = false, mx = 0, my = 0;
+      for (i = 0; i < pts.length; i++) { q = P(v, pts[i][0], pts[i][1]); if (q[2] < -0.6 || q[2] > 1.6) off = true; s += q[0].toFixed(1) + ',' + q[1].toFixed(1) + ' '; mx += q[0]; my += q[1]; }
+      if (!show(o, off ? 0 : ap)) return;
+      o.e.setAttribute('points', s);
+      if (o.lab) { a = d.lp ? P(v, d.lp[0], d.lp[1]) : [mx / pts.length, my / pts.length]; if (a[0] < 70 || a[0] > v.cw - 70) { o.lab.style.opacity = 0; return; } o.lab.style.transform = 'translate3d(' + a[0].toFixed(1) + 'px,' + a[1].toFixed(1) + 'px,0)'; }
+      return;
+    }
+    if (o.k === 'box' || o.k === 'face') {
+      var r = along(d.r, p); a = P(v, r[0], r[1]); b = P(v, r[0] + r[2], r[1] + r[3]);
+      if (a[2] < -0.1 || b[2] > 1.1 + (v.tall ? r[2] / PW : r[2])) { show(o, 0); return; }
+      if (!show(o, ap)) return;
+      var lock = 1 + 0.55 * (1 - sstep(o.at, o.at + 0.16, sh.t)), w = Math.max(18, b[0] - a[0]), h = Math.max(18, b[1] - a[1]);
+      o.e.style.width = w.toFixed(1) + 'px'; o.e.style.height = h.toFixed(1) + 'px';
+      if (o.k === 'face' && Math.abs(h - (o.sh || 0)) > 4) { o.sh = h; o.e.style.setProperty('--sh', Math.round(h) + 'px'); }
+      o.e.style.transform = 'translate3d(' + a[0].toFixed(1) + 'px,' + a[1].toFixed(1) + 'px,0) scale(' + lock.toFixed(3) + ')';
+      var locked = sh.t > o.at + 0.15 ? 1 : 0; if (locked !== o.st) { o.st = locked; o.e.classList.toggle('h-lk', !!locked); }
+      return;
+    }
+    var c = along(d.p, p); q = P(v, c[0], c[1]);
+    if (q[2] < -0.02 || q[2] > 1.02) { show(o, 0); return; }
+    if (!show(o, ap)) return;
+    if (o.k === 'ring') {
+      var rad = (d.r || 0.12) * v.kx * (v.tall ? 1 / PW : 1);
+      o.e.style.transform = 'translate3d(' + q[0].toFixed(1) + 'px,' + q[1].toFixed(1) + 'px,0) scale(' + (rad / 100).toFixed(3) + ',' + (rad / 100 * (d.sq || 0.4)).toFixed(3) + ')';
+      return;
+    }
+    o.e.style.transform = 'translate3d(' + q[0].toFixed(1) + 'px,' + q[1].toFixed(1) + 'px,0)';
+    if (!d.up) {
+      var wd = o.cwid || 160, fitsR = q[0] + 34 + wd <= v.cw - 8, fitsL = q[0] - 34 - wd >= 8, left = d.side === 'l';
+      if (left && !fitsL && fitsR) left = false; else if (!left && !fitsR && fitsL) left = true;
+      if (left !== o.sl) { o.sl = left; o.e.classList.toggle('h-l', left); }
+    } else {
+      var half = (o.cwid || 160) / 2, dx = q[0] - half < 8 ? 8 - (q[0] - half) : (q[0] + half > v.cw - 8 ? (v.cw - 8) - (q[0] + half) : 0); dx = Math.round(dx);
+      if (dx !== o.dx) { o.dx = dx; o.chip.style.marginLeft = dx + 'px'; }
+    }
+    if (d.s2) { var two = sh.t > d.s2[0] ? 1 : 0; if (two !== o.st) { o.st = two; var em = o.e.querySelector('em'); if (em) em.textContent = two ? d.s2[1] : d.s; o.e.classList.toggle('h-go', !!two); o.cwid = Math.max(o.cwid || 0, 60 + 7.6 * ((d.t || '').length + Math.max(d.s.length, d.s2[1].length))); } }
+  }
+  // chip widths: read once in one batch (and again after a resize or a text change), so a tag can flip to the side that has room
+  var TAGS = [];
+  secs.forEach(function (sec) { sec.__hud.forEach(function (L) { L.forEach(function (o) { if (o.k === 'tag') { o.chip = o.e.querySelector('.h-chip'); TAGS.push(o); } }); }); });
+  function sizeTags() { for (var i = 0; i < TAGS.length; i++) TAGS[i].cwid = TAGS[i].chip.offsetWidth * 1.08 + 6; }
+  sizeTags();
+  var rsz = 0; window.addEventListener('resize', function () { clearTimeout(rsz); rsz = setTimeout(sizeTags, 300); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(sizeTags);
+  var shownA = null, shownB = null;
+  function hideList(L) { if (L) L.forEach(function (o) { show(o, 0); }); }
+  W.onHud = function (st) {
+    if (W.cv && W.cv.nextSibling !== layer && W.cv.parentNode) W.cv.parentNode.insertBefore(layer, W.cv.nextSibling);   // always directly above the world canvas, whichever was made first
+    var hs = st.a.sec; if (hs.__hero === undefined) hs.__hero = hs.classList.contains('hero14');
+    if (hs.__hero) { var live = st.a.i > 0 || st.a.t > 0.3; if (live !== hs.__live) { hs.__live = live; hs.classList.toggle('hud-live', live); } }   // the headline steps aside, the property comes alive
+    var la = st.a.sec.__hud ? st.a.sec.__hud[st.a.i] : null, lb = st.b && st.b.sec.__hud ? st.b.sec.__hud[st.b.i] : null;
+    if (shownA && shownA !== la && shownA !== lb) hideList(shownA);
+    if (shownB && shownB !== la && shownB !== lb) hideList(shownB);
+    shownA = la; shownB = lb;
+    var vis = sstep(0.55, 0.95, st.vis), wa = vis * Math.pow(1 - st.mixv, 2), wb = vis * Math.pow(st.mixv, 2), v, i;
+    if (la) { v = view(st.a, st); for (i = 0; i < la.length; i++) place(la[i], v, st.a, wa); }
+    if (lb) { v = view(st.b, st); for (i = 0; i < lb.length; i++) place(lb[i], v, st.b, wb); }
+  };
+  window.__hud = {layer: layer, secs: secs};
+})();
+
+/* v14: "Everything We Do" - the picture follows the row under the pointer or the keyboard (desktop only; phones get the plain list) */
+(function () {
+  'use strict';
+  var box = document.querySelector('.svc14'); if (!box) return;
+  var rows = [].slice.call(box.querySelectorAll('li a')), pics = {}, cap = box.querySelector('figcaption'), cur = null;
+  [].forEach.call(box.querySelectorAll('.pic14 img'), function (im) { pics[im.getAttribute('data-k')] = im; });
+  function pick(a) {
+    if (a === cur) return; cur = a;
+    var k = a.getAttribute('data-k'), im = pics[k]; if (!im) return;
+    if (!im.getAttribute('src')) im.setAttribute('src', im.getAttribute('data-src'));
+    rows.forEach(function (r) { r.classList.toggle('on', r === a); });
+    Object.keys(pics).forEach(function (q) { pics[q].classList.toggle('on', q === k); });
+    if (cap) cap.textContent = im.getAttribute('data-line') || '';
+  }
+  rows.forEach(function (a) { a.addEventListener('pointerenter', function () { pick(a); }); a.addEventListener('focus', function () { pick(a); }); });
+})();
+
+====================================================================================================
+assets/cine/one.css (one colour, giant captions, overlay styles)
+====================================================================================================
+/* ===== v14 (Dec 5 2026). Matt: "the website should be all one color unless its really cinematic" ... "have everything moving
+   around going to tvs, screens, smart homes, gates, wifi" ... "following people around, facial recognition, motion, auto tracking".
+   1. ONE colour world on every page: deep blue-hour ink, white type, one accent that is light (cyan to blue). No purple, no second palette.
+   2. Giant words: one phrase per picture, almost nothing else on screen.
+   3. Live overlays (hud.js) that show the gear working.
+   Loaded after site.css on every page. transform / opacity only on anything that moves. ===== */
+:root{--bg:#050d24;--bg2:#07122e;--bg3:#0a1838;--sig:#36d6ff;--hud:#7fe6ff}
+html,body{background:#050d24}
+
+/* ---------- giant captions on every scene ---------- */
+.g14 .scn-stage::after{background:linear-gradient(180deg,rgba(3,8,24,.62) 0,rgba(3,8,24,.2) 16%,rgba(3,8,24,0) 34%,rgba(3,8,24,0) 46%,rgba(3,8,24,.42) 66%,rgba(3,8,24,.9) 100%)}
+.g14 .scn-head{top:max(92px,11vh);max-width:none}
+.g14 .scn-head .label{margin:0}
+.g14:not(.hero14) .scn-head .h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.g14 .scn-cap{left:var(--pad);right:var(--pad);bottom:max(54px,8.5vh);max-width:none;pointer-events:none}
+.g14 .scn-cap.on{pointer-events:auto}
+.g14 .scn-cap small{font-size:12px;letter-spacing:.2em;color:var(--hud);margin:0 0 .9em;opacity:0;transform:translateY(8px);transition:opacity .5s var(--ease),transform .5s var(--ease)}
+.g14 .scn-cap h3{margin:0 0 .16em;font-family:var(--d);font-weight:800;font-size:clamp(46px,9.2vw,168px);line-height:.94;letter-spacing:-.046em;color:#fff;max-width:13ch;text-wrap:balance;text-shadow:0 2px 40px rgba(2,6,20,.45)}
+.g14 .scn-cap h3 .gw{display:inline-block;overflow:hidden;overflow:clip;padding:.1em .04em .16em;margin:-.1em -.04em -.16em;vertical-align:top}
+.g14 .scn-cap h3 .gw>i{display:inline-block;font-style:normal;transform:translateY(112%);transition:transform .8s cubic-bezier(.16,.84,.2,1);transition-delay:calc(var(--i,0) * 55ms)}
+.g14 .scn-cap.on h3 .gw>i{transform:none}
+.g14 .scn-cap p{max-width:46ch;margin:0;font-size:clamp(16px,1.22vw,20px);line-height:1.5;color:#e4ecf8;opacity:0;transform:translateY(10px);transition:opacity .6s var(--ease) .25s,transform .6s var(--ease) .25s}
+.g14 .scn-cap .go14{display:inline-flex;align-items:center;gap:.5em;margin-top:1.1em;min-height:44px;font-weight:600;font-size:15px;color:#fff;text-decoration:none;border-bottom:1px solid rgba(127,230,255,.55);opacity:0;transition:opacity .6s var(--ease) .35s,border-color .2s}
+.g14 .scn-cap .go14:hover,.g14 .scn-cap .go14:focus-visible{border-color:#fff}
+.g14 .scn-cap.on small,.g14 .scn-cap.on p,.g14 .scn-cap.on .go14{opacity:1;transform:none}
+.g14 .scn-cap .ai14{display:block;margin-top:.7em;font-size:12px;color:rgba(255,255,255,.62)}
+.g14 .scn-ai{left:auto;right:var(--pad);top:auto;bottom:16px;font-size:11px;line-height:1.3;color:rgba(255,255,255,.55);z-index:3;margin:0;text-align:right}
+.g14 .scn-dots{left:auto;right:var(--pad);bottom:46px}
+/* a caption can sit on the right when the left is where the subject is */
+.g14 .scn-cap.g-r{text-align:right}
+.g14 .scn-cap.g-r h3,.g14 .scn-cap.g-r p{margin-left:auto}
+/* reduced motion and the plain layout: every caption readable, normal sizes */
+.scn-static .g14 .scn-cap small,.scn-static .g14 .scn-cap p,.scn-static .g14 .scn-cap .go14{opacity:1;transform:none}
+.scn-static .g14 .scn-cap h3 .gw>i{transform:none}
+.scn-static .g14 .scn-cap h3,.scn-static .g14 .scn-cap h3.g-m,.scn-static .g14 .scn-cap h3.g-s{font-size:clamp(28px,3.2vw,48px);line-height:1.04;max-width:none}
+.scn-static .g14 .scn-cap.g-r{text-align:left}
+.scn-static .g14 .scn-cap.cap-late{opacity:1}
+.scn-static .g14:not(.hero14) .scn-head .h2{position:static;width:auto;height:auto;clip-path:none;white-space:normal}
+.scn-static .hero14 .scn-head{opacity:1;transform:none;pointer-events:auto}
+@media (max-width:760px){
+  .g14 .scn-cap.g-r{text-align:left}
+  .g14 .scn-cap.g-r h3,.g14 .scn-cap.g-r p{margin-left:0}
+  .g14 .scn-cap{bottom:92px}
+  .hero14 .scn-cap.cap-late{bottom:max(28px,5vh)}
+  .g14 .scn-cap h3,.g14 .scn-cap h3.g-m{font-size:clamp(40px,13.2vw,76px);max-width:none;line-height:.96}
+  .g14 .scn-cap h3.g-s{font-size:clamp(32px,10vw,58px);max-width:none}
+  .g14 .scn-cap p{font-size:16px}
+  .g14 .scn-dots{display:none}
+  .g14 .scn-ai{left:auto;right:var(--pad);top:74px;bottom:auto;font-size:10.5px}
+  .g14 .scn-head{top:74px}
+  .g14:not(.hero14) .scn-head .label{display:none}
+}
+@media (max-height:560px){.g14 .scn-cap h3{font-size:clamp(34px,11vh,72px)}.g14 .scn-cap p{display:none}}
+
+/* ---------- the home hero: the first shot of the first scene carries the h1 ---------- */
+.after.top14{margin-top:0;border-radius:0;box-shadow:none;background:none}
+.world-on .after.top14{background:none}
+.hero14 .scn-poster{opacity:1}
+.world-ready .hero14 .scn-poster{opacity:0}
+.hero14 .scn-head{top:auto;bottom:max(64px,10vh);left:var(--pad);right:var(--pad);max-width:none;z-index:3}
+.hero14 .scn-head .label{margin:0 0 1.1em;color:var(--hud)}
+.hero14 .scn-head h1{margin:0;font-family:var(--d);font-weight:800;font-size:clamp(40px,6.3vw,118px);line-height:.96;letter-spacing:-.045em;color:#fff;max-width:none;text-shadow:0 2px 40px rgba(2,6,20,.5)}
+.hero14.scn-later .scn-head,.hero14.hud-live .scn-head{opacity:0;transform:translateY(-18px);pointer-events:none}
+.hero14:not(.hud-live) .scn-cap.cap-late{opacity:0;pointer-events:none}
+.hero14:not(.hud-live) .scn-cap.cap-late h3 .gw>i{transform:translateY(112%)}
+.hero14 .scn-head h1 em{font-style:normal;display:block;padding-bottom:.08em;background:linear-gradient(95deg,#7fe6ff 0%,#36d6ff 30%,#4f9bff 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero14 .scn-head .lead14{max-width:50ch;margin:1.1em 0 0;font-size:clamp(16px,1.3vw,21px);line-height:1.5;color:#e4ecf8}
+.hero14 .scn-head .cta14{display:flex;flex-wrap:wrap;gap:12px;margin-top:1.5em}
+.hero14 .scn-head .cue14{margin:1.6em 0 0;font-family:var(--m);font-weight:500;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:rgba(255,255,255,.7)}
+.hero14 .scn-head .cue14 i{display:inline-block;width:1px;height:26px;margin-right:12px;vertical-align:middle;background:linear-gradient(#7fe6ff,rgba(127,230,255,0));animation:cue14 2.2s ease-in-out infinite}
+@keyframes cue14{0%,100%{transform:scaleY(.4);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}}
+.g14 .scn-cap.cap0{display:none}
+.g14 .scn-cap h3.g-m{font-size:clamp(40px,6.6vw,118px);max-width:16ch}
+.g14 .scn-cap h3.g-s{font-size:clamp(34px,5vw,88px);max-width:20ch;line-height:.98}
+@media (max-width:760px){.hero14 .scn-head{bottom:max(26px,4.5vh)}.hero14 .scn-head h1{font-size:clamp(40px,12.6vw,72px)}.hero14 .scn-head .cue14{display:none}}
+@media (max-height:620px){.hero14 .scn-head .lead14{display:none}}
+
+/* ---------- live overlays (hud.js) ---------- */
+.hud{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-1;pointer-events:none;overflow:hidden;contain:strict}
+.scn-static .hud,.rm .hud{display:none}
+.hud-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.hud-i{position:absolute;left:0;top:0;opacity:0;will-change:transform,opacity;font-family:var(--m);font-weight:500;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#fff;white-space:nowrap}
+.hud-zone,.hud-cone{opacity:0;stroke:var(--hud);stroke-width:1.5;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.hud-zone{fill:rgba(54,214,255,.11);stroke-dasharray:7 6;animation:hudz 1.4s linear infinite}
+.hud-cone{fill:rgba(54,214,255,.13);stroke:rgba(127,230,255,.55);stroke-width:1}
+@keyframes hudz{to{stroke-dashoffset:-26}}
+.hud-zlab{transform-origin:0 0}
+.hud-zlab b{display:block;transform:translate(-50%,-50%);font-weight:500;padding:6px 10px;border-radius:6px;background:rgba(3,10,28,.72);border:1px solid rgba(127,230,255,.5)}
+/* a tracking box: four corners that lock on, a label on top */
+.hud-box{transform-origin:50% 50%}
+.hud-box .h-c{position:absolute;width:22%;max-width:26px;min-width:10px;aspect-ratio:1;border:2px solid var(--hud);filter:drop-shadow(0 0 6px rgba(54,214,255,.55))}
+.hud-box .h-tl{left:0;top:0;border-right:0;border-bottom:0}.hud-box .h-tr{right:0;top:0;border-left:0;border-bottom:0}
+.hud-box .h-bl{left:0;bottom:0;border-right:0;border-top:0}.hud-box .h-br{right:0;bottom:0;border-left:0;border-top:0}
+.hud-box::before{content:"";position:absolute;inset:0;border:1px solid rgba(127,230,255,.28);background:rgba(54,214,255,.05)}
+.hud-box .h-lab{position:absolute;left:-1px;bottom:calc(100% + 8px);display:flex;gap:8px;align-items:center;padding:6px 10px;border-radius:6px;background:rgba(3,10,28,.78);border:1px solid rgba(127,230,255,.5);opacity:0;transform:translateY(6px);transition:opacity .35s var(--ease),transform .35s var(--ease)}
+.hud-box.h-lk .h-lab{opacity:1;transform:none}
+.hud-box .h-lab b{font-weight:500}
+.hud-box .h-lab em{font-style:normal;color:var(--hud)}
+.hud-box .h-lab b::before{content:"";display:inline-block;width:6px;height:6px;margin-right:8px;border-radius:50%;background:var(--hud);box-shadow:0 0 10px var(--hud);animation:hudp 1.2s ease-in-out infinite}
+@keyframes hudp{50%{opacity:.25}}
+.hud-box.h-lb .h-lab{bottom:auto;top:calc(100% + 10px);transform:translateY(-6px)}
+.hud-box.h-lb.h-lk .h-lab{transform:none}
+.hud-box.h-face .h-c{border-radius:3px;width:18%}
+.hud-box.h-face::before{border-radius:10px}
+.hud-box.h-face .h-scan{position:absolute;left:4%;right:4%;top:0;height:2px;background:linear-gradient(90deg,rgba(127,230,255,0),#7fe6ff,rgba(127,230,255,0));box-shadow:0 0 14px rgba(54,214,255,.9);animation:huds 2.4s cubic-bezier(.5,0,.5,1) infinite}
+@keyframes huds{0%{transform:translateY(0);opacity:0}12%{opacity:1}50%{transform:translateY(var(--sh,160px));opacity:1}62%{opacity:0}100%{transform:translateY(var(--sh,160px));opacity:0}}
+/* a status tag: a dot on the thing, a short lead line, a chip */
+.hud-tag .h-dot{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;background:var(--hud);box-shadow:0 0 0 4px rgba(54,214,255,.22),0 0 16px rgba(54,214,255,.9)}
+.hud-tag .h-dot::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:1px solid rgba(127,230,255,.7);animation:hudd 2s ease-out infinite}
+@keyframes hudd{0%{transform:scale(.4);opacity:1}100%{transform:scale(1.5);opacity:0}}
+.hud-tag .h-chip{position:absolute;left:34px;top:-15px;display:flex;gap:9px;align-items:center;padding:7px 11px;border-radius:6px;background:rgba(3,10,28,.78);border:1px solid rgba(127,230,255,.5)}
+.hud-tag .h-chip::before{content:"";position:absolute;right:100%;top:50%;width:28px;height:1px;background:linear-gradient(90deg,rgba(127,230,255,.2),rgba(127,230,255,.9))}
+.hud-tag.h-l .h-chip{left:auto;right:34px}.hud-tag.h-l .h-chip::before{right:auto;left:100%;transform:scaleX(-1)}
+.hud-tag.h-up .h-chip{top:auto;bottom:30px;left:0;transform:translateX(-50%)}
+.hud-tag.h-up .h-chip::before{right:auto;left:50%;top:100%;width:1px;height:24px;background:linear-gradient(rgba(127,230,255,.9),rgba(127,230,255,.2))}
+.hud-tag b{font-weight:500}
+.hud-tag em{font-style:normal;color:var(--hud);transition:color .3s}
+.hud-tag.h-go em{color:#fff}
+/* Wi-Fi rings: four circles that grow from the access point (the engine flattens them to lie on the ceiling or the ground) */
+.hud-ring{width:0;height:0}
+.hud-ring i{position:absolute;left:-100px;top:-100px;width:200px;height:200px;border-radius:50%;border:2px solid rgba(127,230,255,.9);opacity:0;animation:hudr 3.6s cubic-bezier(.2,.6,.3,1) infinite}
+.hud-ring i:nth-child(2){animation-delay:.9s}.hud-ring i:nth-child(3){animation-delay:1.8s}.hud-ring i:nth-child(4){animation-delay:2.7s}
+@keyframes hudr{0%{transform:scale(.06);opacity:0}12%{opacity:.95}100%{transform:scale(1);opacity:0}}
+@media (max-width:760px){.hud-i{font-size:10px;letter-spacing:.1em}.hud-tag .h-chip{padding:6px 9px}.hud-tag .h-chip em{display:none}}
+@media (prefers-reduced-motion:reduce){.hud{display:none}}
+
+/* ---------- everything we do: big-type list, the picture follows the row ---------- */
+.svc14{position:relative;padding:clamp(72px,10vw,150px) 0 clamp(56px,8vw,120px)}
+.svc14 .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(24px,5vw,80px);align-items:start}
+.svc14 .k14{font-family:var(--m);font-weight:500;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--hud);margin:0 0 1.4em}
+.svc14 h2{margin:0 0 .5em;font-family:var(--d);font-weight:800;font-size:clamp(38px,5vw,80px);line-height:.98;letter-spacing:-.04em;color:#fff;white-space:nowrap}
+.svc14 ul{list-style:none;margin:0;padding:0;border-top:1px solid rgba(255,255,255,.14)}
+.svc14 li{border-bottom:1px solid rgba(255,255,255,.14)}
+.svc14 li a{display:flex;align-items:baseline;gap:16px;min-height:56px;padding:15px 4px;color:rgba(255,255,255,.62);text-decoration:none;font-family:var(--d);font-weight:700;font-size:clamp(22px,2.5vw,38px);line-height:1.08;letter-spacing:-.02em;transition:color .25s,padding .35s var(--ease)}
+.svc14 li a span{margin-left:auto;font-family:var(--m);font-weight:500;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--hud);opacity:0;transform:translateX(-8px);transition:opacity .25s,transform .35s var(--ease);white-space:nowrap}
+.svc14 li a:hover,.svc14 li a:focus-visible,.svc14 li a.on{color:#fff;padding-left:14px}
+.svc14 li a:hover span,.svc14 li a:focus-visible span,.svc14 li a.on span{opacity:1;transform:none}
+.svc14 .pic14{position:sticky;top:120px;margin:0}
+.svc14 .pic14 .fr{position:relative;aspect-ratio:4/5;max-height:72vh;border-radius:18px;overflow:hidden;background:#07122e;box-shadow:0 30px 90px rgba(0,0,0,.5)}
+.svc14 .pic14 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.05);transition:opacity .55s var(--ease),transform 1.2s var(--ease)}
+.svc14 .pic14 img.on{opacity:1;transform:none}
+.svc14 .pic14 .fr::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,8,24,0) 45%,rgba(3,8,24,.85) 100%)}
+.svc14 .pic14 figcaption{position:absolute;left:22px;right:22px;bottom:20px;z-index:1;font-size:15px;line-height:1.45;color:#e9f0fa}
+.svc14 .note14{grid-column:1/-1;margin:26px 0 0;font-size:12.5px;color:rgba(255,255,255,.6)}
+@media (max-width:900px){.svc14 .wrap{grid-template-columns:1fr}.svc14 .pic14{display:none}.svc14 li a span{display:none}}
+
+/* ---------- the last picture: as strong as the first ---------- */
+.end14 .scn-cap{bottom:max(60px,10vh)}
+.end14 .scn-cap h3{font-size:clamp(48px,10.5vw,190px);max-width:none}
+.end14 .tel14{display:inline-block;margin-top:.5em;font-family:var(--d);font-weight:800;font-size:clamp(30px,5.2vw,92px);letter-spacing:-.03em;line-height:1;color:#fff;text-decoration:none;background:linear-gradient(95deg,#7fe6ff,#4f9bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.end14 .cta14{display:flex;flex-wrap:wrap;gap:12px;margin-top:1.3em}
+
+/* ---------- one colour: the few places that still carried a second palette ---------- */
+.world-on .foot,.foot{background:linear-gradient(180deg,#040b20 0%,#050d24 60%,#040a1c 100%)}
+
+/* the film behind the sheet is hidden once the sheet has covered it (scene.js sets the class) */
+.sheet-up .act,.sheet-up .act *{visibility:hidden!important}
+
+/* plain layout: the hero's second caption is a normal card */
+.scn-static .hero14.g14 .scn-stage .scn-cap.cap-late{opacity:1;pointer-events:auto}
+.scn-static .hero14.g14 .scn-stage .scn-cap.cap-late h3 .gw>i{transform:none}
+
+/* plain layout (reduced motion): undo the pinned-stage offsets, clear the fixed header, keep the one colour */
+.scn-static .g14 .scn-head,.scn-static .g14 .scn-cap{top:auto;right:auto;bottom:auto;left:auto}
+.scn-static .hero14 .scn-stage{padding-top:clamp(130px,20vh,190px)}
+.scn-static .hero14 .scn-head .cue14{display:none}
+@media (max-width:760px){.scn-static .hero14 .scn-stage{padding-top:190px}}
+/* one colour when the moving world is off too (no WebGL, reduced motion): the same ink, not a second navy */
+.after{background:linear-gradient(180deg,#07122e 0,#050d24 1400px,#050d24 100%)}
+.world-on .after,.world-on .after.top14{background:none}
+
+/* a sheet that opens on a scene: its first picture stays up until the sheet has covered the film, then hands over to the moving
+   world underneath (same picture), so there is no blurred in-between and no dip to dark */
+.scene-first:not(.sheet-up) .after > .abg + .scn .scn-stage .scn-poster{opacity:1}
+.world-gl{transition:opacity .12s linear}
+.scene-first .after > .abg + .scn .scn-stage .scn-poster{transition:opacity .32s linear}   /* a quick hand-over: the still and the moving picture are framed a little differently */
+
+====================================================================================================
+v14/process14.py (the 7 new pictures: retouch, real Piets screens, crops, depth maps)
+====================================================================================================
+# v14 (Dec 5 2026): the 7 new Higgsfield stills -> site scenes (retouch, real Piets screens on the blank TVs/tablet, crops, depth maps)
+import cv2, numpy as np, glob, json, os, sys
+from PIL import Image
+sys.path.insert(0, '/home/claude/v11'); import depth as DM
+OUT = '/home/claude/work/site/assets/cine/sc'
+R = lambda k: sorted(glob.glob(f'/home/claude/v14/raw/*{k}*.png'))[0]
+IMG = '/home/claude/work/site/assets/cine/img/'; TV = '/home/claude/work/v14/screens/'
+# id: (source key, focal x for the tall crop, inpaint ellipses, [(screen picture, search box x0,y0,x1,y1 as fractions)], note)
+SHOTS = {
+ 'mount':  ('183631', 0.60, [], [], 'an installer mounting a turret camera under the eave'),
+ 'track':  ('183653', 0.58, [], [], "a camera's view of a delivery worker walking up to the door"),
+ 'face':   ('183711', 0.50, [], [], 'a visitor at the front door, seen by the doorbell camera'),
+ 'tablet': ('183752', 0.33, [], [(IMG + 'ph-nvr.webp', (0.18, 0.24, 0.46, 0.74))], 'an in-wall tablet in a smart home (real Piets camera screen)'),
+ 'tv':     ('183812', 0.33, [], [(IMG + 'ph-frontdoor.webp', (0.16, 0.34, 0.47, 0.70))], 'a living room TV showing the front door camera'),
+ 'menu':   ('183832', 0.60, [(1836, 1008, 62, 17)], [(TV + 'tv1.png', (0.42, 0.24, 0.60, 0.44)), (TV + 'tv2.png', (0.59, 0.24, 0.76, 0.44)), (TV + 'tv4.png', (0.75, 0.24, 0.918, 0.44))], 'three menu board TVs over a cafe counter (real Piet Box screens; machine badge removed)'),
+ 'aerial': ('183853', 0.50, [], [], 'a whole property from the air at blue hour'),
+}
+def inpaint(bgr, ells):
+    if not ells: return bgr
+    m = np.zeros(bgr.shape[:2], np.uint8)
+    for cx, cy, rx, ry in ells: cv2.ellipse(m, (cx, cy), (rx, ry), 0, 0, 360, 255, -1)
+    return cv2.inpaint(bgr, m, 7, cv2.INPAINT_TELEA)
+def screen(bgr, src, box, rect=False):
+    H, W = bgr.shape[:2]; x0, y0, x1, y1 = int(box[0] * W), int(box[1] * H), int(box[2] * W), int(box[3] * H)
+    sub = bgr[y0:y1, x0:x1]; g = cv2.cvtColor(sub, cv2.COLOR_BGR2GRAY)
+    m = (g < 34).astype(np.uint8) * 255
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((7, 7), np.uint8)); m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((21, 21), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m)
+    if n < 2: raise SystemExit('no screen found for ' + src)
+    i = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA])); mask = (lab == i).astype(np.uint8) * 255
+    cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); c = max(cnts, key=cv2.contourArea)
+    hull = cv2.convexHull(c); eps = 0.02 * cv2.arcLength(hull, True); ap = cv2.approxPolyDP(hull, eps, True).reshape(-1, 2).astype(np.float32)
+    if len(ap) != 4:
+        pts = c.reshape(-1, 2).astype(np.float32); s = pts.sum(1); d = pts[:, 0] - pts[:, 1]
+        ap = np.array([pts[np.argmin(s)], pts[np.argmax(d)], pts[np.argmax(s)], pts[np.argmin(d)]], np.float32)
+    s = ap.sum(1); d = ap[:, 0] - ap[:, 1]
+    quad = np.array([ap[np.argmin(s)], ap[np.argmax(d)], ap[np.argmax(s)], ap[np.argmin(d)]], np.float32) + np.float32([x0, y0])   # tl, tr, br, bl
+    if rect:   # a TV seen almost straight on: its outline box is truer than four guessed corners
+        bx, by, bw, bh = cv2.boundingRect(c); quad = np.float32([[bx, by], [bx + bw, by], [bx + bw, by + bh], [bx, by + bh]]) + np.float32([x0, y0])
+    # the glass is a little inside the dark frame: pull the corners in by 1.2 % toward the centre
+    cen = quad.mean(0); quad = cen + (quad - cen) * 0.972
+    app = cv2.imread(src); ah, aw = app.shape[:2]
+    M = cv2.getPerspectiveTransform(np.float32([[0, 0], [aw, 0], [aw, ah], [0, ah]]), quad)
+    # shrink a big screenshot first so it does not shimmer when warped small
+    qw = max(np.linalg.norm(quad[1] - quad[0]), np.linalg.norm(quad[2] - quad[3]))
+    if aw > qw * 1.6:
+        k = qw * 1.6 / aw; app = cv2.resize(app, (int(aw * k), int(ah * k)), interpolation=cv2.INTER_AREA); ah, aw = app.shape[:2]
+        M = cv2.getPerspectiveTransform(np.float32([[0, 0], [aw, 0], [aw, ah], [0, ah]]), quad)
+    warped = cv2.warpPerspective(app, M, (W, H), flags=cv2.INTER_LANCZOS4)
+    qm = np.zeros((H, W), np.uint8); cv2.fillConvexPoly(qm, quad.astype(np.int32), 255)
+    alpha = cv2.GaussianBlur(qm, (5, 5), 0).astype(np.float32)[..., None] / 255
+    glare = bgr.astype(np.float32)                                   # what the dark glass was reflecting stays on top, faintly
+    lit = warped.astype(np.float32) * 0.90 + 5 + glare * 0.55
+    out = bgr.astype(np.float32) * (1 - alpha) + lit * alpha
+    return np.clip(out, 0, 255).astype(np.uint8), (quad / np.float32([W, H])).round(4).tolist()
+meta = json.load(open('/home/claude/v11/shots.json'))
+quads = json.load(open('/home/claude/v14/quads.json')) if os.path.exists('/home/claude/v14/quads.json') else {}
+only = sys.argv[1:]
+for sid, (key, fx, ells, scr, note) in SHOTS.items():
+    if only and sid not in only: continue
+    bgr = cv2.imread(R(key)); bgr = inpaint(bgr, ells); qs = []
+    for src, box in scr:
+        bgr, q = screen(bgr, src, box, rect=(sid == 'menu')); qs.append(q)
+    if qs: quads[sid] = qs
+    rgb = Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)); W, H = rgb.size
+    d = rgb.resize((2048, round(2048 * H / W)), Image.LANCZOS); d.save(f'{OUT}/{sid}.webp', quality=80, method=6)
+    m = rgb.resize((1280, round(1280 * H / W)), Image.LANCZOS); m.save(f'{OUT}/{sid}-m.webp', quality=78, method=6)
+    pw = round(H * 9 / 16); x0 = int(min(max(fx * W - pw / 2, 0), W - pw))
+    p = rgb.crop((x0, 0, x0 + pw, H)).resize((720, 1280), Image.LANCZOS); p.save(f'{OUT}/{sid}-p.webp', quality=78, method=6)
+    rgb.save('/tmp/_full.png'); p.save('/tmp/_port.png')
+    DM.depth('/tmp/_full.png', '/tmp/_d.png', 1024); Image.open('/tmp/_d.png').convert('L').save(f'{OUT}/{sid}-d.webp', quality=85)
+    DM.depth('/tmp/_port.png', '/tmp/_dp.png', 360); Image.open('/tmp/_dp.png').convert('L').save(f'{OUT}/{sid}-pd.webp', quality=85)
+    meta[sid] = {'note': note, 'w': d.size[0], 'h': d.size[1], 'fx': fx}
+    print(sid, d.size, 'screens', len(qs), 'ok')
+json.dump(meta, open('/home/claude/v11/shots.json', 'w'), indent=1); json.dump(quads, open('/home/claude/v14/quads.json', 'w'), indent=1)
+
+====================================================================================================
+scripts/gate14.py (the checks every page passed)
+====================================================================================================
+# gate14.py [site dir] [base url]  -> v14 gate: static checks on every page + a browser run (desktop and phone) on every page
+import sys, os, re, json, asyncio, glob, html
+from playwright.async_api import async_playwright
+SITE = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/site'
+BASE = sys.argv[2] if len(sys.argv) > 2 else 'http://127.0.0.1:8765/'
+pages = sorted(os.path.basename(f) for f in glob.glob(SITE + '/*.html'))
+if os.environ.get('PAGES'): pages = [p_ for p_ in pages if p_ in os.environ['PAGES'].split(',')]
+fails = []; notes = []
+def bad(*a): fails.append(' '.join(str(x) for x in a))
+# ---------- static
+PURPLE = re.compile(r'#(7a3dff|8d72ff|9b6bff|5b2ee6|a78bfa|e9ddff|4b1fc4|1b0b55|7c3aed|8b5cf6)\b|rgba?\(\s*122\s*,\s*61\s*,\s*255|rgba?\(\s*141\s*,\s*114\s*,\s*255|rgba?\(\s*167\s*,\s*139\s*,\s*250', re.I)
+fontlinks = set()
+for pgn in pages:
+    s = open(os.path.join(SITE, pgn)).read()
+    txt = html.unescape(re.sub(r'<(script|style)[^>]*>.*?</\1>', ' ', s, flags=re.S)); vis = re.sub(r'<[^>]+>', ' ', txt)
+    if '631-871-5957' not in vis: bad(pgn, 'phone missing')
+    if not re.search(r'prepared with AI|AI-generated|made with AI', vis): bad(pgn, 'AI line missing')
+    for w in ('Matt ', 'Mateusz', 'Pieta'):
+        if w in vis: bad(pgn, 'personal name on page:', w)
+    for m in re.finditer(r'\$\s?\d[\d,.]*', vis): bad(pgn, 'price-like text:', m.group(0), '...', vis[max(0, m.start() - 40):m.end() + 20].strip())
+    for m in PURPLE.finditer(s): bad(pgn, 'purple in page:', m.group(0), '|', re.sub(r'\s+', ' ', s[max(0, m.start() - 90):m.end() + 30]))
+    fl = re.findall(r'<link[^>]+fonts\.googleapis\.com/css2[^>]*>', s); fontlinks.update(fl)
+    if 'one.css' not in s: bad(pgn, 'one.css not linked')
+    if 'class="scn' in s and 'hud.js' not in s: bad(pgn, 'hud.js missing')
+    if re.search(r'v13\.(js|css)|three\.(module|min)', s): bad(pgn, 'v13 leftovers')
+    for m in re.finditer(r'data-hud="([^"]*)"', s):
+        try: json.loads(html.unescape(m.group(1)))
+        except Exception as ex: bad(pgn, 'data-hud does not parse', ex)
+    # local links and files
+    for m in re.finditer(r'(?:href|src|data-src)="([^"#?]+)[^"]*"', s):
+        u = m.group(1)
+        if re.match(r'(https?:|mailto:|tel:|sms:|data:|//)', u) or u.startswith('/'): continue
+        if not os.path.exists(os.path.join(SITE, u)): bad(pgn, 'missing file or page:', u)
+    for m in re.finditer(r'srcset="([^"]+)"', s):
+        for part in m.group(1).split(','):
+            u = part.strip().split(' ')[0]
+            if u and not re.match(r'(https?:|data:)', u) and not os.path.exists(os.path.join(SITE, u.lstrip('/'))): bad(pgn, 'missing srcset file:', u)
+    for sec in re.finditer(r'<section class="scn[^>]*data-scn="([^"]*)"', s):
+        for i in sec.group(1).split(','):
+            for suf in ('', '-m', '-d', '-p', '-pd'):
+                if not os.path.exists(f'{SITE}/assets/cine/sc/{i}{suf}.webp'): bad(pgn, 'scene picture missing:', i + suf)
+if len(fontlinks) > 1: bad('font link differs between pages:', len(fontlinks))
+for f in ('assets/cine/site.css', 'assets/cine/one.css'):
+    c = open(os.path.join(SITE, f)).read(); c2 = re.sub(r'[^{}]*\.roof[^{}]*\{[^}]*\}', '', c)
+    for m in PURPLE.finditer(c2): bad(f, 'purple:', m.group(0), c2[max(0, m.start() - 60):m.start()].split('}')[-1][:60])
+    for m in re.finditer(r'url\(([^)]+)\)', c):
+        u = m.group(1).strip('\'"')
+        if not re.match(r'(https?:|data:|#)', u) and not os.path.exists(os.path.normpath(os.path.join(SITE, os.path.dirname(f), u))): bad(f, 'missing css file:', u)
+print('static:', len(pages), 'pages checked;', len(fails), 'problems')
+# ---------- browser
+if os.environ.get('STATIC'):
+    print('STATIC:', 'PASS' if not fails else 'FAIL'); [print('  ', f[:300]) for f in fails[:80]]; sys.exit(0)
+JS = '''() => { const d = document.documentElement; const W = window.__world;
+  return {ovf: d.scrollWidth - innerWidth, world: d.classList.contains('world-ready'), failed: !!(W && W.failed), hud: !!(window.__hud), scn: document.querySelectorAll('section.scn').length, g14: document.querySelectorAll('section.scn.g14').length,
+    ids: document.querySelectorAll('[id]').length - new Set([...document.querySelectorAll('[id]')].map(e => e.id)).size, h1: document.querySelectorAll('h1').length,
+    fonts: [...new Set([...document.querySelectorAll('h1,h2,h3,p,a,small,li,button,label,span')].filter(e => e.offsetParent).map(e => getComputedStyle(e).fontFamily.split(',')[0].replace(/["']/g, '').trim()))]}; }'''
+async def run():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(args=['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
+        for (w, h) in ((1440, 900), (390, 844)):
+            for pgn in pages:
+                pg = await b.new_page(viewport={'width': w, 'height': h}); errs = []
+                pg.on('pageerror', lambda e: errs.append('pageerror ' + str(e)[:160]))
+                pg.on('console', lambda m: errs.append('console ' + m.text[:160]) if m.type == 'error' and not re.search(r'fonts\.g|ERR_|/api/|Failed to load resource', m.text) else None)
+                bad404 = []
+                pg.on('response', lambda r: bad404.append(r.url) if r.status >= 400 and '127.0.0.1' in r.url and '/api/' not in r.url else None)
+                await pg.goto(BASE + pgn, wait_until='load'); await pg.wait_for_timeout(1800)
+                sh = await pg.evaluate('document.documentElement.scrollHeight - innerHeight')
+                for f in (0.15, 0.35, 0.6, 0.85, 1.0): await pg.evaluate(f'window.scrollTo(0,{sh * f})'); await pg.wait_for_timeout(450)
+                r = await pg.evaluate(JS)
+                tag = f'{pgn} {w}px'
+                if errs: bad(tag, errs[:2])
+                if bad404: bad(tag, '404:', bad404[:3])
+                if r['ovf'] > 0: bad(tag, 'sideways overflow', r['ovf'])
+                if r['scn'] and not r['world']: bad(tag, 'world not ready')
+                if r['failed']: bad(tag, 'world failed')
+                if r['scn'] and not r['hud']: bad(tag, 'no overlay layer')
+                if r['scn'] != r['g14']: bad(tag, 'scene without the v14 look', r['scn'], r['g14'])
+                if r['ids']: bad(tag, 'duplicate ids', r['ids'])
+                if r['h1'] != 1: bad(tag, 'h1 count', r['h1'])
+                extra = [f for f in r['fonts'] if f not in ('Bricolage Grotesque', 'Inter', 'JetBrains Mono', 'JB Mono')]
+                if extra: bad(tag, 'other fonts', extra)
+                await pg.close()
+        await b.close()
+asyncio.run(run())
+print('GATE:', 'PASS' if not fails else 'FAIL', '-', len(fails), 'problems')
+for f in fails[:60]: print('  ', f)
+
+====================================================================================================
+scripts/hudshot.py (screenshot every shot with its overlays)
+====================================================================================================
+# hudshot.py URL WxH out.jpg [t=0.72] [cols=3] [cellw=720]  -> every shot of every scene on the page, at progress t, on one sheet (+ what the overlays say)
+import sys, asyncio, io, json
+from playwright.async_api import async_playwright
+from PIL import Image
+url, wh, out = sys.argv[1], sys.argv[2], sys.argv[3]
+T = float(sys.argv[4]) if len(sys.argv) > 4 else 0.72; cols = int(sys.argv[5]) if len(sys.argv) > 5 else 3; cw = int(sys.argv[6]) if len(sys.argv) > 6 else 720
+W, H = map(int, wh.split('x'))
+import os
+ONLY = set(filter(None, os.environ.get('IDS', '').split(',')))
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(args=['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
+        pg = await b.new_page(viewport={'width': W, 'height': H})
+        errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
+        await pg.goto(url, wait_until='load'); await pg.wait_for_timeout(2500)
+        sc = await pg.evaluate('''() => [...document.querySelectorAll('section.scn')].map(s => ({top: s.getBoundingClientRect().top + scrollY, n: s.getAttribute('data-scn').split(',').length, ids: s.getAttribute('data-scn').split(',')}))''')
+        ims = []; log = []
+        for s in sc:
+            for i in range(s['n']):
+                if ONLY and s['ids'][i] not in ONLY: continue
+                y = s['top'] + (i + T) * H
+                await pg.evaluate(f'window.scrollTo(0,{y})'); await pg.wait_for_timeout(1700)
+                on = await pg.evaluate('''() => { const L = window.__hud && window.__hud.layer; if (!L) return ['NO HUD']; return [...L.querySelectorAll('.hud-i, .hud-zone, .hud-cone')].filter(e => +getComputedStyle(e).opacity > 0.05).map(e => { const r = e.getBoundingClientRect(); return (e.getAttribute('class') || '').replace('hud-i ', '').replace('hud-', '') + ':' + (e.textContent || '').trim().slice(0, 22) + '@' + Math.round(r.left) + ',' + Math.round(r.top); }); }''')
+                log.append(s['ids'][i] + ' ' + ' | '.join(on))
+                ims.append(Image.open(io.BytesIO(await pg.screenshot(type='jpeg', quality=82))))
+        await b.close()
+        chh = int(cw * H / W); rows = (len(ims) + cols - 1) // cols
+        S = Image.new('RGB', (cols * (cw + 6) + 6, rows * (chh + 6) + 6), (40, 40, 40))
+        for i, im in enumerate(ims): S.paste(im.resize((cw, chh), Image.LANCZOS), (6 + (i % cols) * (cw + 6), 6 + (i // cols) * (chh + 6)))
+        S.save(out, quality=84); print(out, S.size, len(ims), 'shots; errors', errs[:3]); print('\n'.join(log))
+asyncio.run(main())
+

@@ -1,5 +1,5 @@
 /* Piets hero — the hub stage. Drives the four screens around the Piets hub:
-   the TV rolling the Piet Box, the InVid Tech Paramont recorder view, the
+   the TV rolling the Piet Box, the camera recorder view, the
    computer running Piets Software and the phone running the Piets Apps.
 
    Everything on these screens is drawn in code and labeled as a demo with

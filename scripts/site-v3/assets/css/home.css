@@ -187,7 +187,7 @@ html:not(.js) .hm-reveal{opacity:1;transform:none}
 .hm-tvbar span.run{animation:hmFill 7s linear forwards}
 @keyframes hmFill{to{width:100%}}
 
-/* Recorder · InVid Tech Paramont: four channels that fill the screen exactly */
+/* Recorder: four channels that fill the screen exactly */
 .hm-nvr{position:absolute;inset:0;display:flex;flex-direction:column;padding:2cqw;gap:1.6cqw}
 .hm-nvr__top{display:flex;align-items:center;gap:2cqw;font-family:var(--hm-mono);font-weight:500;font-size:2.5cqw;letter-spacing:.1em;text-transform:uppercase;color:#9FB1D0}
 .hm-nvr__top b{font-weight:500;color:#fff}
