@@ -193,6 +193,12 @@ def tv(src, alt):
     return f'<div class="dev tv"><span class="glow"></span><div class="frame"><div class="scr"><img src="{src}" alt="{e(alt)}" loading="lazy"><span class="gl"></span></div></div><div class="stand"></div></div>'
 
 V3HEAD = json.load(open("/home/claude/work/v3head.json"))   # each live page's own canonical address and share picture (read from the live page set, Dec 1)
+# v12.6: the page-to-page fade. Opt in right in the head (so a slow stylesheet cannot make the browser think the page did not opt in),
+# and catch a skipped fade before it can show up as an error (slow connection, tab in the background).
+VT_HEAD = ('<style>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>'
+           '<script>(function(){function q(e){var v=e.viewTransition;if(v)[v.ready,v.finished,v.updateCallbackDone].forEach(function(p){if(p&&p.catch)p.catch(function(){})})}'
+           'addEventListener("pagereveal",q);addEventListener("pageswap",q);'
+           'addEventListener("unhandledrejection",function(e){var r=e.reason;if(r&&/^Transition was (aborted|skipped)/.test(r.message||""))e.preventDefault()})})();</script>')
 def head(title, desc, path):
     v3 = V3HEAD.get(path, {})
     canon = v3.get("canon") or (LIVE + ("/" if path == "index.html" else "/" + path))
@@ -216,6 +222,7 @@ def head(title, desc, path):
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{e(title)}"><meta name="twitter:description" content="{e(desc)}"><meta name="twitter:image" content="{img}">
 <link rel="icon" href="{A}img/logo-mark.svg" type="image/svg+xml">
 {live_only}<link rel="preload" href="{A}fonts/bricolage-800.woff2" as="font" type="font/woff2" crossorigin>
+{VT_HEAD}
 <link rel="stylesheet" href="{A}site.css">
 <script type="application/ld+json">{{"@context":"https://schema.org","@type":"LocalBusiness","name":"Piets Technology Solutions Inc","telephone":"+1-631-871-5957","email":"{EMAIL}","url":"{LIVE}/","areaServed":["Suffolk County","Nassau County","New York City","Hudson Valley","Capital Region"],"slogan":"Wi-Fi, Wires, Whatever — Piet Makes It Better"}}</script>
 </head>
@@ -799,7 +806,6 @@ generic_page("plans.html", "plans.html", "Managed Plans")
 services_hub()
 contact_page()
 print("built", len(REBUILT), "pages in", MODE, "mode")
-
 
 ====================================================================================================
 FILE: v8parts.py
