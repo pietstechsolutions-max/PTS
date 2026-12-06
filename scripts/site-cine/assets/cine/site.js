@@ -255,6 +255,7 @@ if (!RM) addEventListener("load", () => { const iv = setInterval(() => { let lef
 const rails = $$(".rail").map(r => ({r, track: $(".track", r), line: $(".meta .line i", r), top: 0, span: 0, h: 0, p: -1}));
 const stepLists = $$(".steplist").map(L => ({L, top: 0, h: 0, lis: $$("li", L).map(li => ({li, top: 0, lit: false}))}));
 const mbar = $(".mbar"), firstPanel = $(".after");
+const HERO16 = (() => { const s0 = $("main .scn, main .act"); return !!s0 && s0.getBoundingClientRect().top + (window.scrollY || 0) < 12; })();   // v16.3: pages that open on a picture or a film
 let panelTop = 0;
 $$(".drawer,.rail .track").forEach(el => el.setAttribute("data-lenis-prevent", ""));
 const docTop = el => el.getBoundingClientRect().top + scrollY;
@@ -476,6 +477,7 @@ function frame(now) {
       if (A.pins.length || A.biz.length || A.film2) placePins(A, g);
     }
     if (top) top.classList.toggle("solid", firstPanel ? y + 80 > panelTop : y > 10);
+    if (top && HERO16) top.classList.toggle("air16", y < VH * 0.55);   // v16.3: over the first picture the bar is clear glass, not a dark strip
     if (top) { const audOn = y <= (VW < 760 ? 40 : VH * 0.3); top.classList.toggle("aud-off", !audOn); AUD.on = audOn;
       if (VW > 1080 || y < 48) barOff = false; else if (y > barY + 6 && !mmOpen) barOff = true; else if (y < barY - 6) barOff = false;
       barY = y; top.classList.toggle("bar-off", barOff); }   // v12: the Residential / Commercial tabs show at the top of the page only
@@ -553,14 +555,16 @@ $$("form.lead").forEach(form => {
   const say = (t, ok) => { msg.textContent = t; msg.className = "msg show " + (ok ? "ok" : "err"); };
   form.addEventListener("submit", async e => {
     e.preventDefault();
-    const d = Object.fromEntries(new FormData(form).entries());
+    const fd = new FormData(form), d = Object.fromEntries(fd.entries());
     let bad = false;
     ["name", "phone"].forEach(n => { const f = form.elements[n], wrap = f.closest(".field"), v = (f.value || "").trim(); const isBad = !v || (n === "phone" && v.replace(/\D/g, "").length < 10); wrap.classList.toggle("bad", isBad); if (isBad) bad = true; });
     if (bad) { say("Please add your name and a 10-digit phone number so we can call you back.", false); return; }
     if (!LIVE) { say("This is a preview of the new website, so nothing was sent. Call or text 631-871-5957 and you will reach Piets directly.", false); return; }
     btn.disabled = true; const label = btn.textContent; btn.textContent = "Sending…";
     try {
-      const body = {name: d.name, phone: d.phone, email: d.email || "", town: d.town || "", service: d.service || "", message: d.message || "", website: d.website || "", source: "website-cinematic", page: location.pathname, referrer: document.referrer || ""};
+      // v16.3: the partner application rides the same road; its extra answers travel in the message
+      const message = form.dataset.kind === "partner" ? ["Company: " + (d.company || "-"), "What they do today: " + (d.ptype || "-"), "Would resell: " + (fd.getAll("resell").join(", ") || "-"), d.notes ? "Notes: " + d.notes : ""].filter(Boolean).join("\n") : (d.message || "");
+      const body = {name: d.name, phone: d.phone, email: d.email || "", town: d.town || "", service: d.service || "", message, website: d.website || "", source: form.dataset.source || "website-cinematic", page: location.pathname, referrer: document.referrer || ""};
       const r = await fetch("/api/leads", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.ok) { say("You're in. We'll reach out shortly. Questions? Call or text 631-871-5957 any time.", true); form.reset(); }
@@ -632,3 +636,6 @@ document.addEventListener("click", e => {
   if (l && l.scrollTo) l.scrollTo(0, {immediate: true, force: true});
   window.scrollTo(0, 0);
 }, true);
+
+/* ---------- v16.3: on a phone the six groups at the bottom of the page start closed (tap a group to open it); without this script they are all open */
+if (window.matchMedia && matchMedia("(max-width: 620px)").matches) document.querySelectorAll("details.fg16").forEach(d => d.removeAttribute("open"));

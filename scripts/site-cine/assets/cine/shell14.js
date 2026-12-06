@@ -2,6 +2,7 @@
 (function () {
 "use strict";
 document.querySelectorAll("template[shadowrootmode]").forEach(function (t) { var h = t.parentNode; if (h && !h.shadowRoot) h.attachShadow({ mode: "open" }).appendChild(t.content); t.remove(); });
+try { var f16 = document.getElementById("p14-foot"); if (f16 && f16.shadowRoot && window.matchMedia && matchMedia("(max-width: 620px)").matches) f16.shadowRoot.querySelectorAll("details.fg16").forEach(function (d) { d.removeAttribute("open"); }); } catch (e16) {}   // v16.3: footer groups start closed on a phone
 var size = function () {
   var t = document.getElementById("p14-top"), r = t && t.shadowRoot; if (!r) return;
   var bot = 0; Array.prototype.forEach.call(r.querySelectorAll(".top,.aud"), function (el) { bot = Math.max(bot, el.getBoundingClientRect().bottom + (window.scrollY ? 0 : 0)); });
