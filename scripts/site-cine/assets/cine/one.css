@@ -196,3 +196,47 @@ html,body{background:#050d24}
   .svc15 .scn-head::before{content:"";position:absolute;z-index:-1;left:calc(-1*var(--pad));right:calc(-1*var(--pad));top:-64px;bottom:-60px;pointer-events:none;
     background:linear-gradient(180deg,rgba(5,13,36,0) 0,rgba(5,13,36,.8) 64px,rgba(5,13,36,.92) 100%)}
 }
+
+/* ---- v16 (Dec 5 2026, evening). Matt: "make sure everything is centered". Every title, caption, heading, button row and card sits on the centre line. ---- */
+.g14 .scn-cap,.g14 .scn-cap.g-r{text-align:center}
+.g14 .scn-cap h3,.g14 .scn-cap.g-r h3,.g14 .scn-cap p,.g14 .scn-cap.g-r p{margin-left:auto;margin-right:auto}
+.g14 .scn-cap h3{font-size:clamp(40px,6.6vw,124px);max-width:16ch}
+.g14 .scn-cap h3.g-m{font-size:clamp(36px,5.6vw,104px)}
+.g14 .scn-cap h3.g-s{font-size:clamp(32px,4.8vw,88px)}
+.g14 .scn-cap p{max-width:52ch}
+.g14 .scn-head,.hero14 .scn-head{text-align:center}
+.g14 .scn-head .label,.hero14 .scn-head .label{justify-content:center}
+.g14 .scn-head h2{margin-left:auto;margin-right:auto}
+.hero14 .scn-head h1,.svc15 .scn-head h1,.hero14 .scn-head .lead14{margin-left:auto;margin-right:auto}
+.hero14 .scn-head .cta14,.svc15 .scn-head .crumbs{justify-content:center}
+.after .band .head{grid-template-columns:1fr;justify-items:center;text-align:center;gap:18px}
+.after .band .head .lede,.after .band .lede{margin-left:auto;margin-right:auto}
+.after .band .label{justify-content:center}
+.after .band .h2{margin-left:auto;margin-right:auto;text-align:center}
+.after .band .split{grid-template-columns:1fr;max-width:940px;margin-left:auto;margin-right:auto;gap:30px}
+.after .band .split .sticky{position:static;text-align:center}
+.after .cards .gcard{text-align:center}
+.after .quote{grid-template-columns:1fr;max-width:860px;margin-left:auto;margin-right:auto;gap:34px}
+.after .quote>div:first-child{text-align:center}
+.demo16 .wrap{text-align:center}
+.demo16 .lede{margin:22px auto 0}
+.demo16 .cta14{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:1.7em}
+.foot .fin-in{text-align:center}
+.foot .fin-in .label,.foot .fin-in .cta{justify-content:center}
+.foot .fin-in h2,.foot .fin-in p{margin-left:auto;margin-right:auto}
+.foot .big{grid-template-columns:1fr;justify-items:center;text-align:center;gap:44px}
+.foot .big>div:first-child{display:flex;flex-direction:column;align-items:center}
+.foot .fcols{width:100%;max-width:1040px;text-align:center}
+.foot .fcols a{margin-left:auto;margin-right:auto}
+.foot .legal{justify-content:center;text-align:center}
+.foot .legal p{margin-left:auto;margin-right:auto}
+/* v16: the home page's opening words get the same soft dark band on phones, and on computers every opening block sits on a soft centred shade */
+@media (max-width:760px){
+  .hero14:not(.svc15) .scn-head::before{content:"";position:absolute;z-index:-1;left:calc(-1*var(--pad));right:calc(-1*var(--pad));top:-64px;bottom:-60px;pointer-events:none;
+    background:linear-gradient(180deg,rgba(5,13,36,0) 0,rgba(5,13,36,.74) 64px,rgba(5,13,36,.9) 100%)}
+  .hero14 .scn-head .label{justify-content:center;text-align:center}
+}
+@media (min-width:761px){
+  .hero14 .scn-head::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:min(1180px,96vw);height:calc(100% + 150px);transform:translate(-50%,-50%);pointer-events:none;
+    background:radial-gradient(closest-side,rgba(5,13,36,.62),rgba(5,13,36,.34) 62%,rgba(5,13,36,0))}
+}

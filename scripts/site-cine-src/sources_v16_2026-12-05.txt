@@ -1,0 +1,14 @@
+Website v16 picture sources (Dec 5 2026, evening)
+
+28 photoreal example pictures made on Higgsfield (Seedream 4.5, 2K, 16:9, Unlimited mode on Matt's Plus plan), each labelled on the page as AI-generated:
+ph_desk ph_recept ph_conf ph_mobile | pos_tap pos_reg pos_hand | mb_pizza mb_box mb_wall | gk_line gk_kds gk_pick |
+sup_night sup_van sup_call | plan_noc plan_check | ab_crew ab_walk | app_barn app_kennel | web_shop web_phone | fhq_van fhq_office | ds_tablet ds_laptop
+(sup_van: the word on the shop sign was painted out.)
+
+Real Piets screens placed on the blank screens in those pictures (captured from Piets' own pages, sample data only):
+register (payments page), Field HQ console, Design Studio, client portal, delivery desk, Piet Box TV screens, StableVue / PuppyVue / Site Studio pages, the IT and camera screens, the Piets home page.
+
+2 stand-in pictures built ONLY from the real client portal screens (no AI, no photo): por_laptop, por_phone.
+Their photo versions are already made on Higgsfield (hf_20261205_234407_7a4e3b03..., hf_20261205_234424_03a11211...) and get swapped in when Matt's Mac is reachable again.
+
+All 40 older pictures were re-exported from their own sources at 2560 px wide, quality 84 (were 2048, quality 80). Same pictures, sharper files.

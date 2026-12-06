@@ -129,6 +129,8 @@ const today = new Date().toISOString().slice(0, 10);
       { loc: '/plans.html', priority: '0.8', changefreq: 'monthly' },
       { loc: '/remote-support.html', priority: '0.8', changefreq: 'monthly' },
       { loc: '/about.html', priority: '0.8', changefreq: 'monthly' },
+      { loc: '/business-phones.html', priority: '0.8', changefreq: 'monthly' },
+      { loc: '/tech-support.html', priority: '0.8', changefreq: 'monthly' },
       { loc: '/websites', priority: '0.8', changefreq: 'monthly' },
       { loc: '/piet-box', priority: '0.8', changefreq: 'monthly' },
       { loc: '/apps', priority: '0.8', changefreq: 'monthly' },
@@ -229,9 +231,45 @@ if (existsSync(V3)) { cpSync(V3, PUB, { recursive: true, force: true }); console
 /* ---- Nov 30 2026: cinematic site (scripts/site-cine/) - home + 13 service/company pages with the scroll film,
    laid over v3. Pages it does not include stay v3. Remove the folder to go back. ---- */
 const CINE = join(ROOT, 'scripts', 'site-cine');
+/* ---- Dec 5 2026 (v16): every tool page gets a front page of the new site (scripts/site-cine/X.html).
+   The working tool itself (register, console, wizard, studio) lives on, unchanged, at X-demo.html. ---- */
+const DEMO16 = ['payments', 'piet-box', 'ghost-kitchen', 'apps', 'websites', 'portal', 'fieldhq', 'design-studio'];
+const FRONT16_IDS = new Set(['quote', 'demo', 'inside', 'top', 'main']);
+if (existsSync(CINE)) for (const n of DEMO16) {
+  const src = join(PUB, n + '.html');
+  if (!existsSync(src) || !existsSync(join(CINE, n + '.html'))) continue;
+  let h = readFileSync(src, 'utf8');
+  h = h.replace(/<meta name="robots"[^>]*>\s*/i, '').replace(/<head>/i, '<head>\n<meta name="robots" content="noindex,follow">');
+  writeFileSync(join(PUB, n + '-demo.html'), h);
+}
 if (existsSync(CINE)) { cpSync(CINE, PUB, { recursive: true, force: true }); console.log('Laid scripts/site-cine over public'); }
 /* ---- Dec 5 2026 (v15): the pages site-cine does not include wear its menu bar, footer and one colour (scripts/lib/shell14.js). ---- */
 applyShell14(PUB);
+/* v16: deep links into a tool (for example /fieldhq.html#console) follow the tool to its -demo page */
+{
+  const re16 = new RegExp('href="(/?)(' + DEMO16.join('|') + ')\\.html#([A-Za-z0-9_-]+)"', 'g');
+  let fixed16 = 0;
+  const fix16 = dir => { for (const f of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, f.name);
+    if (f.isDirectory()) { if (f.name !== 'assets' && f.name !== 'film') fix16(p); continue; }
+    if (!f.name.endsWith('.html')) continue;
+    const h = readFileSync(p, 'utf8');
+    const o = h.replace(re16, (m, sl, n, frag) => (FRONT16_IDS.has(frag) || !existsSync(join(PUB, n + '-demo.html'))) ? m : (fixed16++, `href="${sl}${n}-demo.html#${frag}"`));
+    if (o !== h) writeFileSync(p, o);
+  } };
+  fix16(PUB); console.log('v16: tool deep links moved to the -demo pages:', fixed16);
+  // the two services that got pages of their own join the sitemap that ships (the laid one)
+  const sm16 = join(PUB, 'sitemap.xml');
+  if (existsSync(sm16)) {
+    let x = readFileSync(sm16, 'utf8'); const day16 = new Date().toISOString().slice(0, 10); let add16 = 0;
+    for (const n of ['business-phones', 'tech-support']) {
+      if (!existsSync(join(PUB, n + '.html')) || x.includes('/' + n + '<') || x.includes('/' + n + '.html<')) continue;
+      x = x.replace('</urlset>', `  <url><loc>${SITE.url}/${n}</loc><lastmod>${day16}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>\n</urlset>`); add16++;
+    }
+    if (add16) writeFileSync(sm16, x);
+    console.log('v16: sitemap entries added:', add16);
+  }
+}
 resetAssetVersions();
 walk(PUB);
 
