@@ -436,3 +436,6 @@ html,body{background:#050d24}
 .reach16.rows .rc16 span{font-size:13.5px}
 .qband .quote>div:first-child .reach16.rows{margin-left:auto;margin-right:auto}
 div.rc16:hover{transform:none;box-shadow:inset 0 0 0 1px var(--line2)}
+/* ---- v17.1 (Dec 5 2026, 10 PM): after scrolling, the bar is a soft shade that melts into the picture below it, not a hard dark strip (Matt: "menu could be better and fit better with the website") ---- */
+.top.solid:not(.air16):not(.mm-open){background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+.top.solid:not(.air16):not(.mm-open)::before{opacity:1!important;inset:0 0 -34px;background:linear-gradient(rgba(4,11,32,.97) 0,rgba(4,11,32,.94) 56%,rgba(4,11,32,.6) 78%,rgba(4,11,32,0) 100%)}
