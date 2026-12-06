@@ -450,6 +450,7 @@ div.rc16:hover{transform:none;box-shadow:inset 0 0 0 1px var(--line2)}
 .top.solid:not(.air16):not(.mm-open)::before{opacity:1!important;inset:0 0 -14px;background:linear-gradient(rgba(4,11,32,.985) 0,rgba(4,11,32,.985) calc(100% - 14px),rgba(4,11,32,0) 100%)}
 @media (max-width:1080px){.top.solid:not(.air16):not(.mm-open):not(.bar-off)::before{inset:0 0 -72px}}
 .mbar.end18{transform:translateY(160%)!important}
+@media (max-width:760px){.g14 .scn-ai{top:124px}}   /* phones: the small AI-picture note sits under the menu row, not behind it */
 .rv.d4{transition-delay:.32s}.rv.d5{transition-delay:.4s}
 /* 2. the bottom of every page is one scene: the quote form melts into the closing picture, the picture melts into the links */
 .qbg::after,.world-on .qbg::after{background:linear-gradient(180deg,rgba(4,9,28,0) 0%,rgba(4,9,28,.55) 22%,rgba(4,9,28,.62) 52%,rgba(4,11,32,.86) 74%,rgba(4,11,32,.97) 90%,#040b20 100%),radial-gradient(90% 70% at 75% 55%,rgba(2,215,245,.08),transparent 70%)}
@@ -462,11 +463,22 @@ div.rc16:hover{transform:none;box-shadow:inset 0 0 0 1px var(--line2)}
 .fin .fin-h{margin-top:14px}
 .fchips18{list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 10px;max-width:1000px;margin:clamp(22px,3.4vh,34px) auto 0;padding:0}
 .fchips18 li{padding:9px 15px;border-radius:999px;font:500 12px/1.15 var(--m);letter-spacing:.12em;text-transform:uppercase;color:#d3f1ff;background:rgba(4,14,44,.62);box-shadow:inset 0 0 0 1px rgba(127,230,255,.3)}
-.reach16.hub18{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:1160px;margin:clamp(24px,3.6vh,40px) auto 0}
+.reach16.hub18{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;max-width:1240px;margin:clamp(24px,3.6vh,40px) auto 0}
 .reach16.hub18 .rc16{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px;row-gap:3px;align-items:center;align-content:center;justify-items:start;text-align:left;padding:18px 20px;border-radius:20px;min-height:116px;background:linear-gradient(180deg,rgba(10,24,68,.8),rgba(5,13,36,.92))}
 .reach16.hub18 .rc16 .ic16{grid-row:1/4;margin:0;width:50px;height:50px}
 .reach16.hub18 .rc16 b{font-size:clamp(17px,1.35vw,20px)}
 .reach16.hub18 .rc16 span{font-size:14px}
+.reach16.hub18 .rc16{padding:16px 16px;column-gap:14px;min-height:124px}
+.reach16.hub18 .rc16 b{font-size:clamp(16px,1.2vw,18.5px)}
+.reach16.hub18 .rc16 span{font-size:13.5px}
+button.rc16{font:inherit;border:0;cursor:pointer;width:100%;color:#fff;-webkit-appearance:none;appearance:none}
+/* "Ask Piets" chat (the same one the live site has): on the new pages it opens from its tile in the closing block; no floating button sits over the pictures */
+#assistant-button,#assistant-greeting{display:none!important}
+#assistant-panel{color-scheme:light}
+#assistant-panel input,#assistant-panel textarea,#assistant-panel select{background:#fff;color:#26354D;border:1px solid #D3DFEE;box-shadow:none;padding:0 16px;font-size:15px}
+#assistant-panel input::placeholder{color:#7b8aa3}
+#assistant-panel input:focus{outline:2px solid #02D7F5;outline-offset:1px}
+#assistant-panel{--paper:#FFFFFF;--mist:#F4F8FD;--line:#D3DFEE;--muted:#4B5B74;--text:#26354D;--cyan:#02D7F5;--navy:#011F5D;--navy-800:#011F5D;--radius:20px;--grad:linear-gradient(100deg,#02D7F5 0%,#016FD6 55%,#458fff 100%);color:#26354D;font-family:Inter,system-ui,sans-serif;text-align:left;line-height:1.5}
 .foot>.fwrap16{padding-top:clamp(34px,5vw,72px)}
 .fbrand16{margin-bottom:clamp(28px,3.6vw,46px)}
 .fmap16{grid-template-columns:repeat(6,auto);justify-content:space-between;gap:30px 14px;max-width:1240px}
@@ -475,10 +487,10 @@ div.rc16:hover{transform:none;box-shadow:inset 0 0 0 1px var(--line2)}
 .fl16 a{font-size:14.5px;padding:5px 3px}
 .fg16 h4{letter-spacing:.12em;font-size:12px}
 @media (min-width:1281px){.fl16 a,.fg16 h4{white-space:nowrap}}
-.reach16.hub18 .rc16[href^="mailto"] b{font-size:clamp(15px,1.16vw,17px)}
+.reach16.hub18 .rc16[href^="mailto"] b{font-size:clamp(14.5px,1.05vw,16px)}
 .fbar16{margin-top:clamp(30px,4vw,46px)}
 .foot .legal{border-top:0;padding-top:28px;background:linear-gradient(90deg,rgba(127,230,255,0),rgba(127,230,255,.3),rgba(127,230,255,0)) 50% 0/min(720px,86%) 1px no-repeat}
 @media (max-width:1280px){.fmap16{grid-template-columns:repeat(3,minmax(0,1fr));justify-content:normal;gap:38px 18px;max-width:900px}}
-@media (max-width:1000px){.reach16.hub18{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1180px){.reach16.hub18{grid-template-columns:repeat(2,minmax(0,1fr));max-width:760px}}
 @media (max-width:620px){.fin{padding-top:clamp(110px,17vh,170px)}.reach16.hub18{grid-template-columns:1fr;gap:10px}.reach16.hub18 .rc16{min-height:0;padding:14px 16px}.reach16.hub18 .rc16 .ic16{width:46px;height:46px}.fchips18 li{font-size:11px;padding:8px 12px}
   .fmap16{grid-template-columns:1fr;gap:10px}.fg16,.fg16:hover{border-radius:16px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}.fg16 h4{margin:0;padding:0;background:none}.fl16 a{padding:8px 2px}}

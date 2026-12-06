@@ -112,6 +112,11 @@ if (navEl && top) {
   addEventListener("pageshow", () => { closeMega(); restInd(); });
 }
 addEventListener("keydown", e => { if (e.key === "Escape" && mmOpen) { const t = trigOf(mmOpen); closeMega(); if (t) t.focus(); } });
+/* v18: the "Ask Piets" tile in the closing block opens the page's own chat; where a page has no chat the tile is not shown */
+(function () { var f = document.getElementById("p14-foot"), r = f && f.shadowRoot; if (!r) return;
+  var sync = function () { var has = !!document.getElementById("assistant-button"); Array.prototype.forEach.call(r.querySelectorAll("[data-open-assistant]"), function (t) { t.style.display = has ? "" : "none"; }); };
+  r.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-open-assistant]"); if (t) { var b = document.getElementById("assistant-button"); if (b) b.click(); } });
+  addEventListener("load", function () { sync(); setTimeout(sync, 1200); }); })();
 /* v18: the same automatic bar as the new pages - it leaves on the way down, returns on the way up, and the Residential / Commercial tabs show at the top of the page only */
 (function () {
   var last = window.scrollY || 0, acc = 0, hide = false, near = false, tick = false, inT = 0, held = false;
