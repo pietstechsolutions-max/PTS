@@ -42,7 +42,7 @@ export function liveProblems(env = process.env) {
 
 export const DEFAULTS = {
   remind_days: '3,7,12', pause_day: '14', due_days: '0', signup_open: '1',
-  card_fee_percent: '4', ach_fee_percent: '1', ach_open: '1', // card 4% is the owner's rule (Dec 6 2026); the bank fee is a starting value he will set
+  card_fee_percent: '4', ach_fee_percent: '2', ach_open: '1', // dual pricing, the owner's rule (Dec 6 2026): any card pays the cash price + 4%, a bank transfer + 2%
   invid_app: 'Paramont CMS', invid_web: 'https://www.autonat.com', ens_app: 'ENS Ti', ens_web: ''
 };
 export async function settings(db) {
@@ -323,17 +323,29 @@ export async function recordPayment(db, c, actor, invoiceId, { amount_cents, met
   return { ok: true };
 }
 /**
- * Every way to pay a bill, each with its FULL price in dollars (New York requires the total card price to be shown before paying,
- * never just "plus a percent"). Card and bank prices include that method's fee. Cash, check and wire have none.
+ * DUAL PRICING (the owner's rule, Dec 6 2026). One bill, three prices, every one in dollars and shown before anyone pays:
+ * the card price (the regular price, the same for any debit or credit card), the bank transfer price and the cash discount price.
+ * Never worded as a fee and never added at checkout. That is how New York's General Business Law 518 wants a card price shown
+ * (card price next to cash price), and how the card brands tell a cash discount from a surcharge.
+ * `fee_cents` is only the hub's own name for "how much this price is above the cash price"; no client ever sees that word.
  */
+const above = (cents, pct) => cents + Math.round(cents * Math.max(0, Number(pct) || 0) / 100);
+/** The card price of every line and of the whole bill. The lines always add up to the card total, to the cent. */
+export function cardPrices(inv, pct) {
+  const items = (inv.items || []).map((x) => ({ ...x, card_cents: above(x.cents, pct) }));
+  const total = above(inv.total_cents, pct); const drift = total - items.reduce((n, x) => n + x.card_cents, 0);
+  if (drift && items.length) items.reduce((big, x) => (x.cents > big.cents ? x : big), items[0]).card_cents += drift;
+  return { ...inv, items, total_card_cents: total, left_card_cents: above(inv.left_cents, pct) };
+}
+export async function dualPriced(db, inv) { return cardPrices(inv, (await settings(db)).card_fee_percent); }
 export async function waysToPay(db, c, inv) {
-  const s = await settings(db); const left = inv.left_cents;
-  const fee = (pct) => Math.round(left * Math.max(0, Number(pct) || 0) / 100);
-  const online = !!(c.practice || c.stripe); const card = fee(s.card_fee_percent); const ach = fee(s.ach_fee_percent);
+  const s = await settings(db); const left = inv.left_cents; const online = !!(c.practice || c.stripe);
+  const card = above(left, s.card_fee_percent); const ach = above(left, s.ach_fee_percent);
+  const way = (method, name, total, on) => ({ method, name, fee_cents: total - left, total_cents: total, save_cents: Math.max(0, card - total), online: on });
   return [
-    { method: 'offline', name: 'Cash, Check Or Wire', fee_cents: 0, total_cents: left, online: false },
-    ...(s.ach_open === '1' ? [{ method: 'ach', name: 'Bank Transfer (ACH)', fee_cents: ach, total_cents: left + ach, online }] : []),
-    { method: 'card', name: 'Card', fee_cents: card, total_cents: left + card, online }
+    way('offline', 'Cash, Check, Wire Or Zelle', left, false),
+    ...(s.ach_open === '1' ? [way('ach', 'Bank Transfer (ACH)', ach, online)] : []),
+    way('card', 'Card', card, online)
   ];
 }
 const PAID_WITH = { card: 'Card', ach: 'Bank transfer (ACH)' };
@@ -343,8 +355,8 @@ export async function payLink(db, c, inv, user, method = 'card') {
   if (c.practice) return { url: `${c.base}/hub/practice-pay/${inv.pay_ref}?method=${way.method}`, practice: true, method: way.method, fee_cents: way.fee_cents, total_cents: way.total_cents };
   if (!c.stripe) return { ok: false, error: `Paying online is not switched on yet. Please call or text ${c.phone} to pay this bill.` };
   const Stripe = (await import('stripe')).default; const stripe = new Stripe(c.stripe.key);
-  const lines = [{ price_data: { currency: 'usd', unit_amount: inv.left_cents, product_data: { name: `Invoice ${inv.number}: ${inv.title}`.slice(0, 120) } }, quantity: 1 }];
-  if (way.fee_cents > 0) lines.push({ price_data: { currency: 'usd', unit_amount: way.fee_cents, product_data: { name: way.method === 'ach' ? 'Bank payment fee' : 'Card fee' } }, quantity: 1 });
+  // ONE line at this way's own price. Never a second "fee" line: a line added at checkout is what turns a cash discount into a surcharge.
+  const lines = [{ price_data: { currency: 'usd', unit_amount: way.total_cents, product_data: { name: `Invoice ${inv.number}: ${inv.title}`.slice(0, 96) + (way.method === 'ach' ? ' (bank transfer price)' : ' (card price)') } }, quantity: 1 }];
   // one kind of payment per checkout, so the price they were shown is the price they pay
   const session = await stripe.checkout.sessions.create({ mode: 'payment', payment_method_types: [way.method === 'ach' ? 'us_bank_account' : 'card'], line_items: lines, customer_email: user.email || undefined, client_reference_id: String(inv.id),
     metadata: { invoice_id: String(inv.id), fee_cents: String(way.fee_cents), method: way.method }, success_url: `${c.base}/hub/billing/${inv.id}?paid=1`, cancel_url: `${c.base}/hub/billing/${inv.id}` });

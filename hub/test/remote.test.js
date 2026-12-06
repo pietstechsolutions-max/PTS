@@ -85,7 +85,7 @@ test('live mode over the hosted-database format: sign-up, sign-in, tickets, invo
   assert.equal(inv.status, 200);
   const seen = (await nina.get('/invoices/' + inv.j.id)).j;
   assert.deepEqual([seen.invoice.total_cents, seen.invoice.state], [12550, 'open']);
-  assert.deepEqual(seen.ways.map((w) => [w.method, w.total_cents, w.online]), [['offline', 12550, false], ['ach', 12676, false], ['card', 13052, false]], 'prices are shown, but nothing can be charged until the card account is connected');
+  assert.deepEqual(seen.ways.map((w) => [w.method, w.total_cents, w.online]), [['offline', 12550, false], ['ach', 12801, false], ['card', 13052, false]], 'prices are shown, but nothing can be charged until the card account is connected');
 
   // cards are not connected in this run: nothing can be charged and no pretend checkout exists on the live hub
   assert.equal((await nina.post(`/invoices/${inv.j.id}/pay`, { method: 'card' })).status, 400); assert.equal((await nina.post(`/invoices/${inv.j.id}/pay`, { method: 'ach' })).status, 400);

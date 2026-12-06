@@ -42,12 +42,15 @@ Reminders on day 3, 7 and 12 after the due date. On day 14 the account pauses: c
 billing and help stay open. The moment the bill is paid (card, or a check the owner records) everything turns back on by itself.
 "Give more time" holds the pause back. Monthly plans make their own invoice once a month.
 
-## Fees by way of paying (owner's rule, Dec 6 2026; the numbers live in Settings)
+## Dual pricing (owner's rule, Dec 6 2026; the two numbers live in Settings)
 
-- Card: 4%. Bank transfer (ACH): a smaller fee, starting value 1% (NOT CONFIRMED). Cash, check, wire, Zelle, Venmo, Cash App: no fee.
-- Every bill shows the full price in dollars for each way to pay, before anyone pays. Nothing is added at checkout. That is how New York's card-fee law (General Business Law 518) wants it shown.
-- The fee is stored apart from the bill amount (`payments.fee_cents`), so a bill is always paid in full by its own amount.
-- Open before cards go live: New York says a card fee may not be more than the card company charges the business, Visa caps a credit card fee at 3% and allows none on debit or prepaid cards, and the hub cannot tell debit from credit yet. Not legal advice. Ask the card processor.
+- One bill, three prices. Card: the cash price + 4%, the same for any debit or credit card. Bank transfer (ACH): the cash price + 2%. Cash, check, wire, Zelle, Venmo, Cash App: the cash discount price.
+- The card price is the regular price. The lower prices are discounts off it. No client screen, message or checkout line uses the word fee.
+- Every bill lists the card price next to the cash price for each line and for the total, in dollars, before anyone pays. The three totals sit side by side with a button each. Nothing is added at checkout: the checkout has ONE line, at that way's own price.
+- The prices show on the bill only, when someone goes to pay. The home and billing screens show the amount owed at the cash price.
+- Why: New York General Business Law 518 wants the total card price posted in dollars before the sale and allows a card price posted next to a cash price. The card brands treat "card price posted, discount for cash" as a cash discount, and "cash price posted, percent added at checkout" as a surcharge (3% cap, credit cards only). Not legal advice.
+- Inside the hub the difference is stored apart (`payments.fee_cents`, the hub's own name for "how much this price was above the cash price"), so a bill is always paid in full by its own amount.
+- Not checked by a lawyer: whether New York's "no more than your card cost" limit can reach a cash discount. The card processor must be told the business runs dual pricing.
 
 ## Switching it on for real clients (settings on the website host, typed by the owner, never stored in this repo)
 

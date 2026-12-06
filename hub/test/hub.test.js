@@ -192,15 +192,18 @@ test('late payments: reminders once per step, pause on the set day, paused clien
   assert.equal(board.rows[0].name === 'Lee Brooks' || board.rows.some((x) => x.name === 'Lee Brooks' && x.account.paused), true);
   assert.deepEqual(board.rules, { pauseDay: 14, reminders: [3, 7, 12] });
   // pay by card (practice checkout): back on at once
-  // every way to pay shows its full price: cash, check and wire have no fee, bank 1%, card 4%
-  const ways = (await lee.get('/invoices/' + invId)).j.ways;
-  assert.deepEqual(ways.map((w) => [w.method, w.fee_cents, w.total_cents, w.online]), [['offline', 0, 9900, false], ['ach', 99, 9999, true], ['card', 396, 10296, true]]);
+  // dual pricing: one bill, three full prices. Cash price, bank transfer +2%, card +4% (any card). Discounts are counted off the card price.
+  const bill = (await lee.get('/invoices/' + invId)).j; const ways = bill.ways;
+  assert.deepEqual(ways.map((w) => [w.method, w.fee_cents, w.total_cents, w.save_cents, w.online]), [['offline', 0, 9900, 396, false], ['ach', 198, 10098, 198, true], ['card', 396, 10296, 0, true]]);
+  assert.deepEqual([bill.invoice.total_cents, bill.invoice.total_card_cents, bill.invoice.left_card_cents, bill.invoice.items.reduce((n, x) => n + x.card_cents, 0)], [9900, 10296, 10296, 10296], 'the bill lists the card price next to the cash price, line by line');
+  const odd = H.cardPrices({ items: [{ what: 'a', cents: 333 }, { what: 'b', cents: 333 }, { what: 'c', cents: 334 }], total_cents: 1000, left_cents: 1000 }, '4');
+  assert.deepEqual([odd.total_card_cents, odd.items.map((x) => x.card_cents)], [1040, [346, 346, 348]], 'card prices of the lines always add up to the card total');
   const link = (await lee.post(`/invoices/${invId}/pay`, { method: 'card' })).j;
   assert.deepEqual([link.practice, link.method, link.fee_cents, link.total_cents], [true, 'card', 396, 10296]);
   const ref = new URL(link.url).pathname.split('/').pop(); assert.equal(new URL(link.url).searchParams.get('method'), 'card');
   const page = (await person().get('/practice/pay/' + ref + '?method=card')).j;
   assert.deepEqual([page.invoice.left_cents, page.way.total_cents], [9900, 10296]);
-  assert.equal((await person().get('/practice/pay/' + ref + '?method=ach')).j.way.total_cents, 9999);
+  assert.equal((await person().get('/practice/pay/' + ref + '?method=ach')).j.way.total_cents, 10098);
   assert.equal((await person().post('/practice/pay/' + ref, { method: 'card' })).status, 200);
   assert.equal(await status(), 'active', 'paying turns the account back on straight away');
   const after = (await lee.get('/home')).j;
@@ -208,7 +211,7 @@ test('late payments: reminders once per step, pause on the set day, paused clien
   assert.equal((await lee.get('/invoices/' + invId)).j.invoice.state, 'paid');
   await person().post('/practice/pay/' + ref, { method: 'card' });
   assert.equal((await db.get('SELECT COUNT(*) AS n FROM payments WHERE invoice_id = ?', [invId])).n, 1, 'paying twice does not double count');
-  assert.deepEqual(await db.get('SELECT amount_cents, fee_cents, method FROM payments WHERE invoice_id = ?', [invId]), { amount_cents: 9900, fee_cents: 396, method: 'Card (practice)' }, 'the bill is paid in full and the fee is kept apart');
+  assert.deepEqual(await db.get('SELECT amount_cents, fee_cents, method FROM payments WHERE invoice_id = ?', [invId]), { amount_cents: 9900, fee_cents: 396, method: 'Card (practice)' }, 'the bill is paid in full and the price difference is kept apart');
   assert.equal((await lee.get('/invoices/' + invId)).j.invoice.payments[0].fee_cents, 396);
   // a pause for another reason is not undone by the daily check
   await office.post(`/office/clients/${id}/pause`, { reason: 'contract ended' });
@@ -218,13 +221,13 @@ test('late payments: reminders once per step, pause on the set day, paused clien
   const inv2 = (await office.post(`/office/clients/${id}/invoices`, { title: 'Cable repair', items: [{ what: 'Repair', amount: 50 }], send: true })).j.id;
   await db.run('UPDATE invoices SET due_date = ? WHERE id = ?', [daysAgo(20), inv2]); await fetch(base + '/api/hub/cron/billing'); assert.equal(await status(), 'paused');
   await office.post(`/office/invoices/${inv2}/payment`, { amount: 50, method: 'Check', reference: '1042' }); assert.equal(await status(), 'active');
-  assert.equal((await db.get('SELECT fee_cents FROM payments WHERE invoice_id = ?', [inv2])).fee_cents, 0, 'a check has no fee');
-  // bank transfer: its own smaller fee; the owner can stop offering it
+  assert.equal((await db.get('SELECT fee_cents FROM payments WHERE invoice_id = ?', [inv2])).fee_cents, 0, 'a check is the cash price');
+  // bank transfer: its own price (+2%); the owner can stop offering it
   const inv3 = (await office.post(`/office/clients/${id}/invoices`, { title: 'Bank test', items: [{ what: 'Visit', amount: 200 }], send: true })).j.id;
   const bank = (await lee.post(`/invoices/${inv3}/pay`, { method: 'ach' })).j;
-  assert.deepEqual([bank.method, bank.fee_cents, bank.total_cents], ['ach', 200, 20200]);
+  assert.deepEqual([bank.method, bank.fee_cents, bank.total_cents], ['ach', 400, 20400]);
   await person().post('/practice/pay/' + new URL(bank.url).pathname.split('/').pop(), { method: 'ach' });
-  assert.deepEqual(await db.get('SELECT amount_cents, fee_cents, method FROM payments WHERE invoice_id = ?', [inv3]), { amount_cents: 20000, fee_cents: 200, method: 'Bank transfer (practice)' });
+  assert.deepEqual(await db.get('SELECT amount_cents, fee_cents, method FROM payments WHERE invoice_id = ?', [inv3]), { amount_cents: 20000, fee_cents: 400, method: 'Bank transfer (practice)' });
   const inv4 = (await office.post(`/office/clients/${id}/invoices`, { title: 'No bank', items: [{ what: 'Visit', amount: 10 }], send: true })).j.id;
   await office.post('/office/settings', { ach_open: false });
   assert.deepEqual((await lee.get('/invoices/' + inv4)).j.ways.map((w) => w.method), ['offline', 'card']);
@@ -243,7 +246,7 @@ test('monthly plans make one invoice a month; settings hold the rules; roles kee
   const s = await office.post('/office/settings', { pause_day: '10', remind_days: '5, 2, x, 30', ens_web: 'ens.example.com/login', card_fee_percent: '99', ach_fee_percent: '-3' });
   assert.deepEqual([s.j.settings.pause_day, s.j.settings.remind_days, s.j.settings.ens_web, s.j.settings.card_fee_percent, s.j.settings.ach_fee_percent], ['10', '2,5,30', 'https://ens.example.com/login', '10', '0']);
   assert.deepEqual(await H.rules(db), { pauseDay: 10, reminders: [2, 5] });
-  await office.post('/office/settings', { pause_day: '14', remind_days: '3,7,12', ens_web: '', card_fee_percent: '4', ach_fee_percent: '1' });
+  await office.post('/office/settings', { pause_day: '14', remind_days: '3,7,12', ens_web: '', card_fee_percent: '4', ach_fee_percent: '2' });
   assert.deepEqual(s.j.connected, { cards: false, texts: false, email: false, practice: true });
   // a tech: sees clients, devices and tickets; never money, billing or settings
   const tech = person(); const me = await tech.signIn('tech@example.com'); assert.equal(me.office, true);

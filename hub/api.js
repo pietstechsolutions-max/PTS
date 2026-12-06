@@ -109,7 +109,7 @@ export async function handle(req, env = process.env) {
     if ((x = /^\/invoices\/(\d+)(\/pay)?$/.exec(path))) {
       const inv = await H.getInvoice(db, Number(x[1]));
       if (!inv || inv.user_id !== me.id || inv.state === 'draft' || inv.state === 'void') return bad('Not found.', 404);
-      if (m === 'GET' && !x[2]) { const { pay_ref, ...safe } = inv; return json(200, { ok: true, invoice: safe, ways: await H.waysToPay(db, c, inv) }); }
+      if (m === 'GET' && !x[2]) { const { pay_ref, ...safe } = inv; return json(200, { ok: true, invoice: await H.dualPriced(db, safe), ways: await H.waysToPay(db, c, inv) }); }
       if (m === 'POST' && x[2]) { if (inv.left_cents <= 0) return bad('This invoice is already paid.'); const link = await H.payLink(db, c, inv, me, body.method === 'ach' ? 'ach' : 'card'); if (link.ok === false) return bad(link.error, 400); await H.log(db, me.id, me.id, 'started paying online', inv.number); return json(200, { ok: true, ...link }); }
     }
     if (is('GET', /^\/tickets$/)) return json(200, { ok: true, tickets: await H.listTickets(db, { userId: me.id }) });
