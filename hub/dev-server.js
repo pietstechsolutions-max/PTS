@@ -1,0 +1,36 @@
+// Runs the whole hub on this computer in practice mode: the app at /hub and the same API code the website uses.
+//   node hub/dev-server.js            (port 8880, example data, nothing is sent or charged)
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import handler from '../api/hub.js';
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp', '.json': 'application/json' };
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src https:; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"; // same as vercel.json
+function send(res, file) {
+  res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store', 'content-security-policy': CSP });
+  fs.createReadStream(file).pipe(res);
+}
+export function createServer() {
+  return http.createServer((req, res) => {
+    const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (p.startsWith('/api/hub')) return handler(req, res);
+    if (p.includes('..')) { res.writeHead(400); return res.end(); }
+    if (p.startsWith('/hub')) {
+      const rel = p.replace(/^\/hub\/?/, ''); const file = path.join(ROOT, 'hub', 'app', rel);
+      if (rel && path.extname(rel) && fs.existsSync(file)) return send(res, file);
+      return send(res, path.join(ROOT, 'hub', 'app', 'index.html')); // every hub address opens the app; it shows the right screen
+    }
+    const pub = path.join(ROOT, 'public', p);
+    if (p.startsWith('/assets/') && fs.existsSync(pub) && fs.statSync(pub).isFile()) return send(res, pub);
+    if (p === '/') { res.writeHead(302, { location: '/hub' }); return res.end(); }
+    res.writeHead(404); res.end('Not found');
+  });
+}
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const port = Number(process.env.PORT || 8880);
+  process.env.HUB_BASE_URL ||= 'http://127.0.0.1:' + port;
+  createServer().listen(port, () => console.log(`Piets Client Hub (practice mode) at http://127.0.0.1:${port}/hub`));
+}

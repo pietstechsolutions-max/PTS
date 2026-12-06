@@ -1,0 +1,128 @@
+// Piets Client Hub - data layer (fresh build, Dec 2026).
+// One small interface (all / get / run) with two engines behind it:
+//   - local:  Node's built-in SQLite. Used for practice mode and for the tests. No install, no account.
+//   - remote: a hosted libSQL database (Turso or any libSQL host) over HTTPS. Used on the live website.
+// Design rule: nothing here needs a multi-step transaction. Totals are added up from rows when asked for
+// (what is paid on an invoice = the sum of its payments), so a half-finished write can never leave two copies out of step.
+
+export const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    role TEXT NOT NULL DEFAULT 'client',
+    first_name TEXT NOT NULL DEFAULT '', last_name TEXT NOT NULL DEFAULT '', company TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', town TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'active',
+    paused_at TEXT, pause_reason TEXT NOT NULL DEFAULT '', hold_until TEXT, reminder_day INTEGER NOT NULL DEFAULT 0,
+    notes_private TEXT NOT NULL DEFAULT '', need TEXT NOT NULL DEFAULT '', text_ok INTEGER NOT NULL DEFAULT 1,
+    archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS users_phone ON users(phone)`,
+  `CREATE INDEX IF NOT EXISTS users_email ON users(email)`,
+  `CREATE TABLE IF NOT EXISTS login_codes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, code_hash TEXT NOT NULL, channel TEXT NOT NULL, dest TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0, expires_at TEXT NOT NULL, used_at TEXT, created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, last_seen TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS limits (k TEXT PRIMARY KEY, n INTEGER NOT NULL, until TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS devices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, site TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'recorder',
+    maker TEXT NOT NULL DEFAULT 'other', label TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', serial TEXT NOT NULL DEFAULT '',
+    cameras INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'ok', status_note TEXT NOT NULL DEFAULT '', live_url TEXT NOT NULL DEFAULT '',
+    checked_at TEXT, notes_private TEXT NOT NULL DEFAULT '', archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS devices_user ON devices(user_id)`,
+  `CREATE TABLE IF NOT EXISTS websites (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT NOT NULL DEFAULT '', domain TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'building', plan TEXT NOT NULL DEFAULT '', owner TEXT NOT NULL DEFAULT 'client', preview_url TEXT NOT NULL DEFAULT '',
+    launched_at TEXT, notes_private TEXT NOT NULL DEFAULT '', archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS websites_user ON websites(user_id)`,
+  `CREATE TABLE IF NOT EXISTS invoices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, title TEXT NOT NULL DEFAULT '', items TEXT NOT NULL DEFAULT '[]',
+    total_cents INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'draft', due_date TEXT, sent_at TEXT, plan_id INTEGER, plan_month TEXT,
+    pay_ref TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS invoices_user ON invoices(user_id)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS invoices_plan_month ON invoices(plan_id, plan_month) WHERE plan_id IS NOT NULL`,
+  `CREATE TABLE IF NOT EXISTS payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, invoice_id INTEGER NOT NULL, user_id INTEGER NOT NULL, amount_cents INTEGER NOT NULL,
+    method TEXT NOT NULL, reference TEXT NOT NULL DEFAULT '', provider_id TEXT, created_at TEXT NOT NULL)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS payments_provider ON payments(provider_id) WHERE provider_id IS NOT NULL`,
+  `CREATE INDEX IF NOT EXISTS payments_invoice ON payments(invoice_id)`,
+  `CREATE TABLE IF NOT EXISTS plans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT NOT NULL, amount_cents INTEGER NOT NULL DEFAULT 0,
+    bill_day INTEGER NOT NULL DEFAULT 1, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS tickets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, device_id INTEGER, website_id INTEGER, about TEXT NOT NULL DEFAULT 'Other',
+    urgent INTEGER NOT NULL DEFAULT 0, subject TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open', owner_name TEXT NOT NULL DEFAULT '',
+    archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, closed_at TEXT)`,
+  `CREATE INDEX IF NOT EXISTS tickets_user ON tickets(user_id)`,
+  `CREATE TABLE IF NOT EXISTS ticket_msgs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id INTEGER NOT NULL, who TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', body TEXT NOT NULL,
+    private INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS ticket_msgs_ticket ON ticket_msgs(ticket_id)`,
+  `CREATE TABLE IF NOT EXISTS outbox (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, channel TEXT NOT NULL, dest TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', body TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT '', sent INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, actor_id INTEGER, user_id INTEGER, what TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS log_user ON log(user_id)`,
+  `CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)`
+];
+
+const clean = (v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v);
+
+async function local(file) {
+  const { DatabaseSync } = await import('node:sqlite');
+  const d = new DatabaseSync(file);
+  const info = (r) => ({ changes: Number(r.changes), id: Number(r.lastInsertRowid) });
+  return {
+    kind: 'local',
+    async all(sql, args = []) { return d.prepare(sql).all(...args.map(clean)).map((r) => ({ ...r })); },
+    async get(sql, args = []) { const r = d.prepare(sql).get(...args.map(clean)); return r ? { ...r } : null; },
+    async run(sql, args = []) { return info(d.prepare(sql).run(...args.map(clean))); },
+    async close() { d.close(); }
+  };
+}
+
+// Hosted libSQL over HTTPS ("SQL over HTTP", POST /v2/pipeline). Written to the published format.
+// NOT YET RUN AGAINST A LIVE DATABASE: the first real run is /api/hub/health after the database is added.
+function remote(url, token) {
+  const base = String(url).replace(/^(libsql|turso):\/\//, 'https://').replace(/\/+$/, '');
+  const enc = (v) => {
+    v = clean(v);
+    if (v === null) return { type: 'null' };
+    if (typeof v === 'number') return Number.isInteger(v) ? { type: 'integer', value: String(v) } : { type: 'float', value: v };
+    return { type: 'text', value: String(v) };
+  };
+  const dec = (c) => (c.type === 'null' ? null : c.type === 'integer' || c.type === 'float' ? Number(c.value) : c.type === 'blob' ? c.base64 : c.value);
+  async function exec(sql, args = []) {
+    const r = await fetch(base + '/v2/pipeline', {
+      method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: JSON.stringify({ requests: [{ type: 'execute', stmt: { sql, args: args.map(enc) } }, { type: 'close' }] })
+    });
+    if (!r.ok) throw new Error('The database answered ' + r.status);
+    const first = (await r.json()).results?.[0];
+    if (!first || first.type !== 'ok') throw new Error('Database error: ' + (first?.error?.message || 'no result'));
+    const res = first.response.result; const cols = res.cols.map((c) => c.name);
+    return { rows: res.rows.map((row) => Object.fromEntries(row.map((c, i) => [cols[i], dec(c)]))), changes: Number(res.affected_row_count || 0), id: res.last_insert_rowid == null ? null : Number(res.last_insert_rowid) };
+  }
+  return {
+    kind: 'remote',
+    async all(sql, args) { return (await exec(sql, args)).rows; },
+    async get(sql, args) { return (await exec(sql, args)).rows[0] || null; },
+    async run(sql, args) { const r = await exec(sql, args); return { changes: r.changes, id: r.id }; },
+    async close() {}
+  };
+}
+
+let ready = null;
+/** Open the database once per running copy of the hub and make sure every table exists. */
+export function openDb(env = process.env) {
+  if (!ready) {
+    ready = (async () => {
+      const db = env.HUB_DB_URL ? remote(env.HUB_DB_URL, env.HUB_DB_TOKEN || '') : await local(env.HUB_DB_FILE || ':memory:');
+      for (const sql of SCHEMA) await db.run(sql);
+      return db;
+    })();
+    ready.catch(() => { ready = null; });
+  }
+  return ready;
+}
+export async function closeDb() { if (ready) { const db = await ready; ready = null; await db.close(); } }

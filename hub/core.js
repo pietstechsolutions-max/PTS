@@ -1,0 +1,496 @@
+// Piets Client Hub - the rules (fresh build, Dec 2026). No web code in here: api.js calls these.
+import crypto from 'node:crypto';
+
+const DAY = 86400000;
+export const now = () => new Date().toISOString();
+const day = (d = new Date()) => (typeof d === 'string' ? d : d.toISOString()).slice(0, 10);
+const addDays = (n, from = new Date()) => new Date(from.getTime() + n * DAY);
+const midnight = (dstr) => new Date(dstr + 'T00:00:00Z').getTime();
+const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+
+// ---------- setup ----------
+export function config(env = process.env) {
+  const stripe = env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET ? { key: env.STRIPE_SECRET_KEY, hook: env.STRIPE_WEBHOOK_SECRET } : null;
+  const twilio = env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_PHONE_NUMBER ? { sid: env.TWILIO_ACCOUNT_SID, token: env.TWILIO_AUTH_TOKEN, from: env.TWILIO_PHONE_NUMBER } : null;
+  const smtp = env.SMTP_USER && env.SMTP_PASS ? { host: env.SMTP_HOST || 'smtp.gmail.com', port: Number(env.SMTP_PORT || 465), secure: String(env.SMTP_SECURE || 'true') !== 'false', user: env.SMTP_USER, pass: env.SMTP_PASS } : null;
+  const practice = !env.HUB_DB_URL; // practice mode shows sign-in codes on screen, so it can never sit on top of a real database
+  return {
+    practice, stripe: practice ? null : stripe, twilio: practice ? null : twilio, smtp: practice ? null : smtp,
+    base: (env.HUB_BASE_URL || 'https://pietstechsolutions.com').replace(/\/+$/, ''),
+    pepper: env.HUB_SECRET || 'practice-only-secret', cron: env.CRON_SECRET || '',
+    ownerEmail: (env.HUB_OWNER_EMAIL || env.OWNER_EMAIL || '').toLowerCase(), ownerPhone: phoneE164(env.HUB_OWNER_PHONE || ''),
+    name: 'Piets Technology Solutions', phone: '631-871-5957', email: 'pietstechsolutions@gmail.com', site: 'pietstechsolutions.com'
+  };
+}
+/** The live hub must never run on the practice secret. */
+export function liveProblems(env = process.env) {
+  const out = [];
+  if (!env.HUB_DB_URL) {
+    // On the website's host, practice mode stays shut unless it is switched on by name: no example hub can appear on the real site by accident.
+    if (env.VERCEL && env.HUB_PRACTICE !== '1') out.push('The hub is not switched on yet: no database is connected');
+    return out;
+  }
+  if (!env.HUB_DB_TOKEN) out.push('HUB_DB_TOKEN is missing');
+  if (!env.HUB_SECRET || env.HUB_SECRET.length < 32) out.push('HUB_SECRET must be a long random string (32+ characters)');
+  if (!(env.HUB_OWNER_EMAIL || env.OWNER_EMAIL) && !env.HUB_OWNER_PHONE) out.push('HUB_OWNER_EMAIL or HUB_OWNER_PHONE is missing, so nobody could open the office');
+  const texts = env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_PHONE_NUMBER; const mail = env.SMTP_USER && env.SMTP_PASS;
+  if (!texts && !mail) out.push('No way to send sign-in codes: connect text messages or email first, or nobody can sign in');
+  return out;
+}
+
+export const DEFAULTS = {
+  remind_days: '3,7,12', pause_day: '14', due_days: '0', signup_open: '1', card_fee_percent: '0',
+  invid_app: 'Paramont CMS', invid_web: 'https://www.autonat.com', ens_app: 'ENS Ti', ens_web: ''
+};
+export async function settings(db) {
+  const out = { ...DEFAULTS };
+  for (const r of await db.all('SELECT k, v FROM settings')) if (r.k in DEFAULTS) out[r.k] = r.v;
+  return out;
+}
+export async function saveSettings(db, body) {
+  for (const k of Object.keys(DEFAULTS)) {
+    if (!(k in body)) continue;
+    let v = String(body[k] ?? '').trim().slice(0, 200);
+    if (k === 'remind_days') v = v.split(',').map((x) => parseInt(x, 10)).filter((n) => n > 0 && n < 366).sort((a, b) => a - b).join(',');
+    if (k === 'pause_day') v = String(Math.max(1, Math.min(365, parseInt(v, 10) || 14)));
+    if (k === 'due_days') v = String(Math.max(0, Math.min(90, parseInt(v, 10) || 0)));
+    if (k === 'card_fee_percent') v = String(Math.max(0, Math.min(10, Number(v) || 0)));
+    if (k === 'signup_open') v = v === '1' || v === 'true' ? '1' : '0';
+    if (k.endsWith('_web')) v = safeUrl(v);
+    await db.run('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', [k, v]);
+  }
+  return settings(db);
+}
+
+// ---------- small helpers ----------
+export function phoneE164(raw) {
+  const d = String(raw || '').replace(/\D/g, '');
+  if (d.length === 10) return '+1' + d;
+  if (d.length === 11 && d[0] === '1') return '+' + d;
+  return '';
+}
+export const prettyPhone = (p) => { const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(p || ''); return m ? `${m[1]}-${m[2]}-${m[3]}` : (p || ''); };
+export const emailNorm = (raw) => String(raw || '').trim().toLowerCase();
+export const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || ''));
+export function safeUrl(raw) {
+  const v = String(raw || '').trim();
+  if (!v) return '';
+  try { const u = new URL(/^https?:\/\//i.test(v) ? v : 'https://' + v); return u.protocol === 'https:' || u.protocol === 'http:' ? u.toString() : ''; } catch { return ''; }
+}
+export const money = (cents) => '$' + (Math.round(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const text = (v, max) => String(v ?? '').trim().slice(0, max);
+const fullName = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ') || 'Client';
+export async function log(db, actorId, userId, what, detail = '') {
+  await db.run('INSERT INTO log (actor_id, user_id, what, detail, created_at) VALUES (?, ?, ?, ?, ?)', [actorId || null, userId || null, what, String(detail).slice(0, 300), now()]);
+}
+/** Counts tries in the database, because a serverless site has no memory between requests. True = allowed. */
+export async function allow(db, key, max, minutes) {
+  const k = sha(key).slice(0, 40); const t = now();
+  const row = await db.get('SELECT n, until FROM limits WHERE k = ?', [k]);
+  if (!row || row.until < t) { await db.run('INSERT INTO limits (k, n, until) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = 1, until = excluded.until', [k, addDays(minutes / 1440).toISOString()]); return true; }
+  if (row.n >= max) return false;
+  await db.run('UPDATE limits SET n = n + 1 WHERE k = ?', [k]);
+  return true;
+}
+
+// ---------- telling people things (text first, email second; practice mode only writes it down) ----------
+async function deliver(c, channel, dest, subject, body) {
+  if (channel === 'sms') {
+    const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${c.twilio.sid}/Messages.json`, {
+      method: 'POST', headers: { authorization: 'Basic ' + Buffer.from(c.twilio.sid + ':' + c.twilio.token).toString('base64'), 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ To: dest, From: c.twilio.from, Body: body }).toString()
+    });
+    if (!r.ok) throw new Error('Text service answered ' + r.status);
+  } else {
+    const nodemailer = (await import('nodemailer')).default;
+    const t = nodemailer.createTransport({ host: c.smtp.host, port: c.smtp.port, secure: c.smtp.secure, auth: { user: c.smtp.user, pass: c.smtp.pass } });
+    await t.sendMail({ from: `"${c.name}" <${c.smtp.user}>`, to: dest, subject, text: body });
+  }
+}
+export async function tell(db, c, user, subject, body, kind = '', force = false, keep = null) {
+  const stored = keep === null ? body : keep; // what is kept on file (a sign-in code is never kept)
+  const viaText = user.phone && (user.text_ok || force) && (c.practice || c.twilio);
+  const channel = viaText ? 'sms' : user.email && (c.practice || c.smtp) ? 'email' : user.phone && (c.practice || c.twilio) ? 'sms' : '';
+  const dest = channel === 'sms' ? user.phone : user.email;
+  if (!channel) { await db.run('INSERT INTO outbox (user_id, channel, dest, subject, body, kind, sent, error, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)', [user.id || null, 'none', '', subject, stored, kind, 'no way to reach this person is connected', now()]); return false; }
+  let sent = 0; let error = '';
+  if (!c.practice) { try { await deliver(c, channel, dest, subject, body); sent = 1; } catch (e) { error = String(e.message || e).slice(0, 200); } }
+  await db.run('INSERT INTO outbox (user_id, channel, dest, subject, body, kind, sent, error, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [user.id || null, channel, dest, subject, stored, kind, sent, error, now()]);
+  return !!sent || c.practice;
+}
+export async function tellOffice(db, c, body, kind = 'office') {
+  const owners = await db.all("SELECT * FROM users WHERE role = 'owner' AND archived = 0");
+  for (const o of owners) await tell(db, c, o, `${c.name} hub`, body, kind, true);
+}
+
+// ---------- people and sign-in ----------
+export async function findUser(db, identifier) {
+  const raw = String(identifier || '').trim();
+  if (isEmail(raw)) return db.get('SELECT * FROM users WHERE email = ? AND archived = 0 ORDER BY id LIMIT 1', [emailNorm(raw)]);
+  const p = phoneE164(raw);
+  return p ? db.get('SELECT * FROM users WHERE phone = ? AND archived = 0 ORDER BY id LIMIT 1', [p]) : null;
+}
+/** The owner is whoever holds the owner email or phone from the site settings. No default login exists. */
+export async function ensureOwner(db, c) {
+  if (!c.ownerEmail && !c.ownerPhone) return;
+  let u = (c.ownerEmail && await db.get('SELECT * FROM users WHERE email = ? AND archived = 0', [c.ownerEmail])) || (c.ownerPhone && await db.get('SELECT * FROM users WHERE phone = ? AND archived = 0', [c.ownerPhone]));
+  if (!u) await db.run("INSERT INTO users (role, first_name, company, phone, email, created_at, updated_at) VALUES ('owner', 'Piets', ?, ?, ?, ?, ?)", [c.name, c.ownerPhone, c.ownerEmail, now(), now()]);
+  else if (u.role !== 'owner') await db.run("UPDATE users SET role = 'owner', updated_at = ? WHERE id = ?", [now(), u.id]);
+}
+export async function startLogin(db, c, identifier, ip = '') {
+  const raw = String(identifier || '').trim();
+  if (!isEmail(raw) && !phoneE164(raw)) return { ok: false, error: 'Type a mobile number or an email.' };
+  const okId = await allow(db, 'start:' + raw.toLowerCase(), 5, 15); const okIp = await allow(db, 'start-ip:' + ip, 30, 15);
+  if (!okId || !okIp) return { ok: false, error: 'Too many tries. Wait 15 minutes, or call us.', status: 429 };
+  const user = await findUser(db, raw);
+  const out = { ok: true, sent_to: isEmail(raw) ? emailNorm(raw) : prettyPhone(phoneE164(raw)) };
+  if (!user) return out; // same answer whether the account exists or not
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+  // send it the way they asked; if that way is not connected yet, use the other one on file so they are never locked out
+  const want = isEmail(raw) ? 'email' : 'sms'; const can = { sms: c.practice || !!c.twilio, email: c.practice || !!c.smtp };
+  const channel = can[want] ? want : want === 'sms' && user.email && can.email ? 'email' : want === 'email' && user.phone && can.sms ? 'sms' : want;
+  await db.run('UPDATE login_codes SET used_at = ? WHERE user_id = ? AND used_at IS NULL', [now(), user.id]);
+  await db.run('INSERT INTO login_codes (user_id, code_hash, channel, dest, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)', [user.id, sha(code + c.pepper), channel, channel === 'email' ? user.email : user.phone, addDays(10 / 1440).toISOString(), now()]);
+  const msg = `${c.name} sign-in code: ${code}. It works for 10 minutes. Did not ask for it? Ignore this.`;
+  await tell(db, c, channel === 'email' ? { ...user, phone: '' } : { ...user, email: '' }, 'Your sign-in code', msg, 'code', true, msg.replace(code, '••••••'));
+  if (c.practice) out.practice_code = code; // practice mode only: shown on screen so the hub can be tried without a phone
+  return out;
+}
+export async function verifyLogin(db, c, identifier, code) {
+  const user = await findUser(db, identifier);
+  const clean = String(code || '').replace(/\D/g, '');
+  if (!user || clean.length !== 6) return null;
+  const row = await db.get('SELECT * FROM login_codes WHERE user_id = ? AND used_at IS NULL AND expires_at > ? ORDER BY id DESC LIMIT 1', [user.id, now()]);
+  if (!row) return null;
+  if (row.attempts >= 5) { await db.run('UPDATE login_codes SET used_at = ? WHERE id = ?', [now(), row.id]); return null; }
+  const good = crypto.timingSafeEqual(Buffer.from(row.code_hash), Buffer.from(sha(clean + c.pepper)));
+  if (!good) { await db.run('UPDATE login_codes SET attempts = attempts + 1 WHERE id = ?', [row.id]); await log(db, null, user.id, 'wrong sign-in code'); return null; }
+  await db.run('UPDATE login_codes SET used_at = ? WHERE id = ?', [now(), row.id]);
+  const token = crypto.randomBytes(32).toString('base64url');
+  await db.run('INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_seen) VALUES (?, ?, ?, ?, ?)', [sha(token + c.pepper), user.id, now(), addDays(30).toISOString(), now()]);
+  await log(db, user.id, user.id, 'signed in');
+  return { token, user };
+}
+export async function sessionUser(db, c, token) {
+  if (!token) return null;
+  const s = await db.get('SELECT * FROM sessions WHERE token_hash = ? AND expires_at > ?', [sha(token + c.pepper), now()]);
+  if (!s) return null;
+  return db.get('SELECT * FROM users WHERE id = ? AND archived = 0', [s.user_id]);
+}
+export async function signOut(db, c, token) { if (token) await db.run('DELETE FROM sessions WHERE token_hash = ?', [sha(token + c.pepper)]); }
+
+export const NEEDS = ['Security cameras', 'Wi-Fi and network', 'Website', 'Computer and IT support', 'Door access', 'Something else'];
+export async function signUp(db, c, body, ip = '') {
+  const s = await settings(db);
+  if (s.signup_open !== '1') return { ok: false, error: 'Sign-up is closed right now. Call us and we set you up.' };
+  const v = { first_name: text(body.first_name, 60), last_name: text(body.last_name, 60), company: text(body.company, 120), phone: phoneE164(body.phone), email: emailNorm(body.email), town: text(body.town, 80), need: NEEDS.includes(body.need) ? body.need : '', note: text(body.note, 1000) };
+  if (!v.first_name) return { ok: false, error: 'Please tell us your first name.' };
+  if (body.email && !isEmail(v.email)) return { ok: false, error: 'That email does not look right.' };
+  if (body.phone && !v.phone) return { ok: false, error: 'That mobile number does not look right.' };
+  if (!v.phone && !v.email) return { ok: false, error: 'Give a mobile number or an email so we can send your code.' };
+  if (!body.agree) return { ok: false, error: 'Please tick the box so we may send you codes and notices.' };
+  const identifier = v.phone || v.email;
+  if (text(body.website, 50)) return { ok: true, sent_to: v.phone ? prettyPhone(v.phone) : v.email }; // hidden field: only robots fill it. Same answer, nothing saved.
+  if (!(await allow(db, 'signup-ip:' + ip, 10, 60))) return { ok: false, error: 'Too many tries. Call us and we set you up.', status: 429 };
+  let user = (v.phone && await findUser(db, v.phone)) || (v.email && await findUser(db, v.email));
+  if (!user) {
+    const r = await db.run('INSERT INTO users (role, first_name, last_name, company, phone, email, town, need, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', ['client', v.first_name, v.last_name, v.company, v.phone, v.email, v.town, v.need, now(), now()]);
+    user = await db.get('SELECT * FROM users WHERE id = ?', [r.id]);
+    await log(db, user.id, user.id, 'made an account', v.need);
+    if (v.note) await db.run('UPDATE users SET notes_private = ? WHERE id = ?', ['From sign-up: ' + v.note, user.id]);
+    await tellOffice(db, c, `New hub account: ${fullName(user)}${v.company ? ' (' + v.company + ')' : ''}, ${prettyPhone(v.phone) || v.email}. Wants: ${v.need || 'not said'}. ${c.base}/hub/office/clients/${user.id}`);
+  }
+  return startLogin(db, c, identifier, ip);
+}
+export async function saveAccount(db, user, body) {
+  const email = emailNorm(body.email);
+  if (body.email && !isEmail(email)) return { ok: false, error: 'That email does not look right.' };
+  await db.run('UPDATE users SET first_name = ?, last_name = ?, company = ?, town = ?, email = CASE WHEN ? != \'\' THEN ? ELSE email END, text_ok = ?, updated_at = ? WHERE id = ?',
+    [text(body.first_name, 60) || user.first_name, text(body.last_name, 60), text(body.company, 120), text(body.town, 80), email, email, body.text_ok ? 1 : 0, now(), user.id]);
+  await log(db, user.id, user.id, 'updated their details');
+  return { ok: true };
+}
+
+// ---------- cameras and devices ----------
+export const KINDS = { recorder: 'Camera recorder', camera: 'Camera', network: 'Wi-Fi and network', door: 'Door access', piet_box: 'Piet Box', other: 'Other device' };
+export const DEVICE_STATES = { ok: 'Working', look: 'Needs a look', down: 'Offline', new: 'Not checked yet' };
+export function makers(s) {
+  return { invid: { name: 'InVid Tech Paramont', app: s.invid_app, web: safeUrl(s.invid_web) }, ens: { name: 'ENS Titanium', app: s.ens_app, web: safeUrl(s.ens_web) }, other: { name: '', app: '', web: '' } };
+}
+/** What a client may see of a device: never the full serial, never private notes. */
+function clientDevice(d, s, paused) {
+  const m = makers(s)[d.maker] || makers(s).other; const cam = d.kind === 'recorder' || d.kind === 'camera';
+  return { id: d.id, site: d.site || 'Main location', kind: d.kind, kind_name: KINDS[d.kind] || KINDS.other, maker: m.name, label: d.label || KINDS[d.kind], model: d.model,
+    serial_end: d.serial ? d.serial.slice(-4) : '', cameras: d.cameras, status: d.status, status_name: DEVICE_STATES[d.status] || DEVICE_STATES.new, status_note: d.status_note, checked_at: d.checked_at,
+    is_camera: cam, live: cam && !paused && !!safeUrl(d.live_url), live_url: cam && !paused ? safeUrl(d.live_url) : '', app: cam ? m.app : '', web: cam && !paused ? m.web : '' };
+}
+export async function listDevices(db, userId, { forClient = true, paused = false } = {}) {
+  const rows = await db.all('SELECT * FROM devices WHERE user_id = ? AND archived = 0 ORDER BY site, kind, id', [userId]);
+  if (!forClient) return rows.map((d) => ({ ...d, kind_name: KINDS[d.kind] || KINDS.other, status_name: DEVICE_STATES[d.status] || DEVICE_STATES.new }));
+  const s = await settings(db);
+  return rows.map((d) => clientDevice(d, s, paused));
+}
+export async function saveDevice(db, actor, userId, id, b) {
+  const f = [text(b.site, 80), KINDS[b.kind] ? b.kind : 'other', ['invid', 'ens', 'other'].includes(b.maker) ? b.maker : 'other', text(b.label, 120), text(b.model, 80), text(b.serial, 80),
+    Math.max(0, Math.min(512, parseInt(b.cameras, 10) || 0)), DEVICE_STATES[b.status] ? b.status : 'new', text(b.status_note, 240), safeUrl(b.live_url), text(b.notes_private, 2000)];
+  if (id) { await db.run('UPDATE devices SET site = ?, kind = ?, maker = ?, label = ?, model = ?, serial = ?, cameras = ?, status = ?, status_note = ?, live_url = ?, notes_private = ?, checked_at = ?, updated_at = ? WHERE id = ?', [...f, now(), now(), id]); await log(db, actor.id, userId, 'device updated', f[3]); return id; }
+  const r = await db.run('INSERT INTO devices (user_id, site, kind, maker, label, model, serial, cameras, status, status_note, live_url, notes_private, checked_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [userId, ...f, now(), now(), now()]);
+  await log(db, actor.id, userId, 'device added', f[3]);
+  return r.id;
+}
+
+// ---------- websites ----------
+export const SITE_STATES = { building: 'Being built', live: 'Live', off: 'Turned off' };
+export async function listWebsites(db, userId, { paused = false, forClient = true } = {}) {
+  const rows = await db.all('SELECT * FROM websites WHERE user_id = ? AND archived = 0 ORDER BY id', [userId]);
+  return rows.map((w) => {
+    const state = paused && w.status !== 'off' ? 'paused' : w.status;
+    const out = { id: w.id, name: w.name || w.domain || 'Website', domain: w.domain, status: state, status_name: state === 'paused' ? 'Paused' : SITE_STATES[w.status] || w.status, plan: w.plan, owner: w.owner, launched_at: w.launched_at,
+      url: state === 'live' && w.domain ? safeUrl(w.domain) : '', preview: state === 'paused' ? '' : safeUrl(w.preview_url) };
+    return forClient ? out : { ...out, raw_status: w.status, preview_url: w.preview_url, notes_private: w.notes_private };
+  });
+}
+export async function saveWebsite(db, actor, userId, id, b) {
+  const status = SITE_STATES[b.status] ? b.status : 'building';
+  const f = [text(b.name, 120), text(b.domain, 120).replace(/^https?:\/\//i, '').replace(/\/+$/, ''), status, text(b.plan, 80), b.owner === 'piets' ? 'piets' : 'client', safeUrl(b.preview_url), text(b.notes_private, 2000)];
+  if (id) { await db.run("UPDATE websites SET name = ?, domain = ?, status = ?, plan = ?, owner = ?, preview_url = ?, notes_private = ?, launched_at = CASE WHEN ? = 'live' AND launched_at IS NULL THEN ? ELSE launched_at END, updated_at = ? WHERE id = ?", [...f, status, now(), now(), id]); await log(db, actor.id, userId, 'website updated', f[0]); return id; }
+  const r = await db.run('INSERT INTO websites (user_id, name, domain, status, plan, owner, preview_url, notes_private, launched_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [userId, ...f, status === 'live' ? now() : null, now(), now()]);
+  await log(db, actor.id, userId, 'website added', f[0]);
+  return r.id;
+}
+
+// ---------- money ----------
+export const invNo = (id) => 'INV-' + (1000 + Number(id));
+async function paidMap(db, ids) {
+  if (!ids.length) return {};
+  const rows = await db.all(`SELECT invoice_id, SUM(amount_cents) AS paid FROM payments WHERE invoice_id IN (${ids.map(() => '?').join(',')}) GROUP BY invoice_id`, ids);
+  return Object.fromEntries(rows.map((r) => [r.invoice_id, Number(r.paid)]));
+}
+function shapeInvoice(i, paid, today = day()) {
+  const left = Math.max(0, i.total_cents - paid);
+  const late = i.status === 'open' && left > 0 && i.due_date ? Math.max(0, Math.floor((midnight(today) - midnight(i.due_date)) / DAY)) : 0;
+  const state = i.status === 'draft' ? 'draft' : i.status === 'void' ? 'void' : left <= 0 && i.total_cents > 0 ? 'paid' : late > 0 ? 'late' : 'open';
+  return { id: i.id, number: invNo(i.id), user_id: i.user_id, title: i.title, items: JSON.parse(i.items || '[]'), total_cents: i.total_cents, paid_cents: paid, left_cents: left, due_date: i.due_date, sent_at: i.sent_at, state, late_days: late, monthly: !!i.plan_id, created_at: i.created_at };
+}
+export async function listInvoices(db, userId, { drafts = false, today } = {}) {
+  const rows = await db.all(`SELECT * FROM invoices WHERE user_id = ? ${drafts ? '' : "AND status != 'draft'"} AND status != 'void' ORDER BY id DESC`, [userId]);
+  const paid = await paidMap(db, rows.map((r) => r.id));
+  return rows.map((r) => shapeInvoice(r, paid[r.id] || 0, today));
+}
+export async function getInvoice(db, id, today) {
+  const i = await db.get('SELECT * FROM invoices WHERE id = ?', [id]);
+  if (!i) return null;
+  const pays = await db.all('SELECT id, amount_cents, method, reference, created_at FROM payments WHERE invoice_id = ? ORDER BY id', [id]);
+  return { ...shapeInvoice(i, pays.reduce((s, p) => s + p.amount_cents, 0), today), payments: pays, pay_ref: i.pay_ref };
+}
+export async function createInvoice(db, actor, userId, b, c) {
+  const items = (Array.isArray(b.items) ? b.items : []).map((x) => ({ what: text(x.what, 160), cents: Math.round(Number(x.amount) * 100) || 0 })).filter((x) => x.what && x.cents > 0).slice(0, 30);
+  if (!items.length) return { ok: false, error: 'Add at least one line with an amount.' };
+  const total = items.reduce((s, x) => s + x.cents, 0);
+  const s = await settings(db);
+  const due = /^\d{4}-\d{2}-\d{2}$/.test(b.due_date || '') ? b.due_date : day(addDays(parseInt(s.due_days, 10) || 0));
+  const r = await db.run("INSERT INTO invoices (user_id, title, items, total_cents, status, due_date, plan_id, plan_month, pay_ref, created_at, updated_at) VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?)",
+    [userId, text(b.title, 140) || items[0].what, JSON.stringify(items), total, due, b.plan_id || null, b.plan_month || null, crypto.randomBytes(18).toString('base64url'), now(), now()]);
+  await log(db, actor?.id, userId, 'invoice made', invNo(r.id));
+  if (b.send) await sendInvoice(db, actor, r.id, c);
+  return { ok: true, id: r.id };
+}
+export async function sendInvoice(db, actor, id, c) {
+  const inv = await getInvoice(db, id);
+  if (!inv || inv.state === 'void') return false;
+  await db.run("UPDATE invoices SET status = 'open', sent_at = COALESCE(sent_at, ?), updated_at = ? WHERE id = ?", [now(), now(), id]);
+  const user = await db.get('SELECT * FROM users WHERE id = ?', [inv.user_id]);
+  await tell(db, c, user, `Invoice ${inv.number}`, `${c.name}: invoice ${inv.number} for ${money(inv.left_cents)} is ready. Pay here: ${c.base}/hub/billing/${id}`, 'invoice');
+  await log(db, actor?.id, inv.user_id, 'invoice sent', inv.number);
+  return true;
+}
+/** Every payment lands here: card, or one the office types in. A paid-up client is switched back on at once. */
+export async function recordPayment(db, c, actor, invoiceId, { amount_cents, method, reference = '', provider_id = null }) {
+  const inv = await getInvoice(db, invoiceId);
+  if (!inv) return { ok: false, error: 'Invoice not found.' };
+  const amount = Math.round(Number(amount_cents));
+  if (!(amount > 0)) return { ok: false, error: 'Type the amount that was paid.' };
+  if (provider_id && await db.get('SELECT id FROM payments WHERE provider_id = ?', [provider_id])) return { ok: true, again: true };
+  await db.run('INSERT INTO payments (invoice_id, user_id, amount_cents, method, reference, provider_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [invoiceId, inv.user_id, amount, text(method, 40) || 'Other', text(reference, 120), provider_id, now()]);
+  await log(db, actor?.id, inv.user_id, 'payment received', `${inv.number} ${money(amount)} ${method}`);
+  await settleAccount(db, c, inv.user_id);
+  return { ok: true };
+}
+export async function payLink(db, c, inv, user) {
+  const s = await settings(db); const fee = Math.round(inv.left_cents * (Number(s.card_fee_percent) || 0) / 100);
+  if (c.practice) return { url: `${c.base}/hub/practice-pay/${inv.pay_ref}`, practice: true, fee_cents: fee };
+  if (!c.stripe) return { ok: false, error: `Paying by card is not switched on yet. Please call or text ${c.phone} to pay this bill.` };
+  const Stripe = (await import('stripe')).default; const stripe = new Stripe(c.stripe.key);
+  const lines = [{ price_data: { currency: 'usd', unit_amount: inv.left_cents, product_data: { name: `Invoice ${inv.number}: ${inv.title}`.slice(0, 120) } }, quantity: 1 }];
+  if (fee > 0) lines.push({ price_data: { currency: 'usd', unit_amount: fee, product_data: { name: `Card fee (${s.card_fee_percent}%)` } }, quantity: 1 });
+  const session = await stripe.checkout.sessions.create({ mode: 'payment', line_items: lines, customer_email: user.email || undefined, client_reference_id: String(inv.id),
+    metadata: { invoice_id: String(inv.id), fee_cents: String(fee) }, success_url: `${c.base}/hub/billing/${inv.id}?paid=1`, cancel_url: `${c.base}/hub/billing/${inv.id}` });
+  return { url: session.url, practice: false, fee_cents: fee };
+}
+export async function stripeEvent(db, c, rawBody, signature) {
+  const Stripe = (await import('stripe')).default; const stripe = new Stripe(c.stripe.key);
+  const event = stripe.webhooks.constructEvent(rawBody, signature, c.stripe.hook); // throws when the signature is not Stripe's
+  if (event.type === 'checkout.session.completed' && event.data.object.payment_status === 'paid' && event.data.object.metadata?.invoice_id) {
+    const o = event.data.object; const fee = Number(o.metadata.fee_cents) || 0;
+    await recordPayment(db, c, null, Number(o.metadata.invoice_id), { amount_cents: Number(o.amount_total) - fee, method: 'Card', reference: 'Stripe', provider_id: o.id });
+  }
+  return event.type;
+}
+
+// ---------- late payments: remind, pause, switch back on ----------
+export async function rules(db) {
+  const s = await settings(db); const pauseDay = Math.max(1, parseInt(s.pause_day, 10) || 14);
+  return { pauseDay, reminders: s.remind_days.split(',').map((n) => parseInt(n, 10)).filter((n) => n > 0 && n < pauseDay).sort((a, b) => a - b) };
+}
+export async function accountState(db, user, today = day()) {
+  const invs = (await listInvoices(db, user.id, { today })).filter((i) => i.state === 'open' || i.state === 'late');
+  const late = invs.reduce((m, i) => Math.max(m, i.late_days), 0); const r = await rules(db);
+  const hold = !!(user.hold_until && user.hold_until >= today);
+  return { status: user.status, paused: user.status === 'paused', pause_reason: user.pause_reason, late_days: late, owes_cents: invs.reduce((s, i) => s + i.left_cents, 0), open_invoices: invs.length,
+    pause_day: r.pauseDay, days_left: late > 0 ? Math.max(0, r.pauseDay - late) : null, hold, hold_until: hold ? user.hold_until : null };
+}
+export async function pauseUser(db, c, actor, userId, reason = 'non-payment') {
+  const u = await db.get('SELECT * FROM users WHERE id = ?', [userId]);
+  if (!u || u.status === 'paused' || u.role !== 'client') return false;
+  await db.run("UPDATE users SET status = 'paused', paused_at = ?, pause_reason = ?, updated_at = ? WHERE id = ?", [now(), text(reason, 80) || 'non-payment', now(), userId]);
+  await log(db, actor?.id, userId, 'account paused', reason);
+  await tell(db, c, u, 'Your account is paused', `${c.name}: your account is paused for ${reason}. Pay here and everything turns back on right away: ${c.base}/hub/billing Questions? Call ${c.phone}.`, 'paused', true);
+  await tellOffice(db, c, `Account PAUSED (${reason}): ${fullName(u)}${u.company ? ', ' + u.company : ''}. ${c.base}/hub/office/clients/${userId}`);
+  return true;
+}
+export async function unpauseUser(db, c, actor, userId) {
+  const u = await db.get('SELECT * FROM users WHERE id = ?', [userId]);
+  if (!u || u.status !== 'paused') return false;
+  await db.run("UPDATE users SET status = 'active', paused_at = NULL, pause_reason = '', reminder_day = 0, updated_at = ? WHERE id = ?", [now(), userId]);
+  await log(db, actor?.id, userId, 'account back on');
+  await tell(db, c, u, 'Your account is back on', `${c.name}: thank you. Your account is back on. ${c.base}/hub`, 'restored', true);
+  await tellOffice(db, c, `Account back ON: ${fullName(u)}.`);
+  return true;
+}
+/** Called after any payment and by the daily check: put one account in the state its bills say it should be in. */
+export async function settleAccount(db, c, userId, today = day()) {
+  const u = await db.get('SELECT * FROM users WHERE id = ?', [userId]);
+  if (!u || u.role !== 'client') return 'skip';
+  const st = await accountState(db, u, today); const r = await rules(db);
+  if (st.late_days <= 0) {
+    if (u.status === 'paused' && u.pause_reason === 'non-payment') { await unpauseUser(db, c, null, u.id); return 'restored'; }
+    if (u.status === 'past_due' || u.reminder_day) await db.run("UPDATE users SET status = CASE WHEN status = 'past_due' THEN 'active' ELSE status END, reminder_day = 0, updated_at = ? WHERE id = ?", [now(), u.id]);
+    return 'ok';
+  }
+  if (u.status === 'paused') return 'paused';
+  if (u.status === 'active') await db.run("UPDATE users SET status = 'past_due', updated_at = ? WHERE id = ?", [now(), u.id]);
+  if (st.late_days >= r.pauseDay && !st.hold) { await pauseUser(db, c, null, u.id, 'non-payment'); return 'paused-now'; }
+  const step = r.reminders.filter((d) => st.late_days >= d).pop();
+  if (step && step > (u.reminder_day || 0)) {
+    await db.run('UPDATE users SET reminder_day = ? WHERE id = ?', [step, u.id]);
+    await tell(db, c, u, 'Payment reminder', `${c.name}: friendly reminder, ${money(st.owes_cents)} is ${st.late_days} day${st.late_days === 1 ? '' : 's'} past due. Pay here: ${c.base}/hub/billing ${st.hold ? '' : `Your account pauses in ${st.days_left} day${st.days_left === 1 ? '' : 's'} if it stays unpaid. `}Questions? Call ${c.phone}.`, 'reminder', true);
+    await log(db, null, u.id, 'payment reminder', 'day ' + step);
+    return 'reminded';
+  }
+  return 'late';
+}
+export async function runBilling(db, c, today = day()) {
+  const out = { reminded: 0, paused: 0, restored: 0, invoices_made: 0 };
+  // monthly plans first: one invoice per plan per month, made on its bill day
+  const month = today.slice(0, 7); const dom = Number(today.slice(8, 10));
+  for (const p of await db.all("SELECT p.* FROM plans p JOIN users u ON u.id = p.user_id WHERE p.active = 1 AND p.amount_cents > 0 AND u.archived = 0")) {
+    if (dom < p.bill_day) continue;
+    if (await db.get('SELECT id FROM invoices WHERE plan_id = ? AND plan_month = ?', [p.id, month])) continue;
+    const r = await createInvoice(db, null, p.user_id, { title: `${p.name} - ${month}`, items: [{ what: `${p.name} (monthly)`, amount: p.amount_cents / 100 }], due_date: today, plan_id: p.id, plan_month: month, send: true }, c);
+    if (r.ok) out.invoices_made++;
+  }
+  const ids = await db.all("SELECT id FROM users WHERE role = 'client' AND archived = 0 AND (status != 'active' OR id IN (SELECT user_id FROM invoices WHERE status = 'open'))");
+  for (const { id } of ids) {
+    const r = await settleAccount(db, c, id, today);
+    if (r === 'reminded') out.reminded++; else if (r === 'paused-now') out.paused++; else if (r === 'restored') out.restored++;
+  }
+  return out;
+}
+/** The daily check, remembered by day. The timer calls runDaily; the first owner or client visit of a new day calls dailyOnce as a backup. */
+export async function runDaily(db, c, today = day()) {
+  await db.run("INSERT INTO settings (k, v) VALUES ('last_check_day', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", [today]);
+  return runBilling(db, c, today);
+}
+export async function dailyOnce(db, c, today = day()) {
+  const row = await db.get("SELECT v FROM settings WHERE k = 'last_check_day'");
+  return row && row.v >= today ? null : runDaily(db, c, today);
+}
+
+// ---------- tickets ----------
+export const ABOUT = ['Cameras', 'Wi-Fi and network', 'Website', 'Billing', 'Door access', 'Computers and IT', 'Other'];
+export const TICKET_STATES = { open: 'Open', working: 'Being worked on', waiting: 'Waiting on you', solved: 'Solved' };
+export const tktNo = (id) => 'TKT-' + (1000 + Number(id));
+const shapeTicket = (t) => ({ id: t.id, number: tktNo(t.id), user_id: t.user_id, about: t.about, urgent: !!t.urgent, subject: t.subject, status: t.status, status_name: TICKET_STATES[t.status] || t.status, owner_name: t.owner_name, device_id: t.device_id, website_id: t.website_id, created_at: t.created_at, updated_at: t.updated_at, closed_at: t.closed_at });
+export async function listTickets(db, { userId = null, openOnly = false } = {}) {
+  const rows = await db.all(`SELECT t.*, u.first_name, u.last_name, u.company, (SELECT COUNT(*) FROM ticket_msgs m WHERE m.ticket_id = t.id AND m.private = 0) AS msgs FROM tickets t JOIN users u ON u.id = t.user_id
+    WHERE t.archived = 0 ${userId ? 'AND t.user_id = ?' : ''} ${openOnly ? "AND t.status != 'solved'" : ''} ORDER BY CASE t.status WHEN 'solved' THEN 1 ELSE 0 END, t.urgent DESC, t.updated_at DESC`, userId ? [userId] : []);
+  return rows.map((t) => ({ ...shapeTicket(t), msgs: t.msgs, client: fullName(t), company: t.company }));
+}
+export async function getTicket(db, id, { withPrivate = false } = {}) {
+  const t = await db.get('SELECT * FROM tickets WHERE id = ? AND archived = 0', [id]);
+  if (!t) return null;
+  const msgs = await db.all(`SELECT id, who, name, body, private, created_at FROM ticket_msgs WHERE ticket_id = ? ${withPrivate ? '' : 'AND private = 0'} ORDER BY id`, [id]);
+  const dev = t.device_id ? await db.get('SELECT id, label, site, kind FROM devices WHERE id = ?', [t.device_id]) : null;
+  const site = t.website_id ? await db.get('SELECT id, name, domain FROM websites WHERE id = ?', [t.website_id]) : null;
+  return { ...shapeTicket(t), messages: msgs.map((m) => ({ ...m, private: !!m.private })), device: dev ? { id: dev.id, label: dev.label || KINDS[dev.kind], site: dev.site } : null, website: site ? { id: site.id, name: site.name || site.domain } : null };
+}
+export async function openTicket(db, c, actor, user, b) {
+  const subject = text(b.subject, 140); const body = text(b.body, 4000);
+  if (!subject && !body) return { ok: false, error: 'Tell us what is going on so we can help.' };
+  const byClient = actor.id === user.id;
+  if (byClient && !(await allow(db, 'tickets:' + user.id, 10, 60))) return { ok: false, error: `That is a lot of tickets in one hour. Please call ${c.phone} so we can help right now.`, status: 429 };
+  const dev = b.device_id ? await db.get('SELECT id FROM devices WHERE id = ? AND user_id = ?', [Number(b.device_id), user.id]) : null;
+  const site = b.website_id ? await db.get('SELECT id FROM websites WHERE id = ? AND user_id = ?', [Number(b.website_id), user.id]) : null;
+  const about = ABOUT.includes(b.about) ? b.about : 'Other';
+  const r = await db.run("INSERT INTO tickets (user_id, device_id, website_id, about, urgent, subject, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)", [user.id, dev?.id || null, site?.id || null, about, b.urgent ? 1 : 0, subject || about + ' help', now(), now()]);
+  if (body) await db.run('INSERT INTO ticket_msgs (ticket_id, who, name, body, private, created_at) VALUES (?, ?, ?, ?, 0, ?)', [r.id, byClient ? 'client' : 'piets', byClient ? fullName(user) : c.name, body, now()]);
+  await log(db, actor.id, user.id, 'ticket opened', tktNo(r.id));
+  if (byClient) await tellOffice(db, c, `${b.urgent ? 'URGENT ' : ''}Ticket ${tktNo(r.id)} from ${fullName(user)} (${prettyPhone(user.phone) || user.email}): ${about} - ${subject}. ${c.base}/hub/office/tickets/${r.id}`);
+  return { ok: true, id: r.id };
+}
+export async function replyTicket(db, c, actor, id, b) {
+  const t = await db.get('SELECT * FROM tickets WHERE id = ? AND archived = 0', [id]);
+  if (!t) return { ok: false, error: 'Ticket not found.', status: 404 };
+  const byClient = actor.role === 'client'; const body = text(b.body, 4000); const priv = !byClient && !!b.private;
+  if (body) await db.run('INSERT INTO ticket_msgs (ticket_id, who, name, body, private, created_at) VALUES (?, ?, ?, ?, ?, ?)', [id, byClient ? 'client' : 'piets', byClient ? fullName(actor) : c.name, body, priv ? 1 : 0, now()]);
+  let next = t.status;
+  if (byClient) next = b.solved ? 'solved' : body && (t.status === 'solved' || t.status === 'waiting') ? 'open' : t.status;
+  else if (TICKET_STATES[b.status]) next = b.status; else if (body && !priv && t.status === 'open') next = 'working';
+  if (!byClient && 'owner_name' in b) await db.run('UPDATE tickets SET owner_name = ? WHERE id = ?', [text(b.owner_name, 60), id]);
+  if (!byClient && 'urgent' in b) await db.run('UPDATE tickets SET urgent = ? WHERE id = ?', [b.urgent ? 1 : 0, id]);
+  await db.run("UPDATE tickets SET status = ?, closed_at = CASE WHEN ? = 'solved' THEN COALESCE(closed_at, ?) ELSE NULL END, updated_at = ? WHERE id = ?", [next, next, now(), now(), id]);
+  await log(db, actor.id, t.user_id, priv ? 'private note on ticket' : 'wrote on ticket', tktNo(id));
+  if (!priv && (body || next !== t.status)) {
+    if (byClient) await tellOffice(db, c, `Reply on ${tktNo(id)} from ${fullName(actor)}: "${body.slice(0, 120)}" ${c.base}/hub/office/tickets/${id}`);
+    else { const u = await db.get('SELECT * FROM users WHERE id = ?', [t.user_id]); await tell(db, c, u, `Ticket ${tktNo(id)}`, next === 'solved' && !body ? `${c.name}: ticket ${tktNo(id)} is marked solved. Still a problem? Write back: ${c.base}/hub/help/${id}` : `${c.name}: new reply on ticket ${tktNo(id)}. Read it: ${c.base}/hub/help/${id}`, 'ticket'); }
+  }
+  return { ok: true };
+}
+
+// ---------- office views ----------
+const publicUser = (u) => ({ id: u.id, role: u.role, first_name: u.first_name, last_name: u.last_name, name: fullName(u), company: u.company, phone: prettyPhone(u.phone), email: u.email, town: u.town, text_ok: !!u.text_ok, status: u.status });
+export { publicUser, fullName };
+export async function officeClients(db, today = day()) {
+  const users = await db.all("SELECT * FROM users WHERE role = 'client' AND archived = 0 ORDER BY first_name, last_name");
+  const out = [];
+  for (const u of users) {
+    const st = await accountState(db, u, today);
+    const d = await db.get('SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN status IN (\'look\', \'down\') THEN 1 ELSE 0 END), 0) AS bad FROM devices WHERE user_id = ? AND archived = 0', [u.id]);
+    const t = await db.get("SELECT COUNT(*) AS n FROM tickets WHERE user_id = ? AND archived = 0 AND status != 'solved'", [u.id]);
+    out.push({ ...publicUser(u), account: st, devices: d.n, devices_bad: Number(d.bad), tickets_open: t.n, created_at: u.created_at });
+  }
+  return out;
+}
+export async function officeSummary(db, today = day()) {
+  const clients = await officeClients(db, today);
+  const tickets = await listTickets(db, { openOnly: true });
+  const dev = await db.all("SELECT d.id, d.label, d.kind, d.status, d.status_note, d.site, u.id AS user_id, u.first_name, u.last_name FROM devices d JOIN users u ON u.id = d.user_id WHERE d.archived = 0 AND u.archived = 0 AND d.status IN ('look', 'down') ORDER BY d.status");
+  return { clients: clients.length, late: clients.filter((c) => c.account.late_days > 0 && !c.account.paused), paused: clients.filter((c) => c.account.paused), owed_cents: clients.reduce((s, c) => s + c.account.owes_cents, 0),
+    tickets, urgent: tickets.filter((t) => t.urgent).length, devices_bad: dev.map((d) => ({ id: d.id, label: d.label || KINDS[d.kind], status_name: DEVICE_STATES[d.status], status_note: d.status_note, site: d.site, user_id: d.user_id, client: fullName(d) })) };
+}
+const WORDS = { 'made an account': 'made an account', 'ticket opened': 'opened a ticket', 'wrote on ticket': 'wrote on a ticket', 'payment received': 'payment received', 'account paused': 'account was paused', 'account back on': 'account is back on', 'payment reminder': 'was sent a payment reminder', 'invoice sent': 'was sent an invoice', 'updated their details': 'updated their details', 'device added': 'got a new device', 'website added': 'got a website', 'given more time': 'was given more time to pay' };
+/** Recent activity in plain words, with names. Sign-in codes and system noise never show. */
+export async function activity(db, { userId = null, limit = 12 } = {}) {
+  const rows = await db.all(`SELECT l.*, u.first_name, u.last_name FROM log l LEFT JOIN users u ON u.id = l.user_id WHERE l.what IN (${Object.keys(WORDS).map(() => '?').join(',')}) ${userId ? 'AND l.user_id = ?' : ''} ORDER BY l.id DESC LIMIT ?`, [...Object.keys(WORDS), ...(userId ? [userId] : []), limit]);
+  return rows.map((r) => ({ at: r.created_at, user_id: r.user_id, text: `${r.user_id ? fullName(r) : 'Someone'} ${WORDS[r.what]}${r.detail && /^(INV|TKT)-/.test(r.detail) ? ' (' + r.detail.split(' ')[0] + ')' : ''}` }));
+}
