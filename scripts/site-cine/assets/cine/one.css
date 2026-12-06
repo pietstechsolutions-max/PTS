@@ -588,3 +588,18 @@ button.rc16{font:inherit;border:0;cursor:pointer;width:100%;color:#fff;-webkit-a
 @media (max-width:900px){.svc14 .wrap>div:first-child,.svc14 .wrap>.pic14{grid-row:auto;grid-column:auto}}
 .svc14 .wrap>.note14{grid-column:1;min-width:0;max-width:100%;overflow:hidden;text-align:center}
 @media (max-width:900px){.svc14 .wrap>.note14{grid-column:auto}}
+
+/* ================= v20 (Matt, Dec 6 2026, 12:50 PM) ================= the bottom of the page joins the blue signal-field world; phone closing buttons clear the bar */
+.foot{background:linear-gradient(180deg,#12347e 0%,#0d2868 50%,#0a2058 100%)}
+@media (max-width:760px){.end14 .scn-cap{bottom:calc(max(60px,10vh) + 132px)}}
+@media (max-width:760px){.end14 .cta14 a:nth-child(n+2){display:none}}   /* phones: one button here; Homes and Businesses are in the menu, Call / Text / Quote in the bottom bar */
+/* v20 (Matt, Dec 6 2026, 1:00 PM: "why do you have the note of that everything is ai generated get rid of that"): the note on the pictures is gone on every page.
+   The one small line at the very bottom of the page stays (Matt's standing low-key AI line). */
+.scn-ai{display:none!important}
+/* v20, after the fresh review: the quote form sits on the dot field like every other section (its own dimmed picture read as a grey blur);
+   the footer really is the lighter blue now (an older rule was winning); the faint box on the P of the big PIETS is gone */
+.after>section.qband .qbg,.qband .qbg{display:none!important}
+.after>section.qband,.qband{background:transparent!important}
+html body footer.foot{background:linear-gradient(180deg,#12347e 0%,#0d2868 50%,#0a2058 100%)!important}
+.foot a.mark::before,.foot a.mark::after,.foot a.mark span::before,.foot a.mark span::after{display:none!important;content:none!important}
+.foot a.mark span{-webkit-text-stroke:0!important;text-stroke:0!important;text-shadow:none!important}   /* the outline stroke drew the P's inner contour as a small box */

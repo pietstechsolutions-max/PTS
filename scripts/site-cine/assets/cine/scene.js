@@ -48,8 +48,14 @@
     ' return soft(t,w,blur*.011,l);}',
     // v19 (Matt, Dec 6 2026: "revamp it ... more eye catching"): the glue behind ordinary sections is a wide, soft river of signal light with
     // five bright strands, drawn in this same picture pass (no second canvas, no files). It moves with the scroll, so a still page draws nothing new.
-    'float strand(vec2 p,float i){float y=.52+.17*sin(p.x*2.1+rp*.8+i*1.9)+.05*sin(p.x*5.3-rp*1.3+i*2.7)+(i-2.)*.06;',
-    ' float d=abs(p.y-y);return (.0032/(d+.0032))*(.5+.5*sin(p.x*8.-rp*4.+i*2.3));}',
+    // v20 (Matt, Dec 6 2026, 12:50 PM: "why are you still only using higgsfield when i gave a bunch of other options"): behind the ordinary
+    // sections the page now shows a real-time 3D field of signal dots - the ONE mechanic taken from the free GetLayers "Flow Wave" layer on
+    // Matt's list (commercial licence), rebuilt here from its preview in Piets blue. No files, no credits. It moves with the scroll.
+    'float hw(vec2 q){return .26*sin(q.x*.9+rp*1.1)+.17*sin(q.y*1.35-rp*.8+q.x*.5)+.08*sin(q.x*2.3+q.y*1.9+rp*1.7);}',
+    'vec3 flow(vec2 u0){vec2 uv=vec2(u0.x,1.-u0.y);float asp=res.x/res.y;vec3 c=mix(vec3(.022,.066,.185),vec3(.040,.150,.380),uv.y)+vec3(.02,.11,.24)*exp(-3.*length((uv-vec2(.86,.10))*vec2(asp,1.)));',
+    ' float a=0.;for(int i=0;i<22;i++){float z=1.+float(i)*.30;float k=z*1.15;float xw=(uv.x-.5)*asp*k;float y=.80-(.62-hw(vec2(xw,z)))/z;',
+    '  float dx=(fract(xw*13.)-.5)/(13.*k);float r=length(vec2(dx,uv.y-y));float w=.0052/z+.0010;a+=smoothstep(w,w*.25,r)*(1.-float(i)/25.)*1.15;}',
+    ' return c+vec3(.30,.78,1.)*min(a,1.);}',
     'void main(){vec3 a=shot(tA,dA,imA,fA,cA,kA,lA);vec3 b=mixv>0.001?shot(tB,dB,imB,fB,cB,kB,lB):a;',
     ' vec3 col=mix(a,b,smoothstep(0.,1.,mixv));',
     // one grade for every picture so they read as one film: cool the highlights a touch, deep ink blacks (not flat navy)
@@ -59,9 +65,7 @@
     // darker and soft, with cyan and blue light (v14: no purple), instead of sinking into one flat blue
     ' vec3 dk=col*(1.-.15*dim);dk=mix(dk,tint,dim*.03);',   // v19.2: behind the sections the picture reads as a real, sharp photo (the second review still saw a ghost)   // v19: a little lighter behind the words (was .58 and .3), and the picture stays sharp (no soft focus)
     ' dk+=dim*(vec3(.004,.05,.07)*smoothstep(.85,0.,length((v-vec2(.08,.1))*vec2(1.6,1.)))+vec3(.006,.03,.085)*smoothstep(.85,0.,length((v-vec2(.92,.92))*vec2(1.4,1.))));',
-    ' if(dim>.01){float cy=.52+.17*sin(v.x*2.1+rp*.8);float e=(v.y-cy)/.2;float band=exp(-e*e);float r=0.;',
-    '  for(int i=0;i<5;i++){r+=strand(v,float(i));}',
-    '  dk+=dim*(vec3(.0,.07,.16)*band*.3+vec3(.12,.62,.86)*min(r,1.6)*.10);}',
+    ' if(dim>.01){float m=smoothstep(0.,.07,dim*1.14-(1.-v.y));if(m>0.){dk=mix(dk,flow(v),m);}}',   // the field rises from the bottom edge with the first section: a sharp seam, no half-way blend
     ' gl_FragColor=vec4(dk,1.);}'
   ].join('\n');
 
