@@ -225,6 +225,6 @@ export async function handle(req, env = process.env) {
     await db.run("INSERT INTO users (role, first_name, last_name, phone, email, created_at, updated_at) VALUES ('tech', ?, ?, ?, ?, ?, ?)", [String(body.first_name).trim().slice(0, 60), String(body.last_name || '').trim().slice(0, 60), phone, H.isEmail(email) ? email : '', H.now(), H.now()]);
     return json(200, { ok: true });
   }
-  if (is('GET', /^\/office\/outbox$/)) { const no = ownerOnly(); if (no) return no; return json(200, { ok: true, practice: c.practice, rows: await db.all('SELECT o.id, o.channel, o.dest, o.subject, o.body, o.kind, o.sent, o.error, o.created_at, u.first_name, u.last_name FROM outbox o LEFT JOIN users u ON u.id = o.user_id ORDER BY o.id DESC LIMIT 60') }); }
+  if (is('GET', /^\/office\/outbox$/)) { const no = ownerOnly(); if (no) return no; return json(200, { ok: true, practice: c.practice, rows: await db.all('SELECT o.id, o.channel, o.dest, o.subject, o.body, o.kind, o.sent, o.error, o.created_at, u.first_name, u.last_name FROM outbox o LEFT JOIN users u ON u.id = o.user_id ORDER BY o.created_at DESC, o.id DESC LIMIT 60') }); }
   return bad('Not found.', 404);
 }

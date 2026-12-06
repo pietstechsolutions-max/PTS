@@ -1,10 +1,10 @@
 // Example people, devices, bills, tickets and messages for practice mode and for the tests. Never runs on the live hub.
 // The example data tells one consistent story: every bill follows the rule in Settings (due the day it is sent, reminders on
 // day 3, 7 and 12, pause on day 14), and every message in the outbox matches something in the history.
-import { now, day } from './core.js';
+import { now, day, money } from './core.js';
 const ago = (days) => new Date(Date.now() - days * 86400000).toISOString();
 const dayAgo = (days) => day(new Date(Date.now() - days * 86400000));
-const usd = (cents) => '$' + (cents / 100).toFixed(2);
+const usd = (cents) => money(cents); // the same money format the hub uses everywhere
 /** A moment during the working day, that many days ago, on the business's own calendar (so dates never slip by one). */
 const stamp = (days, hhmm) => new Date(`${dayAgo(days)}T${hhmm}:00Z`).toISOString(); // 13:00 to 22:00 UTC is daytime on Long Island all year
 
@@ -39,12 +39,12 @@ export async function seedPractice(db, c = {}) {
   const deli = (await site(demo, 'Example Deli website', 'example.com', 'live', 'Managed website')).id;
   const inv1 = await invoice(demo, 'Example: camera system install', [{ what: 'Example install, 4 cameras', cents: 180000 }, { what: 'Example cable runs', cents: 41300 }], 31, '15:31', 'Check', stamp(30, '18:22'));
   const inv2 = await invoice(demo, 'Example: service call', [{ what: 'Example service call: camera 3 offline', cents: 12500 }, { what: 'Example cable repair', cents: 9500 }], 0, '');
-  const t1 = (await db.run("INSERT INTO tickets (user_id, device_id, about, urgent, subject, status, owner_name, created_at, updated_at) VALUES (?, ?, 'Cameras', 0, 'Camera 3 is black', 'working', 'Field Tech', ?, ?)", [demo, homeCams, stamp(5, '14:12'), stamp(4, '13:05')])).id;
+  const t1 = (await db.run("INSERT INTO tickets (user_id, device_id, about, urgent, subject, status, owner_name, created_at, updated_at) VALUES (?, ?, 'Cameras', 0, 'Camera 3 is black', 'working', 'Field Tech', ?, ?)", [demo, homeCams, stamp(2, '14:12'), stamp(1, '13:05')])).id;
   const msg = (tid, who, by, body, priv, d) => db.run('INSERT INTO ticket_msgs (ticket_id, who, name, body, private, created_at) VALUES (?, ?, ?, ?, ?, ?)', [tid, who, by, body, priv, d]);
-  await msg(t1, 'client', 'Demo Customer', 'Camera 3 by the garage went black last night. The other three are fine.', 0, stamp(5, '14:12'));
-  await msg(t1, 'piets', name, 'Thanks for telling us. We looked from here: the recorder is fine, so it is most likely the cable to that one camera. A tech will stop by tomorrow between 10 and 12.', 0, stamp(5, '16:38'));
-  await msg(t1, 'piets', name, 'Bring a spare cable end and the tester.', 1, stamp(5, '16:41'));
-  await msg(t1, 'client', 'Demo Customer', 'Tomorrow works. Thank you!', 0, stamp(4, '13:05'));
+  await msg(t1, 'client', 'Demo Customer', 'Camera 3 by the garage went black last night. The other three are fine.', 0, stamp(2, '14:12'));
+  await msg(t1, 'piets', name, 'Thanks for telling us. We looked from here: the recorder is fine, so it is most likely the cable to that one camera. We booked a tech visit for you and will text you the morning we come.', 0, stamp(2, '16:38'));
+  await msg(t1, 'piets', name, 'Bring a spare cable end and the tester.', 1, stamp(2, '16:41'));
+  await msg(t1, 'client', 'Demo Customer', 'That works. Thank you!', 0, stamp(1, '13:05'));
   const t2 = (await db.run("INSERT INTO tickets (user_id, website_id, about, urgent, subject, status, created_at, updated_at, closed_at) VALUES (?, ?, 'Website', 0, 'Change our holiday hours', 'solved', ?, ?, ?)", [demo, deli, stamp(12, '15:20'), stamp(11, '19:48'), stamp(11, '19:48')])).id;
   await msg(t2, 'client', 'Demo Customer', 'Please show that we close at 3 on the 24th and are closed on the 25th.', 0, stamp(12, '15:20'));
   await msg(t2, 'piets', name, 'Done. The new hours are on the home page and the contact page.', 0, stamp(11, '19:48'));
@@ -74,9 +74,9 @@ export async function seedPractice(db, c = {}) {
     [stamp(9, '13:02'), pat, 'payment reminder', 'day 12', ['+16315550104', 'Payment reminder', remind(inv4.total, 12, 2), 'reminder']],
     [stamp(7, '13:02'), pat, 'account paused', 'non-payment', ['+16315550104', 'Your account is paused', `${name}: your account is paused for non-payment. Pay here and everything turns back on right away: ${base}/hub/billing Questions? Call ${tel}.`, 'paused']],
     [stamp(6, '13:03'), sam, 'payment reminder', 'day 3', ['+16315550103', 'Payment reminder', remind(inv3.total, 3, 11), 'reminder']],
-    [stamp(5, '14:12'), demo, 'ticket opened', `TKT-${1000 + t1}`, ['+16315550001', `${name} hub`, `Ticket TKT-${1000 + t1} from Demo Customer ((631) 555-0100): Cameras - Camera 3 is black. ${base}/hub/office/tickets/${t1}`, 'office', owner]],
-    [stamp(5, '16:38'), demo, null, '', ['+16315550100', `Ticket TKT-${1000 + t1}`, `${name}: new reply on ticket TKT-${1000 + t1}. Read it: ${base}/hub/help/${t1}`, 'ticket']],
-    [stamp(4, '13:05'), demo, 'wrote on ticket', `TKT-${1000 + t1}`, null],
+    [stamp(2, '14:12'), demo, 'ticket opened', `TKT-${1000 + t1}`, ['+16315550001', `${name} hub`, `Ticket TKT-${1000 + t1} from Demo Customer (631-555-0100): Cameras - Camera 3 is black. ${base}/hub/office/tickets/${t1}`, 'office', owner]],
+    [stamp(2, '16:38'), demo, null, '', ['+16315550100', `Ticket TKT-${1000 + t1}`, `${name}: new reply on ticket TKT-${1000 + t1}. Read it: ${base}/hub/help/${t1}`, 'ticket']],
+    [stamp(1, '13:05'), demo, 'wrote on ticket', `TKT-${1000 + t1}`, null],
     [stamp(2, '13:03'), sam, 'payment reminder', 'day 7', ['+16315550103', 'Payment reminder', remind(inv3.total, 7, 7), 'reminder']],
     [inv2.sentAt, demo, 'invoice sent', `INV-${1000 + inv2.id}`, ['+16315550100', `Invoice INV-${1000 + inv2.id}`, bill(inv2.id, inv2.total), 'invoice']]
   ];

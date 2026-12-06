@@ -49,24 +49,26 @@ const head = (kicker, title, sub = '', action = '') => `<div class="head reveal"
 function signedOut(inner) {
   return `${strip()}<header class="top"><div class="in"><a class="brand" href="${BASE}/" aria-label="Piets hub home"><img src="${LOGO}" alt=""><span>PIETS<small>CLIENT HUB</small></span></a><span class="grow"></span><a class="tel" href="tel:${TEL}"><span>24/7 </span>631-871-5957</a></div></header><main id="view" class="narrow">${inner}</main>${closing()}`;
 }
+/** What is inside the hub, as four small moving tiles: the first screen shows it instead of only saying it. */
+const inside = () => `<div class="inside" aria-hidden="true">${[['camera', 'Cameras'], ['globe', 'Website'], ['card', 'Bills'], ['help', 'Help']].map(([ic, t], i) => `<span style="--i:${i}">${icon(ic)}<b>${t}</b></span>`).join('')}</div>`;
 function signInScreen(error = '') {
   const s = S.signin;
   const form = s.step === 'id'
     ? `<form data-do="start" class="panel reveal"><label for="identifier">Your mobile number or email</label>
         <input id="identifier" name="identifier" type="text" inputmode="email" autocomplete="username" placeholder="631-555-0100 or you@example.com" value="${esc(s.id)}" required autofocus>
-        <p class="hint">We text or email you a 6-digit code. No password to remember.</p>
+        <p class="hint">We text or email you a 6-digit code to sign in to the hub. No password to remember.</p>
         ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}<button class="btn wide">Send My Code</button></form>`
     : `<form data-do="verify" class="panel reveal"><p class="center">Enter the 6-digit code we sent to <strong>${esc(s.sent_to || s.id)}</strong>.</p>
         ${s.practice_code ? `<p class="practice-code">Practice mode: your code is <strong>${esc(s.practice_code)}</strong></p>` : ''}
         <label for="code">Code</label><input id="code" name="code" class="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" required autofocus>
         ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}<button class="btn wide">Sign In</button>
         <p class="hint center">No text? Check your email too. Still nothing? <a href="#" data-act="restart">Try again</a> or call <a href="tel:${TEL}">631-871-5957</a>.</p></form>`;
-  return signedOut(`<div class="hero reveal"><span class="pulse">${icon('lock')}</span><h1>One Place For Everything.</h1><p>Your cameras, your website, your bills and your support tickets. No password to remember.</p></div>${form}
+  return signedOut(`<div class="hero reveal"><span class="pulse">${icon('lock')}</span><h1>One Place For Everything.</h1><p>Your cameras, your website, your bills and your support tickets.</p>${inside()}</div>${form}
     ${S.pub?.signup_open ? `<p class="center reveal">New here? <a href="${BASE}/signup">Create your account</a>. It takes one minute.</p>` : ''}`);
 }
 function signUpScreen(error = '', v = {}) {
   const needs = (S.pub?.needs || []).map((n) => `<option ${v.need === n ? 'selected' : ''}>${esc(n)}</option>`).join('');
-  return signedOut(`<div class="hero reveal"><h1>Create Your Account.</h1><p>One account for your cameras, website, bills and support. No password. We send a code each time.</p></div>
+  return signedOut(`<div class="hero reveal"><h1>Create Your Account.</h1><p>One account for your cameras, your website, your bills and your support tickets.</p></div>
     <form data-do="signup" class="panel reveal" autocomplete="on">
       <div class="two"><div><label for="first_name">First name</label><input id="first_name" name="first_name" autocomplete="given-name" value="${esc(v.first_name)}" required autofocus></div>
         <div><label for="last_name">Last name</label><input id="last_name" name="last_name" autocomplete="family-name" value="${esc(v.last_name)}"></div>
@@ -79,7 +81,7 @@ function signUpScreen(error = '', v = {}) {
       <div class="trap" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
       <label class="tick"><input type="checkbox" name="agree" ${v.agree ? 'checked' : ''}> It is OK to text or email me my sign-in codes and account notices.</label>
       ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}<button class="btn wide">Create My Account</button>
-      <p class="hint center">A mobile number or an email is enough. Message and data rates may apply. Reply STOP to stop texts.</p></form>
+      <p class="hint center">A mobile number or an email is enough. You sign in to the hub with a code we send you. Message and data rates may apply. Reply STOP to stop texts.</p></form>
     <p class="center reveal">Already have an account? <a href="${BASE}">Sign in</a>.</p>`);
 }
 
@@ -100,13 +102,13 @@ async function homeScreen() {
   const tix = r.tickets.slice(0, 4).map((t) => `<a class="row" href="${BASE}/help/${t.id}"><span><strong>${esc(t.subject)}</strong><small>${t.number} &middot; ${esc(t.about)} &middot; updated ${date(t.updated_at)}</small></span><span class="end">${chip(t.status_name, t.status === 'waiting' ? 'warn' : 'info')}</span></a>`).join('');
   return shell(`<section class="status ${state.tone} reveal"><span class="pulse">${icon(state.ic)}</span><h1>${state.title}</h1><p>${esc(state.sub)}</p><div class="actions">${state.btn}</div></section>
     <div class="tiles">
-      ${tile('/cameras', 'camera', a.paused && r.devices.length ? 'Paused' : r.devices.length ? String(cams || r.devices.length) : '–', cams ? 'Cameras' : 'Devices', !r.devices.length ? 'none set up yet' : a.paused ? 'pay to turn back on' : (cams ? plural(r.devices.length, 'device') + ' · ' : '') + (trouble.length ? plural(trouble.length, 'needs', 'need') + ' a look' : 'all working'))}
+      ${tile('/cameras', 'camera', a.paused && r.devices.length ? 'Paused' : r.devices.length ? String(cams || r.devices.length) : '–', cams ? (cams === 1 ? 'Camera' : 'Cameras') : r.devices.length === 1 ? 'Device' : 'Devices', !r.devices.length ? 'none set up yet' : a.paused ? 'pay to turn back on' : (cams ? plural(r.devices.length, 'device') + ' · ' : '') + (trouble.length ? plural(trouble.length, 'needs', 'need') + ' a look' : 'all working'))}
       ${tile('/website', 'globe', site ? site.status_name : '–', 'My website', site ? site.domain || site.name : 'no website with us yet')}
       ${tile('/billing', 'card', money(a.owes_cents), 'Balance due', a.open_invoices ? plural(a.open_invoices, 'open invoice') : 'nothing to pay')}
-      ${tile('/help', 'help', String(r.tickets.length), 'Open tickets', r.tickets.length ? 'we are on it' : 'need help? open one')}
+      ${tile('/help', 'help', String(r.tickets.length), r.tickets.length === 1 ? 'Open ticket' : 'Open tickets', r.tickets.length ? 'we are on it' : 'need help? open one')}
     </div>
     ${bills ? `<section class="panel reveal"><h2>To Pay</h2>${bills}</section>` : ''}
-    ${tix ? `<section class="panel reveal"><div class="between"><h2>Your Open Tickets</h2><a class="btn small ghost" href="${BASE}/help/new">New Ticket</a></div>${tix}</section>` : ''}`, '/', CLIENT_TABS, 'CLIENT HUB', true);
+    ${tix ? `<section class="panel reveal"><h2>Your Open Tickets</h2>${tix}<div class="actions"><a class="btn small ghost" href="${BASE}/help/new">New Ticket</a></div></section>` : ''}`, '/', CLIENT_TABS, 'CLIENT HUB', true);
 }
 
 async function camerasScreen() {
@@ -144,7 +146,6 @@ async function websiteScreen() {
   if (!r.websites.length) return shell(head('My website', 'Your Website.') + empty('globe', 'No Website With Us Yet', 'Want one? Tell us about your business and we show you a free demo first.', `<a class="btn" href="${BASE}/help/new?about=Website">Ask About A Website</a>`), '/website');
   const tone = { live: 'good', building: 'info', paused: 'bad', off: 'warn' };
   return shell(head('My website', 'Your Website.') + r.websites.map((w) => `<section class="panel reveal web"><span class="ico big">${icon('globe')}</span><h2>${esc(w.name)}</h2>${w.domain ? `<p class="mono">${esc(w.domain)}</p>` : ''}<p>${chip(w.status_name, tone[w.status] || '')}</p>
-      ${w.status === 'paused' ? '<p class="note bad">This website is paused until the bill is paid. Then it comes right back on.</p>' : ''}
       ${w.status === 'building' ? `<p class="note">We are building it. ${w.preview ? 'You can look at the preview any time.' : 'Your preview link will show up here.'}</p>` : ''}
       <dl><div><dt>Plan</dt><dd>${esc(w.plan || 'Set with your quote')}</dd></div><div><dt>Who owns it</dt><dd>${w.owner === 'client' ? 'You do. It is in your name. We manage it for you.' : 'Hosted by Piets for you.'}</dd></div>${w.launched_at ? `<div><dt>Went live</dt><dd>${date(w.launched_at)}</dd></div>` : ''}</dl>
       <div class="actions">${w.url ? `<a class="btn" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">Open My Website &nearr;</a>` : ''}${w.preview ? `<a class="btn ghost" href="${esc(w.preview)}" target="_blank" rel="noopener noreferrer">See The Preview &nearr;</a>` : ''}<a class="btn ghost" href="${BASE}/help/new?website=${w.id}">Ask For A Change</a></div></section>`).join('')

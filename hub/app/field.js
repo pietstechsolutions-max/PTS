@@ -4,9 +4,9 @@ const cv = document.getElementById('field');
 if (cv) {
   const ctx = cv.getContext('2d');
   const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let w = 0, h = 0, dpr = 1, gap = 34, raf = 0, last = 0, slow = 0, stopped = false;
+  let w = 0, h = 0, dpr = 1, gap = 34, small = false, raf = 0, last = 0, slow = 0, stopped = false;
   function size() {
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5); w = innerWidth; h = innerHeight; gap = w < 640 ? 30 : 36;
+    dpr = Math.min(window.devicePixelRatio || 1, 1.5); w = innerWidth; h = innerHeight; small = w < 640; gap = small ? 34 : 36;
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw(performance.now());
   }
   function draw(now) {
@@ -17,7 +17,8 @@ if (cv) {
         const d = Math.hypot(x - ax, y - ay);
         const wave = 0.5 + 0.5 * Math.sin(d / 46 - t * 1.25);
         const fade = Math.max(0, 1 - d / (Math.max(w, h) * 0.9));
-        const a = 0.1 + 0.42 * wave * wave * fade, r = 1.1 + 1.5 * wave * fade;
+        // quieter on phones, where small white text sits right on the field: a dot must never read like a full stop
+        const a = (small ? 0.05 : 0.08) + (small ? 0.2 : 0.36) * wave * wave * fade, r = (small ? 0.9 : 1.1) + (small ? 1.0 : 1.5) * wave * fade;
         ctx.fillStyle = `rgba(190,240,255,${a.toFixed(3)})`;
         ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
       }

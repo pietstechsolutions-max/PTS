@@ -37,12 +37,12 @@ async function today() {
   return frame(`<section class="status ${needs ? tone : 'good'} reveal"><span class="pulse">${icon(needs ? 'alert' : 'check')}</span><h1>${needs ? 'What Needs You Now.' : 'All Clear.'}</h1>
       <p>${needs ? `${plural(r.tickets.length, 'open ticket')}${r.urgent ? ` (${r.urgent} urgent)` : ''}, ${plural(r.devices_bad.length, 'device')} to check${r.money ? `, ${plural(r.late.length, 'late account')}` : ''}, ${r.paused.length} paused.` : 'No open tickets, nothing to check, nobody late.'}</p></section>
     <div class="tiles">
-      ${tile('/office/tickets', 'help', String(r.tickets.length), 'Open tickets', r.urgent ? plural(r.urgent, 'urgent one') : 'none urgent')}
-      ${tile('/office/clients', 'camera', String(r.devices_bad.length), 'Devices to check', r.devices_bad.length ? 'tap a row below' : 'all working')}
+      ${tile('/office/tickets', 'help', String(r.tickets.length), r.tickets.length === 1 ? 'Open ticket' : 'Open tickets', r.urgent ? plural(r.urgent, 'urgent one') : 'none urgent')}
+      ${tile('/office/clients', 'camera', String(r.devices_bad.length), r.devices_bad.length === 1 ? 'Device to check' : 'Devices to check', r.devices_bad.length ? 'tap a row below' : 'all working')}
       ${r.money ? tile('/office/billing', 'card', money(r.owed_cents), 'Owed to you', `${r.late.length} late, ${r.paused.length} paused`) : tile('/office/clients', 'lock', String(r.paused.length), 'Paused accounts', 'the owner handles billing')}
-      ${tile('/office/clients', 'people', String(r.clients), 'Clients', 'everyone in the hub')}
+      ${tile('/office/clients', 'people', String(r.clients), r.clients === 1 ? 'Client' : 'Clients', 'everyone in the hub')}
     </div>
-    ${r.tickets.length ? `<section class="panel reveal"><div class="between"><h2>Tickets</h2><a class="btn small ghost" href="${BASE}/office/tickets">See All</a></div>${r.tickets.slice(0, 6).map((t) => trow(t)).join('')}</section>` : ''}
+    ${r.tickets.length ? `<section class="panel reveal"><h2>Tickets</h2>${r.tickets.slice(0, 6).map((t) => trow(t)).join('')}<div class="actions"><a class="btn small ghost" href="${BASE}/office/tickets">See All</a></div></section>` : ''}
     ${dev ? `<section class="panel reveal"><h2>Devices To Check</h2>${dev}</section>` : ''}
     ${late ? `<section class="panel reveal"><h2>Late On A Payment</h2>${late}</section>` : ''}
     ${paused ? `<section class="panel reveal"><h2>Paused Accounts</h2>${paused}</section>` : ''}
@@ -165,7 +165,7 @@ async function settings() {
       ${link(k.email, 'Email', 'Sign-in codes and alerts can go out by email.', 'No emails go out yet.')}</section>
     <form data-do="o-settings" class="panel reveal"><h2>Late Payments</h2><div class="two">
       ${f('Send reminders on these days late', inp('remind_days', s.remind_days, 'placeholder="3,7,12"'), 'Numbers with commas.')}${f('Pause the account on day', inp('pause_day', s.pause_day, 'inputmode="numeric"'))}
-      ${f('Days to pay a new invoice', inp('due_days', s.due_days, 'inputmode="numeric"'), '0 means due the day it is sent.')}${f('Card fee percent', inp('card_fee_percent', s.card_fee_percent, 'inputmode="decimal"'), '0 means no card fee.')}</div>
+      ${f('Days to pay a new invoice', inp('due_days', s.due_days, 'inputmode="numeric"'), '0 means due the day it is sent.')}${f('Card fee percent', inp('card_fee_percent', s.card_fee_percent, 'inputmode="decimal"'), '0 means no card fee. NOT CONFIRMED: your website says card payments carry a 4% fee. Type what you really charge.')}</div>
       <label class="tick"><input type="checkbox" name="signup_open" ${s.signup_open === '1' ? 'checked' : ''}> Let new people create their own account from the sign-in page</label>
       <h2>Camera Sign-In</h2><div class="two">
       ${f('InVid Tech Paramont app name', inp('invid_app', s.invid_app), 'Starting value from the maker\'s app listing, read Dec 6 2026.')}${f('InVid Tech Paramont web page', inp('invid_web', s.invid_web, 'placeholder="https://"'), 'Starting value from the maker\'s help page, read Dec 6 2026.')}
