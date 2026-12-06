@@ -3,7 +3,9 @@ import crypto from 'node:crypto';
 
 const DAY = 86400000;
 export const now = () => new Date().toISOString();
-const day = (d = new Date()) => (typeof d === 'string' ? d : d.toISOString()).slice(0, 10);
+/** The calendar day where the business is (Long Island). Bills come due and go late by this calendar, not by a clock five hours away. */
+const LOCAL_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+export const day = (d = new Date()) => (typeof d === 'string' ? d.slice(0, 10) : LOCAL_DAY.format(d));
 const addDays = (n, from = new Date()) => new Date(from.getTime() + n * DAY);
 const midnight = (dstr) => new Date(dstr + 'T00:00:00Z').getTime();
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
@@ -217,11 +219,13 @@ export const DEVICE_STATES = { ok: 'Working', look: 'Needs a look', down: 'Offli
 export function makers(s) {
   return { invid: { name: 'InVid Tech Paramont', app: s.invid_app, web: safeUrl(s.invid_web) }, ens: { name: 'ENS Titanium', app: s.ens_app, web: safeUrl(s.ens_web) }, other: { name: '', app: '', web: '' } };
 }
+/** Which camera numbers have a problem, as a clean list: "3, 5" on an 8-camera recorder -> [3, 5]. */
+export const badCams = (text, cameras) => [...new Set(String(text || '').split(/[^0-9]+/).map(Number).filter((n) => n >= 1 && n <= (cameras || 0)))].sort((a, b) => a - b);
 /** What a client may see of a device: never the full serial, never private notes. */
 function clientDevice(d, s, paused) {
   const m = makers(s)[d.maker] || makers(s).other; const cam = d.kind === 'recorder' || d.kind === 'camera';
   return { id: d.id, site: d.site || 'Main location', kind: d.kind, kind_name: KINDS[d.kind] || KINDS.other, maker: m.name, label: d.label || KINDS[d.kind], model: d.model,
-    serial_end: d.serial ? d.serial.slice(-4) : '', cameras: d.cameras, status: d.status, status_name: DEVICE_STATES[d.status] || DEVICE_STATES.new, status_note: d.status_note, checked_at: d.checked_at,
+    serial_end: d.serial ? d.serial.slice(-4) : '', cameras: d.cameras, bad: badCams(d.bad_cams, d.cameras), status: d.status, status_name: DEVICE_STATES[d.status] || DEVICE_STATES.new, status_note: d.status_note, checked_at: d.checked_at,
     is_camera: cam, live: cam && !paused && !!safeUrl(d.live_url), live_url: cam && !paused ? safeUrl(d.live_url) : '', app: cam ? m.app : '', web: cam && !paused ? m.web : '' };
 }
 export async function listDevices(db, userId, { forClient = true, paused = false } = {}) {
@@ -233,8 +237,9 @@ export async function listDevices(db, userId, { forClient = true, paused = false
 export async function saveDevice(db, actor, userId, id, b) {
   const f = [text(b.site, 80), KINDS[b.kind] ? b.kind : 'other', ['invid', 'ens', 'other'].includes(b.maker) ? b.maker : 'other', text(b.label, 120), text(b.model, 80), text(b.serial, 80),
     Math.max(0, Math.min(512, parseInt(b.cameras, 10) || 0)), DEVICE_STATES[b.status] ? b.status : 'new', text(b.status_note, 240), safeUrl(b.live_url), text(b.notes_private, 2000)];
-  if (id) { await db.run('UPDATE devices SET site = ?, kind = ?, maker = ?, label = ?, model = ?, serial = ?, cameras = ?, status = ?, status_note = ?, live_url = ?, notes_private = ?, checked_at = ?, updated_at = ? WHERE id = ?', [...f, now(), now(), id]); await log(db, actor.id, userId, 'device updated', f[3]); return id; }
-  const r = await db.run('INSERT INTO devices (user_id, site, kind, maker, label, model, serial, cameras, status, status_note, live_url, notes_private, checked_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [userId, ...f, now(), now(), now()]);
+  const bad = f[7] === 'look' || f[7] === 'down' ? badCams(b.bad_cams, f[6]).join(',') : ''; // a working device has no problem cameras
+  if (id) { await db.run('UPDATE devices SET site = ?, kind = ?, maker = ?, label = ?, model = ?, serial = ?, cameras = ?, status = ?, status_note = ?, live_url = ?, notes_private = ?, bad_cams = ?, checked_at = ?, updated_at = ? WHERE id = ?', [...f, bad, now(), now(), id]); await log(db, actor.id, userId, 'device updated', f[3]); return id; }
+  const r = await db.run('INSERT INTO devices (user_id, site, kind, maker, label, model, serial, cameras, status, status_note, live_url, notes_private, bad_cams, checked_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [userId, ...f, bad, now(), now(), now()]);
   await log(db, actor.id, userId, 'device added', f[3]);
   return r.id;
 }
@@ -491,6 +496,6 @@ export async function officeSummary(db, today = day()) {
 const WORDS = { 'made an account': 'made an account', 'ticket opened': 'opened a ticket', 'wrote on ticket': 'wrote on a ticket', 'payment received': 'payment received', 'account paused': 'account was paused', 'account back on': 'account is back on', 'payment reminder': 'was sent a payment reminder', 'invoice sent': 'was sent an invoice', 'updated their details': 'updated their details', 'device added': 'got a new device', 'website added': 'got a website', 'given more time': 'was given more time to pay' };
 /** Recent activity in plain words, with names. Sign-in codes and system noise never show. */
 export async function activity(db, { userId = null, limit = 12 } = {}) {
-  const rows = await db.all(`SELECT l.*, u.first_name, u.last_name FROM log l LEFT JOIN users u ON u.id = l.user_id WHERE l.what IN (${Object.keys(WORDS).map(() => '?').join(',')}) ${userId ? 'AND l.user_id = ?' : ''} ORDER BY l.id DESC LIMIT ?`, [...Object.keys(WORDS), ...(userId ? [userId] : []), limit]);
+  const rows = await db.all(`SELECT l.*, u.first_name, u.last_name FROM log l LEFT JOIN users u ON u.id = l.user_id WHERE l.what IN (${Object.keys(WORDS).map(() => '?').join(',')}) ${userId ? 'AND l.user_id = ?' : ''} ORDER BY l.created_at DESC, l.id DESC LIMIT ?`, [...Object.keys(WORDS), ...(userId ? [userId] : []), limit]);
   return rows.map((r) => ({ at: r.created_at, user_id: r.user_id, text: `${r.user_id ? fullName(r) : 'Someone'} ${WORDS[r.what]}${r.detail && /^(INV|TKT)-/.test(r.detail) ? ' (' + r.detail.split(' ')[0] + ')' : ''}` }));
 }

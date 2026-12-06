@@ -32,7 +32,7 @@ function person() {
   };
   return { get: (p) => call('GET', p), post: (p, b = {}, h) => call('POST', p, b, h), signIn: async (id) => { const s = await call('POST', '/auth/start', { identifier: id }); assert.ok(s.j.practice_code, 'practice mode shows the code'); const v = await call('POST', '/auth/verify', { identifier: id, code: s.j.practice_code }); assert.equal(v.status, 200); return v.j; } };
 }
-const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+const daysAgo = (n) => H.day(new Date(Date.now() - n * 86400000)); // the business's own calendar day
 
 test('health and public facts; the hub starts in practice mode with example people', async () => {
   const r = await (await fetch(base + '/api/hub/health')).json();
@@ -101,7 +101,11 @@ test('cameras: both makers, own sign-in, masked serials, live view only where a 
   const office = person(); await office.signIn('office@example.com');
   const full = (await office.get('/office/clients/' + (await db.get("SELECT id FROM users WHERE email = 'demo@example.com'")).id)).j.devices.find((x) => x.label === 'Shop cameras');
   assert.equal(full.serial, 'EXAMPLE0000004417', 'the office sees the full serial');
+  assert.deepEqual(home.bad, [3], 'the client sees which camera has the problem');
+  await office.post('/office/devices/' + full.id, { ...full, status: 'look', bad_cams: '5, 2, 99, x, 2' });
+  assert.deepEqual((await a.get('/devices')).j.devices.find((x) => x.label === 'Shop cameras').bad, [2, 5]);
   await office.post('/office/devices/' + full.id, { ...full, live_url: 'https://stream.example.com/shop', status: 'ok' });
+  assert.deepEqual((await a.get('/devices')).j.devices.find((x) => x.label === 'Shop cameras').bad, [], 'a working device lists no problem cameras');
   const again = (await a.get('/devices')).j.devices.find((x) => x.label === 'Shop cameras');
   assert.deepEqual([again.live, again.live_url], [true, 'https://stream.example.com/shop']);
   await office.post('/office/devices/' + full.id, { ...full, live_url: 'javascript:alert(1)' });

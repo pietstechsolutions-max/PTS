@@ -22,15 +22,17 @@ export async function api(path, body) {
   return { ...j, status: r.status, ok: j.ok !== false && r.ok };
 }
 
-// ---------- moving around (real hub: /hub/... addresses; preview: kept in memory, mirrored in the # part) ----------
+// ---------- moving around (real hub: /hub/... addresses; preview: kept in memory, with a plain #name so Back still works) ----------
 let previewRoute = '/';
+const names = new Map(); // plain #name -> the full place it stands for
+const nameOf = (route) => route.split('?')[0].replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'home';
 const fire = () => window.dispatchEvent(new Event('hub:route'));
 export const here = () => (PREVIEW ? previewRoute.split('?')[0] : location.pathname.replace(/^\/hub/, '').replace(/\/+$/, '')) || '/';
 export const query = () => new URLSearchParams(PREVIEW ? previewRoute.split('?')[1] || '' : location.search);
 export function go(path, replace = false) {
   if (PREVIEW) {
-    previewRoute = path || '/';
-    try { if (replace) history.replaceState(null, '', '#' + previewRoute); else location.hash = previewRoute; } catch { /* a locked-down frame: the in-memory route still works */ }
+    previewRoute = path || '/'; const n = nameOf(previewRoute); names.set(n, previewRoute);
+    try { if (replace) history.replaceState(null, '', '#' + n); else if (location.hash !== '#' + n) location.hash = n; } catch { /* a locked-down frame: the in-memory route still works */ }
   } else {
     const url = BASE + (path === '/' ? '' : path);
     if (replace) history.replaceState(null, '', url); else history.pushState(null, '', url);
@@ -38,9 +40,9 @@ export function go(path, replace = false) {
   fire();
 }
 if (PREVIEW) {
-  const fromHash = () => location.hash.replace(/^#/, '') || '/';
-  try { if (location.hash.length > 1) previewRoute = fromHash(); } catch { /* keep '/' */ }
-  window.addEventListener('hashchange', () => { const h = fromHash(); if (h !== previewRoute) { previewRoute = h; fire(); } });
+  const fromHash = () => { let n = ''; try { n = location.hash.replace(/^#/, ''); } catch { /* no hash to read */ } return names.get(n) || (n && n !== 'home' ? '/' + n.replace(/-/g, '/') : '/'); };
+  previewRoute = fromHash();
+  window.addEventListener('hashchange', () => { const r = fromHash(); if (nameOf(r) !== nameOf(previewRoute)) { previewRoute = r; fire(); } });
 } else {
   window.addEventListener('popstate', fire);
 }
@@ -52,6 +54,8 @@ export function toast(text, kind = 'ok') {
   t.textContent = text; t.dataset.kind = kind; t.classList.add('on');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), kind === 'info' ? 6000 : 4200);
 }
+/** Puts the little notice away. Called when the person moves to another page, so it never sits on top of a button there. */
+export const hush = () => { clearTimeout(toastTimer); document.querySelector('.toast')?.classList.remove('on'); };
 /** Shows why something did not go through. In the preview, saving is switched off on purpose and says so calmly. */
 export const nope = (r) => toast(r.error || 'That did not work. Please try again, or call 631-871-5957.', r.preview ? 'info' : 'bad');
 

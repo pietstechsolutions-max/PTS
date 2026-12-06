@@ -2,7 +2,7 @@
 //   node hub/preview/snapshot.mjs OUT.json      (practice mode, fresh example data, nothing is sent or charged)
 import fs from 'node:fs';
 delete process.env.HUB_DB_URL; delete process.env.HUB_DB_FILE;
-process.env.HUB_BASE_URL = 'https://preview.invalid';
+process.env.HUB_BASE_URL = 'https://pietstechsolutions.com'; // example messages then read like the real thing
 const { createServer } = await import('../dev-server.js');
 const server = createServer(); await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/api/hub`;

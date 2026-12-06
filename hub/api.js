@@ -173,7 +173,7 @@ export async function handle(req, env = process.env) {
     if (part === 'unpause') { await H.unpauseUser(db, c, me, u.id); return json(200, { ok: true }); }
     if (part === 'hold') {
       const days = Math.max(0, Math.min(90, parseInt(body.days, 10) || 0));
-      const until = days ? new Date(Date.now() + days * 86400000).toISOString().slice(0, 10) : null;
+      const until = days ? H.day(new Date(Date.now() + days * 86400000)) : null;
       await db.run('UPDATE users SET hold_until = ?, updated_at = ? WHERE id = ?', [until, H.now(), u.id]);
       await H.log(db, me.id, u.id, until ? 'given more time' : 'extra time removed', until || '');
       if (until && u.status === 'paused' && u.pause_reason === 'non-payment') await H.unpauseUser(db, c, me, u.id);

@@ -26,7 +26,7 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS devices (
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, site TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'recorder',
     maker TEXT NOT NULL DEFAULT 'other', label TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', serial TEXT NOT NULL DEFAULT '',
-    cameras INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'ok', status_note TEXT NOT NULL DEFAULT '', live_url TEXT NOT NULL DEFAULT '',
+    cameras INTEGER NOT NULL DEFAULT 0, bad_cams TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'ok', status_note TEXT NOT NULL DEFAULT '', live_url TEXT NOT NULL DEFAULT '',
     checked_at TEXT, notes_private TEXT NOT NULL DEFAULT '', archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS devices_user ON devices(user_id)`,
   `CREATE TABLE IF NOT EXISTS websites (

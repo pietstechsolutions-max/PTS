@@ -42,7 +42,7 @@ async function today() {
       ${r.money ? tile('/office/billing', 'card', money(r.owed_cents), 'Owed to you', `${r.late.length} late, ${r.paused.length} paused`) : tile('/office/clients', 'lock', String(r.paused.length), 'Paused accounts', 'the owner handles billing')}
       ${tile('/office/clients', 'people', String(r.clients), 'Clients', 'everyone in the hub')}
     </div>
-    ${r.tickets.length ? `<section class="panel reveal"><div class="between"><h2>Tickets</h2><a class="btn small ghost" href="${BASE}/office/tickets">See all</a></div>${r.tickets.slice(0, 6).map((t) => trow(t)).join('')}</section>` : ''}
+    ${r.tickets.length ? `<section class="panel reveal"><div class="between"><h2>Tickets</h2><a class="btn small ghost" href="${BASE}/office/tickets">See All</a></div>${r.tickets.slice(0, 6).map((t) => trow(t)).join('')}</section>` : ''}
     ${dev ? `<section class="panel reveal"><h2>Devices To Check</h2>${dev}</section>` : ''}
     ${late ? `<section class="panel reveal"><h2>Late On A Payment</h2>${late}</section>` : ''}
     ${paused ? `<section class="panel reveal"><h2>Paused Accounts</h2>${paused}</section>` : ''}
@@ -55,7 +55,7 @@ async function clients() {
   const rows = r.clients.map((c) => `<a class="row" data-find="${esc([c.name, c.company, c.town, c.phone, c.email].join(' ').toLowerCase())}" href="${BASE}/office/clients/${c.id}"><span><strong>${esc(c.name)}</strong><small>${esc([c.company, c.town, c.phone || c.email].filter(Boolean).join(' · '))}</small></span>
       <span class="end">${acctChips(c, r.money)}${r.money && c.account.owes_cents ? `<b>${money(c.account.owes_cents)}</b>` : ''}</span></a>`).join('');
   return frame(head('Office', 'Your Clients.', plural(r.clients.length, 'client') + ' in the hub.') + `
-    <section class="panel reveal"><input type="search" data-filter placeholder="Find a client by name, business, town or number" aria-label="Find a client">${rows || '<p class="fine">No clients yet. Add the first one below.</p>'}<p class="fine" data-none hidden>No client matches that.</p></section>
+    <section class="panel reveal"><input type="search" data-filter placeholder="Find a client" aria-label="Find a client by name, business, town or number">${rows || '<p class="fine">No clients yet. Add the first one below.</p>'}<p class="fine" data-none hidden>No client matches that.</p></section>
     <details class="panel add reveal"><summary>${icon('plus')} Add A Client</summary><form data-do="o-client-new"><div class="two">
       ${f('First name', inp('first_name', '', 'required'))}${f('Last name', inp('last_name'))}${f('Mobile number', inp('phone', '', 'type="tel" inputmode="tel" placeholder="631-555-0100"'))}${f('Email', inp('email', '', 'type="email"'))}${f('Business name', inp('company'))}${f('Town', inp('town'))}</div>
       <p class="fine">They sign in with that mobile number or email. No password. The hub sends them a code.</p><div class="actions"><button class="btn">Add Client</button></div></form></details>`, '/office/clients');
@@ -66,6 +66,7 @@ const deviceForm = (cid, d = {}) => `<form data-do="o-device" data-client="${cid
     ${f('What it is', sel('kind', KINDS, d.kind || 'recorder'))}${f('Camera maker', sel('maker', MAKERS, d.maker || 'invid'), 'This picks which sign-in steps the client sees.')}
     ${f('Model', inp('model', d.model))}${f('Serial number', inp('serial', d.serial), 'The client only sees the last 4.')}
     ${f('How many cameras', inp('cameras', d.cameras || '', 'inputmode="numeric"'))}${f('How it is doing', sel('status', DEV_STATES, d.status || 'new'))}</div>
+    ${f('Which cameras have a problem', inp('bad_cams', d.bad_cams, 'placeholder="3 or 2, 5"'), 'Camera numbers. The client sees those dots in amber. Only used when it needs a look.')}
     ${f('Short note the client sees', inp('status_note', d.status_note, 'placeholder="Camera 3 went offline. Visit booked."'))}
     ${f('Live view address', inp('live_url', d.live_url, 'type="url" placeholder="https://"'), 'Only if a Piet Box streamer is set up at this site. Leave empty and the client opens the maker page or app instead.')}
     ${f('Private notes', `<textarea name="notes_private" rows="2">${esc(d.notes_private)}</textarea>`, 'The client never sees these. Do not type camera passwords here. The hub never stores them.')}
@@ -83,7 +84,7 @@ async function client(id) {
   const state = a.paused ? `Paused${c.pause_reason ? ' for ' + esc(c.pause_reason) : ''}.${own && a.owes_cents ? ' Owes ' + money(a.owes_cents) + '.' : ''}`
     : own && a.late_days > 0 ? `${plural(a.late_days, 'day')} late. Owes ${money(a.owes_cents)}. ${a.hold ? 'On hold until ' + date(a.hold_until) + '.' : 'Pauses in ' + plural(a.days_left, 'day') + '.'}`
       : own && a.owes_cents ? `Owes ${money(a.owes_cents)}. Not late.` : own ? 'Paid up.' : 'Active.';
-  const devices = r.devices.map((d) => `<details class="item"><summary><span><strong>${esc(d.label || d.kind_name)}</strong><small>${esc([d.site || 'Main location', d.kind_name, (MAKERS.find((m) => m[0] === d.maker && d.maker !== 'other') || [])[1], d.cameras ? plural(d.cameras, 'camera') : '', d.serial ? 'Serial ' + d.serial : ''].filter(Boolean).join(' · '))}</small></span>
+  const devices = r.devices.map((d) => `<details class="item"><summary><span><strong>${esc(d.label || d.kind_name)}</strong><small>${esc([d.site || 'Main location', d.kind_name, (MAKERS.find((m) => m[0] === d.maker && d.maker !== 'other') || [])[1], d.cameras ? plural(d.cameras, 'camera') : '', d.bad_cams ? 'problem on camera ' + d.bad_cams : '', d.serial ? 'Serial ' + d.serial : ''].filter(Boolean).join(' · '))}</small></span>
       <span class="end">${d.live_url ? chip('Live view on', 'good') : ''}${chip(d.status_name, d.status === 'ok' ? 'good' : d.status === 'down' ? 'bad' : d.status === 'look' ? 'warn' : '')}</span></summary>${deviceForm(c.id, d)}</details>`).join('');
   const sites = r.websites.map((w) => `<details class="item"><summary><span><strong>${esc(w.name)}</strong><small>${esc([w.domain, w.plan].filter(Boolean).join(' · '))}</small></span><span class="end">${chip(w.status_name, w.status === 'live' ? 'good' : w.status === 'paused' ? 'bad' : 'info')}</span></summary>${siteForm(c.id, w)}</details>`).join('');
   const invoices = r.invoices.map((i) => `<details class="item"><summary><span><strong>${esc(i.title)}</strong><small>${i.number} &middot; ${i.state === 'draft' ? 'not sent yet' : 'due ' + date(i.due_date)}${i.monthly ? ' &middot; monthly plan' : ''}</small></span>
@@ -122,7 +123,7 @@ async function client(id) {
 async function tickets() {
   const all = query().get('all') === '1';
   const r = await api('/office/tickets' + (all ? '?all=1' : '')); if (!r.ok) return oops(r, '/office/tickets');
-  return frame(head('Office', all ? 'Every Ticket.' : 'Open Tickets.', 'Urgent ones first.', `<div class="actions"><a class="btn small ghost" href="${BASE}/office/tickets${all ? '' : '?all=1'}">${all ? 'Only open ones' : 'Show solved ones too'}</a></div>`)
+  return frame(head('Office', all ? 'Every Ticket.' : 'Open Tickets.', 'Urgent ones first.', `<div class="actions"><a class="btn small ghost" href="${BASE}/office/tickets${all ? '' : '?all=1'}">${all ? 'Only Open Ones' : 'Show Solved Ones Too'}</a></div>`)
     + (r.tickets.length ? `<section class="panel reveal">${r.tickets.map((t) => trow(t)).join('')}</section>` : empty('check', 'No Open Tickets', 'When a client opens one, you get a text and it lands here.')), '/office/tickets');
 }
 async function ticket(id) {
@@ -167,8 +168,9 @@ async function settings() {
       ${f('Days to pay a new invoice', inp('due_days', s.due_days, 'inputmode="numeric"'), '0 means due the day it is sent.')}${f('Card fee percent', inp('card_fee_percent', s.card_fee_percent, 'inputmode="decimal"'), '0 means no card fee.')}</div>
       <label class="tick"><input type="checkbox" name="signup_open" ${s.signup_open === '1' ? 'checked' : ''}> Let new people create their own account from the sign-in page</label>
       <h2>Camera Sign-In</h2><div class="two">
-      ${f('InVid Tech Paramont app name', inp('invid_app', s.invid_app))}${f('InVid Tech Paramont web page', inp('invid_web', s.invid_web, 'placeholder="https://"'))}
-      ${f('ENS app name', inp('ens_app', s.ens_app))}${f('ENS web page', inp('ens_web', s.ens_web, 'placeholder="https://"'), 'NOT CONFIRMED: no ENS web sign-in page has been checked. Leave it empty and clients get the app steps.')}</div>
+      ${f('InVid Tech Paramont app name', inp('invid_app', s.invid_app), 'Starting value from the maker\'s app listing, read Dec 6 2026.')}${f('InVid Tech Paramont web page', inp('invid_web', s.invid_web, 'placeholder="https://"'), 'Starting value from the maker\'s help page, read Dec 6 2026.')}
+      ${f('ENS app name', inp('ens_app', s.ens_app), 'Starting value from the app listing, read Dec 6 2026. ENS also lists an app called ENS Vision.')}${f('ENS web page', inp('ens_web', s.ens_web, 'placeholder="https://"'), 'No ENS web sign-in page has been found. Leave it empty and clients get the app steps.')}</div>
+      <p class="note warn">NOT CONFIRMED on your own recorders. Sign in to one InVid and one ENS recorder with these before a client uses them, and fix anything that is off.</p>
       <div class="actions"><button class="btn">Save Settings</button></div></form>
     <section class="panel reveal"><h2>Your Team</h2>${r.team.map((t) => `<div class="row flat"><span><strong>${esc((t.first_name + ' ' + t.last_name).trim())}</strong><small>${esc(t.phone || t.email)}</small></span><span class="end">${chip(t.role === 'owner' ? 'Owner' : 'Tech', t.role === 'owner' ? 'good' : 'info')}</span></div>`).join('')}
       <details class="item add"><summary>${icon('plus')} Add A Tech</summary><form data-do="o-team"><div class="two">${f('First name', inp('first_name', '', 'required'))}${f('Last name', inp('last_name'))}${f('Mobile number', inp('phone', '', 'type="tel"'))}${f('Email', inp('email', '', 'type="email"'))}</div>

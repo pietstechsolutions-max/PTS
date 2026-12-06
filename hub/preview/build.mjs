@@ -15,7 +15,7 @@ fs.copyFileSync(path.join(ROOT, 'hub', 'preview', 'preview.js'), path.join(out, 
 fs.writeFileSync(path.join(out, 'preview-data.js'), 'window.HUB_PREVIEW_DATA = ' + fs.readFileSync(snap, 'utf8') + ';\n');
 let html = fs.readFileSync(path.join(app, 'index.html'), 'utf8')
   .replaceAll('/assets/cine/img/logo-mark.svg', 'logo-mark.svg').replaceAll('/assets/cine/fonts/', 'fonts/').replaceAll('"/hub/', '"')
-  .replace('<title>Piets Client Hub</title>', '<title>Piets Client Hub - Preview</title>')
+  .replace('<title>Piets Client Hub</title>', '<title>Piets - Client Hub (preview)</title>')
   .replace('<script type="module" src="hub.js"></script>', '<script src="preview-data.js"></script>\n<script src="preview.js"></script>\n<script type="module" src="hub.js"></script>');
 if (!html.includes('preview.js') || html.includes('/hub/') || html.includes('/assets/')) throw new Error('preview page was not rewritten cleanly');
 fs.writeFileSync(path.join(out, 'index.html'), html);
