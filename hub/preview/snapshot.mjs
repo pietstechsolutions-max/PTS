@@ -47,7 +47,7 @@ people.owner = await office(who.owner, true); people.tech = await office(who.tec
 // each example client pays what is open (practice checkout): this is the "after" picture
 for (const k of ['client', 'late', 'paused']) {
   const open = people[k]['/invoices'].invoices.filter((i) => i.state === 'open' || i.state === 'late');
-  for (const i of open) { const link = await who[k].post(`/invoices/${i.id}/pay`); await person().post('/practice/pay/' + link.j.url.split('/').pop()); }
+  for (const i of open) { const link = await who[k].post(`/invoices/${i.id}/pay`, { method: 'card' }); await person().post('/practice/pay/' + new URL(link.j.url).pathname.split('/').pop(), { method: 'card' }); }
   people[k + '-paid'] = await client(who[k]);
 }
 fs.writeFileSync(process.argv[2], JSON.stringify({ made: new Date().toISOString(), public: pub, people }));

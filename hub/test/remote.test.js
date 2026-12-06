@@ -84,10 +84,11 @@ test('live mode over the hosted-database format: sign-up, sign-in, tickets, invo
   const inv = await owner.post(`/office/clients/${ninaId}/invoices`, { title: 'Service call', items: [{ what: 'Service call', amount: 125.5 }], send: true });
   assert.equal(inv.status, 200);
   const seen = (await nina.get('/invoices/' + inv.j.id)).j;
-  assert.deepEqual([seen.invoice.total_cents, seen.invoice.state, seen.cards], [12550, 'open', false]);
+  assert.deepEqual([seen.invoice.total_cents, seen.invoice.state], [12550, 'open']);
+  assert.deepEqual(seen.ways.map((w) => [w.method, w.total_cents, w.online]), [['offline', 12550, false], ['ach', 12676, false], ['card', 13052, false]], 'prices are shown, but nothing can be charged until the card account is connected');
 
   // cards are not connected in this run: nothing can be charged and no pretend checkout exists on the live hub
-  assert.equal((await nina.post(`/invoices/${inv.j.id}/pay`)).status, 400);
+  assert.equal((await nina.post(`/invoices/${inv.j.id}/pay`, { method: 'card' })).status, 400); assert.equal((await nina.post(`/invoices/${inv.j.id}/pay`, { method: 'ach' })).status, 400);
   const ref = mem.prepare('SELECT pay_ref FROM invoices WHERE id = ?').get(inv.j.id).pay_ref;
   assert.equal((await person().get('/practice/pay/' + ref)).status, 404);
   assert.equal((await person().post('/practice/pay/' + ref)).status, 404);

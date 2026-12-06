@@ -42,7 +42,7 @@ export const SCHEMA = [
   `CREATE UNIQUE INDEX IF NOT EXISTS invoices_plan_month ON invoices(plan_id, plan_month) WHERE plan_id IS NOT NULL`,
   `CREATE TABLE IF NOT EXISTS payments (
     id INTEGER PRIMARY KEY AUTOINCREMENT, invoice_id INTEGER NOT NULL, user_id INTEGER NOT NULL, amount_cents INTEGER NOT NULL,
-    method TEXT NOT NULL, reference TEXT NOT NULL DEFAULT '', provider_id TEXT, created_at TEXT NOT NULL)`,
+    method TEXT NOT NULL, reference TEXT NOT NULL DEFAULT '', provider_id TEXT, fee_cents INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS payments_provider ON payments(provider_id) WHERE provider_id IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS payments_invoice ON payments(invoice_id)`,
   `CREATE TABLE IF NOT EXISTS plans (

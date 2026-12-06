@@ -42,6 +42,13 @@ Reminders on day 3, 7 and 12 after the due date. On day 14 the account pauses: c
 billing and help stay open. The moment the bill is paid (card, or a check the owner records) everything turns back on by itself.
 "Give more time" holds the pause back. Monthly plans make their own invoice once a month.
 
+## Fees by way of paying (owner's rule, Dec 6 2026; the numbers live in Settings)
+
+- Card: 4%. Bank transfer (ACH): a smaller fee, starting value 1% (NOT CONFIRMED). Cash, check, wire, Zelle, Venmo, Cash App: no fee.
+- Every bill shows the full price in dollars for each way to pay, before anyone pays. Nothing is added at checkout. That is how New York's card-fee law (General Business Law 518) wants it shown.
+- The fee is stored apart from the bill amount (`payments.fee_cents`), so a bill is always paid in full by its own amount.
+- Open before cards go live: New York says a card fee may not be more than the card company charges the business, Visa caps a credit card fee at 3% and allows none on debit or prepaid cards, and the hub cannot tell debit from credit yet. Not legal advice. Ask the card processor.
+
 ## Switching it on for real clients (settings on the website host, typed by the owner, never stored in this repo)
 
 | Setting | What it is |

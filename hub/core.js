@@ -41,7 +41,8 @@ export function liveProblems(env = process.env) {
 }
 
 export const DEFAULTS = {
-  remind_days: '3,7,12', pause_day: '14', due_days: '0', signup_open: '1', card_fee_percent: '0',
+  remind_days: '3,7,12', pause_day: '14', due_days: '0', signup_open: '1',
+  card_fee_percent: '4', ach_fee_percent: '1', ach_open: '1', // card 4% is the owner's rule (Dec 6 2026); the bank fee is a starting value he will set
   invid_app: 'Paramont CMS', invid_web: 'https://www.autonat.com', ens_app: 'ENS Ti', ens_web: ''
 };
 export async function settings(db) {
@@ -56,8 +57,8 @@ export async function saveSettings(db, body) {
     if (k === 'remind_days') v = v.split(',').map((x) => parseInt(x, 10)).filter((n) => n > 0 && n < 366).sort((a, b) => a - b).join(',');
     if (k === 'pause_day') v = String(Math.max(1, Math.min(365, parseInt(v, 10) || 14)));
     if (k === 'due_days') v = String(Math.max(0, Math.min(90, parseInt(v, 10) || 0)));
-    if (k === 'card_fee_percent') v = String(Math.max(0, Math.min(10, Number(v) || 0)));
-    if (k === 'signup_open') v = v === '1' || v === 'true' ? '1' : '0';
+    if (k === 'card_fee_percent' || k === 'ach_fee_percent') v = String(Math.max(0, Math.min(10, Number(v) || 0)));
+    if (k === 'signup_open' || k === 'ach_open') v = v === '1' || v === 'true' ? '1' : '0';
     if (k.endsWith('_web')) v = safeUrl(v);
     await db.run('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', [k, v]);
   }
@@ -285,7 +286,7 @@ export async function listInvoices(db, userId, { drafts = false, today } = {}) {
 export async function getInvoice(db, id, today) {
   const i = await db.get('SELECT * FROM invoices WHERE id = ?', [id]);
   if (!i) return null;
-  const pays = await db.all('SELECT id, amount_cents, method, reference, created_at FROM payments WHERE invoice_id = ? ORDER BY id', [id]);
+  const pays = await db.all('SELECT id, amount_cents, fee_cents, method, reference, created_at FROM payments WHERE invoice_id = ? ORDER BY id', [id]);
   return { ...shapeInvoice(i, pays.reduce((s, p) => s + p.amount_cents, 0), today), payments: pays, pay_ref: i.pay_ref };
 }
 export async function createInvoice(db, actor, userId, b, c) {
@@ -310,34 +311,58 @@ export async function sendInvoice(db, actor, id, c) {
   return true;
 }
 /** Every payment lands here: card, or one the office types in. A paid-up client is switched back on at once. */
-export async function recordPayment(db, c, actor, invoiceId, { amount_cents, method, reference = '', provider_id = null }) {
+export async function recordPayment(db, c, actor, invoiceId, { amount_cents, method, reference = '', provider_id = null, fee_cents = 0 }) {
   const inv = await getInvoice(db, invoiceId);
   if (!inv) return { ok: false, error: 'Invoice not found.' };
   const amount = Math.round(Number(amount_cents));
   if (!(amount > 0)) return { ok: false, error: 'Type the amount that was paid.' };
   if (provider_id && await db.get('SELECT id FROM payments WHERE provider_id = ?', [provider_id])) return { ok: true, again: true };
-  await db.run('INSERT INTO payments (invoice_id, user_id, amount_cents, method, reference, provider_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [invoiceId, inv.user_id, amount, text(method, 40) || 'Other', text(reference, 120), provider_id, now()]);
+  await db.run('INSERT INTO payments (invoice_id, user_id, amount_cents, method, reference, provider_id, fee_cents, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [invoiceId, inv.user_id, amount, text(method, 40) || 'Other', text(reference, 120), provider_id, Math.max(0, Math.round(Number(fee_cents)) || 0), now()]);
   await log(db, actor?.id, inv.user_id, 'payment received', `${inv.number} ${money(amount)} ${method}`);
   await settleAccount(db, c, inv.user_id);
   return { ok: true };
 }
-export async function payLink(db, c, inv, user) {
-  const s = await settings(db); const fee = Math.round(inv.left_cents * (Number(s.card_fee_percent) || 0) / 100);
-  if (c.practice) return { url: `${c.base}/hub/practice-pay/${inv.pay_ref}`, practice: true, fee_cents: fee };
-  if (!c.stripe) return { ok: false, error: `Paying by card is not switched on yet. Please call or text ${c.phone} to pay this bill.` };
+/**
+ * Every way to pay a bill, each with its FULL price in dollars (New York requires the total card price to be shown before paying,
+ * never just "plus a percent"). Card and bank prices include that method's fee. Cash, check and wire have none.
+ */
+export async function waysToPay(db, c, inv) {
+  const s = await settings(db); const left = inv.left_cents;
+  const fee = (pct) => Math.round(left * Math.max(0, Number(pct) || 0) / 100);
+  const online = !!(c.practice || c.stripe); const card = fee(s.card_fee_percent); const ach = fee(s.ach_fee_percent);
+  return [
+    { method: 'offline', name: 'Cash, Check Or Wire', fee_cents: 0, total_cents: left, online: false },
+    ...(s.ach_open === '1' ? [{ method: 'ach', name: 'Bank Transfer (ACH)', fee_cents: ach, total_cents: left + ach, online }] : []),
+    { method: 'card', name: 'Card', fee_cents: card, total_cents: left + card, online }
+  ];
+}
+const PAID_WITH = { card: 'Card', ach: 'Bank transfer (ACH)' };
+export async function payLink(db, c, inv, user, method = 'card') {
+  const way = (await waysToPay(db, c, inv)).find((w) => w.method === method && w.method !== 'offline');
+  if (!way) return { ok: false, error: 'Pick card or bank transfer.' };
+  if (c.practice) return { url: `${c.base}/hub/practice-pay/${inv.pay_ref}?method=${way.method}`, practice: true, method: way.method, fee_cents: way.fee_cents, total_cents: way.total_cents };
+  if (!c.stripe) return { ok: false, error: `Paying online is not switched on yet. Please call or text ${c.phone} to pay this bill.` };
   const Stripe = (await import('stripe')).default; const stripe = new Stripe(c.stripe.key);
   const lines = [{ price_data: { currency: 'usd', unit_amount: inv.left_cents, product_data: { name: `Invoice ${inv.number}: ${inv.title}`.slice(0, 120) } }, quantity: 1 }];
-  if (fee > 0) lines.push({ price_data: { currency: 'usd', unit_amount: fee, product_data: { name: `Card fee (${s.card_fee_percent}%)` } }, quantity: 1 });
-  const session = await stripe.checkout.sessions.create({ mode: 'payment', line_items: lines, customer_email: user.email || undefined, client_reference_id: String(inv.id),
-    metadata: { invoice_id: String(inv.id), fee_cents: String(fee) }, success_url: `${c.base}/hub/billing/${inv.id}?paid=1`, cancel_url: `${c.base}/hub/billing/${inv.id}` });
-  return { url: session.url, practice: false, fee_cents: fee };
+  if (way.fee_cents > 0) lines.push({ price_data: { currency: 'usd', unit_amount: way.fee_cents, product_data: { name: way.method === 'ach' ? 'Bank payment fee' : 'Card fee' } }, quantity: 1 });
+  // one kind of payment per checkout, so the price they were shown is the price they pay
+  const session = await stripe.checkout.sessions.create({ mode: 'payment', payment_method_types: [way.method === 'ach' ? 'us_bank_account' : 'card'], line_items: lines, customer_email: user.email || undefined, client_reference_id: String(inv.id),
+    metadata: { invoice_id: String(inv.id), fee_cents: String(way.fee_cents), method: way.method }, success_url: `${c.base}/hub/billing/${inv.id}?paid=1`, cancel_url: `${c.base}/hub/billing/${inv.id}` });
+  return { url: session.url, practice: false, method: way.method, fee_cents: way.fee_cents, total_cents: way.total_cents };
 }
 export async function stripeEvent(db, c, rawBody, signature) {
   const Stripe = (await import('stripe')).default; const stripe = new Stripe(c.stripe.key);
   const event = stripe.webhooks.constructEvent(rawBody, signature, c.stripe.hook); // throws when the signature is not Stripe's
-  if (event.type === 'checkout.session.completed' && event.data.object.payment_status === 'paid' && event.data.object.metadata?.invoice_id) {
-    const o = event.data.object; const fee = Number(o.metadata.fee_cents) || 0;
-    await recordPayment(db, c, null, Number(o.metadata.invoice_id), { amount_cents: Number(o.amount_total) - fee, method: 'Card', reference: 'Stripe', provider_id: o.id });
+  const o = event.data.object; const invoiceId = Number(o?.metadata?.invoice_id) || 0;
+  // a card is paid at once; a bank transfer says "paid" a few days later, in its own notice
+  const paid = (event.type === 'checkout.session.completed' && o.payment_status === 'paid') || event.type === 'checkout.session.async_payment_succeeded';
+  if (paid && invoiceId) {
+    const fee = Number(o.metadata.fee_cents) || 0;
+    await recordPayment(db, c, null, invoiceId, { amount_cents: Number(o.amount_total) - fee, fee_cents: fee, method: PAID_WITH[o.metadata.method] || 'Card', reference: 'paid online', provider_id: o.id });
+  }
+  if (event.type === 'checkout.session.async_payment_failed' && invoiceId) {
+    const inv = await getInvoice(db, invoiceId);
+    if (inv) { await log(db, null, inv.user_id, 'bank payment failed', inv.number); await tellOffice(db, c, `Bank payment did NOT go through for ${inv.number}. Nothing was paid. ${c.base}/hub/office/clients/${inv.user_id}`); }
   }
   return event.type;
 }

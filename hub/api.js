@@ -77,8 +77,11 @@ export async function handle(req, env = process.env) {
     const row = await db.get('SELECT id FROM invoices WHERE pay_ref = ?', [x[1]]);
     const inv = row ? await H.getInvoice(db, row.id) : null;
     if (!inv) return bad('Not found.', 404);
-    if (m === 'GET') return json(200, { ok: true, invoice: { number: inv.number, title: inv.title, left_cents: inv.left_cents, state: inv.state } });
-    if (inv.left_cents > 0) await H.recordPayment(db, c, null, inv.id, { amount_cents: inv.left_cents, method: 'Card (practice)', reference: 'practice checkout', provider_id: 'practice_' + x[1] + '_' + inv.paid_cents });
+    const pick = m === 'GET' ? req.query.method : body.method;
+    const way = (await H.waysToPay(db, c, inv)).find((w) => w.method === (pick === 'ach' ? 'ach' : 'card'));
+    if (!way) return bad('That way to pay is not offered.', 400);
+    if (m === 'GET') return json(200, { ok: true, invoice: { number: inv.number, title: inv.title, left_cents: inv.left_cents, state: inv.state }, way });
+    if (inv.left_cents > 0) await H.recordPayment(db, c, null, inv.id, { amount_cents: inv.left_cents, fee_cents: way.fee_cents, method: way.method === 'ach' ? 'Bank transfer (practice)' : 'Card (practice)', reference: 'practice checkout', provider_id: 'practice_' + x[1] + '_' + inv.paid_cents });
     return json(200, { ok: true, invoice_id: inv.id });
   }
 
@@ -106,8 +109,8 @@ export async function handle(req, env = process.env) {
     if ((x = /^\/invoices\/(\d+)(\/pay)?$/.exec(path))) {
       const inv = await H.getInvoice(db, Number(x[1]));
       if (!inv || inv.user_id !== me.id || inv.state === 'draft' || inv.state === 'void') return bad('Not found.', 404);
-      if (m === 'GET' && !x[2]) { const { pay_ref, ...safe } = inv; const s = await H.settings(db); return json(200, { ok: true, invoice: safe, card_fee_percent: Number(s.card_fee_percent) || 0, cards: c.practice || !!c.stripe }); }
-      if (m === 'POST' && x[2]) { if (inv.left_cents <= 0) return bad('This invoice is already paid.'); const link = await H.payLink(db, c, inv, me); if (link.ok === false) return bad(link.error, 400); await H.log(db, me.id, me.id, 'started paying by card', inv.number); return json(200, { ok: true, ...link }); }
+      if (m === 'GET' && !x[2]) { const { pay_ref, ...safe } = inv; return json(200, { ok: true, invoice: safe, ways: await H.waysToPay(db, c, inv) }); }
+      if (m === 'POST' && x[2]) { if (inv.left_cents <= 0) return bad('This invoice is already paid.'); const link = await H.payLink(db, c, inv, me, body.method === 'ach' ? 'ach' : 'card'); if (link.ok === false) return bad(link.error, 400); await H.log(db, me.id, me.id, 'started paying online', inv.number); return json(200, { ok: true, ...link }); }
     }
     if (is('GET', /^\/tickets$/)) return json(200, { ok: true, tickets: await H.listTickets(db, { userId: me.id }) });
     if (is('POST', /^\/tickets$/)) { const r = await H.openTicket(db, c, me, me, body); return json(r.status || (r.ok ? 200 : 400), r); }
