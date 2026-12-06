@@ -72,7 +72,7 @@ export async function seedPractice(db, c = {}) {
     [stamp(14, '13:02'), pat, 'payment reminder', 'day 7', ['+16315550104', 'Payment reminder', remind(inv4.total, 7, 7), 'reminder']],
     [inv3.sentAt, sam, 'invoice sent', `INV-${1000 + inv3.id}`, ['+16315550103', `Invoice INV-${1000 + inv3.id}`, bill(inv3.id, inv3.total), 'invoice']],
     [stamp(9, '13:02'), pat, 'payment reminder', 'day 12', ['+16315550104', 'Payment reminder', remind(inv4.total, 12, 2), 'reminder']],
-    [stamp(7, '13:02'), pat, 'account paused', 'non-payment', ['+16315550104', 'Your account is paused', `${name}: your account is paused for non-payment. Pay here and everything turns back on right away: ${base}/hub/billing Questions? Call ${tel}.`, 'paused']],
+    [stamp(7, '13:02'), pat, 'account paused', 'non-payment', ['+16315550104', 'Your account is paused', `${name}: your account is paused for non-payment. Pay here and everything turns back on as soon as your payment is in: ${base}/hub/billing Questions? Call ${tel}.`, 'paused']],
     [stamp(6, '13:03'), sam, 'payment reminder', 'day 3', ['+16315550103', 'Payment reminder', remind(inv3.total, 3, 11), 'reminder']],
     [stamp(2, '14:12'), demo, 'ticket opened', `TKT-${1000 + t1}`, ['+16315550001', `${name} hub`, `Ticket TKT-${1000 + t1} from Demo Customer (631-555-0100): Cameras - Camera 3 is black. ${base}/hub/office/tickets/${t1}`, 'office', owner]],
     [stamp(2, '16:38'), demo, null, '', ['+16315550100', `Ticket TKT-${1000 + t1}`, `${name}: new reply on ticket TKT-${1000 + t1}. Read it: ${base}/hub/help/${t1}`, 'ticket']],

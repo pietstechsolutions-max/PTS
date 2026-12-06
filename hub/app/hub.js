@@ -15,7 +15,7 @@ export function shell(inner, active, tabs = CLIENT_TABS, tag = 'CLIENT HUB', qui
   const links = tabs.map(([href, label, ic]) => `<a href="${BASE}${href === '/' ? '' : href}"${on(href)}>${icon(ic)}<span>${label}</span>${label === 'Help' && me.tickets_open && !me.office ? `<b class="count">${me.tickets_open}</b>` : ''}${label === 'Tickets' && me.tickets_open ? `<b class="count">${me.tickets_open}</b>` : ''}</a>`).join('');
   const a = me.account;
   const banner = !a || quiet ? '' : a.paused
-    ? `<div class="banner bad reveal" role="alert"><div><strong>Your account is paused.</strong> Pay what is due and everything turns back on right away.</div><a class="btn" href="${BASE}/billing">Pay Now</a></div>`
+    ? `<div class="banner bad reveal" role="alert"><div><strong>Your account is paused.</strong> Pay what is due and everything turns back on as soon as your payment is in.</div><a class="btn" href="${BASE}/billing">Pay Now</a></div>`
     : a.late_days > 0 ? `<div class="banner reveal" role="status"><div><strong>A payment is ${plural(a.late_days, 'day')} late.</strong> ${a.hold ? 'Thanks for staying in touch. Please pay when you can.' : `Your account pauses in ${plural(a.days_left, 'day')} if it stays unpaid.`}</div><a class="btn" href="${BASE}/billing">Pay Now</a></div>` : '';
   return `${strip()}<header class="top"><div class="in">
       <a class="brand" href="${BASE}${me.office ? '/office' : '/'}" aria-label="Piets hub home"><img src="${LOGO}" alt=""><span>PIETS<small>${tag}</small></span></a>
@@ -97,7 +97,7 @@ async function homeScreen() {
   if (!r.devices.length && !r.websites.length && !a.open_invoices && !r.tickets.length) state = { tone: 'good', ic: 'check', title: 'You Are In.', sub: `Hi ${me.first_name}. When we set up your cameras, your website or a bill, it shows up right here.`, btn: `<a class="btn" href="${BASE}/help/new">Tell Us What You Need</a>` };
   if (trouble.length) state = { tone: 'warn', ic: 'alert', title: `${trouble.length === 1 ? 'One Thing Needs' : trouble.length + ' Things Need'} A Look.`, sub: `Hi ${me.first_name}. ${trouble[0].label}: ${trouble[0].status_note || trouble[0].status_name}`, btn: `<a class="btn" href="${BASE}/cameras">See What</a>` };
   if (a.late_days > 0) state = { tone: 'warn', ic: 'card', title: `A Payment Is ${plural(a.late_days, 'Day')} Late.`, sub: `Hi ${me.first_name}. ${money(a.owes_cents)} is due.`, btn: `<a class="btn" href="${BASE}/billing">Pay Now</a>` };
-  if (a.paused) state = { tone: 'bad', ic: 'lock', title: 'Your Account Is Paused.', sub: `Hi ${me.first_name}. Pay ${money(a.owes_cents)} and everything turns back on right away.`, btn: `<a class="btn" href="${BASE}/billing">Pay Now</a>` };
+  if (a.paused) state = { tone: 'bad', ic: 'lock', title: 'Your Account Is Paused.', sub: `Hi ${me.first_name}. Pay ${money(a.owes_cents)} and everything turns back on as soon as your payment is in.`, btn: `<a class="btn" href="${BASE}/billing">Pay Now</a>` };
   const tile = (href, ic, big, label, sub) => `<a class="tile reveal" href="${BASE}${href}"><span class="ico">${icon(ic)}</span><b>${esc(big)}</b><span class="lbl">${label}</span><span class="sub">${esc(sub)}</span></a>`;
   const bills = r.invoices.map((i) => `<a class="row" href="${BASE}/billing/${i.id}"><span><strong>${esc(i.title)}</strong><small>${i.number} &middot; due ${date(i.due_date)}</small></span><span class="end">${i.state === 'late' ? chip(plural(i.late_days, 'day') + ' late', 'bad') : chip('Open', 'info')}<b>${money(i.left_cents)}</b></span></a>`).join('');
   const tix = r.tickets.slice(0, 4).map((t) => `<a class="row" href="${BASE}/help/${t.id}"><span><strong>${esc(t.subject)}</strong><small>${t.number} &middot; ${esc(t.about)} &middot; updated ${date(t.updated_at)}</small></span><span class="end">${chip(t.status_name, t.status === 'waiting' ? 'warn' : 'info')}</span></a>`).join('');
@@ -161,9 +161,9 @@ async function billingScreen() {
       <span class="end">${chip(i.state === 'late' ? plural(i.late_days, 'day') + ' late' : INV_TONE[i.state][0], INV_TONE[i.state][1])}<b>${money(i.state === 'paid' ? i.total_cents : i.left_cents)}</b></span></a>`).join('');
   const first = r.invoices.find((i) => i.state === 'late' || i.state === 'open');
   return shell(head('Billing', 'Your Bills.') + `<section class="status ${a.paused ? 'bad' : a.late_days ? 'warn' : 'good'} reveal slim"><p class="kicker">Balance due</p><h2 class="bignum">${money(a.owes_cents)}</h2>
-      <p>${a.paused ? 'Your account is paused. Pay this and everything turns back on right away.' : a.late_days > 0 ? `${plural(a.late_days, 'day')} late. ${a.hold ? 'Thanks for staying in touch. Please pay when you can.' : `Your account pauses in ${plural(a.days_left, 'day')} if it stays unpaid.`}` : a.owes_cents ? plural(a.open_invoices, 'open invoice') : 'Nothing to pay. Thank you.'}</p>${first ? `<div class="actions"><a class="btn" href="${BASE}/billing/${first.id}">Pay Now</a></div>` : ''}</section>
+      <p>${a.paused ? 'Your account is paused. Pay this and everything turns back on as soon as your payment is in.' : a.late_days > 0 ? `${plural(a.late_days, 'day')} late. ${a.hold ? 'Thanks for staying in touch. Please pay when you can.' : `Your account pauses in ${plural(a.days_left, 'day')} if it stays unpaid.`}` : a.owes_cents ? plural(a.open_invoices, 'open invoice') : 'Nothing to pay. Thank you.'}</p>${first ? `<div class="actions"><a class="btn" href="${BASE}/billing/${first.id}">Pay Now</a></div>` : ''}</section>
     <section class="panel reveal"><h2>Invoices</h2>${rows || '<p class="fine">No invoices yet.</p>'}</section>
-    <section class="panel reveal"><h2>If A Bill Is Late</h2><ol class="how"><li>We send a friendly reminder${r.rules.reminders.length ? ` on day ${r.rules.reminders.join(', ')}` : ''}.</li><li>On day ${r.rules.pauseDay} the account pauses. You can still pay and reach us.</li><li>The moment you pay, everything is back on.</li></ol>
+    <section class="panel reveal"><h2>If A Bill Is Late</h2><ol class="how"><li>We send a friendly reminder${r.rules.reminders.length ? ` on day ${r.rules.reminders.join(', ')}` : ''}.</li><li>On day ${r.rules.pauseDay} the account pauses. You can still pay and reach us.</li><li>As soon as your payment is in, everything is back on. A card is right away. A bank transfer takes a few business days.</li></ol>
       <p class="fine">Tight month? <a href="${BASE}/help/new?about=Billing">Tell us</a> before it is late and we work it out.</p></section>
     <p class="fine center reveal">Cash, check and wire have no fee. Paying by card or bank transfer costs a little more. Each bill shows the full price for every way to pay.</p>`, '/billing', CLIENT_TABS, 'CLIENT HUB', true);
 }
@@ -171,31 +171,31 @@ async function billingScreen() {
 function waysBlock(i, ways) {
   const card = (w) => {
     if (w.method === 'offline') return `<div class="way"><strong>${esc(w.name)}</strong><b>${money(w.total_cents)}</b><small>No fee. Zelle, Venmo and Cash App are no fee too. Make checks payable to Piets Technology Solutions Inc.</small><a class="btn ghost" href="tel:${TEL}">Call Or Text 631-871-5957</a></div>`;
-    const bank = w.method === 'ach'; const note = w.fee_cents ? `Includes a ${money(w.fee_cents)} ${bank ? 'bank payment' : 'card'} fee.` : 'No fee.';
-    return `<div class="way"><strong>${esc(w.name)}</strong><b>${money(w.total_cents)}</b><small>${note}${bank ? ' Takes a few business days to clear.' : ''}</small>${w.online
+    const bank = w.method === 'ach'; const note = w.fee_cents ? `${bank ? 'Bank payment' : 'Card'} fee ${money(w.fee_cents)}, already in the price.` : 'No fee.';
+    return `<div class="way"><strong>${esc(w.name)}</strong><b>${money(w.total_cents)}</b><small>${note}${bank ? ' Counts as paid when your bank confirms it, in a few business days.' : ''}</small>${w.online
       ? `<button class="btn" data-act="pay" data-id="${i.id}" data-method="${w.method}">Pay ${money(w.total_cents)} ${bank ? 'From My Bank' : 'By Card'}</button>`
       : '<span class="chip">Coming Soon</span>'}</div>`;
   };
-  return `<h3>Ways To Pay</h3>${S.me.account?.paused ? '<p class="note">Paying this turns your account back on right away.</p>' : ''}<div class="ways">${ways.map(card).join('')}</div>
+  return `<h3>Ways To Pay</h3>${S.me.account?.paused ? '<p class="note">Paying this turns your account back on. A card is right away. A bank transfer takes a few business days.</p>' : ''}<div class="ways">${ways.map(card).join('')}</div>
     <p class="fine">Each price is the full amount you pay that way. Nothing is added at checkout.</p>`;
 }
 async function invoiceScreen(id) {
   const r = await api('/invoices/' + id); if (!r.ok) return fail(r);
   const i = r.invoice; const paidNow = query().get('paid');
-  return shell(`<p class="back reveal"><a href="${BASE}/billing">&larr; All bills</a></p>${paidNow && i.state === 'paid' ? '<div class="banner good reveal"><div><strong>Payment received.</strong> Thank you!</div></div>' : ''}
+  return shell(`<p class="back reveal"><a href="${BASE}/billing">&larr; All Bills</a></p>${paidNow && i.state === 'paid' ? '<div class="banner good reveal"><div><strong>Payment received.</strong> Thank you!</div></div>' : ''}
     <section class="panel doc reveal"><div class="dochead"><div class="brandline"><img src="${LOGO}" alt=""><strong>Piets Technology Solutions</strong></div><h1>${i.number}</h1><p>${chip(i.state === 'late' ? plural(i.late_days, 'day') + ' late' : INV_TONE[i.state][0], INV_TONE[i.state][1])}</p>
       <p class="fine">${esc(i.title)} &middot; sent ${date(i.sent_at)} &middot; due ${date(i.due_date)}</p></div>
       <table class="lines"><tbody>${i.items.map((x) => `<tr><td>${esc(x.what)}</td><td class="num">${money(x.cents)}</td></tr>`).join('')}</tbody>
         <tfoot><tr><td>Total</td><td class="num">${money(i.total_cents)}</td></tr>${i.paid_cents ? `<tr><td>Paid</td><td class="num">-${money(i.paid_cents)}</td></tr><tr class="grand"><td>Left to pay</td><td class="num">${money(i.left_cents)}</td></tr>` : ''}</tfoot></table>
       ${i.left_cents > 0 ? waysBlock(i, r.ways) : ''}
-      ${i.payments.length ? `<h3>Payments</h3>${i.payments.map((p) => `<div class="row flat"><span>${date(p.created_at)} &middot; ${esc(p.method)}${p.fee_cents ? ` <small>plus a ${money(p.fee_cents)} fee for paying that way</small>` : ''}</span><b>${money(p.amount_cents)}</b></div>`).join('')}` : ''}</section>`, '/billing', CLIENT_TABS, 'CLIENT HUB', true);
+      ${i.payments.length ? `<h3>Payments</h3>${i.payments.map((p) => `<div class="row flat"><span>${date(p.created_at)} &middot; ${esc(p.method)}${p.fee_cents ? ` <small>${money(p.amount_cents)} for the bill + ${money(p.fee_cents)} fee for paying that way</small>` : ''}</span><b>${money(p.amount_cents + (p.fee_cents || 0))}</b></div>`).join('')}` : ''}</section>`, '/billing', CLIENT_TABS, 'CLIENT HUB', true);
 }
 async function practicePayScreen(ref) {
   const method = query().get('method') === 'ach' ? 'ach' : 'card';
   const r = await api(`/practice/pay/${ref}?method=${method}`);
   const body = !r.ok ? empty('card', 'Not Found', 'This practice payment link is not valid.') : `<div class="hero reveal"><span class="pulse">${icon('card')}</span><h1>Practice Checkout.</h1><p>No real card or bank. No real money. On the live hub this is the secure payment page.</p></div>
     <section class="panel reveal center"><p class="kicker">${esc(r.invoice.number)} &middot; ${esc(r.way.name)}</p><h2 class="bignum">${money(r.invoice.left_cents > 0 ? r.way.total_cents : 0)}</h2><p>${esc(r.invoice.title)}</p>
-    ${r.invoice.left_cents > 0 ? `<p class="fine">${r.way.fee_cents ? `${money(r.invoice.left_cents)} for the bill plus a ${money(r.way.fee_cents)} ${method === 'ach' ? 'bank payment' : 'card'} fee.` : 'No fee.'}</p><button class="btn wide" data-act="practice-pay" data-ref="${esc(ref)}" data-method="${method}">Pay ${money(r.way.total_cents)} (Practice)</button>` : '<p class="note">Already paid.</p>'}</section>`;
+    ${r.invoice.left_cents > 0 ? `<p class="fine">${r.way.fee_cents ? `${money(r.invoice.left_cents)} for the bill plus a ${money(r.way.fee_cents)} ${method === 'ach' ? 'bank payment' : 'card'} fee.` : 'No fee.'}</p><button class="btn wide" data-act="practice-pay" data-ref="${esc(ref)}" data-method="${method}">Pay ${money(r.way.total_cents)} (Practice)</button>${method === 'ach' ? '<p class="fine">Practice marks it paid at once. On the live hub a bank transfer counts as paid when the bank confirms it, in a few business days.</p>' : ''}` : '<p class="note">Already paid.</p>'}</section>`;
   return S.me && !S.me.office ? shell(body, '/billing', CLIENT_TABS, 'CLIENT HUB', true) : signedOut(body);
 }
 
@@ -227,7 +227,7 @@ export const thread = (msgs, mine) => `<div class="thread">${msgs.length ? msgs.
 async function ticketScreen(id) {
   const r = await api('/tickets/' + id); if (!r.ok) return fail(r);
   const t = r.ticket;
-  return shell(`<p class="back reveal"><a href="${BASE}/help">&larr; All tickets</a></p>${head(t.number + ' · ' + t.about, t.subject, '', `<p>${t.urgent ? chip('Urgent', 'bad') : ''}${chip(t.status_name, t.status === 'solved' ? 'good' : t.status === 'waiting' ? 'warn' : 'info')}</p>`)}
+  return shell(`<p class="back reveal"><a href="${BASE}/help">&larr; All Tickets</a></p>${head(t.number + ' · ' + t.about, t.subject, '', `<p>${t.urgent ? chip('Urgent', 'bad') : ''}${chip(t.status_name, t.status === 'solved' ? 'good' : t.status === 'waiting' ? 'warn' : 'info')}</p>`)}
     ${t.device ? `<p class="fine center reveal">About: <a href="${BASE}/cameras">${esc(t.device.site + ': ' + t.device.label)}</a></p>` : ''}${t.website ? `<p class="fine center reveal">About: <a href="${BASE}/website">${esc(t.website.name)}</a></p>` : ''}
     <section class="panel reveal">${thread(t.messages, 'client')}
       ${t.status === 'solved' ? '<p class="note">This ticket is solved. Still a problem? Write back and it opens again.</p>' : ''}${t.status === 'waiting' ? '<p class="note warn">We are waiting on your answer to keep going.</p>' : ''}

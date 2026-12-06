@@ -94,7 +94,7 @@ async function client(id) {
       ${i.state === 'open' || i.state === 'late' ? `<form data-do="o-payment" data-id="${i.id}"><div class="two">${f('They paid', inp('amount', (i.left_cents / 100).toFixed(2), 'inputmode="decimal" required'))}${f('How', sel('method', ['Check', 'Cash', 'Wire transfer', 'Zelle', 'Venmo', 'Cash App', 'Bank transfer (ACH)', 'Card (taken outside the hub)', 'Other'].map((x) => [x, x]), 'Check'))}</div>
         ${f('Check number or note', inp('reference'))}<div class="actions"><button class="btn">Record Payment</button><button type="button" class="btn ghost" data-act="o-void" data-id="${i.id}">Cancel Invoice</button></div><p class="fine">Card and bank payments made in the hub record themselves, with their fee. A payment you type in here has no fee. A cancelled invoice is kept on file, not deleted.</p></form>` : ''}</details>`).join('');
   const plans = r.plans.map((p) => `<div class="row flat"><span><strong>${esc(p.name)}</strong><small>${money(p.amount_cents)} a month &middot; billed on day ${p.bill_day}</small></span><span class="end">${chip(p.active ? 'On' : 'Off', p.active ? 'good' : '')}<button class="btn small ghost" data-act="o-plan-toggle" data-id="${p.id}" data-active="${p.active ? '' : '1'}">${p.active ? 'Turn Off' : 'Turn On'}</button></span></div>`).join('');
-  return frame(`<p class="back reveal"><a href="${BASE}/office/clients">&larr; All clients</a></p>
+  return frame(`<p class="back reveal"><a href="${BASE}/office/clients">&larr; All Clients</a></p>
     ${head(c.company || 'Client', c.name, '', `<p>${acctChips({ account: a, devices_bad: r.devices.filter((d) => d.status === 'look' || d.status === 'down').length, tickets_open: r.tickets.filter((t) => t.status !== 'solved').length }, own)}</p>
       <div class="actions">${c.phone ? `<a class="btn" href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}">Call ${esc(c.phone)}</a>` : ''}${c.email ? `<a class="btn ghost" href="mailto:${esc(c.email)}">Email</a>` : ''}</div>`)}
     <section class="panel reveal"><h2>Account</h2><p class="note ${a.paused ? 'bad' : own && a.late_days ? 'warn' : ''}">${state}</p>
@@ -129,7 +129,7 @@ async function tickets() {
 async function ticket(id) {
   const r = await api('/office/tickets/' + id); if (!r.ok) return oops(r, '/office/tickets');
   const t = r.ticket; const c = r.client;
-  return frame(`<p class="back reveal"><a href="${BASE}/office/tickets">&larr; All tickets</a></p>
+  return frame(`<p class="back reveal"><a href="${BASE}/office/tickets">&larr; All Tickets</a></p>
     ${head(t.number + ' · ' + t.about, t.subject, '', `<p>${tchip(t)}</p><p class="fine">From <a href="${BASE}/office/clients/${c.id}">${esc(c.name)}</a>${c.company ? ', ' + esc(c.company) : ''}${c.phone ? ` &middot; <a href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}">${esc(c.phone)}</a>` : ''}${t.device ? ' &middot; about ' + esc(t.device.site + ': ' + t.device.label) : ''}${t.website ? ' &middot; about ' + esc(t.website.name) : ''}</p>`)}
     <section class="panel reveal">${thread(t.messages, 'piets')}
       <form data-do="o-reply" data-id="${t.id}">${f('Write to the client', '<textarea name="body" rows="3" placeholder="Type your message"></textarea>')}
@@ -142,7 +142,7 @@ async function ticket(id) {
 }
 
 // ---------- Billing (owner) ----------
-const ruleLine = (rules) => `Reminders go out ${rules.reminders.length ? 'on day ' + rules.reminders.join(', ') + ' after the due date' : 'never'}. On day ${rules.pauseDay} the account pauses: camera and website pages lock, billing and help stay open. The moment they pay, everything turns back on by itself.`;
+const ruleLine = (rules) => `Reminders go out ${rules.reminders.length ? 'on day ' + rules.reminders.join(', ') + ' after the due date' : 'never'}. On day ${rules.pauseDay} the account pauses: camera and website pages lock, billing and help stay open. As soon as a payment is in, everything turns back on by itself. A card is right away. A bank transfer takes a few business days.`;
 async function billing() {
   const r = await api('/office/billing'); if (!r.ok) return oops(r, '/office/billing');
   const rows = r.rows.map((c) => `<a class="row" href="${BASE}/office/clients/${c.id}"><span><strong>${esc(c.name)}</strong><small>${esc(c.company || c.town)}${c.account.late_days ? ' &middot; ' + plural(c.account.late_days, 'day') + ' late' : ' &middot; not late'}</small></span>
@@ -170,7 +170,7 @@ async function settings() {
       <h2>Fees By Way Of Paying</h2><p class="fine">Cash, check, wire, Zelle, Venmo and Cash App: no fee. Every bill shows the full price for each way to pay, in dollars, before anyone pays.</p><div class="two">
       ${f('Card fee percent', inp('card_fee_percent', s.card_fee_percent, 'inputmode="decimal"'), 'Your rule: 4.')}${f('Bank transfer (ACH) fee percent', inp('ach_fee_percent', s.ach_fee_percent, 'inputmode="decimal"'), 'NOT CONFIRMED starting value. You said smaller than card.')}</div>
       <label class="tick"><input type="checkbox" name="ach_open" ${s.ach_open === '1' ? 'checked' : ''}> Offer bank transfer (ACH) on bills</label>
-      <p class="note warn">Read this before cards are switched on. Not legal advice. New York: the bill must show the full card price in dollars (the hub does), and a card fee may not be more than what the card company charges you. Visa: a fee on credit cards tops out at 3%, and no fee is allowed on debit or prepaid cards. 4% is over those limits. Check with your card processor. The hub cannot tell debit from credit yet.</p>
+      <div class="note warn"><p><strong>A 4% card fee is over the limits. Check with your card processor before cards are switched on.</strong></p><ol class="how"><li>New York: the bill must show the full card price in dollars. The hub does. The fee may not be more than the card company charges you.</li><li>Visa: a credit card fee tops out at 3%. No fee is allowed on debit or prepaid cards.</li><li>The hub cannot tell debit from credit yet.</li></ol><p class="fine">Not legal advice.</p></div>
       <h2>Camera Sign-In</h2><div class="two">
       ${f('InVid Tech Paramont app name', inp('invid_app', s.invid_app), 'The app you already use with clients.')}${f('InVid Tech Paramont web page', inp('invid_web', s.invid_web, 'placeholder="https://"'), 'autonat.com: you saw this on a real recorder on Oct 8 2026. The maker\'s help page says the same.')}
       ${f('ENS app name', inp('ens_app', s.ens_app), 'Starting value from the app listing, read Dec 6 2026. ENS also lists an app called ENS Vision.')}${f('ENS web page', inp('ens_web', s.ens_web, 'placeholder="https://"'), 'No ENS web sign-in page has been found. ENS Titanium is the same family as InVid Paramont, so the InVid page may work. Try it on one ENS recorder first. Empty means clients get the app steps.')}</div>

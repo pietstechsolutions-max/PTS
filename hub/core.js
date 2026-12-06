@@ -384,7 +384,7 @@ export async function pauseUser(db, c, actor, userId, reason = 'non-payment') {
   if (!u || u.status === 'paused' || u.role !== 'client') return false;
   await db.run("UPDATE users SET status = 'paused', paused_at = ?, pause_reason = ?, updated_at = ? WHERE id = ?", [now(), text(reason, 80) || 'non-payment', now(), userId]);
   await log(db, actor?.id, userId, 'account paused', reason);
-  await tell(db, c, u, 'Your account is paused', `${c.name}: your account is paused for ${reason}. Pay here and everything turns back on right away: ${c.base}/hub/billing Questions? Call ${c.phone}.`, 'paused', true);
+  await tell(db, c, u, 'Your account is paused', `${c.name}: your account is paused for ${reason}. Pay here and everything turns back on as soon as your payment is in: ${c.base}/hub/billing Questions? Call ${c.phone}.`, 'paused', true);
   await tellOffice(db, c, `Account PAUSED (${reason}): ${fullName(u)}${u.company ? ', ' + u.company : ''}. ${c.base}/hub/office/clients/${userId}`);
   return true;
 }
