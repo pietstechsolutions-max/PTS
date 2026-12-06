@@ -505,3 +505,86 @@ button.rc16{font:inherit;border:0;cursor:pointer;width:100%;color:#fff;-webkit-a
 .foot a.mark{display:block;pointer-events:auto;cursor:pointer;text-decoration:none;color:inherit}
 .foot a.mark span{transition:filter .4s var(--ease)}
 .foot a.mark:hover span{filter:brightness(1.9)}
+
+/* ================= v19 (Matt, Dec 6 2026, 6:54 AM) ================= "review this website, revamp it ... better, higher quality and more eye catching" */
+/* What the review found on the published site: under the opening scenes every page sat on a blurred, fogged copy of its last picture, with small
+   words straight on the fog. v19: the picture behind stays sharp (scene.js), a river of signal light runs through it, and each section's words
+   sit in one solid panel. Less empty space between sections. */
+.after>section.band,.after>section.chap{padding-top:clamp(48px,8vh,104px);padding-bottom:clamp(48px,8vh,104px)}
+.after>section.band:not(.qband)>.wrap,.after>section.chap>.wrap,.after>section.svc14>.wrap{position:relative;width:min(var(--wrap),calc(100% - 2*var(--pad)));max-width:none;box-sizing:border-box;
+  padding:clamp(26px,4.4vw,70px) clamp(20px,4.4vw,70px);border-radius:clamp(20px,2.4vw,34px);
+  background:linear-gradient(180deg,rgba(10,26,68,.94),rgba(5,14,40,.96));box-shadow:inset 0 0 0 1px rgba(127,230,255,.15),0 34px 90px rgba(0,3,20,.5)}
+.after>section.band:not(.qband)>.wrap::before,.after>section.chap>.wrap::before,.after>section.svc14>.wrap::before{content:"";position:absolute;left:14%;right:14%;top:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(127,230,255,.85),transparent);pointer-events:none}
+/* closing scene: buttons in the middle like everything else; a soft shade holds the words on the bright house */
+.end14 .cta14{justify-content:center}
+.end14 .scn-cap{isolation:isolate}
+.end14 .scn-cap::before{content:"";position:absolute;inset:-10% 6% -6%;z-index:-1;pointer-events:none;background:radial-gradient(52% 58% at 50% 52%,rgba(3,9,28,.66),rgba(3,9,28,.34) 55%,rgba(3,9,28,0) 78%)}
+/* the big PIETS at the very bottom reads as the last word of the page */
+.foot a.mark span{background:linear-gradient(180deg,rgba(127,230,255,.42),rgba(79,155,255,.16) 58%,rgba(79,155,255,0) 96%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+/* phones and small tablets: the AI-pictures note sits just under the bar, however tall the bar is at that width */
+@media (max-width:760px){.g14 .scn-ai{top:calc(var(--barb,116px) + 8px)}}
+/* the thin line down the left of the sections goes: the river of light behind the panels is the thread now */
+.after>section.band::before,.after>section.chap::before{display:none}
+
+/* ================= v19.1 (same morning, after the fresh blind review said "fix") ================= */
+/* panels: lighter and narrower so the sharp picture shows around them; every section centred */
+.after>section.band:not(.qband)>.wrap,.after>section.chap>.wrap,.after>section.svc14>.wrap{width:min(1120px,calc(100% - 2*var(--pad)));
+  background:linear-gradient(180deg,rgba(18,46,116,.95),rgba(9,26,72,.97));box-shadow:inset 0 0 0 1px rgba(150,220,255,.24),0 34px 90px rgba(0,3,20,.42)}
+.after>section.chap>.wrap{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}
+.after>section.chap>.wrap>*{max-width:100%;min-width:0}
+.after>section.chap>.wrap p{margin-left:auto;margin-right:auto}
+.after>section.chap h2,.after>section.band h2,.after>section.svc14 h2{text-align:center;margin-left:auto;margin-right:auto}
+.after>section.band .inc{max-width:780px;margin-left:auto;margin-right:auto}
+/* questions: one centred column, no small phone beside them */
+.faqband .faqg{display:block;text-align:center}
+.faqband .faqside{position:static;max-width:none;width:auto}
+.faqband .faqdev{display:none}
+.faqband .faq{max-width:880px;margin:clamp(18px,3vw,36px) auto 0;text-align:left}
+/* steps: heading on top, steps in one centred column */
+.after>section.band>.wrap.steps{display:block;text-align:center}
+.after>section.band>.wrap.steps .sticky{position:static}
+.after>section.band>.wrap.steps .steplist{max-width:760px;margin:clamp(18px,3vw,34px) auto 0;text-align:left}
+/* blog list: a short last row sits in the middle */
+.pcs16{display:flex;flex-wrap:wrap;justify-content:center}
+.pcs16>.pc16{flex:0 1 calc((100% - 2*var(--g19,24px))/3);min-width:0}
+@media (max-width:1020px){.pcs16>.pc16{flex-basis:calc((100% - var(--g19,24px))/2)}}
+@media (max-width:640px){.pcs16>.pc16{flex-basis:100%}}
+/* closing scene: the label that sat alone in the sky goes; a deeper shade holds the words */
+.end14 .scn-head{opacity:0;pointer-events:none}
+.end14 .scn-cap::before{inset:-14% 2% -8%;background:radial-gradient(56% 60% at 50% 50%,rgba(3,9,28,.78),rgba(3,9,28,.46) 52%,rgba(3,9,28,0) 80%)}
+/* quote form and the bottom of the page: lighter */
+.fr8{background:linear-gradient(180deg,#143478,#0c245c)!important;box-shadow:inset 0 0 0 1px rgba(150,220,255,.22)}
+.fr8 input,.fr8 select,.fr8 textarea{background:rgba(255,255,255,.08)!important;box-shadow:inset 0 0 0 1px rgba(150,220,255,.3)}
+.foot{background:linear-gradient(180deg,#0a2054 0%,#081a47 50%,#06133a 100%)}
+/* the big PIETS fits the screen: whole letters, edge to edge */
+.foot a.mark{height:clamp(64px,21.5vw,420px)}
+.foot a.mark span{font-size:min(25vw,500px);line-height:.9}
+/* phones: the AI-pictures note keeps to the right of the corner logo */
+@media (max-width:760px){.g14 .scn-ai{left:64px;right:12px;width:auto;max-width:none;text-align:right}}
+/* the quote form card was near-black (form.form.lead): the same lighter panel as the sections */
+.qband form.form{background-image:linear-gradient(180deg,rgba(20,52,124,.96),rgba(10,30,82,.97))!important;box-shadow:inset 0 0 0 1px rgba(150,220,255,.26),0 30px 80px rgba(0,3,20,.45)}
+.qband form.form input,.qband form.form select,.qband form.form textarea{background-color:rgba(255,255,255,.09)!important;box-shadow:inset 0 0 0 1px rgba(170,228,255,.34)!important}
+
+/* ================= v19.2 (second fresh review, same morning) ================= */
+/* bottom of the page: lighter, and the big PIETS shows whole letters (it faded out at the bottom and read as cut) */
+.foot{background:linear-gradient(180deg,#0f2c6e 0%,#0b2259 48%,#081a47 100%)}
+.foot a.mark{height:auto;overflow:hidden;padding:0 0 .5vw}
+.foot a.mark span{position:static;transform:none;display:block;text-align:center;font-size:min(25vw,500px);line-height:.92;
+  background:linear-gradient(180deg,rgba(150,232,255,.62),rgba(96,168,255,.34));-webkit-background-clip:text;background-clip:text}
+/* closing scene: the tag line that ran across the lit roof goes (it is in the footer); on phones the number and buttons clear the bottom bar */
+.end14 .scn-cap small{display:none}
+@media (max-width:760px){.end14 .scn-cap{bottom:calc(max(60px,10vh) + 76px)}}   /* v19.3: the corner logo keeps its 42 px size on phones (38 px was under the tap-target floor and failed the logo test) */
+/* a soft shade behind every scene's words, so they hold on bright screens and lit windows */
+.g14:not(.end14) .scn-cap{isolation:isolate}
+.g14:not(.end14) .scn-cap::before{content:"";position:absolute;inset:-14% -3% -12%;z-index:-1;pointer-events:none;background:radial-gradient(58% 60% at 50% 58%,rgba(3,9,28,.46),rgba(3,9,28,.2) 55%,rgba(3,9,28,0) 78%)}
+/* home services: names centred; the two small lines run full width under the list and the picture */
+.svc14 .wrap>div:first-child{text-align:center}
+.svc14 .wrap>div:first-child a{justify-content:center;text-align:center}
+.svc14 .note14{grid-column:1/-1;text-align:center;max-width:none}
+/* home services: the picture stays beside the list only, so the two small lines sit clear below both */
+.svc14 .wrap>div:first-child{grid-row:1;grid-column:1}
+.svc14 .wrap>.pic14{grid-row:1;grid-column:2;align-self:start}
+@media (max-width:900px){.svc14 .wrap>div:first-child,.svc14 .wrap>.pic14{grid-row:auto;grid-column:auto}}
+.svc14 .wrap>.note14{grid-column:1;min-width:0;max-width:100%;overflow:hidden;text-align:center}
+@media (max-width:900px){.svc14 .wrap>.note14{grid-column:auto}}

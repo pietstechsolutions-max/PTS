@@ -43,6 +43,9 @@ document.addEventListener("click", e => {
 
 /* ---------- header: interactive menu (v12.6) + phone menu sheet ---------- */
 const top = $(".top"), menuBtn = $(".menu"), drawer = $("#drawer");
+/* v19: how far down the bar reaches at this width, so the small AI-pictures note can sit just under it (it sat partly under the menu at about 620 px) */
+const barb19 = () => { if (!top) return; let b = 0; for (const c of top.children) { const r = c.getBoundingClientRect(); if (r.height && getComputedStyle(c).visibility !== "hidden") b = Math.max(b, r.bottom); } const au19 = top.querySelector(".aud"); if (au19) { const ra = au19.getBoundingClientRect(); if (ra.height && getComputedStyle(au19).visibility !== "hidden" && +getComputedStyle(au19).opacity > 0.5) b = Math.max(b, ra.bottom); } if (b > 0 && scrollY < 4) root.style.setProperty("--barb", Math.round(b) + "px"); };
+addEventListener("load", () => setTimeout(barb19, 1200)); addEventListener("resize", () => setTimeout(barb19, 250), { passive: true });
 const lazyPics = scope => { if (scope) $$("img[data-src]", scope).forEach(im => { im.src = im.dataset.src; im.removeAttribute("data-src"); }); };
 function setMenu(on) {
   if (!drawer || on === document.body.classList.contains("open")) return;   // v12.7: the phone sheet is gone; the bar is the menu at every size

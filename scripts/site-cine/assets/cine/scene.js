@@ -35,7 +35,7 @@
   var FS = [
     '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 v;',   // phones: mediump texture coordinates look blocky
     'uniform sampler2D tA,dA,tB,dB;uniform vec2 res,imA,imB,fA,fB;uniform vec4 cA,cB,kA,kB;uniform float mixv,dim;uniform vec3 tint;',
-    'uniform float blur;uniform vec4 lA,lB;',   // lA/lB: which quarter of a 2 x 2 clip sheet to read (0,0,1,1 = the whole still)
+    'uniform float blur,rp;uniform vec4 lA,lB;',   // lA/lB: which quarter of a 2 x 2 clip sheet to read (0,0,1,1 = the whole still)
     // a soft depth-of-field behind ordinary sections: centre + 8 taps, only when blur is on
     'vec3 tap(sampler2D t,vec2 w,vec4 l){return texture2D(t,l.xy+clamp(w,.003,.997)*l.zw).rgb;}',
     'vec3 soft(sampler2D t,vec2 w,float r,vec4 l){if(r<.0004)return tap(t,w,l);vec2 a=vec2(r,0.),b=vec2(0.,r*res.x/res.y),c=(a+b)*.72,d=(a-b)*.72;',
@@ -46,6 +46,10 @@
     ' vec2 o=k.xy*.018;float z=texture2D(d,u).r;vec2 w=u-o*(z-.45);',
     ' z=texture2D(d,w).r;w=u-o*(z-.45);',
     ' return soft(t,w,blur*.011,l);}',
+    // v19 (Matt, Dec 6 2026: "revamp it ... more eye catching"): the glue behind ordinary sections is a wide, soft river of signal light with
+    // five bright strands, drawn in this same picture pass (no second canvas, no files). It moves with the scroll, so a still page draws nothing new.
+    'float strand(vec2 p,float i){float y=.52+.17*sin(p.x*2.1+rp*.8+i*1.9)+.05*sin(p.x*5.3-rp*1.3+i*2.7)+(i-2.)*.06;',
+    ' float d=abs(p.y-y);return (.0032/(d+.0032))*(.5+.5*sin(p.x*8.-rp*4.+i*2.3));}',
     'void main(){vec3 a=shot(tA,dA,imA,fA,cA,kA,lA);vec3 b=mixv>0.001?shot(tB,dB,imB,fB,cB,kB,lB):a;',
     ' vec3 col=mix(a,b,smoothstep(0.,1.,mixv));',
     // one grade for every picture so they read as one film: cool the highlights a touch, deep ink blacks (not flat navy)
@@ -53,8 +57,11 @@
     ' vec2 q=v-.5;col*=1.-dot(q,q)*(.55+.35*dim);',
     // v12b (Matt, Dec 4: "get rid of the bland blue background"): behind ordinary sections the picture stays a picture,
     // darker and soft, with cyan and blue light (v14: no purple), instead of sinking into one flat blue
-    ' vec3 dk=col*(1.-.58*dim);dk=mix(dk,tint,dim*.3);',
+    ' vec3 dk=col*(1.-.15*dim);dk=mix(dk,tint,dim*.03);',   // v19.2: behind the sections the picture reads as a real, sharp photo (the second review still saw a ghost)   // v19: a little lighter behind the words (was .58 and .3), and the picture stays sharp (no soft focus)
     ' dk+=dim*(vec3(.004,.05,.07)*smoothstep(.85,0.,length((v-vec2(.08,.1))*vec2(1.6,1.)))+vec3(.006,.03,.085)*smoothstep(.85,0.,length((v-vec2(.92,.92))*vec2(1.4,1.))));',
+    ' if(dim>.01){float cy=.52+.17*sin(v.x*2.1+rp*.8);float e=(v.y-cy)/.2;float band=exp(-e*e);float r=0.;',
+    '  for(int i=0;i<5;i++){r+=strand(v,float(i));}',
+    '  dk+=dim*(vec3(.0,.07,.16)*band*.3+vec3(.12,.62,.86)*min(r,1.6)*.10);}',
     ' gl_FragColor=vec4(dk,1.);}'
   ].join('\n');
 
@@ -180,7 +187,20 @@
     }
     s = S[S.length - 1];   // after the last scene: keep drifting on its last shot
     var ue = clamp((y - s.end) / Math.max(vh, W.docH - s.end), 0, 1);
-    return {a: [s, s.n - 1, cam(s.moves[s.n - 1], 1, 0.035 * ue), clipF(s, s.n - 1, 1), 1, 1], b: null, mixv: 0, dim: dim};
+    // v19.1 (after the fresh review: "navy boxes floating on a ghost photo"): behind the ordinary sections the picture is sharp, only lightly
+    // dimmed, and it CHANGES from section to section - the page's own pictures, last one first. The change runs on the clock, like the scenes.
+    var nowB = performance.now(), sy19 = window.pageYOffset || 0;
+    if (!W.bdT || nowB - W.bdT > 700) { W.bdT = nowB; W.bdTops = []; var secs19 = document.querySelectorAll('.after > section:not(.scn)');
+      for (var q19 = 0; q19 < secs19.length; q19++) { var t19 = secs19[q19].getBoundingClientRect().top + sy19; if (t19 >= s.end - vh) W.bdTops.push(t19); } }
+    var k19 = 0; for (var r19 = 0; r19 < W.bdTops.length; r19++) { if (sy19 + vh * 0.6 >= W.bdTops[r19]) k19++; }
+    var wantB = (s.n - 1 - (Math.max(0, k19 - 1) % s.n) + s.n) % s.n;
+    if (s.bI === undefined || nowB - (s.bSeen || 0) > 400) { s.bI = wantB; s.bTo = wantB; s.bMix = 0; }
+    var dtB = Math.min(170, nowB - (s.bSeen || nowB)); s.bSeen = nowB;
+    if (wantB !== s.bTo) { if (s.bI === s.bTo) { s.bTo = wantB; s.bMix = 0; } else if (wantB === s.bI) { s.bI = s.bTo; s.bTo = wantB; s.bMix = 1 - s.bMix; } else { if (s.bMix >= 0.5) s.bI = s.bTo; s.bTo = wantB; s.bMix = 0; } }
+    if (s.bI !== s.bTo) { var tB19 = W.tex[s.ids[s.bTo] + W.set]; if ((tB19 && tB19.ok) || s.clip[s.bTo]) { s.bMix += dtB / 700; if (s.bMix >= 1) { s.bI = s.bTo; s.bMix = 0; } } }
+    var bd19 = function (k) { return [s, k, cam(s.moves[k], k === s.n - 1 ? 1 : 0.2, k === s.n - 1 ? 0.035 * ue : 0), clipF(s, k, 1), 1, 1]; };
+    W.dissolving = s.bI !== s.bTo;
+    return {a: bd19(s.bI), b: W.dissolving ? bd19(s.bTo) : null, mixv: W.dissolving ? s.bMix : 0, dim: dim};
   }
 
   function size() {
@@ -228,7 +248,7 @@
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     var loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     var u = {};
-    'tA dA tB dB res imA imB fA fB cA cB kA kB mixv dim tint blur lA lB'.split(' ').forEach(function (k) { u[k] = gl.getUniformLocation(pr, k); });
+    'tA dA tB dB res imA imB fA fB cA cB kA kB mixv dim tint blur rp lA lB'.split(' ').forEach(function (k) { u[k] = gl.getUniformLocation(pr, k); });
     gl.uniform1i(u.tA, 0); gl.uniform1i(u.dA, 1); gl.uniform1i(u.tB, 2); gl.uniform1i(u.dB, 3);
     W.gl = gl; W.u = u; W.tex = {};
     doc.classList.add('world-on');
@@ -380,7 +400,8 @@
     if (W.onHud) W.onHud({set: W.set, mixv: mixv, vis: 1 - st.dim / DIM, cw: W.cv.clientWidth || innerWidth, ch: W.cv.clientHeight || innerHeight,
       a: {id: idA, sec: A[0].sec, i: A[1], t: A[4], cp: A[5], s: a.s, x: a.x + ox, y: a.y + oy, f: fa, w: CA ? CA.c.w : TA.w, h: CA ? CA.c.h : TA.h, clip: !!CA, fx: A[0].fx[A[1]]},
       b: (B && mixv > 0) ? {id: idB, sec: B[0].sec, i: B[1], t: B[4], cp: B[5], s: b.s, x: b.x + ox, y: b.y + oy, f: fb, w: CB ? CB.c.w : TB.w, h: CB ? CB.c.h : TB.h, clip: !!CB, fx: B[0].fx[B[1]]} : null});
-    var key = [idA, idB, a.s.toFixed(4), a.x.toFixed(4), a.kx.toFixed(3), mixv.toFixed(3), st.dim.toFixed(3), sx.toFixed(3), sy.toFixed(3), tint[2].toFixed(3), W.cv.width, W.noBlur ? 1 : 0,
+    var rp19 = st.dim > 0.01 ? (y / Math.max(1, innerHeight)) * 0.62 : 0;
+    var key = [rp19.toFixed(3), idA, idB, a.s.toFixed(4), a.x.toFixed(4), a.kx.toFixed(3), mixv.toFixed(3), st.dim.toFixed(3), sx.toFixed(3), sy.toFixed(3), tint[2].toFixed(3), W.cv.width, W.noBlur ? 1 : 0,
                CA ? CA.c.sheet + ':' + CA.g : '', CB ? CB.c.sheet + ':' + CB.g : ''].join('|');
     if (key === W.last) return;
     W.last = key;
@@ -400,7 +421,7 @@
       var tB = CB ? CB.c.tex : TB.t, dB = (TB && TB.ok) ? TB.d : tB;
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tB); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, dB);
     } else { gl.uniform4f(u.lB, 0, 0, 1, 1); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tA); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, dA); }
-    gl.uniform1f(u.mixv, mixv); gl.uniform1f(u.dim, st.dim); gl.uniform1f(u.blur, W.noBlur ? 0 : st.dim / DIM); gl.uniform3f(u.tint, tint[0], tint[1], tint[2]);
+    gl.uniform1f(u.mixv, mixv); gl.uniform1f(u.dim, st.dim); gl.uniform1f(u.blur, 0); gl.uniform1f(u.rp, rp19);   // v19: no soft focus behind sections (Matt: no grey blur); rp = where the river of light is along its flow gl.uniform3f(u.tint, tint[0], tint[1], tint[2]);
     var t0 = performance.now();
     if (!window.__scnNoDraw) gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     STAT.draw = Math.max(STAT.draw, performance.now() - t0); STAT.world++;
