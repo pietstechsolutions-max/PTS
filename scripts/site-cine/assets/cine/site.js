@@ -67,6 +67,7 @@ if (drawer) {
 const megaMQ = matchMedia("(min-width:1081px)");
 const navEl = $(".nav"), navInd = $(".nav-ind"), scrim = $(".mm-scrim");
 let mmOpen = "", mmT = 0, mmY = 0, mmLazy = false, barOff = false, barY = 0;
+let acc18 = 0, hide18 = false, near18 = false, in18 = 0, held18 = false;   // v18: the bar leaves on the way down and returns on the way up
 const trigOf = m => $('.nav a[data-m="' + m + '"]'), panelOf = m => document.getElementById("mm-" + m);
 function moveInd(a) {
   if (!navInd) return;
@@ -255,6 +256,17 @@ if (!RM) addEventListener("load", () => { const iv = setInterval(() => { let lef
 const rails = $$(".rail").map(r => ({r, track: $(".track", r), line: $(".meta .line i", r), top: 0, span: 0, h: 0, p: -1}));
 const stepLists = $$(".steplist").map(L => ({L, top: 0, h: 0, lis: $$("li", L).map(li => ({li, top: 0, lit: false}))}));
 const mbar = $(".mbar"), firstPanel = $(".after");
+const show18 = () => { if (hide18 && top) { hide18 = false; acc18 = 0; top.classList.remove("hide18"); } };
+if (top) {
+  addEventListener("pointermove", e => { if (e.pointerType !== "mouse" || (!e.clientX && !e.clientY)) return; const n = e.clientY < 86; if (n === near18) return; near18 = n; if (n) show18(); }, { passive: true });
+  top.addEventListener("focusin", show18);
+  const mark18 = () => { in18 = performance.now(); };
+  ["wheel", "touchstart", "touchmove", "touchend", "keydown"].forEach(ev => addEventListener(ev, mark18, { passive: true }));
+  addEventListener("pointerdown", () => { held18 = true; mark18(); }, { passive: true });
+  ["pointerup", "pointercancel"].forEach(ev => addEventListener(ev, () => { held18 = false; mark18(); }, { passive: true }));
+}
+/* v18: phones - the Call / Text / Quote bar steps aside once the closing contact block is on screen (it has the same buttons, bigger) */
+if (mbar && "IntersectionObserver" in window) { const f18 = $("footer.foot"); if (f18) new IntersectionObserver(en => mbar.classList.toggle("end18", en[0].isIntersecting), { rootMargin: "0px 0px -16% 0px" }).observe(f18); }
 const HERO16 = (() => { const s0 = $("main .scn, main .act"); return !!s0 && s0.getBoundingClientRect().top + (window.scrollY || 0) < 12; })();   // v16.3: pages that open on a picture or a film
 let panelTop = 0;
 $$(".drawer,.rail .track").forEach(el => el.setAttribute("data-lenis-prevent", ""));
@@ -480,6 +492,10 @@ function frame(now) {
     if (top && HERO16) top.classList.toggle("air16", y < VH * 0.55);   // v16.3: over the first picture the bar is clear glass, not a dark strip
     if (top) { const audOn = y <= (VW < 760 ? 40 : VH * 0.3); top.classList.toggle("aud-off", !audOn); AUD.on = audOn;
       if (VW > 1080 || y < 48) barOff = false; else if (y > barY + 6 && !mmOpen) barOff = true; else if (y < barY - 6) barOff = false;
+      /* v18 (Matt, Dec 5 10:49 PM: "flows way better with the webpage instead of overlapping and maybe make it automated"): the whole bar gets out of the way while the page moves down, and returns as soon as it moves up, the pointer goes to the top edge, or a menu is open */
+      const dy18 = y - barY; if (dy18) acc18 = (dy18 > 0) === (acc18 > 0) ? acc18 + dy18 : dy18;
+      if (y < 64 || mmOpen || near18) hide18 = false; else if (acc18 > 40) hide18 = true; else if (acc18 < -30 && (held18 || performance.now() - in18 < 2600)) hide18 = false;   // it only returns when a person moved the page up, not when the page shifts by itself
+      top.classList.toggle("hide18", hide18);
       barY = y; top.classList.toggle("bar-off", barOff); }   // v12: the Residential / Commercial tabs show at the top of the page only
     if (mbar) mbar.classList.toggle("on", y > VH * 0.6);
     if (!RM && VW >= 760) for (const R of rails) {

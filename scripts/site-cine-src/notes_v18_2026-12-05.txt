@@ -1,0 +1,21 @@
+Website v18 - Dec 5 2026 (night)  -  Piets Technology Solutions Inc - 631-871-5957
+
+What changed in this round (asked by Matt between 10:43 and 10:51 PM):
+1. Bottom of every page: the quote form melts into one closing scene that holds every way to reach Piets
+   (call, text, email, remote help, service areas, free quote + the four lines from the top of the Contact page),
+   then the links fade in underneath. Words are from Matt's own Contact page.
+2. Menu bar: it moves out of the way while the page goes down and comes back when the page goes up, when the pointer
+   touches the top edge, or when a menu is open. Over the page it is one solid strip, nothing shows through.
+3. Capital letters: buttons, menu and footer links, tiles, tags, pins, form labels and table heads are in title case.
+   Sentences are left as written.
+4. The 13 working-tool pages (X-demo.html): the tool is untouched; the page around it joins the new site
+   (its own picture behind the opening block, centered heads, title case).
+5. Go-live: the Services page keeps the live page's named spots (/services#pos ...), so old links land on the right card.
+
+How the tool pages are made now:
+  scripts/site-cine/X-demo.html are written by Claude's build (v18tool.py) from scripts/site-v3/X.html.
+  build-blog.js still makes its own X-demo copies first; the site-cine files are laid over them and win.
+  If a tool page in scripts/site-v3 is edited later, the matching X-demo.html here must be regenerated.
+
+No new pictures in this round. No prices added. Nothing on the live site (master) was changed.
+Much of this was prepared with AI. Matt does his best to keep it perfect - tell him about any mistake so it gets fixed.

@@ -26,6 +26,7 @@ const lazyPics = scope => { if (scope) $$("img[data-src]", scope).forEach(im => 
 const megaMQ = matchMedia("(min-width:1081px)");
 const navEl = $(".nav"), navInd = $(".nav-ind"), scrim = $(".mm-scrim");
 let mmOpen = "", mmT = 0, mmY = 0, mmLazy = false, barOff = false, barY = 0;
+let acc18 = 0, hide18 = false, near18 = false, in18 = 0, held18 = false;   // v18: the bar leaves on the way down and returns on the way up
 const trigOf = m => $('.nav a[data-m="' + m + '"]'), panelOf = m => R.getElementById("mm-" + m);
 function moveInd(a) {
   if (!navInd) return;
@@ -111,4 +112,23 @@ if (navEl && top) {
   addEventListener("pageshow", () => { closeMega(); restInd(); });
 }
 addEventListener("keydown", e => { if (e.key === "Escape" && mmOpen) { const t = trigOf(mmOpen); closeMega(); if (t) t.focus(); } });
+/* v18: the same automatic bar as the new pages - it leaves on the way down, returns on the way up, and the Residential / Commercial tabs show at the top of the page only */
+(function () {
+  var last = window.scrollY || 0, acc = 0, hide = false, near = false, tick = false, inT = 0, held = false;
+  var mark = function () { inT = performance.now(); };
+  var run = function () {
+    tick = false; var y = window.scrollY || 0, dy = y - last; last = y; if (dy) acc = (dy > 0) === (acc > 0) ? acc + dy : dy;
+    top.classList.toggle("solid", y > 10); top.classList.toggle("aud-off", y > (innerWidth < 760 ? 40 : innerHeight * 0.3));
+    if (y < 64 || mmOpen || near) hide = false; else if (acc > 40) hide = true; else if (acc < -30 && (held || performance.now() - inT < 2600)) hide = false;
+    top.classList.toggle("hide18", hide);
+  };
+  var show = function () { if (hide) { hide = false; acc = 0; top.classList.remove("hide18"); } };
+  addEventListener("scroll", function () { if (!tick) { tick = true; requestAnimationFrame(run); } }, { passive: true });
+  addEventListener("pointermove", function (e) { if (e.pointerType !== "mouse" || (!e.clientX && !e.clientY)) return; var n = e.clientY < 86; if (n === near) return; near = n; if (n) show(); }, { passive: true });
+  top.addEventListener("focusin", show);
+  ["wheel", "touchstart", "touchmove", "touchend", "keydown"].forEach(function (ev) { addEventListener(ev, mark, { passive: true }); });
+  addEventListener("pointerdown", function () { held = true; mark(); }, { passive: true });
+  ["pointerup", "pointercancel"].forEach(function (ev) { addEventListener(ev, function () { held = false; mark(); }, { passive: true }); });
+  run();
+})();
 })();
