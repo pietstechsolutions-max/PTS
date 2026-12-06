@@ -618,3 +618,17 @@ $$(".nfig").forEach(F => {
   nio.observe(F);
 });
 }
+
+/* ---------- v16.1 (Dec 5 2026): the logo always brings you to the top of the home page ----------
+   On the home page itself a link to "this same page" is ignored by some viewers (the Claude demo viewer does nothing), so there the logo scrolls to the top instead. */
+document.addEventListener("click", e => {
+  const a = e.target && e.target.closest ? e.target.closest("a.brand") : null;
+  if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  let same = false;
+  try { const u = new URL(a.getAttribute("href"), location.href), strip = p => p.replace(/index\.html$/, ""); same = u.origin === location.origin && strip(u.pathname) === strip(location.pathname); } catch (err) {}
+  if (!same) return;
+  e.preventDefault();
+  let l = null; try { l = L(); } catch (err) {}
+  if (l && l.scrollTo) l.scrollTo(0, {immediate: true, force: true});
+  window.scrollTo(0, 0);
+}, true);
