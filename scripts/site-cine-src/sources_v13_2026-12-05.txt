@@ -1,0 +1,990 @@
+Piets website v13 - the 3D home page: generator, scene and test sources, saved Dec 5 2026
+Piets Technology Solutions Inc - 631-871-5957
+How it is used: V13=1 python3 scripts/build.py builds the demo copy with the 3D home (index.html) and moves the Residential journey to residential.html; add MODE=site OUT=<folder> for the release copy. v13/build.sh bundles three.js r187 and the scene into assets/cine/v13.js. Without V13 the build is v12.7 exactly. Everything not listed here is unchanged from sources_v12.7_2026-12-05.txt beside this file; build.py gained one line (it runs v13parts.py).
+Much of this was prepared with AI. Spot a mistake? Tell Piets at 631-871-5957 so it gets fixed.
+
+====================================================================================================
+scripts/v13parts.py (run by build.py when V13=1)
+====================================================================================================
+# v13 (Matt, Dec 5 2026 8:39 AM: "go to my facebook saved videos and create me websites like those starting from mine, maybe start from scratch").
+# A from-scratch home page in the style of the saved reels: one hero object that builds on scroll, one stream of light down the whole page,
+# real-time 3D (three.js) behind real text. Runs only when V13=1; without it the build is v12.7 exactly.
+#   index.html        -> the new 3D home ("Follow the signal")
+#   residential.html  -> the v12.7 Residential journey (was index.html); the Residential tab and "For homes" links point here
+import shutil
+RES13 = "residential.html"
+V13SRC = "/home/claude/work/v13"
+
+def _v13_patch_links(s, home=False):
+    res = ("/" + RES13) if MODE == "site" else RES13          # same shape as L(): the host's clean-URL setting drops the .html
+    idx = L("index.html")
+    s = s.replace(f'<nav class="aud" aria-label="Homes or businesses"><a href="{idx}"', f'<nav class="aud" aria-label="Homes or businesses"><a href="{res}"')
+    s = s.replace(f'<a href="{idx}">For homes ', f'<a href="{res}">For homes ')
+    if home: s = s.replace(f'<a href="{res}" aria-current="page">Residential</a>', f'<a href="{res}">Residential</a>')
+    return s
+
+def _svc(k): return next(x for x in SVC if x[0] == k)
+def _go(k, text=None):
+    _, n, p, *_ = _svc(k)
+    return f'<a class="go13" href="{L(p)}"{ext(p)}>{e(text or n)} <span aria-hidden="true">→</span></a>'
+def _chips(keys):
+    return '<p class="chips13">' + "".join(f'<a href="{L(_svc(k)[2])}"{ext(_svc(k)[2])}>{e(_svc(k)[1])}</a>' for k in keys) + "</p>"
+
+def home3d():
+    line = lambda k: e(_svc(k)[3])
+    res = ("/" + RES13) if MODE == "site" else RES13
+    rows = "".join(f'<a class="row13" href="{L(p)}"{ext(p)}><b>{e(n)}</b><span>{e(ln)}</span><i aria-hidden="true">→</i></a>' for k, n, p, ln, _ in SVC)
+    body = f"""<canvas id="w3d" data-screen="{A}img/ph-phone.webp" aria-hidden="true"></canvas>
+<div class="bg13" aria-hidden="true"></div>
+<div id="world" class="w13">
+  <section class="ch hero on" data-ch="hero" data-title="Start" aria-label="Piets Technology Solutions">
+    <div class="ch-in"><div class="ch-t">
+      <p class="kick13">Long Island · NYC · Hudson Valley · Capital Region</p>
+      <h1 class="big13">Wi-Fi, Wires, Whatever. <em>Piet Makes It Better.</em></h1>
+      <p class="lead13">Cameras, Wi-Fi, cabling, access control, phones, POS and smart home — designed, installed and supported by the person who quotes your job.</p>
+      <div class="cta13"><a class="btn pri" href="#quote">Get a quote <span class="arr">→</span></a><a class="btn ghost" href="{TEL}">Call {PHONE}</a></div>
+    </div>
+    <p class="cue13" aria-hidden="true"><span></span>Scroll to take it apart</p>
+    <img class="still13" src="{A}img/v13-camera.webp" alt="3D drawing of a white security camera on its mount" width="640" height="640" loading="lazy"></div>
+  </section>
+  <section class="ch" data-ch="cam" data-side="b" data-title="Cameras" style="--h:300">
+    <div class="ch-in"><div class="ch-t">
+      <div><p class="kick13">Security cameras</p>
+      <h2 class="t13">We Work on Every Camera. Wi-Fi or Hardwired.</h2></div>
+      <div><p class="lead13">{line("security-cameras")}</p>
+      {_go("security-cameras", "See security cameras")}</div>
+    </div></div>
+  </section>
+  <section class="ch" data-ch="wire" data-side="l" data-title="Cabling" style="--h:180">
+    <div class="ch-in"><div class="ch-t">
+      <p class="kick13">Structured cabling</p>
+      <h2 class="t13">Then the Wire. Clean, Labeled, Tested.</h2>
+      <p class="lead13">{line("structured-cabling")}</p>
+      {_go("structured-cabling", "See structured cabling")}
+    </div></div>
+  </section>
+  <section class="ch" data-ch="net" data-side="r" data-title="Network" style="--h:230">
+    <div class="ch-in"><div class="ch-t">
+      <p class="kick13">Networking &amp; IT</p>
+      <h2 class="t13">Into a Network That Just Works.</h2>
+      <p class="lead13">Business-grade access points, proper routers and switches, and a network that just works. <span class="x13">Slow PCs, printer headaches, email issues, malware cleanup — on site or remotely.</span></p>
+      {_chips(["it-support", "remote-support", "tech-support-247", "managed-services"])}
+    </div></div>
+  </section>
+  <section class="ch" data-ch="wifi" data-side="l" data-title="Wi-Fi" style="--h:210">
+    <div class="ch-in"><div class="ch-t">
+      <p class="kick13">Wi-Fi</p>
+      <h2 class="t13">Kill Dead Zones for Good.</h2>
+      <p class="lead13">{line("networking-wifi")}</p>
+      {_go("networking-wifi", "See networking and Wi-Fi")}
+    </div></div>
+  </section>
+  <section class="ch" data-ch="app" data-side="r" data-title="Your phone" style="--h:230">
+    <div class="ch-in"><div class="ch-t">
+      <p class="kick13">On your phone</p>
+      <h2 class="t13">And It All Ends Up in Your Hand.</h2>
+      <p class="lead13">Lights, locks, thermostats, cameras and shades on one local, private smart home setup. <span class="x13">Keypads, fobs, mobile credentials and video intercoms. Know who came in, and when.</span></p>
+      {_chips(["smart-home", "access-control", "lighting"])}
+    </div></div>
+  </section>
+  <section class="ch end" data-ch="end" data-side="c" data-title="Homes and businesses" style="--h:150">
+    <div class="ch-in"><div class="ch-t">
+      <p class="kick13">Residential &amp; commercial</p>
+      <h2 class="t13">One Team for the Whole Run.</h2>
+      <p class="lead13">Houses, rentals, storefronts, offices and franchises: one team for all of it, with the same clean install and the same number to call.</p>
+      <div class="duo13">
+        <a class="card13" href="{res}"><img src="{fpath(140)}" alt="The example house at dusk with its roofline lights on" loading="lazy"><span><b>At home</b><small>Cameras, lighting, smart locks, gates, smart home and Wi-Fi that reaches every room and the yard.</small><em>Take the Residential tour <i aria-hidden="true">→</i></em></span></a>
+        <a class="card13" href="{L("commercial.html")}"><img src="{cpath(77)}" alt="The example storefront at dusk with roofline lighting, a camera by the door and menu screens inside" loading="lazy"><span><b>At work</b><small>Cameras, access control, point of sale, menu boards, phones, guest Wi-Fi and the network closet behind them.</small><em>Take the Commercial tour <i aria-hidden="true">→</i></em></span></a>
+      </div>
+    </div></div>
+  </section>
+</div>
+<div class="after13">
+  <section class="band13" id="services13" aria-label="All services">
+    <div class="wrap">
+      <p class="kick13">Everything we wire</p>
+      <h2 class="t13">Fourteen Services. One Number to Call.</h2>
+      <div class="rows13">{rows}</div>
+      <p class="brands13">We install new camera systems and service and repair the ones you already have, Wi-Fi or hardwired: [[BRANDS]].</p>
+      <p class="note13">The 3D models on this page are drawn in code as illustrations. They are not specific products. The phone shows a real Piets app screen. The house and storefront pictures are AI-generated examples.</p>
+    </div>
+  </section>
+  {quote()}
+</div>
+"""
+    title = "Security Cameras, IT & Wi-Fi Support | Piets Tech Solutions"
+    desc = C["index.html"]["desc"]
+    s = page("index.html", title, desc, "index.html", body)
+    boot = ('<script>(function(d,w){var c=d.documentElement.classList;c.add("v13");c.add(w.innerWidth>=900&&w.innerWidth/w.innerHeight>=1.12?"v13-wide":"v13-tall");w.__errs=[];w.addEventListener("error",function(e){w.__errs.push(String(e.message||e.type).slice(0,160))})})(document,window)</script>\n'
+            f'<link rel="stylesheet" href="{A}v13.css">\n<link rel="modulepreload" href="{A}v13.js">\n')
+    s = s.replace("</head>", boot + "</head>", 1)
+    s = s.replace("</main>\n", f'</main>\n<script type="module" src="{A}v13.js"></script>\n', 1)
+    s = re.sub(r'<script type="application/json" id="pinsdata">.*?</script>\n?', '', s, flags=re.S)                 # the film's label tracks: not used on this page
+    for dead in ("film.js", "scene.js"): s = s.replace(f'<script src="{A}{dead}"></script>\n', '')
+    return _v13_patch_links(s, home=True)
+
+if os.environ.get("V13"):
+    assert len(SVC) == 14
+    src = open(os.path.join(OUT, "index.html")).read()            # the Residential journey that journey("res") just wrote
+    canon_old = LIVE + "/"
+    res_page = src.replace(f'<link rel="canonical" href="{canon_old}">', f'<link rel="canonical" href="{LIVE}/residential">').replace(f'property="og:url" content="{canon_old}"', f'property="og:url" content="{LIVE}/residential"')
+    if RES13 not in REBUILT: REBUILT.append(RES13)
+    open(os.path.join(OUT, RES13), "w").write(_v13_patch_links(res_page))
+    for fn in REBUILT:
+        if fn in ("index.html", RES13): continue
+        fp = os.path.join(OUT, fn); old = open(fp).read(); assert len(old) > 5000, fn     # read first: open(fp, "w") empties the file before the argument is evaluated
+        open(fp, "w").write(_v13_patch_links(old))
+    write("index.html", home3d())
+    for f in ("v13.css", "v13.js"):
+        shutil.copy(os.path.join(V13SRC, "dist", f), os.path.join(OUT, "assets", "cine", f))
+    if os.path.exists(os.path.join(V13SRC, "dist", "v13-camera.webp")): shutil.copy(os.path.join(V13SRC, "dist", "v13-camera.webp"), os.path.join(OUT, "assets", "cine", "img", "v13-camera.webp"))
+    print("v13: 3D home written; Residential journey at", RES13)
+
+
+====================================================================================================
+v13/src/main.js (the 3D scene engine)
+====================================================================================================
+/*! Piets v13 "Follow the signal" (2026-12-05) — real-time 3D home page. three.js r187, WebGLRenderer, one fixed canvas behind the page.
+    Draws only when something changed or while the idle motion runs. Steps its own quality down on slow screens.
+    When 3D cannot run the CSS poster and the page text stay; nothing on the first screen waits for this file. */
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { materials, buildCamera, buildRack, buildAP, buildPhone, bake } from "./models.js";
+
+const root = document.documentElement, $ = (s, c = document) => c.querySelector(s), $$ = (s, c = document) => [...c.querySelectorAll(s)];
+const mq = q => !!(window.matchMedia && matchMedia(q).matches), QS = new URLSearchParams(location.search);
+const RM = mq("(prefers-reduced-motion: reduce)") || QS.has("rm"), TOUCH = mq("(hover: none) and (pointer: coarse)"), NOGOV = QS.has("nogov");
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+
+/* ---------- monotone cubic track: smooth in scroll position, never overshoots ---------- */
+function track(keys) {
+  keys = keys.slice().sort((a, b) => a[0] - b[0]);
+  const n = keys.length, P = keys.map(k => k[0]), V = keys.map(k => k[1]), dim = V[0].length, M = V.map(() => new Float64Array(dim)), out = new Float64Array(dim);
+  for (let d = 0; d < dim; d++) {
+    const del = []; for (let i = 0; i < n - 1; i++) del.push((V[i + 1][d] - V[i][d]) / Math.max(1e-9, P[i + 1] - P[i]));
+    for (let i = 1; i < n - 1; i++) { const a = del[i - 1], b = del[i]; if (a * b > 0) { const h0 = P[i] - P[i - 1], h1 = P[i + 1] - P[i], w1 = 2 * h1 + h0, w2 = h1 + 2 * h0; M[i][d] = (w1 + w2) / (w1 / a + w2 / b); } }
+  }
+  return p => {
+    if (p <= P[0]) { for (let d = 0; d < dim; d++) out[d] = V[0][d]; return out; }
+    if (p >= P[n - 1]) { for (let d = 0; d < dim; d++) out[d] = V[n - 1][d]; return out; }
+    let i = 0; while (i < n - 2 && p > P[i + 1]) i++;
+    const h = P[i + 1] - P[i], t = (p - P[i]) / h, t2 = t * t, t3 = t2 * t, h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
+    for (let d = 0; d < dim; d++) out[d] = h00 * V[i][d] + h10 * h * M[i][d] + h01 * V[i + 1][d] + h11 * h * M[i + 1][d];
+    return out;
+  };
+}
+
+const world = $("#world"), cv = $("#w3d");
+if (world && cv) start();
+
+function start() {
+  const st = { ok: false, lost: false, level: 0, draws: 0, calls: 0, tris: 0, p: 0, slowFrames: 0, frames: 0, maxDt: 0, static: RM };
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: !TOUCH, alpha: false, powerPreference: "high-performance" }); }
+  catch (e) { root.classList.add("p3d-off"); window.__p3d = { stats: () => st }; return; }
+  st.ok = true; root.classList.add("p3d-on");
+  const CAPS = TOUCH ? [1.5, 1.25, 1, 1] : [2, 1.5, 1, 1];
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
+  const scene = new THREE.Scene(), FOV = 34, cam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 260), TV = Math.tan(FOV * Math.PI / 360);
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.78; pm.dispose();
+
+  /* ---------- stations ---------- */
+  const ST = { cam: V3(0, 0, 0), net: V3(11, -8, -5), wifi: V3(1, -17.5, -2), app: V3(-8, -27, 0), end: V3(0, -36, 0) };
+  const M = materials();
+  const camM = buildCamera(M); camM.g.rotation.order = "YXZ"; scene.add(camM.g);
+  const rack = buildRack(M); rack.g.position.copy(ST.net); rack.g.rotation.y = 0.28; scene.add(rack.g);
+  const ap = buildAP(M); ap.g.position.copy(ST.wifi); ap.g.rotation.x = 1.08; scene.add(ap.g);
+  const tex = new THREE.TextureLoader().load(cv.dataset.screen, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); invalidate(); });
+  const phone = buildPhone(M, tex); phone.g.position.copy(ST.app); phone.g.rotation.order = "YXZ"; scene.add(phone.g);
+  Object.values(camM.parts).forEach(bake); bake(rack.g); bake(ap.body); bake(phone.g);          // one mesh per material in each moving piece: far fewer draw calls
+
+  /* ---------- lights (travel with the camera's target) ---------- */
+  const rig = new THREE.Group(); scene.add(rig);
+  rig.add(new THREE.HemisphereLight(0xcfe0ff, 0x0b0a24, 0.5));
+  const key = new THREE.DirectionalLight(0xffffff, 2.3); key.position.set(-4, 6, 7); rig.add(key); rig.add(key.target);
+  const rimC = new THREE.PointLight(0x02d7f5, 90, 0, 2); rimC.position.set(-5, 1.5, -3); rig.add(rimC);
+  const rimP = new THREE.PointLight(0x7a3dff, 130, 0, 2); rimP.position.set(5, -1, -3.5); rig.add(rimP);
+  const SHADOW = !TOUCH && !QS.has("noshadow");
+  if (SHADOW) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; key.castShadow = true; const sh = key.shadow; sh.mapSize.set(2048, 2048); sh.radius = 5; sh.bias = -0.0004; sh.normalBias = 0.03;
+    const oc = sh.camera; oc.left = oc.bottom = -7; oc.right = oc.top = 7; oc.near = 1; oc.far = 30; oc.updateProjectionMatrix();
+    [camM.g, rack.g, phone.g].forEach(g => g.traverse(m => { if (m.isMesh && !m.material.isMeshBasicMaterial && !m.material.transparent) { m.castShadow = true; m.receiveShadow = true; } })); }
+
+  /* ---------- soft glow textures ---------- */
+  function radial(stops, size = 128) { const c = document.createElement("canvas"); c.width = c.height = size; const x = c.getContext("2d"), g = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2); stops.forEach(s => g.addColorStop(s[0], s[1])); x.fillStyle = g; x.fillRect(0, 0, size, size); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+  const glowTex = radial([[0, "rgba(255,255,255,1)"], [0.25, "rgba(255,255,255,.55)"], [0.6, "rgba(255,255,255,.12)"], [1, "rgba(255,255,255,0)"]]);
+  const shadeTex = radial([[0, "rgba(0,0,0,.85)"], [0.55, "rgba(0,0,0,.4)"], [1, "rgba(0,0,0,0)"]]);
+  const sprite = (color, scale, op) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: op, toneMapped: false })); s.scale.setScalar(scale); return s; };
+  function pedestal(radius) {      // a lit ring on the floor, a soft pool of light and a contact shadow
+    const g = new THREE.Group(), rg = new THREE.RingGeometry(radius, radius + 0.045, 160), col = new THREE.Color(), n = rg.attributes.position.count, cs = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const a = (Math.atan2(rg.attributes.position.getY(i), rg.attributes.position.getX(i)) / Math.PI + 1) / 2, k = Math.abs(a * 2 - 1); col.setRGB(0.008 + 0.47 * k, 0.84 - 0.6 * k, 0.96 + 0.04 * k, THREE.SRGBColorSpace); cs.set([col.r, col.g, col.b], i * 3); }
+    rg.setAttribute("color", new THREE.BufferAttribute(cs, 3));
+    const ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; g.add(ring);
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(radius * 1.9, 48), new THREE.MeshBasicMaterial({ map: glowTex, color: 0x5a3df0, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); pool.rotation.x = -Math.PI / 2; pool.position.y = -0.01; g.add(pool);
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.95, 40), new THREE.MeshBasicMaterial({ map: shadeTex, transparent: true, opacity: 0.75, depthWrite: false, toneMapped: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.005; g.add(sh);
+    g.userData = { ring, pool, sh }; return g;
+  }
+  const pedCam = pedestal(1.75); pedCam.position.set(0, -1.62, 0); scene.add(pedCam);
+  const pedRack = pedestal(2.9); pedRack.position.copy(ST.net).add(V3(0, -1.82, -0.1)); scene.add(pedRack);
+  const phoneGlow = sprite(0x6a4dff, 9, 0.0); phoneGlow.position.copy(ST.app).add(V3(0, 0, -1.2)); scene.add(phoneGlow);
+  const endGlow = sprite(0x6a4dff, 16, 0.0); endGlow.position.copy(ST.end); scene.add(endGlow);
+  const endCore = sprite(0x9fe9ff, 4.5, 0.0); endCore.position.copy(ST.end); scene.add(endCore);
+  const head = sprite(0xbff4ff, 1.5, 0.0); scene.add(head);
+  // one very large word standing behind the camera while it is apart (wide screens only); drawn once the brand font has loaded
+  const ghostC = document.createElement("canvas"); ghostC.width = 2048; ghostC.height = 512;
+  const ghostT = new THREE.CanvasTexture(ghostC); ghostT.colorSpace = THREE.SRGBColorSpace;
+  const ghost = new THREE.Mesh(new THREE.PlaneGeometry(15, 3.75), new THREE.MeshBasicMaterial({ map: ghostT, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); ghost.visible = false; scene.add(ghost);
+  function drawGhost() { const x = ghostC.getContext("2d"); x.clearRect(0, 0, 2048, 512); let fs = 400; x.textAlign = "center"; x.textBaseline = "middle"; do { x.font = '800 ' + fs + 'px "Bricolage Grotesque", Inter, system-ui, sans-serif'; fs -= 10; } while (x.measureText("CAMERAS").width > 1980 && fs > 100);
+    const g = x.createLinearGradient(0, 0, 2048, 0); g.addColorStop(0, "#02D7F5"); g.addColorStop(0.55, "#2f8cff"); g.addColorStop(1, "#9B6BFF"); x.fillStyle = g; x.fillText("CAMERAS", 1024, 268); ghostT.needsUpdate = true; }
+  drawGhost(); if (document.fonts && document.fonts.load) document.fonts.load('800 100px "Bricolage Grotesque"').then(() => { drawGhost(); invalidate(); }, () => {});
+
+  /* ---------- the signal: one path from the camera's cable to the end of the page ---------- */
+  const way = [[2.1, -0.52, 1.82], [4.3, -0.95, 2.0], [7.6, -3.2, 0.4], [9.3, -6.1, -1.6], [9.62, -7.28, -2.5], [9.82, -7.68, -3.95], [10.6, -8.6, -5.0], [11.6, -10.4, -5.6], [8.2, -13.6, -4.4], [4.0, -16.3, -3.1], [1.0, -17.2, -2.2],
+    [1.0, -18.85, -1.25], [-2.0, -21.6, -0.2], [-6.0, -24.0, 0.5], [-8.0, -25.2, -0.14], [-8.0, -28.8, -0.14], [-5.5, -31.6, 0.6], [-2.0, -34.6, 0.3], [0, -36, 0]].map(p => V3(...p));
+  const path = new THREE.CatmullRomCurve3(way, false, "centripetal"); path.arcLengthDivisions = 2400;
+  const NP = 512, pts = path.getSpacedPoints(NP - 1), PLEN = path.getLength();
+  const uOf = v => { let b = 0, bd = 1e9; for (let i = 0; i < NP; i++) { const d = pts[i].distanceToSquared(v); if (d < bd) { bd = d; b = i; } } return b / (NP - 1); };
+  const U = { port: uOf(way[5]), ap: uOf(way[10]), top: uOf(way[14]), bot: uOf(way[15]) };
+  const pdat = new Float32Array(NP * 4); pts.forEach((p, i) => pdat.set([p.x, p.y, p.z, 1], i * 4));
+  const ptex = new THREE.DataTexture(pdat, NP, 1, THREE.RGBAFormat, THREE.FloatType); ptex.minFilter = ptex.magFilter = THREE.NearestFilter; ptex.needsUpdate = true;
+  const pathAt = (u, out) => { const f = clamp(u) * (NP - 1), i = Math.floor(f), t = f - i; return out.copy(pts[i]).lerp(pts[Math.min(NP - 1, i + 1)], t); };
+  const GRAD = "vec3 grad(float g){g=abs(fract(g)*2.-1.);vec3 a=vec3(.008,.843,.961),b=vec3(.004,.435,.839),c=vec3(.478,.239,1.);return g<.5?mix(a,b,g*2.):mix(b,c,g*2.-1.);}";
+  const sig = { uHead: { value: 0 }, uTime: { value: 0 }, uScale: { value: 500 }, uPath: { value: ptex }, uN: { value: NP }, uLen: { value: PLEN }, uDim: { value: 1 } };
+  // strands: thin tubes that twist round the path
+  const strandMat = new THREE.ShaderMaterial({ uniforms: sig, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: "varying vec2 vUv;attribute float aPh;varying float vPh;void main(){vUv=uv;vPh=aPh;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: GRAD + "uniform float uHead,uTime,uLen,uDim;varying vec2 vUv;varying float vPh;void main(){float u=vUv.x;float vis=1.-smoothstep(uHead-.003,uHead,u);if(vis<.002)discard;" +
+      "float lead=smoothstep(uHead-.09,uHead,u);float pulse=pow(.5+.5*sin(u*uLen*5.5-uTime*3.2+vPh*6.283),10.);float a=vis*(.34+.66*lead)*(.55+.9*pulse)*uDim;vec3 c=grad(u*3.+vPh*.37)*(1.+1.6*pulse+1.2*lead);gl_FragColor=vec4(c*a,a);}" });
+  const strands = new THREE.Group(); scene.add(strands);
+  (function () {
+    const K = 700, tan = V3(), nrm = V3(0, 1, 0), bin = V3(), tmp = V3(), frames = [];
+    for (let k = 0; k <= K; k++) { const u = k / K; path.getTangentAt(u, tan); nrm.addScaledVector(tan, -nrm.dot(tan)).normalize(); bin.crossVectors(tan, nrm).normalize(); frames.push([pathAt(u, V3()), nrm.clone(), bin.clone()]); }
+    const near = u => Math.min(Math.abs(u - U.port), Math.abs(u - U.ap), Math.abs(u - U.top), Math.abs(u - U.bot), u, 1 - u);
+    for (let s = 0; s < 5; s++) {
+      const P = []; for (let k = 0; k <= K; k++) { const u = k / K, f = frames[k], th = s / 5 * Math.PI * 2 + u * Math.PI * 2 * 15 + Math.sin(u * 31 + s) * 0.6, r = (0.07 + 0.045 * s + 0.03 * Math.sin(u * 47 + s * 2)) * (0.12 + 0.88 * sstep(0, 0.035, near(u)));
+        P.push(tmp.copy(f[0]).addScaledVector(f[1], Math.cos(th) * r).addScaledVector(f[2], Math.sin(th) * r).clone()); }
+      const sc = new THREE.CatmullRomCurve3(P); sc.arcLengthDivisions = 2800;
+      const geo = new THREE.TubeGeometry(sc, 900, 0.014 + (s % 2) * 0.008, 5, false);
+      geo.setAttribute("aPh", new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count).fill(s / 5), 1));
+      const m = new THREE.Mesh(geo, strandMat); m.frustumCulled = false; strands.add(m);
+    }
+  })();
+  // stream: points that flow along the lit part of the path
+  const NS = TOUCH ? 1400 : 2600, seed = new Float32Array(NS * 4), sdir = new Float32Array(NS * 3), spos = new Float32Array(NS * 3);
+  for (let i = 0; i < NS; i++) { const a = Math.random() * 6.283, z = Math.random() * 2 - 1, r = Math.sqrt(1 - z * z); sdir.set([r * Math.cos(a), r * Math.sin(a), z], i * 3); seed.set([Math.pow(Math.random(), 0.55), 0.012 + Math.random() * 0.03, 0.03 + Math.pow(Math.random(), 2.5) * 0.42, 0.022 + Math.pow(Math.random(), 2) * 0.075], i * 4); }
+  const sgeo = new THREE.BufferGeometry(); sgeo.setAttribute("position", new THREE.BufferAttribute(spos, 3)); sgeo.setAttribute("aSeed", new THREE.BufferAttribute(seed, 4)); sgeo.setAttribute("aDir", new THREE.BufferAttribute(sdir, 3));
+  const stream = new THREE.Points(sgeo, new THREE.ShaderMaterial({ uniforms: sig, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: "uniform sampler2D uPath;uniform float uN,uHead,uTime,uScale;attribute vec4 aSeed;attribute vec3 aDir;varying float vA;varying float vU;" +
+      "vec3 pathAt(float u){float f=clamp(u,0.,1.)*(uN-1.);float i=floor(f);float t=f-i;vec3 a=texture2D(uPath,vec2((i+.5)/uN,.5)).xyz;vec3 b=texture2D(uPath,vec2((min(i+1.,uN-1.)+.5)/uN,.5)).xyz;return mix(a,b,t);}" +
+      "void main(){float u=fract(aSeed.x+uTime*aSeed.y);float uu=u*uHead;vec3 p=pathAt(uu);float wob=.5+.5*sin(uTime*.7+aSeed.x*40.);p+=aDir*aSeed.z*(.3+.7*wob);vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;" +
+      "vA=smoothstep(0.,.08,u)*(1.-smoothstep(.96,1.,u))*(.3+.9*smoothstep(.8,1.,u))*step(.0005,uHead);vU=uu;gl_PointSize=min(64.,aSeed.w*uScale/max(.6,-mv.z));}",
+    fragmentShader: GRAD + "uniform float uDim;varying float vA;varying float vU;void main(){vec2 c=gl_PointCoord-.5;float a=smoothstep(.25,0.,dot(c,c));a*=a*vA*uDim;gl_FragColor=vec4(grad(vU*3.)*a*1.15,a);}" }));
+  stream.frustumCulled = false; scene.add(stream);
+  // dust: slow points around the whole journey
+  const ND = TOUCH ? 700 : 1500, dpos = new Float32Array(ND * 3), dph = new Float32Array(ND), tv = V3();
+  for (let i = 0; i < ND; i++) { pathAt(Math.random(), tv); const a = Math.random() * 6.283, z = Math.random() * 2 - 1, r = Math.sqrt(1 - z * z), d = 1.6 + Math.random() * 8; dpos.set([tv.x + r * Math.cos(a) * d, tv.y + r * Math.sin(a) * d * 0.7, tv.z + z * d * 0.8 - 1], i * 3); dph[i] = Math.random(); }
+  for (let i = 0; i < 260; i++) { const a = Math.random() * 6.283, d = 1.5 + Math.random() * 7; dpos.set([Math.cos(a) * d, (Math.random() - 0.4) * 7, Math.sin(a) * d - 2], i * 3); }      // some round the first object
+  const dgeo = new THREE.BufferGeometry(); dgeo.setAttribute("position", new THREE.BufferAttribute(dpos, 3)); dgeo.setAttribute("aPh", new THREE.BufferAttribute(dph, 1));
+  const dust = new THREE.Points(dgeo, new THREE.ShaderMaterial({ uniforms: sig, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: "uniform float uTime,uScale;attribute float aPh;varying float vA;varying float vP;void main(){vec3 p=position+vec3(sin(uTime*.21+aPh*31.),cos(uTime*.17+aPh*17.),sin(uTime*.13+aPh*43.))*.35;vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;" +
+      "float d=-mv.z;vA=(.25+.75*(.5+.5*sin(uTime*.9+aPh*50.)))*smoothstep(1.2,3.,d)*(1.-smoothstep(16.,30.,d));vP=aPh;gl_PointSize=min(40.,(.03+.07*aPh)*uScale/max(.6,d));}",
+    fragmentShader: "varying float vA;varying float vP;void main(){vec2 c=gl_PointCoord-.5;float a=smoothstep(.25,0.,dot(c,c));a*=a*vA*.55;vec3 col=mix(vec3(.55,.9,1.),vec3(.72,.6,1.),step(.5,vP));gl_FragColor=vec4(col*a,a);}" }));
+  dust.frustumCulled = false; scene.add(dust);
+
+  /* ---------- backdrop: brand gradient that changes with the chapter, one soft light, faint grid ---------- */
+  const bgU = { uTop: { value: V3(0.008, 0.16, 0.47) }, uBot: { value: V3(0.106, 0.043, 0.333) }, uGlow: { value: V3(0.478, 0.239, 1) }, uG: { value: new THREE.Vector4(0.68, 0.5, 0.55, 1.6) }, uRes: { value: new THREE.Vector2(1, 1) } };
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: bgU, depthTest: false, depthWrite: false,
+    vertexShader: "varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,.9999,1.);}",
+    fragmentShader: "uniform vec3 uTop,uBot,uGlow;uniform vec4 uG;uniform vec2 uRes;varying vec2 vUv;float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}" +
+      "void main(){vec3 c=mix(uBot,uTop,smoothstep(0.,1.,vUv.y));vec2 q=vUv-uG.xy;q.x*=uG.w;c+=uGlow*uG.z*exp(-dot(q,q)*3.4);vec2 q2=vUv-vec2(.05,.98);q2.x*=uG.w;c+=vec3(.008,.84,.96)*.17*exp(-dot(q2,q2)*4.5);" +
+      "vec2 gp=vUv*uRes/72.;vec2 gl=abs(fract(gp)-.5);float line=smoothstep(.5-1.2/72.,.5,max(gl.x,gl.y));c+=line*.026*(1.-smoothstep(.15,.85,length(vUv-vec2(.5,.55))));" +
+      "c*=1.-.42*smoothstep(.35,1.05,length((vUv-.5)*vec2(1.1,1.25)));c+=(hash(gl_FragCoord.xy)-.5)/170.;gl_FragColor=vec4(c,1.);}" }));
+  bg.frustumCulled = false; bg.renderOrder = -100; scene.add(bg);
+
+  /* ---------- chapters, layout, tracks ---------- */
+  const CH = $$(".ch", world).map(el => ({ el, inner: $(".ch-in", el), text: $(".ch-t", el), name: el.dataset.ch, top: 0, h: 0, a: 0, b: 0, f: 0 })), byName = {}; CH.forEach(c => byName[c.name] = c);
+  const LAY = { vw: 0, vh: 0, wide: true, topPad: 96, topMin: 80 }, T = {};
+  let top = 0, span = 1;
+  const hex = h => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255];
+  function buildTracks() {
+    const kd = (n, s) => { const c = byName[n]; return c.a + (c.b - c.a) * c.f * s; }, kf = (n, s) => { const c = byName[n]; return c.a + (c.b - c.a) * (c.f + (1 - c.f) * s); }, W = LAY.wide;
+    const S = ST, mid = (a, b, o) => [(a.x + b.x) / 2 + o[0], (a.y + b.y) / 2 + o[1], (a.z + b.z) / 2 + o[2]];
+    const bb = n => { const c = byName[n], used = c.text.offsetHeight + (parseFloat(getComputedStyle(c.inner).paddingBottom) || 0) + 16 + (!W && (n === "app" || n === "net") ? 34 : 0);      // these two have a label hanging under the object      // how far down the screen the object may reach: the words keep the rest
+      const stage = c.inner.offsetHeight || LAY.vh;          // the words sit at the bottom of the pinned block (small-viewport height on phones), not at the bottom of the canvas (large-viewport height)
+      return W ? (n === "cam" ? clamp((stage - used) / LAY.vh, 0.55, 1) : 1) : (n === "end" ? 0.6 : clamp((stage - used) / LAY.vh, 0.4, 0.8)); };
+    const B0 = bb("hero"), B1 = bb("cam"), B2 = bb("wire"), B3 = bb("net"), B4 = bb("wifi"), B5 = bb("app"), B6 = bb("end");
+    // camera: target xyz, direction to the camera xyz, room the subject needs (w, h), side (-1 left, 1 right), more room on narrow screens
+    T.cam = track([
+      [0, [0, 0.05, 0, 0.1, 0.12, 1, 3.7, 4.0, 1, B0]],
+      [kf("hero", 0.55), [0, 0.05, 0, -0.04, 0.1, 1, 3.7, 4.0, 0.6, B0]],
+      [kd("cam", 0.1), [0, 0.28, 0, 0, 0.13, 1, W ? 9.9 : 4.2, W ? 3.7 : 9.8, 0, B1]],
+      [kd("cam", 0.86), [0, 0.28, 0, 0.14, 0.2, 1, W ? 9.9 : 4.2, W ? 3.7 : 9.8, 0, B1]],
+      [kf("cam", 0.5), [0.7, -0.1, 0.5, 0.3, 0.16, 1, 5.2, 4.2, 0.7, B2]],
+      [kd("wire", 0.5), [...mid(S.cam, S.net, [0.4, 0.7, 1.2]), 0.16, 0.34, 1, 9, 7, 0.9, B2]],
+      [kf("wire", 0.85), [S.net.x, S.net.y, S.net.z, 0.36, 0.22, 1, 5.9, 4.5, -1, B3]],
+      [kd("net", 0.9), [S.net.x, S.net.y, S.net.z, 0.06, 0.14, 1, 5.9, 4.5, -1, B3]],
+      [kf("net", 0.5), [...mid(S.net, S.wifi, [1.5, 0.2, 2]), 0.2, -0.1, 1, 9, 7, 0, B4]],
+      [kf("net", 0.95), [S.wifi.x, S.wifi.y - 0.5, S.wifi.z + 0.7, 0.16, -0.58, 1, 5.4, 4.6, 1, B4]],
+      [kd("wifi", 0.9), [S.wifi.x, S.wifi.y - 0.5, S.wifi.z + 0.7, -0.12, -0.44, 1, 5.4, 4.6, 1, B4]],
+      [kf("wifi", 0.5), [...mid(S.wifi, S.app, [0.5, 0, 2]), 0.1, 0.05, 1, 9, 7, 0, B5]],
+      [kf("wifi", 0.95), [S.app.x, S.app.y, S.app.z, 0.3, 0.05, 1, 2.9, 4.5, -1, B5]],
+      [kd("app", 0.9), [S.app.x, S.app.y, S.app.z, -0.06, 0.09, 1, 2.9, 4.5, -1, B5]],
+      [kf("app", 0.9), [S.end.x, S.end.y + 2.6, S.end.z, 0, 0.1, 1, 10, 8, 0, B6]],
+      [1, [S.end.x, S.end.y + 2.6, S.end.z, 0, 0.06, 1, 9.5, 7.5, 0, B6]]]);
+    // camera model: explode, pitch, yaw (lens toward the reader, then side on, then the cable end)
+    T.obj = track([[0, [0, 0.16, -0.62, 0]], [kf("hero", 0.5), [0, 0.14, -0.8, 0]], [kd("cam", 0.12), W ? [0.55, 0.08, -1.3, 0] : [0.55, -1.2, -0.2, 1.5708]], [kd("cam", 0.3), W ? [1, 0.06, -1.34, 0] : [1, -1.27, -0.12, 1.5708]], [kd("cam", 0.82), W ? [1, 0.05, -1.16, 0] : [1, -1.27, 0.16, 1.5708]],
+      [kf("cam", 0.3), [0, 0.1, -2.2, 0]], [1, [0, 0.1, -2.2, 0]]]);
+    T.rib = track([[kf("cam", 0.32), [0]], [kf("wire", 0.8), [U.port]], [kd("net", 0.6), [U.port + 0.004]], [kf("net", 0.9), [U.ap]], [kd("wifi", 0.6), [U.ap + 0.004]], [kf("wifi", 0.92), [U.top]], [kd("app", 0.55), [U.top + 0.003]], [kd("app", 0.95), [U.bot]], [kf("app", 0.95), [1]]]);
+    T.fx = track([[kf("wire", 0.8), [0, 0, 0, 0, 1]], [kd("net", 0.55), [1, 0, 0, 0, 1]], [kf("net", 0.85), [1, 0, 0, 0, 1]], [kd("wifi", 0.25), [1, 1, 0, 0, 1]], [kd("wifi", 0.95), [1, 1, 0, 0, 1]], [kf("wifi", 0.9), [1, 0.3, 0, 0, 1]], [kd("app", 0.22), [1, 0, 1, 0, 1]], [kd("app", 0.95), [1, 0, 1, 0, 1]], [kf("app", 0.95), [1, 0, 1, 1, 0.3]]]);
+    const B = (top, bot, glow, gx, gy, gs) => [...hex(top), ...hex(bot), ...hex(glow), W ? gx : 0.5, W ? gy : 0.62, gs];
+    T.bg = track([[0, B(0x022a7c, 0x1b0b55, 0x7a3dff, 0.68, 0.5, 0.6)], [kd("cam", 0.4), B(0x021f68, 0x120a47, 0x7a3dff, 0.5, 0.5, 0.42)], [kd("wire", 0.5), B(0x01154a, 0x070b35, 0x016fd6, 0.62, 0.45, 0.4)],
+      [kd("net", 0.5), B(0x021d5c, 0x0b0a3c, 0x02b7e0, 0.3, 0.5, 0.24)], [kd("wifi", 0.5), B(0x03348e, 0x181268, 0x02c0ea, 0.68, 0.45, 0.3)], [kd("app", 0.5), B(0x0b3098, 0x3a1ba8, 0x9a6bff, 0.32, 0.5, 0.5)], [1, B(0x011f5d, 0x1b0b55, 0x7a3dff, 0.5, 0.55, 0.55)]]);
+  }
+
+  /* ---------- pins: HTML labels held on 3D points ---------- */
+  const pinBox = document.createElement("div"); pinBox.className = "pins13"; pinBox.setAttribute("aria-hidden", "true"); document.body.appendChild(pinBox);
+  const PINS = [
+    { ch: "cam", obj: () => camM.parts.front, r: 0.64, z: 1.25, text: "Cover glass", s: "Glass" }, { ch: "cam", obj: () => camM.parts.ir, r: 0.5, z: 1.12, text: "Night-vision LEDs", s: "Night vision" }, { ch: "cam", obj: () => camM.parts.lens, r: 0.28, z: 0.85, text: "Lens" },
+    { ch: "cam", obj: () => camM.parts.sensor, r: 0.5, z: 0.44, text: "Image sensor", s: "Sensor" }, { ch: "cam", obj: () => camM.parts.shell, r: 0.66, z: -0.2, text: "Weatherproof housing", s: "Housing" }, { ch: "cam", obj: () => camM.parts.rear, r: 0.3, z: -1.9, text: "Power and network cable", s: "Cable" },
+    { ch: "net", obj: () => rack.g, at: [-1.3, 1.36, 0.64], d: "u", text: "Patch panel" }, { ch: "net", obj: () => rack.g, at: [1.5, 0.14, 0.66], d: "d", text: "Network switch", s: "Switch" }, { ch: "net", obj: () => rack.g, at: [-0.9, -1.12, 0.66], d: "d", text: "Camera recorder", s: "Recorder" },
+    { ch: "wifi", obj: () => ap.body, at: [0.95, 0.75, 0.12], d: "u", text: "Wi-Fi access point", s: "Access point" }, { ch: "app", obj: () => phone.g, at: [0, -1.72, 0.01], d: "d", text: "Real Piets app screen", s: "Real Piets app" }];
+  PINS.forEach((p, i) => { const e = document.createElement("div"); e.className = "pin13"; e.innerHTML = "<i></i><span></span>"; pinBox.appendChild(e); p.el = e; p.span = e.lastChild; p.i = i; p.on = false; p.w = 100; p.sx = 0; });
+  const pv = V3();
+  function placePins(p, e) {
+    const W = LAY.wide, vw = LAY.vw;
+    for (const P of PINS) {
+      const c = byName[P.ch], lt = (p - c.a) / (c.b - c.a); let on = lt > c.f * 0.16 && lt < c.f * 0.94, d = P.d;
+      if (P.ch === "cam") { on = on && e > 0.9; const odd = P.i % 2; d = W ? (odd ? "d" : "u") : (odd ? "l" : "r"); if (W) pv.set(0, d === "u" ? P.r : -P.r, P.z); else pv.set(0, d === "r" ? -P.r : P.r, P.z); } else pv.set(...P.at);      // on tall screens the camera is rolled a quarter turn, so its own up and down are the screen's left and right
+      if (on) { P.obj().localToWorld(pv).project(cam); on = pv.z < 1 && Math.abs(pv.x) < 0.96 && Math.abs(pv.y) < 0.92; }
+      if (on !== P.on) { P.on = on; P.el.classList.toggle("on", on); }
+      if (!on) continue;
+      const x = (pv.x * 0.5 + 0.5) * vw, y = (-pv.y * 0.5 + 0.5) * LAY.vh, need = P.w + 40; let sx = 0;
+      if (d === "r" && x + need > vw - 4 && x - need > 4) d = "l"; else if (d === "l" && x - need < 4 && x + need < vw - 4) d = "r";
+      if (d === "u" || d === "d") sx = Math.round(clamp(x, P.w / 2 + 6, vw - P.w / 2 - 6) - x);
+      if (P.d0 !== d) { P.d0 = d; P.el.dataset.d = d; }
+      if (P.sx !== sx) { P.sx = sx; P.span.style.setProperty("--sx", sx + "px"); }
+      P.el.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0)";
+    }
+  }
+
+  /* ---------- per-frame update ---------- */
+  const at = V3(), dir = V3(), hp = V3(), ptr = { x: 0, y: 0, tx: 0, ty: 0 }, bgv = bgU; let heroEnd = 0.07;
+  function update(p, time) {
+    const c = T.cam(p), W = LAY.wide, asp = LAY.vw / LAY.vh, side = W ? c[8] : 0;
+    at.set(c[0], c[1], c[2]); dir.set(c[3] + ptr.x * 0.07, c[4] - ptr.y * 0.05, c[5]).normalize();
+    const band = W ? sstep(1, 0.86, c[9]) : 1, boxTop = (W ? LAY.topPad : LAY.topMin + (LAY.topPad - LAY.topMin) * (1 - sstep(0, heroEnd * 0.6, p))) + 10, boxBot = LAY.vh * c[9];      // the part of the screen the object may use (the words have the rest)
+    const availH = Math.max(0.18, (boxBot - boxTop) / LAY.vh) * (W ? 0.74 + 0.18 * band : 0.96), availW = W ? 0.84 - 0.36 * Math.abs(side) : 0.9;
+    const dist = Math.max(c[6] / (2 * TV * asp * availW), c[7] / (2 * TV * availH));
+    cam.position.copy(at).addScaledVector(dir, dist); cam.lookAt(at);
+    cam.setViewOffset(LAY.vw, LAY.vh, -side * 0.2 * LAY.vw, (0.5 - (boxTop + boxBot) / 2 / LAY.vh) * LAY.vh * (W ? 0.6 + 0.4 * band : 1), LAY.vw, LAY.vh);
+    rig.position.copy(at); rig.quaternion.copy(cam.quaternion);
+    const o = T.obj(p), e = o[0], idle = RM ? 0 : 1;
+    const look = (1 - sstep(0, 0.25, e)) * (1 - sstep(0, heroEnd * 1.6, p));      // on the first screen the camera turns a little toward the pointer
+    camM.explode(e); camM.g.rotation.set(o[1] + Math.sin(time * 0.5) * 0.02 * idle + ptr.y * 0.14 * look, o[2] + Math.sin(time * 0.37) * 0.07 * idle * (1 - e * 0.6) + ptr.x * 0.3 * look, o[3]); camM.g.position.y = Math.sin(time * 0.6) * 0.04 * idle;
+    const pe = pedCam.userData, k0 = 1 - sstep(0.05, 0.6, e); pe.ring.material.opacity = k0; pe.pool.material.opacity = 0.5 * (0.35 + 0.65 * k0); pe.sh.material.opacity = 0.75 * k0;
+    const f = T.fx(p), rb = T.rib(p)[0];
+    sig.uHead.value = rb; sig.uTime.value = time; sig.uDim.value = f[4];
+    head.material.opacity = rb > 0.001 && rb < 0.999 ? 0.7 * f[4] : 0; if (head.material.opacity) { pathAt(rb, hp); head.position.copy(hp); head.scale.setScalar(0.75 + 0.12 * Math.sin(time * 5)); }
+    rack.light(f[0], time); ap.pulse(f[1], time); phone.screen(f[2]);
+    phone.g.rotation.set(-0.05 + Math.sin(time * 0.55) * 0.02 * idle, 0.3 + Math.sin(time * 0.42) * 0.06 * idle, 0); phone.g.position.y = ST.app.y + Math.sin(time * 0.7) * 0.05 * idle;
+    phoneGlow.material.opacity = 0.55 * f[2]; endGlow.material.opacity = 0.42 * f[3]; endCore.material.opacity = 0.35 * f[3]; endCore.scale.setScalar(4.5 + 0.5 * Math.sin(time * 2.2));
+    const gk = W ? sstep(0.35, 0.95, e) * 0.2 : 0; ghost.visible = gk > 0.003; if (ghost.visible) { ghost.material.opacity = gk; ghost.position.copy(ST.cam).addScaledVector(dir, -4.2); ghost.position.y += 0.35; ghost.quaternion.copy(cam.quaternion); }
+    const near = (s, r) => at.distanceToSquared(s) < r * r;
+    camM.g.visible = pedCam.visible = near(ST.cam, 15); rack.g.visible = pedRack.visible = near(ST.net, 15); ap.g.visible = near(ST.wifi, 15); phone.g.visible = near(ST.app, 15);
+    const b = T.bg(p); bgv.uTop.value.set(b[0], b[1], b[2]); bgv.uBot.value.set(b[3], b[4], b[5]); bgv.uGlow.value.set(b[6], b[7], b[8]); bgv.uG.value.set(b[9] - side * 0.0, b[10], b[11], asp);
+    cam.updateMatrixWorld(); scene.updateMatrixWorld();
+    placePins(p, e);
+  }
+
+  /* ---------- sizing, scroll, loop, quality governor ---------- */
+  let vw = 0, vh = 0, target = 0, cur = -1, dirty = true, raf = 0, visible = true, inWorld = true, lastT = 0, lastDraw = 0, last = 0, slow = 0, fast = 0, time = 0, frozen = null;
+  function measure() {
+    const w = cv.clientWidth || innerWidth, h = cv.clientHeight || innerHeight, r = world.getBoundingClientRect();
+    top = r.top + scrollY; span = Math.max(1, world.offsetHeight);
+    CH.forEach(c => { const q = c.el.getBoundingClientRect(); c.top = q.top + scrollY; c.h = q.height; c.a = (c.top - top) / span; c.b = (c.top + c.h - top) / span; c.f = Math.max(0, (c.h - innerHeight) / c.h); });
+    const header = $(".top"), nw = $(".navwrap"), aud = $(".aud");
+    LAY.topMin = (header ? header.getBoundingClientRect().height : 70) + 6;
+    LAY.topPad = innerWidth > 1080 ? LAY.topMin + 16 : Math.max(120, (aud ? aud.getBoundingClientRect().bottom : 0), (nw ? nw.getBoundingClientRect().bottom : 0), LAY.topMin);
+    if (LAY.topPad > innerHeight * 0.42) LAY.topPad = innerHeight * 0.3;
+    heroEnd = byName.hero ? byName.hero.b : 0.07;
+    const small = w < 560; PINS.forEach(P => { const t = small && P.s ? P.s : P.text; if (P.shown !== t) { P.shown = t; P.span.textContent = t; } P.w = P.span.offsetWidth; });
+    const wide = w >= 900 && w / h >= 1.12;
+    if (w !== vw || h !== vh || wide !== LAY.wide || !T.cam) {
+      vw = w; vh = h; LAY.vw = w; LAY.vh = h; LAY.wide = wide; root.classList.toggle("v13-wide", wide); root.classList.toggle("v13-tall", !wide);
+      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, CAPS[st.level])); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+      const db = renderer.getDrawingBufferSize(new THREE.Vector2()); sig.uScale.value = db.y / (2 * TV); bgU.uRes.value.set(w, h);
+    }
+    buildTracks(); dirty = true;
+  }
+  function draw(p, t) { update(p, t); renderer.render(scene, cam); st.draws++; st.calls = renderer.info.render.calls; st.tris = renderer.info.render.triangles; st.p = p; }
+  function frame(now) {
+    raf = 0; if (st.lost || !visible || frozen) return;
+    const d = target - cur, moving = Math.abs(d) > 0.00025, alive = !RM && st.level < 3 && inWorld;
+    if (!moving && !dirty && !alive) { lastT = 0; last = 0; return; }
+    if (!moving && !dirty && now - lastDraw < 30) { raf = requestAnimationFrame(frame); return; }      // idle motion at about 30 pictures a second
+    const dt = lastT ? Math.min(80, now - lastT) : 16; lastT = now;
+    cur = (cur < 0 || RM) ? target : cur + d * (1 - Math.exp(-dt / (root.classList.contains("lenis") ? 70 : 130)));
+    ptr.x += (ptr.tx - ptr.x) * 0.06; ptr.y += (ptr.ty - ptr.y) * 0.06;
+    if (alive) time += dt / 1000;
+    dirty = false; draw(cur, time); lastDraw = now;
+    if (last && moving) { const ft = now - last; st.frames++; if (ft > st.maxDt) st.maxDt = ft; if (ft > 28) { slow++; fast = 0; st.slowFrames++; } else if (++fast > 90) slow = 0;
+      if (!NOGOV && slow > 14 && st.level < 3) { st.level++; slow = 0; vw = 0; measure(); if (st.level === 3) { root.classList.add("p3d-lite"); dust.visible = false; strands.children.forEach((m, i) => m.visible = i < 3); } } }
+    last = moving ? now : 0;
+    if (Math.abs(target - cur) > 0.00025 || alive) raf = requestAnimationFrame(frame); else lastT = 0;
+  }
+  const kick = () => { if (!raf && !st.lost && visible && !frozen) raf = requestAnimationFrame(frame); };
+  const invalidate = () => { dirty = true; kick(); };
+  const rail = [], bar = document.createElement("div"); bar.className = "prog13"; bar.setAttribute("aria-hidden", "true"); document.body.appendChild(bar);
+  function onScroll() {
+    const y = scrollY, H = innerHeight; target = clamp((y - top) / span); inWorld = y < top + span - H * 0.05;
+    let act = 0;      // words leave as their section lets go, so they never ride over the object in flight
+    CH.forEach((c, i) => { const on = i === 0 ? y < c.top + c.h * 0.8 : y > c.top - H * 0.35 && (i === CH.length - 1 || y < c.top + c.h - H * 0.85); if (on !== c.on) { c.on = on; c.el.classList.toggle("on", on); } if (y > c.top - H * 0.5) act = i; });
+    rail.forEach((b, i) => { if ((i === act) !== b.on) { b.on = i === act; b.el.classList.toggle("on", b.on); } });
+    bar.style.transform = "scaleX(" + target.toFixed(4) + ")"; root.classList.toggle("v13-past", !inWorld);
+    kick();
+  }
+  (function buildRail() {
+    const nav = document.createElement("nav"); nav.className = "rail13"; nav.setAttribute("aria-label", "Sections of this page");
+    CH.forEach(c => { const b = document.createElement("button"); b.type = "button"; b.innerHTML = "<span>" + (c.el.dataset.title || c.name) + "</span><i></i>"; b.setAttribute("aria-label", c.el.dataset.title || c.name);
+      b.addEventListener("click", () => scrollTo({ top: c.top + (c.name === "hero" ? 0 : Math.min(c.h - innerHeight, innerHeight * 0.35)), behavior: RM ? "auto" : "smooth" })); nav.appendChild(b); rail.push({ el: b, on: false }); });
+    document.body.appendChild(nav);
+  })();
+  let lw = innerWidth, lh = innerHeight;
+  function onResize() { if (TOUCH && innerWidth === lw && Math.abs(innerHeight - lh) < 160) return; lw = innerWidth; lh = innerHeight; measure(); onScroll(); }
+  cv.addEventListener("webglcontextlost", e => { e.preventDefault(); st.lost = true; root.classList.add("p3d-lost"); });
+  cv.addEventListener("webglcontextrestored", () => { st.lost = false; root.classList.remove("p3d-lost"); vw = 0; measure(); kick(); });
+  addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onResize);
+  if (!TOUCH) addEventListener("pointermove", e => { ptr.tx = e.clientX / innerWidth * 2 - 1; ptr.ty = e.clientY / innerHeight * 2 - 1; if (!RM) kick(); }, { passive: true });
+  document.addEventListener("visibilitychange", () => { visible = !document.hidden; if (visible) { lastT = 0; invalidate(); } });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measure(); onScroll(); });
+  addEventListener("load", () => { measure(); onScroll(); });
+  measure(); onScroll(); renderer.compile(scene, cam); draw(target, 0); cur = target;
+  root.classList.add("p3d-ready"); kick();
+  window.__p3d = { stats: () => Object.assign({ wide: LAY.wide, vw, vh, topPad: LAY.topPad, dpr: renderer.getPixelRatio() }, st), chapters: () => CH.map(c => ({ name: c.name, a: c.a, b: c.b, f: c.f, top: c.top, h: c.h })), U,
+    snap(p, t) { frozen = true; cancelAnimationFrame(raf); raf = 0; time = t == null ? time : t; cur = target = p; draw(p, time); return st.calls; }, free() { frozen = null; onScroll(); kick(); }, renderer, scene, cam };
+}
+
+
+====================================================================================================
+v13/src/models.js (the four objects, modelled in code)
+====================================================================================================
+/* Piets v13 — the four objects, modelled in code (three.js r187). Generic shapes only: no maker's name, no logo, no printed text.
+   Every object returns { g: Group, ... } and is cheap: shared materials, instanced repeats. */
+import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+
+/* Merge every plain mesh in a group that shares a material into one mesh (instanced meshes are left alone). */
+export function bake(group) {
+  group.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), by = new Map(), m4 = new THREE.Matrix4();
+  group.traverse(o => { if (!o.isMesh || o.isInstancedMesh) return; if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(o); });
+  by.forEach((list, mat) => {
+    if (list.length < 2) return;
+    const geos = list.map(o => { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld)); Object.keys(g.attributes).forEach(k => { if (k !== "position" && k !== "normal" && k !== "uv") g.deleteAttribute(k); }); return g; });
+    const merged = mergeGeometries(geos, false); if (!merged) return;
+    const m = new THREE.Mesh(merged, mat); m.renderOrder = list[0].renderOrder; list.forEach(o => o.parent.remove(o)); group.add(m);
+  });
+}
+
+export const mesh = (geo, mat, parent, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
+const cylZ = (rFront, rBack, len, seg = 48, open = false) => new THREE.CylinderGeometry(rFront, rBack, len, seg, 1, open).rotateX(Math.PI / 2);   // axis along Z, "front" radius at +Z
+const latheZ = (pts, seg = 64) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg).rotateX(Math.PI / 2);                  // profile (r, z)
+
+export function materials() {
+  const P = o => new THREE.MeshPhysicalMaterial(o), S = o => new THREE.MeshStandardMaterial(o);
+  const M = {
+    white: P({ color: 0xeef1f6, roughness: 0.36, metalness: 0, clearcoat: 0.55, clearcoatRoughness: 0.28 }),
+    whiteDS: P({ color: 0xeef1f6, roughness: 0.36, metalness: 0, clearcoat: 0.55, clearcoatRoughness: 0.28, side: THREE.DoubleSide }),
+    inner: S({ color: 0x1a1d25, roughness: 0.85, metalness: 0.1, side: THREE.BackSide }),
+    gun: S({ color: 0x2b303b, roughness: 0.3, metalness: 1 }),
+    gunDS: S({ color: 0x2b303b, roughness: 0.3, metalness: 1, side: THREE.DoubleSide }),
+    alu: S({ color: 0xc3cad6, roughness: 0.26, metalness: 1 }),
+    rubber: S({ color: 0x15171c, roughness: 0.82, metalness: 0 }),
+    matte: S({ color: 0x0c0d11, roughness: 0.92, metalness: 0 }),
+    pcb: P({ color: 0x0b2f6e, roughness: 0.5, metalness: 0.15, clearcoat: 0.7, clearcoatRoughness: 0.2 }),
+    gold: S({ color: 0xe0ad4a, roughness: 0.28, metalness: 1 }),
+    chip: S({ color: 0x101217, roughness: 0.45, metalness: 0.3 }),
+    lens: P({ color: 0x07070d, roughness: 0.02, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0, iridescence: 1, iridescenceIOR: 1.7, iridescenceThicknessRange: [220, 520], envMapIntensity: 1.6 }),
+    glass: P({ color: 0x0a0d14, roughness: 0.04, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.5, depthWrite: false, envMapIntensity: 1.5 }),
+    ir: S({ color: 0x24060c, roughness: 0.2, metalness: 0, emissive: 0xff2a3c, emissiveIntensity: 0.0 }),
+    dev: S({ color: 0x2a3650, roughness: 0.42, metalness: 0.6 }),          // rack equipment: blue-grey painted steel
+    devDark: S({ color: 0x171d2c, roughness: 0.5, metalness: 0.5 }),
+    port: S({ color: 0x06070a, roughness: 0.6, metalness: 0.2 }),
+    strip: S({ color: 0xdfe5ee, roughness: 0.6, metalness: 0 }),
+    ti: S({ color: 0x343945, roughness: 0.3, metalness: 1 }),
+    apWhite: S({ color: 0xf0f2f6, roughness: 0.58, metalness: 0, side: THREE.DoubleSide }),          // matte plastic: a glossy flat face would mirror the studio lights as hard shapes
+  };
+  return M;
+}
+
+/* ---------- security camera (bullet style): eight parts that slide apart along the lens axis (+Z is the lens) ---------- */
+export function buildCamera(M) {
+  const g = new THREE.Group(), parts = {}, R = 0.62, L = 2.3, zf = L / 2, zr = -L / 2;
+  const part = (name, off, delay) => { const q = new THREE.Group(); q.userData = { off: new THREE.Vector3(...off), delay }; g.add(q); parts[name] = q; return q; };
+
+  const shell = part("shell", [0, 0, -1.1], 0.10);
+  mesh(cylZ(R, R, L, 72, true), M.whiteDS, shell);
+  mesh(cylZ(R - 0.035, R - 0.035, L - 0.02, 48, true), M.inner, shell);
+  mesh(new THREE.TorusGeometry(R - 0.016, 0.018, 10, 72), M.white, shell, 0, 0, zf);
+  mesh(new THREE.TorusGeometry(R - 0.016, 0.018, 10, 72), M.white, shell, 0, 0, zr);
+  const a0 = Math.PI / 2 - 1.1, a1 = Math.PI / 2 + 1.1, vs = new THREE.Shape(); vs.absarc(0, 0, R + 0.078, a0, a1, false); vs.absarc(0, 0, R + 0.024, a1, a0, true); vs.closePath();   // sun shield over the top, with real thickness
+  mesh(new THREE.ExtrudeGeometry(vs, { depth: L + 0.26, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2, curveSegments: 44 }), M.white, shell, 0, 0, zr + 0.12);
+  [zf - 0.3, zr + 0.26].forEach(z => mesh(new THREE.TorusGeometry(R + 0.002, 0.007, 6, 72), M.rubber, shell, 0, 0, z));          // seam lines
+
+  const rear = part("rear", [0, 0, -1.8], 0.28);
+  const dome = []; for (let i = 0; i <= 14; i++) { const a = i / 14 * Math.PI / 2; dome.push([R * Math.sin(a), -0.36 * Math.cos(a)]); }
+  mesh(latheZ(dome, 64), M.whiteDS, rear, 0, 0, zr);
+  mesh(cylZ(0.12, 0.14, 0.24, 24), M.rubber, rear, 0, -0.22, zr - 0.36);
+  const tail = new THREE.CatmullRomCurve3([[0, -0.22, zr - 0.4], [0, -0.26, zr - 0.8], [0.06, -0.42, zr - 1.15], [0.2, -0.5, zr - 1.5]].map(p => new THREE.Vector3(...p)));
+  mesh(new THREE.TubeGeometry(tail, 28, 0.05, 10), M.rubber, rear);
+  const plug = mesh(new THREE.BoxGeometry(0.17, 0.15, 0.34), M.rubber, rear, 0.24, -0.52, zr - 1.62); plug.rotation.y = -0.35;
+
+  const core = part("core", [0, 0, 0.8], 0);
+  mesh(cylZ(0.3, 0.3, 0.9, 32), M.alu, core, 0, 0, -0.25);
+  const fin = new THREE.InstancedMesh(new THREE.BoxGeometry(0.022, 0.2, 0.86), M.alu, 18), d = new THREE.Object3D();
+  for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; d.position.set(Math.sin(a) * 0.4, Math.cos(a) * 0.4, -0.25); d.rotation.set(0, 0, -a); d.updateMatrix(); fin.setMatrixAt(i, d.matrix); }
+  core.add(fin);
+  mesh(new THREE.BoxGeometry(0.68, 0.03, 1.25), M.pcb, core, 0, -0.44, -0.15);          // must stay inside the housing (inner radius 0.585)
+  [[-0.18, 0.2, 0.2, 0.3], [0.16, -0.1, 0.22, 0.24], [0.02, 0.38, 0.44, 0.1], [-0.2, -0.35, 0.12, 0.18]].forEach(c => mesh(new THREE.BoxGeometry(c[2], 0.05, c[3]), M.chip, core, c[0], -0.405, c[1] - 0.15));
+
+  const sensor = part("sensor", [0, 0, 1.3], 0.34);
+  mesh(cylZ(0.5, 0.5, 0.035, 56), M.pcb, sensor, 0, 0, 0.42);
+  mesh(new THREE.RingGeometry(0.43, 0.46, 56), M.gold, sensor, 0, 0, 0.441);
+  mesh(new THREE.BoxGeometry(0.26, 0.26, 0.04), M.chip, sensor, 0, 0, 0.46);
+  mesh(new THREE.BoxGeometry(0.16, 0.16, 0.014), M.lens, sensor, 0, 0, 0.486);
+  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + 0.3, r = 0.3 + (i % 2) * 0.06; mesh(new THREE.BoxGeometry(0.05 + (i % 3) * 0.02, 0.035, 0.02), i % 2 ? M.gold : M.chip, sensor, Math.cos(a) * r, Math.sin(a) * r, 0.448).rotation.z = a; }
+
+  const lens = part("lens", [0, 0, 1.85], 0.22);
+  mesh(cylZ(0.25, 0.27, 0.55, 48), M.gun, lens, 0, 0, 0.78);
+  mesh(new THREE.TorusGeometry(0.262, 0.018, 8, 48), M.alu, lens, 0, 0, 0.66);
+  mesh(new THREE.TorusGeometry(0.256, 0.014, 8, 48), M.alu, lens, 0, 0, 0.9);
+  mesh(new THREE.SphereGeometry(0.3, 40, 18, 0, Math.PI * 2, 0, 0.78).rotateX(Math.PI / 2), M.lens, lens, 0, 0, 0.8);
+  mesh(new THREE.TorusGeometry(0.228, 0.024, 8, 48), M.gun, lens, 0, 0, 1.05);
+
+  const ir = part("ir", [0, 0, 2.45], 0.12);
+  mesh(latheZ([[0.3, 0], [R - 0.09, 0], [R - 0.09, 0.03], [0.3, 0.03], [0.3, 0]], 64), M.gunDS, ir, 0, 0, 1.092);          // LED board: a ring with real thickness, so it reads when seen side on
+  mesh(new THREE.RingGeometry(0.3, R - 0.09, 64), M.matte, ir, 0, 0, 1.1225);
+  const led = new THREE.SphereGeometry(0.05, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + Math.PI / 8; mesh(led, M.ir, ir, Math.cos(a) * 0.42, Math.sin(a) * 0.42, 1.12); }
+  const status = new THREE.MeshBasicMaterial({ color: 0x02d7f5, toneMapped: false });
+  mesh(new THREE.CircleGeometry(0.018, 12), status, ir, 0, -0.5, 1.125);
+
+  const front = part("front", [0, 0, 3.1], 0);
+  mesh(latheZ([[R - 0.11, 0], [R + 0.006, 0], [R + 0.006, 0.13], [R - 0.03, 0.17], [R - 0.11, 0.17], [R - 0.11, 0]], 72), M.gunDS, front, 0, 0, zf - 0.02);
+  mesh(new THREE.CircleGeometry(R - 0.105, 64), M.glass, front, 0, 0, zf + 0.11).renderOrder = 5;
+
+  const mount = part("mount", [0, 0.72, -0.3], 0.18);
+  mesh(new THREE.SphereGeometry(0.16, 24, 16), M.alu, mount, 0, R + 0.1, -0.55);
+  mesh(new THREE.CylinderGeometry(0.115, 0.125, 0.22, 24), M.white, mount, 0, R + 0.28, -0.55);
+  const arm = mesh(new THREE.CylinderGeometry(0.095, 0.105, 0.62, 24), M.white, mount, 0, R + 0.62, -0.68); arm.rotation.x = -0.42;
+  mesh(new THREE.CylinderGeometry(0.47, 0.5, 0.13, 56), M.white, mount, 0, R + 0.96, -0.82);
+  for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 0.5; mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.02, 12), M.alu, mount, Math.cos(a) * 0.36, R + 0.888, -0.82 + Math.sin(a) * 0.36); }
+
+  const ease = t => t * t * (3 - 2 * t);
+  function explode(e) { for (const k in parts) { const q = parts[k], u = q.userData, t = ease(Math.min(1, Math.max(0, (e - u.delay) / (1 - 0.34)))); q.position.copy(u.off).multiplyScalar(t); } M.ir.emissiveIntensity = 0.25 + 1.3 * e; }
+  return { g, parts, explode, R, L };
+}
+
+/* ---------- network rack: patch panel, switch, recorder, patch cables ---------- */
+export function buildRack(M) {
+  const g = new THREE.Group(), W = 4.2, U = 0.42, d = new THREE.Object3D();
+  const box = (w, h, dp, mat, x, y, z) => mesh(new THREE.BoxGeometry(w, h, dp), mat, g, x, y, z);
+  [-1, 1].forEach(s => { box(0.14, 3.3, 0.14, M.gun, s * (W / 2 + 0.11), 0, 0.55); box(0.14, 3.3, 0.14, M.gun, s * (W / 2 + 0.11), 0, -0.75); box(0.14, 0.14, 1.44, M.gun, s * (W / 2 + 0.11), 1.72, -0.1); box(0.14, 0.14, 1.44, M.gun, s * (W / 2 + 0.11), -1.72, -0.1); });
+  box(W + 0.36, 0.1, 1.44, M.gun, 0, 1.72, -0.1); box(W + 0.36, 0.1, 1.44, M.gun, 0, -1.72, -0.1);
+  const yPanel = 1.15, ySwitch = 0.35, yNvr = -0.72, zFace = 0.62;
+  box(W, U - 0.04, 0.2, M.matte, 0, yPanel, zFace - 0.1); box(W - 0.3, 0.05, 0.02, M.strip, 0, yPanel + 0.12, zFace + 0.005);
+  box(W, U - 0.04, 1.2, M.dev, 0, ySwitch, 0.02);
+  box(W, U * 2 - 0.04, 1.3, M.devDark, 0, yNvr, -0.03);
+  box(W, U - 0.04, 1.2, M.dev, 0, yNvr - 0.75, 0.02);                       // a second unit (power) so the rack reads as full
+  const px = i => -W / 2 + 0.42 + i * 0.132 + Math.floor(i / 6) * 0.07;
+  const N = 24, ports = new THREE.InstancedMesh(new THREE.BoxGeometry(0.105, 0.11, 0.05), M.port, N * 2);
+  for (let i = 0; i < N; i++) { d.position.set(px(i), yPanel - 0.04, zFace + 0.004); d.updateMatrix(); ports.setMatrixAt(i, d.matrix); d.position.set(px(i), ySwitch - 0.03, zFace + 0.004); d.updateMatrix(); ports.setMatrixAt(N + i, d.matrix); }
+  g.add(ports);
+  const leds = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.03, 0.012), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), N + 6), col = new THREE.Color();
+  for (let i = 0; i < N; i++) { d.position.set(px(i), ySwitch + 0.09, zFace + 0.008); d.updateMatrix(); leds.setMatrixAt(i, d.matrix); }
+  [[W / 2 - 0.3, yNvr + 0.25], [W / 2 - 0.42, yNvr + 0.25], [W / 2 - 0.54, yNvr + 0.25], [W / 2 - 0.3, yNvr - 0.92], [W / 2 - 0.42, yNvr - 0.92], [-W / 2 + 0.25, ySwitch + 0.09]].forEach((p, i) => { d.position.set(p[0], p[1], zFace + 0.035); d.updateMatrix(); leds.setMatrixAt(N + i, d.matrix); });
+  g.add(leds);
+  const vents = new THREE.InstancedMesh(new THREE.BoxGeometry(0.03, 0.5, 0.02), M.port, 26);
+  for (let i = 0; i < 26; i++) { d.position.set(-W / 2 + 0.35 + i * 0.085, yNvr, zFace + 0.03); d.updateMatrix(); vents.setMatrixAt(i, d.matrix); }
+  g.add(vents);
+  box(1.2, 0.5, 0.02, M.dev, W / 2 - 1.0, yNvr - 0.06, zFace + 0.03);       // drive door
+  for (let i = 0; i < 4; i++) box(0.16, 0.13, 0.05, M.port, W / 2 - 0.85 + i * 0.2, ySwitch - 0.03, zFace + 0.004);
+  const cols = [0x12c8ea, 0x1677e0, 0x7a3dff, 0x12c8ea, 0x1677e0, 0x7a3dff, 0xdfe5ee, 0x12c8ea, 0x7a3dff, 0x1677e0, 0x12c8ea, 0xdfe5ee];
+  const cmBy = {}, cm = cols.map(c => cmBy[c] || (cmBy[c] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: 0 })));          // four cable colours, four materials
+  [[0, 2], [1, 0], [3, 5], [4, 3], [7, 9], [8, 6], [10, 13], [12, 11], [15, 17], [17, 15], [19, 21], [22, 20]].forEach((c, i) => {
+    const a = new THREE.Vector3(px(c[0]), yPanel - 0.04, zFace + 0.02), b = new THREE.Vector3(px(c[1]), ySwitch - 0.03, zFace + 0.02), bulge = 0.26 + (i % 3) * 0.07;
+    const cv = new THREE.CatmullRomCurve3([a, new THREE.Vector3(a.x, a.y - 0.1, zFace + bulge), new THREE.Vector3((a.x + b.x) / 2, (a.y + b.y) / 2, zFace + bulge + 0.1), new THREE.Vector3(b.x, b.y + 0.12, zFace + bulge), b]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(cv, 22, 0.022, 7), cm[i % cm.length]));
+  });
+  const ON = [0x2ee59d, 0x2ee59d, 0x2ee59d, 0xffb84a], seed = Array.from({ length: N + 6 }, (_, i) => (Math.sin(i * 91.7) * 43758.5) % 1);
+  let last = -1;
+  function light(k, time) {      // k: 0..1 how far the wave of link lights has run; blinks with time
+    const tick = Math.floor(time * 7), key = Math.round(k * 60) * 1000 + tick; if (key === last) return false; last = key;
+    for (let i = 0; i < N + 6; i++) {
+      const on = i < N ? k * (N + 2) > i + 1 : k > 0.5, blink = ((tick * (3 + (i % 5)) + i * 7) % 11) < 8;
+      if (!on) col.setHex(0x10151d); else { col.setHex(i >= N ? (i === N + 5 ? 0x02d7f5 : 0x2ee59d) : ON[Math.abs(Math.round(seed[i] * 10)) % 4]); if (!blink && i < N) col.multiplyScalar(0.28); }
+      leds.setColorAt(i, col);
+    }
+    leds.instanceColor.needsUpdate = true; return true;
+  }
+  light(0, 0);
+  return { g, light, port: new THREE.Vector3(px(2), ySwitch - 0.03, zFace + 0.05), W };
+}
+
+/* ---------- Wi-Fi access point (ceiling style) with signal rings ---------- */
+export function buildAP(M) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const prof = [[0.7, 0.17], [1.0, 0.152], [1.18, 0.105], [1.275, 0.035], [1.3, -0.03], [1.26, -0.09], [1.1, -0.12], [0.7, -0.12]];
+  mesh(latheZ(prof, 96), M.apWhite, body);
+  mesh(new THREE.CircleGeometry(0.702, 72), M.apWhite, body, 0, 0, 0.17);          // flat face (a lathe pole would shade badly)
+  mesh(new THREE.CircleGeometry(0.075, 32), M.strip, body, 0, 0, 0.1705);
+  mesh(cylZ(0.72, 0.72, 0.08, 48), M.gun, body, 0, 0, -0.16);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0x02d7f5, toneMapped: false, transparent: true, opacity: 1 });
+  mesh(new THREE.TorusGeometry(0.58, 0.014, 8, 96), ringMat, body, 0, 0, 0.172);
+  const waves = [], wgeo = new THREE.RingGeometry(0.985, 1.0, 128);
+  for (let i = 0; i < 5; i++) { const m = new THREE.MeshBasicMaterial({ color: i % 2 ? 0x7a3dff : 0x02d7f5, toneMapped: false, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); const w = mesh(wgeo, m, g, 0, 0, 0.2); waves.push(w); }
+  function pulse(k, time) {      // k: 0..1 strength
+    ringMat.opacity = 0.25 + 0.75 * k;
+    for (let i = 0; i < waves.length; i++) { const f = (time * 0.22 + i / waves.length) % 1, w = waves[i]; w.scale.setScalar(1.25 + f * 5.2); w.position.z = 0.2 + f * 2.4; w.material.opacity = k * Math.pow(1 - f, 1.6) * 0.55; w.visible = k > 0.01; }
+  }
+  pulse(0, 0);
+  return { g, body, pulse };
+}
+
+/* ---------- phone with the real Piets app screen ---------- */
+export function buildPhone(M, tex) {
+  const g = new THREE.Group(), w = 1.56, h = 3.36, r = 0.26;
+  const rr = (W, H, R) => { const s = new THREE.Shape(), x = -W / 2, y = -H / 2; s.moveTo(x + R, y); s.lineTo(x + W - R, y); s.quadraticCurveTo(x + W, y, x + W, y + R); s.lineTo(x + W, y + H - R); s.quadraticCurveTo(x + W, y + H, x + W - R, y + H); s.lineTo(x + R, y + H); s.quadraticCurveTo(x, y + H, x, y + H - R); s.lineTo(x, y + R); s.quadraticCurveTo(x, y, x + R, y); return s; };
+  const body = new THREE.ExtrudeGeometry(rr(w, h, r), { depth: 0.13, bevelEnabled: true, bevelThickness: 0.022, bevelSize: 0.022, bevelSegments: 4, curveSegments: 20 });
+  mesh(body, M.ti, g, 0, 0, -0.152);
+  mesh(new THREE.ShapeGeometry(rr(w - 0.05, h - 0.05, r - 0.02), 20), M.matte, g, 0, 0, 0.0005);
+  const sw = w - 0.13, sh = sw * 1688 / 780, sg = new THREE.ShapeGeometry(rr(sw, sh, r - 0.07), 20), uv = sg.attributes.uv, pos = sg.attributes.position;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / sw + 0.5, pos.getY(i) / sh + 0.5);
+  const scr = new THREE.MeshBasicMaterial({ map: tex || null, color: 0x000000, toneMapped: false });
+  mesh(sg, scr, g, 0, 0, 0.002);
+  const sheen = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, metalness: 0, clearcoat: 1, transparent: true, opacity: 0.07, depthWrite: false, envMapIntensity: 2 });
+  mesh(new THREE.ShapeGeometry(rr(w - 0.05, h - 0.05, r - 0.02), 20), sheen, g, 0, 0, 0.004).renderOrder = 6;
+  [[0.36, 0.9], [-0.36, 0.9], [0.36, 0.45]].forEach(c => { const l = mesh(cylZ(0.17, 0.17, 0.05, 32), M.gun, g, c[0] - 0.2, c[1] + 0.25, -0.17); mesh(new THREE.CircleGeometry(0.11, 24), M.lens, l, 0, 0, -0.026).rotation.y = Math.PI; });
+  function screen(k) { scr.color.setScalar(k); }
+  return { g, screen, h: sh };
+}
+
+
+====================================================================================================
+v13/src/v13.css
+====================================================================================================
+/* Piets v13 — "Follow the signal" home (2026-12-05). Loaded after site.css, on the 3D home only.
+   One fixed canvas behind the page; no blur, no blend layers over it; text moves with opacity and transform only. */
+html.v13{background:#020f3a}
+html.v13 body{background:transparent}
+#w3d{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-1;display:block;opacity:0;transition:opacity 1.1s;pointer-events:none}
+html.p3d-ready #w3d{opacity:1}
+html.p3d-lost #w3d,html.p3d-off #w3d{opacity:0}
+.bg13{position:fixed;inset:0;z-index:-2;background:radial-gradient(60% 50% at 68% 48%,rgba(122,61,255,.5),transparent 70%),radial-gradient(40% 35% at 5% 2%,rgba(2,215,245,.2),transparent 70%),linear-gradient(180deg,#022a7c,#1B0B55)}
+html.v13-tall .bg13{background:radial-gradient(80% 40% at 50% 38%,rgba(122,61,255,.5),transparent 70%),radial-gradient(60% 30% at 5% 2%,rgba(2,215,245,.2),transparent 70%),linear-gradient(180deg,#022a7c,#1B0B55)}
+
+/* chapters: each one is a tall section; its words stay put (sticky) while the 3D scene plays behind them */
+.w13{position:relative}
+.ch{position:relative;height:calc(var(--h,200)*1vh);height:calc(var(--h,200)*1svh)}
+.ch.hero{height:100vh;height:100svh;min-height:560px}
+.ch-in{position:sticky;top:0;height:100vh;height:100svh;min-height:inherit;box-sizing:border-box;display:flex;align-items:center;padding:104px var(--pad) 44px;pointer-events:none;isolation:isolate}
+.ch-t{pointer-events:auto;max-width:min(35rem,40vw)}
+.ch[data-side=r] .ch-in{justify-content:flex-end}
+.ch[data-side=b] .ch-in{align-items:flex-end;padding-bottom:clamp(26px,5vh,60px)}
+.ch[data-side=b] .ch-t{max-width:none;width:100%;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,5vw,90px);align-items:end}
+.ch[data-side=b] h2.t13{font-size:clamp(28px,min(3.5vw,6.2vh),56px)}.ch[data-side=b] .lead13{margin-top:0}
+html.v13-tall .ch[data-side=b] .ch-t{display:block}html.v13-tall .ch[data-side=b] .lead13{margin-top:12px}
+.ch[data-side=c] .ch-in{justify-content:center}
+.ch[data-side=c] .ch-t{max-width:min(1080px,92vw);width:100%;text-align:center}
+.ch[data-side=c] .kick13{justify-content:center}.ch[data-side=c] .lead13{margin-left:auto;margin-right:auto}
+
+.kick13{display:flex;align-items:center;gap:12px;margin:0 0 18px;font:500 12.5px/1.35 var(--m);letter-spacing:.14em;text-transform:uppercase;color:#a9ecff}
+.kick13::before{content:"";flex:none;width:30px;height:2px;border-radius:2px;background:var(--grad)}
+h1.big13{margin:0;font:800 clamp(42px,min(6.6vw,11.6vh),112px)/.96 var(--d);letter-spacing:-.035em;color:#fff;text-wrap:balance;text-shadow:0 2px 40px rgba(1,8,40,.45)}
+h1.big13 em{display:block;font-style:normal;color:#00E1FF;-webkit-text-fill-color:#00E1FF}
+h2.t13{margin:0;font:800 clamp(30px,min(4.1vw,7.4vh),66px)/1.02 var(--d);letter-spacing:-.03em;color:#fff;text-wrap:balance;text-shadow:0 2px 30px rgba(1,8,40,.5)}
+.lead13{margin:20px 0 0;max-width:33rem;font-size:clamp(16px,1.2vw,18.5px);line-height:1.55;color:#dbe4f5}
+.cta13{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.go13{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:16px;font-weight:600;font-size:16px;color:#fff;background-image:linear-gradient(90deg,#02D7F5,#7A3DFF);background-size:100% 2px;background-position:0 calc(100% - 8px);background-repeat:no-repeat;transition:color .25s}
+.go13:hover{color:#9fefff}.go13 span{transition:transform .3s var(--ease)}.go13:hover span{transform:translateX(4px)}
+.chips13{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 0}
+.chips13 a{display:inline-flex;align-items:center;min-height:40px;padding:0 15px;border-radius:99px;background:rgba(122,61,255,.2);box-shadow:inset 0 0 0 1px rgba(167,139,250,.62);color:#EFE6FF;font-size:14.5px;font-weight:500;transition:background .25s,transform .3s var(--ease)}
+.chips13 a:hover{background:rgba(122,61,255,.42);transform:translateY(-2px)}
+.cue13{position:absolute;left:50%;bottom:22px;margin:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;font:500 11px/1 var(--m);letter-spacing:.18em;text-transform:uppercase;color:#bfeaff;white-space:nowrap}
+.cue13 span{width:1px;height:34px;background:linear-gradient(#02D7F5,rgba(2,215,245,0));animation:cue13 2.2s ease-in-out infinite;transform-origin:50% 0}
+@keyframes cue13{0%{transform:scaleY(0)}45%{transform:scaleY(1)}100%{transform:scaleY(1) translateY(34px);opacity:0}}
+
+/* words arrive with the scene (only once the 3D engine is running; without it they are simply there) */
+html.p3d-on .ch:not(.hero) .ch-t>*{opacity:0;transform:translate3d(0,24px,0);transition:opacity .5s var(--ease),transform .7s var(--ease)}
+html.p3d-on .ch.on:not(.hero) .ch-t>*{opacity:1;transform:none}
+html.p3d-on .ch.on .ch-t>*:nth-child(2){transition-delay:.07s}html.p3d-on .ch.on .ch-t>*:nth-child(3){transition-delay:.14s}html.p3d-on .ch.on .ch-t>*:nth-child(4){transition-delay:.2s}
+
+/* the two doors at the end of the run */
+.duo13{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:30px;text-align:left}
+.card13{position:relative;display:block;aspect-ratio:16/9;border-radius:22px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 30px 80px -30px rgba(2,6,40,.9);isolation:isolate;background:#071238}
+.card13 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform 1.2s var(--ease)}
+.card13:hover img{transform:scale(1.05)}
+.card13::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,9,40,0) 30%,rgba(3,9,40,.9) 88%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);border-radius:22px;z-index:1}
+.card13 span{position:absolute;left:0;right:0;bottom:0;z-index:2;display:block;padding:20px 22px}
+.card13 b{display:block;font:800 clamp(22px,2.2vw,32px)/1.05 var(--d);color:#fff}
+.card13 small{display:block;margin-top:6px;font-size:14.5px;line-height:1.45;color:#d8e2f4;max-width:34rem}
+.card13 em{display:inline-flex;gap:8px;margin-top:12px;font-style:normal;font-weight:600;font-size:15px;color:#9fefff}
+.card13 em i{font-style:normal;transition:transform .3s var(--ease)}.card13:hover em i{transform:translateX(4px)}
+
+/* labels held on 3D points, the chapter rail and the progress line (built by v13.js) */
+.pins13{position:fixed;inset:0;z-index:3;pointer-events:none;overflow:clip}
+.pin13{position:absolute;left:0;top:0;opacity:0;transition:opacity .35s;will-change:transform}
+.pin13.on{opacity:1}
+.pin13 i{position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(2,215,245,.35),0 0 14px #02D7F5}
+.pin13 span{position:absolute;white-space:nowrap;font:500 11px/1 var(--m);letter-spacing:.1em;text-transform:uppercase;color:#eef8ff;background:#07113c;box-shadow:inset 0 0 0 1px rgba(159,233,255,.3);padding:7px 10px;border-radius:8px}
+.pin13::before{content:"";position:absolute;background:rgba(159,233,255,.75)}
+.pin13[data-d=u]::before{left:-.5px;bottom:7px;width:1px;height:30px}.pin13[data-d=u] span{left:0;bottom:40px;transform:translateX(calc(-50% + var(--sx,0px)))}
+.pin13[data-d=d]::before{left:-.5px;top:7px;width:1px;height:30px}.pin13[data-d=d] span{left:0;top:40px;transform:translateX(calc(-50% + var(--sx,0px)))}
+.pin13[data-d=r]::before{left:7px;top:-.5px;height:1px;width:22px}.pin13[data-d=r] span{left:32px;top:0;transform:translateY(-50%)}
+.pin13[data-d=l]::before{right:7px;top:-.5px;height:1px;width:22px}.pin13[data-d=l] span{right:32px;top:0;transform:translateY(-50%)}
+.rail13{position:fixed;right:16px;top:50%;z-index:60;transform:translateY(-50%);display:flex;flex-direction:column;gap:4px;transition:opacity .4s,visibility .4s}
+.rail13 button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:flex-end;gap:10px;height:26px;min-width:26px;padding-right:9px}
+.rail13 i{flex:none;width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.38);transition:transform .3s,background .3s,box-shadow .3s}
+.rail13 span{font:500 10.5px/1 var(--m);letter-spacing:.12em;text-transform:uppercase;color:#e6f4ff;background:#07113c;box-shadow:inset 0 0 0 1px rgba(159,233,255,.28);padding:6px 9px;border-radius:7px;opacity:0;transform:translateX(6px);transition:opacity .25s,transform .25s;pointer-events:none;white-space:nowrap}
+.rail13 button:hover span,.rail13 button:focus-visible span{opacity:1;transform:none}
+.rail13 button:focus-visible{outline:2px solid #02D7F5;outline-offset:2px;border-radius:8px}
+.rail13 button.on i{background:#02D7F5;transform:scale(1.5);box-shadow:0 0 12px #02D7F5}
+.prog13{position:fixed;left:0;right:0;bottom:0;height:3px;z-index:70;background:var(--grad);transform-origin:0 50%;transform:scaleX(0);transition:opacity .4s}
+html.v13-past .rail13,html.v13-past .pins13,html.v13-past .prog13{opacity:0;visibility:hidden}
+html.v13-tall .rail13{display:none}
+html.v13-wide .ch.hero .kick13{white-space:nowrap}
+
+/* after the run: solid sections (they cover the canvas, so the 3D stops drawing) */
+.after13{position:relative;z-index:1;background:linear-gradient(180deg,#040d2c 0%,#06123a 60%,#040d26 100%)}
+.band13{padding:clamp(72px,10vw,140px) 0 clamp(40px,6vw,80px)}
+.rows13{display:grid;grid-template-columns:1fr 1fr;gap:0 48px;margin-top:38px;border-top:1px solid rgba(255,255,255,.14)}
+.row13{position:relative;display:grid;grid-template-columns:1fr auto;gap:4px 18px;align-items:center;padding:20px 4px;border-bottom:1px solid rgba(255,255,255,.14);transition:padding .35s var(--ease),background .3s}
+.row13 b{font:700 clamp(19px,1.6vw,24px)/1.15 var(--d);color:#fff}
+.row13 span{grid-column:1;font-size:14.5px;line-height:1.5;color:#b9c6dd}
+.row13 i{grid-row:1/3;grid-column:2;font-style:normal;font-size:20px;color:#02D7F5;transition:transform .35s var(--ease)}
+.row13:hover{padding-left:14px;background:linear-gradient(90deg,rgba(122,61,255,.16),transparent 70%)}.row13:hover i{transform:translateX(5px)}
+.brands13{margin:34px 0 0;font-size:15.5px;line-height:1.6;color:#c8d4ea;max-width:80ch}
+.note13{margin:14px 0 0;font-size:12.5px;line-height:1.5;color:#8f9dba;max-width:90ch}
+
+/* narrow and tall screens (phones, the side pane): the object sits in the upper part, the words at the bottom on a solid shade */
+html.v13-tall .ch-in{align-items:flex-end;justify-content:flex-start;padding:0 20px max(20px,env(safe-area-inset-bottom))}
+html.v13-tall .ch-in::before{content:"";position:absolute;left:0;right:0;bottom:0;height:60%;z-index:-1;background:linear-gradient(180deg,rgba(2,9,44,0),rgba(2,9,44,.8) 40%,rgba(2,9,44,.95))}
+html.v13-tall .ch-t,html.v13-tall .ch[data-side=b] .ch-t{max-width:36rem;width:100%}
+html.v13-tall h1.big13{font-size:clamp(34px,min(9.6vw,6.4vh),64px)}
+html.v13-tall h2.t13{font-size:clamp(25px,min(6.2vw,4.4vh),42px)}
+html.v13-tall .lead13{margin-top:12px;font-size:clamp(14.5px,2.4vw,17px);line-height:1.48}
+html.v13-tall .kick13{margin-bottom:10px;font-size:11.5px}
+html.v13-tall .cta13{margin-top:18px;gap:10px}
+html.v13-tall .go13{margin-top:8px}html.v13-tall .chips13{margin-top:14px}
+html.v13-tall .cue13{display:none}
+html.v13-tall .ch.end .ch-in{align-items:center;padding-top:150px}
+html.v13-tall .ch.end .ch-in::before{height:100%;background:linear-gradient(180deg,rgba(2,9,44,.2),rgba(2,9,44,.82) 30%,rgba(2,9,44,.9))}
+html.v13-tall .ch.end{height:auto;min-height:150vh;min-height:150svh}
+html.v13-tall .ch.end .ch-in{height:auto;min-height:100vh;min-height:100svh;padding-bottom:40px}
+/* on tall screens the two doors are a picture with the words under it */
+html.v13-tall .duo13{gap:12px;margin-top:20px}
+html.v13-tall .card13{aspect-ratio:auto;display:flex;flex-direction:column}
+html.v13-tall .card13 img{position:relative;inset:auto;height:auto;aspect-ratio:16/8}
+html.v13-tall .card13::after{background:none}
+html.v13-tall .card13 span{position:relative;padding:14px 16px 16px;background:#081440}
+html.v13-tall .card13 small{font-size:13.5px}
+@media(max-width:760px){html.v13-tall .ch:not(.hero):not(.end) .ch-in{padding-bottom:90px}.cta13 .btn{min-height:48px;padding:0 17px;font-size:15.5px}.x13{display:none}.kick13{letter-spacing:.1em}}
+@media(max-width:700px){.rows13{grid-template-columns:1fr}}
+@media(max-width:560px){.duo13{grid-template-columns:1fr}html.v13-tall .card13 img{aspect-ratio:16/7}}
+@media(max-width:430px){.ch.hero .kick13{font-size:10.5px;letter-spacing:.08em}.ch.hero .kick13::before{display:none}}
+@media(max-height:620px){html.v13-tall .lead13{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}}
+@media(max-width:380px){.pin13 span{font-size:10px;padding:6px 8px;letter-spacing:.06em}}
+
+/* 3D off (no WebGL, or the graphics context was lost): the brand backdrop stays and every word is readable */
+.still13{display:none}
+html.p3d-off .ch.hero .still13,html.p3d-lost .ch.hero .still13{display:block;position:absolute;z-index:-1;right:3vw;top:52%;width:min(46vw,620px);height:auto;transform:translateY(-50%);-webkit-mask-image:radial-gradient(closest-side,#000 62%,transparent 100%);mask-image:radial-gradient(closest-side,#000 62%,transparent 100%)}
+html.v13-tall.p3d-off .ch.hero .still13,html.v13-tall.p3d-lost .ch.hero .still13{right:auto;left:50%;top:27%;width:min(78vw,440px);transform:translate(-50%,-50%)}
+html.p3d-off .ch,html.p3d-lost .ch{height:auto;min-height:72vh}
+html.p3d-off .ch.hero,html.p3d-lost .ch.hero{min-height:100vh;min-height:100svh}
+html.p3d-off .ch-in,html.p3d-lost .ch-in{position:relative;height:auto;min-height:inherit}
+html.p3d-off .rail13,html.p3d-off .prog13,html.p3d-off .pins13,html.p3d-lost .pins13{display:none}
+html.p3d-off .ch-in::before,html.p3d-lost .ch-in::before{display:none}
+@media(prefers-reduced-motion:reduce){html.p3d-on .ch:not(.hero) .ch-t>*{transition:none;transform:none}.cue13 span{animation:none}.card13 img,.row13{transition:none}}
+
+
+====================================================================================================
+v13/build.sh
+====================================================================================================
+#!/bin/sh
+# v13 bundle: three r187 + the scene -> one ES module, minified
+set -e
+cd /home/claude/work/v13
+mkdir -p dist
+./node_modules/.bin/esbuild src/main.js --bundle --minify --format=esm --target=es2020 --legal-comments=none --outfile=dist/v13.js --log-level=warning
+cp src/v13.css dist/v13.css
+ls -l dist | awk '{print $5, $9}'
+gzip -9 -c dist/v13.js | wc -c
+
+
+====================================================================================================
+v13/package.json
+====================================================================================================
+{"name":"piets-v13","private":true,"type":"module","dependencies":{"three":"0.187.0"},"devDependencies":{"esbuild":"^0.25.0"}}
+
+
+====================================================================================================
+v13/test_v13.py (61 checks)
+====================================================================================================
+# Gate for the v13 3D home (piets-3d-websites section 5, adapted: this page has a slow idle motion by design, so "draws nothing" is checked
+# with reduced motion and after the 3D part has scrolled away).
+import asyncio, io, os, sys
+from playwright.async_api import async_playwright
+from PIL import Image
+U = os.environ.get("BASE", "http://127.0.0.1:8765/index.html"); R = []
+def ok(n, c, x=""): R.append((n, bool(c), str(x)[:170]))
+GL = ["--no-sandbox", "--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
+async def colours(t):
+    im = Image.open(io.BytesIO(await t.screenshot())).convert("RGB").resize((96, 54)); return len(set(im.tobytes()[i:i+3] for i in range(0, 96*54*3, 3)))
+READY = "window.__p3d && document.documentElement.classList.contains('p3d-ready')"
+PINS = "[...document.querySelectorAll('.pin13.on span')].map(e=>{const r=e.getBoundingClientRect();return [e.textContent,Math.round(r.left),Math.round(r.top),r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.left>=-1&&r.top>=-1]})"
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(args=GL)
+        c = await b.new_context(viewport={'width': 1440, 'height': 900}); t = await c.new_page(); errs = []
+        t.on("pageerror", lambda e: errs.append(str(e)[:140])); t.on("console", lambda m: errs.append(m.text[:140]) if m.type == "error" else None)
+        bad = []; t.on("requestfailed", lambda r: bad.append(r.url[-60:])); t.on("response", lambda r: bad.append(str(r.status) + " " + r.url[-60:]) if r.status >= 400 else None)
+        await t.goto(U + "?nogov"); await t.wait_for_function(READY, timeout=60000); await t.wait_for_timeout(800)
+        s = await t.evaluate("({cls:document.documentElement.className,st:__p3d.stats(),ctx:document.querySelectorAll('canvas').length})")
+        ok("loads, 3D on and ready, no errors, no failed requests", "p3d-on" in s['cls'] and s['st']['ok'] and not errs and not bad, (errs, bad))
+        ok("one canvas on the page", s['ctx'] == 1, s['ctx'])
+        ok("the scene really draws (many colours on screen)", await colours(t) > 60, await colours(t))
+        chs = await t.evaluate("__p3d.chapters()"); world = await t.evaluate("document.getElementById('world').offsetHeight")
+        seen = []; calls = []; tris = []
+        for ch in chs:
+            for fr in (0.15, 0.6):
+                y = ch['top'] + (ch['h'] - 900) * fr if ch['h'] > 900 else ch['top']
+                await t.evaluate(f"scrollTo(0,{y})"); await t.wait_for_timeout(1500)
+                q = await t.evaluate("({p:__p3d.stats().p,calls:__p3d.stats().calls,tris:__p3d.stats().tris,cam:__p3d.cam.position.toArray().map(v=>+v.toFixed(1)),pins:" + PINS + ",txt:getComputedStyle(document.querySelector('.ch[data-ch=" + ch['name'] + "] .ch-t').firstElementChild).opacity})")
+                seen.append(q); calls.append(q['calls']); tris.append(q['tris'])
+                ok(f"{ch['name']} {fr}: scene follows the scroll", abs(q['p'] - y / world) < 0.01, (q['p'], y / world))
+                ok(f"{ch['name']} {fr}: every label on screen is fully inside it", all(l[3] for l in q['pins']), q['pins'])
+                ok(f"{ch['name']} {fr}: the chapter's words are showing", float(q['txt']) > 0.9, q['txt'])
+        ok("camera moved through the stations", len({tuple(q['cam']) for q in seen}) >= 10, len({tuple(q['cam']) for q in seen}))
+        ok("labels switch on and off along the way", len({tuple(l[0] for l in q['pins']) for q in seen}) >= 5, [[l[0] for l in q['pins']] for q in seen][:6])
+        ok("draw calls inside the budget (under 100)", max(calls) < 100, (min(calls), max(calls)))
+        ok("triangles inside the budget (under 1 million)", max(tris) < 1e6, (min(tris), max(tris)))
+        # past the 3D part: drawing stops
+        await t.evaluate("scrollTo(0,document.getElementById('world').offsetHeight+600)"); await t.wait_for_timeout(1800)
+        d1 = await t.evaluate("__p3d.stats().draws"); await t.wait_for_timeout(1500); d2 = await t.evaluate("__p3d.stats().draws")
+        ok("after the 3D part has scrolled away it stops drawing", d2 == d1, (d1, d2))
+        q = await t.evaluate("({past:document.documentElement.classList.contains('v13-past'),rail:getComputedStyle(document.querySelector('.rail13')).visibility,rows:document.querySelectorAll('.row13').length,quote:!!document.querySelector('#quote form'),tel:document.body.innerText.includes('631-871-5957'),ai:/prepared with AI|AI-generated/.test(document.body.innerText)})")
+        ok("after the run: rail hidden, 14 service rows, quote form, phone number, AI line", q['past'] and q['rail'] == 'hidden' and q['rows'] == 14 and q['quote'] and q['tel'] and q['ai'], q)
+        # rail click
+        await t.evaluate("scrollTo(0,0)"); await t.wait_for_timeout(900)
+        await t.click(".rail13 button:nth-child(4)"); await t.wait_for_timeout(2600)
+        y = await t.evaluate("scrollY"); net = [c_ for c_ in chs if c_['name'] == 'net'][0]
+        ok("rail button jumps to its chapter", net['top'] <= y <= net['top'] + net['h'], (y, net['top']))
+        # context lost and restored
+        await t.evaluate("window.__ext=__p3d.renderer.getContext().getExtension('WEBGL_lose_context');__ext.loseContext()"); await t.wait_for_timeout(700)
+        l1 = await t.evaluate("({lost:__p3d.stats().lost,cls:document.documentElement.classList.contains('p3d-lost'),op:getComputedStyle(document.getElementById('w3d')).opacity,h1:document.querySelector('h2.t13').getBoundingClientRect().height})")
+        await t.evaluate("__ext.restoreContext()"); await t.wait_for_timeout(1500); await t.evaluate("scrollBy(0,300)"); await t.wait_for_timeout(1500)
+        l2 = await t.evaluate("({lost:__p3d.stats().lost,cls:document.documentElement.classList.contains('p3d-lost')})")
+        ok("graphics context lost: backdrop stays, words readable, no crash", l1['lost'] and l1['cls'] and float(l1['op']) < 0.6 and l1['h1'] > 20, l1)
+        ok("graphics context back: 3D returns and draws", not l2['lost'] and not l2['cls'] and await colours(t) > 60, l2)
+        await t.set_viewport_size({'width': 900, 'height': 700}); await t.wait_for_timeout(1200)
+        rs = await t.evaluate("(()=>{const c=document.getElementById('w3d');return [c.clientWidth,c.clientHeight,+__p3d.cam.aspect.toFixed(3),__p3d.stats().wide]})()")
+        ok("window resize: canvas, camera and layout follow", rs[0] == 900 and rs[1] == 700 and abs(rs[2] - 900 / 700) < 0.01, rs)
+        await t.set_viewport_size({'width': 700, 'height': 900}); await t.wait_for_timeout(1200)
+        rs = await t.evaluate("[__p3d.stats().wide,document.documentElement.classList.contains('v13-tall'),document.documentElement.scrollWidth-innerWidth]")
+        ok("narrow window: switches to the tall layout, no sideways scroll", rs[0] is False and rs[1] and rs[2] <= 0, rs)
+        ok("no errors in the whole computer run", not errs, errs[:3])
+        await c.close()
+        # phone
+        c = await b.new_context(viewport={'width': 390, 'height': 664}, device_scale_factor=3, is_mobile=True, has_touch=True); t = await c.new_page(); e3 = []
+        t.on("pageerror", lambda e: e3.append(str(e)[:140])); await t.goto(U + "?nogov"); await t.wait_for_function(READY, timeout=60000); await t.wait_for_timeout(800)
+        m = await t.evaluate("({pr:__p3d.renderer.getPixelRatio(),sh:__p3d.renderer.shadowMap.enabled,sw:document.documentElement.scrollWidth-innerWidth,wide:__p3d.stats().wide})")
+        ok("phone: runs, pixel ratio capped at 1.5, shadows off, no sideways scroll", m['pr'] <= 1.5 and not m['sh'] and m['sw'] <= 0 and not m['wide'] and not e3 and await colours(t) > 60, m)
+        chs = await t.evaluate("__p3d.chapters()"); allin = []
+        for ch in chs:
+            if ch['h'] <= 664: continue
+            await t.evaluate(f"scrollTo(0,{ch['top'] + (ch['h'] - 664) * 0.4})"); await t.wait_for_timeout(1400)
+            q = await t.evaluate("({pins:" + PINS + ",sw:document.documentElement.scrollWidth-innerWidth})"); allin.append((ch['name'], all(l[3] for l in q['pins']), q['sw'], [l[0] for l in q['pins']]))
+        ok("phone: labels inside the screen in every chapter, no sideways scroll", all(a[1] and a[2] <= 0 for a in allin), allin)
+        await c.close()
+        # reduced motion
+        c = await b.new_context(viewport={'width': 1280, 'height': 720}, reduced_motion="reduce"); t = await c.new_page(); e4 = []
+        t.on("pageerror", lambda e: e4.append(str(e)[:140])); await t.goto(U); await t.wait_for_function(READY, timeout=60000); await t.wait_for_timeout(600)
+        await t.evaluate("scrollTo(0,3000)"); await t.wait_for_timeout(700)
+        world = await t.evaluate("document.getElementById('world').offsetHeight"); r = await t.evaluate("__p3d.stats()")
+        d1 = r['draws']; await t.wait_for_timeout(1500); d2 = await t.evaluate("__p3d.stats().draws")
+        ok("reduced motion: jumps straight to the frame, then draws nothing while nothing moves", r['static'] and abs(r['p'] - 3000 / world) < 0.005 and d1 == d2 and not e4, (r['p'], 3000 / world, d1, d2))
+        await c.close(); await b.close()
+        # no WebGL
+        b = await p.chromium.launch(args=["--no-sandbox", "--disable-webgl", "--disable-webgl2", "--disable-3d-apis", "--disable-gpu"]); c = await b.new_context(viewport={'width': 1280, 'height': 720}); t = await c.new_page(); e2 = []
+        t.on("pageerror", lambda e: e2.append(str(e)[:140])); await t.goto(U); await t.wait_for_timeout(2500)
+        n = await t.evaluate("({cls:document.documentElement.className,op:getComputedStyle(document.getElementById('w3d')).opacity,h1:document.querySelector('h1.big13').getBoundingClientRect().height,vis:[...document.querySelectorAll('.ch-t')].every(e=>+getComputedStyle(e.firstElementChild).opacity===1),still:(document.querySelector('.still13')||{offsetHeight:0}).offsetHeight,sw:document.documentElement.scrollWidth-innerWidth})")
+        ok("no WebGL: backdrop and still picture show, every word readable, no errors", "p3d-off" in n['cls'] and float(n['op']) == 0 and n['h1'] > 40 and n['vis'] and n['still'] > 100 and n['sw'] <= 0 and not e2, (n, e2)); await b.close()
+    bad = [r for r in R if not r[1]]
+    for r in bad: print("FAIL", r)
+    print("checks", len(R), "failed", len(bad))
+asyncio.run(main())
+
+
+====================================================================================================
+v13/shots.py
+====================================================================================================
+# shots.py [WxH ...] [--at ch:frac,...] [--out DIR] [--q extra-query]
+# Scrolls the real page to chapter positions and takes screenshots (headless Chrome, software GL).
+import asyncio, sys, os, json
+from playwright.async_api import async_playwright
+BASE = os.environ.get("BASE", "http://127.0.0.1:8765/index.html")
+args = sys.argv[1:]
+sizes = [a for a in args if "x" in a and a[0].isdigit()] or ["1440x900"]
+at = "hero:0,cam:0.2,cam:0.55,cam:0.98,wire:0.5,net:0.4,wifi:0.4,app:0.45,end:0.3"
+out = "/tmp/v13shots"; q = "nogov"
+for i, a in enumerate(args):
+    if a == "--at": at = args[i + 1]
+    if a == "--out": out = args[i + 1]
+    if a == "--q": q = args[i + 1]
+os.makedirs(out, exist_ok=True)
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(args=["--no-sandbox", "--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        for sz in sizes:
+            w, h = map(int, sz.split("x"))
+            c = await b.new_context(viewport={"width": w, "height": h}, device_scale_factor=1, is_mobile=w < 700, has_touch=w < 700)
+            t = await c.new_page(); errs = []
+            t.on("console", lambda m: errs.append(m.text) if m.type == "error" else None); t.on("pageerror", lambda e: errs.append("PAGEERR " + str(e)))
+            await t.goto(BASE + "?" + q, wait_until="load"); await t.wait_for_function("window.__p3d && document.documentElement.classList.contains('p3d-ready')", timeout=60000)
+            await t.wait_for_timeout(900)
+            chs = await t.evaluate("__p3d.chapters()"); by = {c_["name"]: c_ for c_ in chs}
+            for spec in at.split(","):
+                n, f = spec.split(":"); f = float(f); ch = by[n]
+                y = ch["top"] + ch["h"] * f
+                await t.evaluate(f"scrollTo(0,{y})"); await t.wait_for_timeout(1700)
+                fn = f"{out}/{w}x{h}_{n}_{int(f*100):03d}.jpg"
+                await t.screenshot(path=fn, type="jpeg", quality=72)
+            s = await t.evaluate("JSON.stringify(__p3d.stats())")
+            print(sz, s, "errors:", errs[:5])
+            await c.close()
+        await b.close()
+asyncio.run(main())
+
+
+====================================================================================================
+tests/wk_v13.py (Safari engine run)
+====================================================================================================
+import time, json, sys
+from selenium import webdriver
+from selenium.webdriver.webkitgtk.options import Options
+from selenium.webdriver.webkitgtk.service import Service
+W, H = (int(sys.argv[1]), int(sys.argv[2])) if len(sys.argv) > 2 else (1280, 800)
+o = Options(); o.binary_location = "/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser"; o.add_argument("--automation")
+d = webdriver.WebKitGTK(options=o, service=Service("/usr/bin/WebKitWebDriver")); d.set_window_size(W, H)
+d.get("http://127.0.0.1:8765/index.html?nogov"); time.sleep(6)
+out = {"start": d.execute_script("return {cls:document.documentElement.className,st:window.__p3d?__p3d.stats():null,errs:window.__errs,iw:innerWidth,ih:innerHeight,sw:document.documentElement.scrollWidth-innerWidth}")}
+chs = d.execute_script("return __p3d.chapters()"); world = d.execute_script("return document.getElementById('world').offsetHeight"); rows = []
+for ch in chs:
+    y = ch['top'] + max(0, ch['h'] - out['start']['ih']) * 0.4
+    d.execute_script(f"scrollTo(0,{y})"); time.sleep(2.6)
+    q = d.execute_script("return [+__p3d.stats().p.toFixed(4),__p3d.stats().calls,[...document.querySelectorAll('.pin13.on span')].map(e=>{const r=e.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1}),+getComputedStyle(document.querySelector('.ch[data-ch=" + ch['name'] + "] .ch-t').firstElementChild).opacity,document.documentElement.scrollWidth-innerWidth]")
+    rows.append((ch['name'], abs(q[0] - y / world) < 0.01, q[1], all(q[2]), len(q[2]), q[3], q[4]))
+    if ch['name'] in ('hero', 'cam', 'net', 'app'): d.save_screenshot(f'/tmp/wk13_{W}_{ch["name"]}.png')
+out["rows"] = rows; out["errs"] = d.execute_script("return window.__errs"); out["end"] = d.execute_script("return __p3d.stats()")
+d.quit(); print(json.dumps(out))
+

@@ -34,7 +34,7 @@ Notice what's *not* on the list: indoor cameras. Plenty of families skip them, o
 
 ## What resolution actually buys you
 
-Every camera today claims 4K. The real question is what you can *identify* in the footage. A 4K InVid Tech Paramont camera over a driveway aimed and set up properly is what turns "someone was there" into a face or a plate you can actually use. A 1080p camera at the same spot shows you "a person in a dark jacket." When you need to hand video to Suffolk County PD, that difference is everything.
+Every camera today claims 4K. The real question is what you can *identify* in the footage. A 4K camera over a driveway aimed and set up properly is what turns "someone was there" into a face or a plate you can actually use. A 1080p camera at the same spot shows you "a person in a dark jacket." When you need to hand video to Suffolk County PD, that difference is everything.
 
 Night vision matters just as much. Look for **color night vision** (a warm LED plus a sensitive sensor) at the entry points, and standard infrared for wide overview shots. Full-color at night is what makes a red car red instead of gray.
 
@@ -48,7 +48,7 @@ A clean install runs cables through the attic or basement, out through the soffi
 
 - **Which brand and model, exactly?** You want a name you can look up, not "our 4K package."
 - **Where does it record, and for how long?** Local recording to a recorder in your house — and ask how many days it keeps. Want more? A bigger drive covers it.
-- **Can I see a live demo first?** We'll bring an InVid Tech Paramont camera to your house — or do it on a video call — so you see night-vision footage before you commit.
+- **Can I see a live demo first?** We'll bring a demo camera to your house — or do it on a video call — so you see night-vision footage before you commit.
 - **Do you have references from my area?** We do, and we'll share them.
 - **What happens when something breaks?** Ask about warranty and after-hours support. Ours is 24/7.
 

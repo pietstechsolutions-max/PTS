@@ -1,5 +1,5 @@
 /* Piets hero — the Piets Hub stage: four live screens around the hub core.
-   TV (Piet Box) · recorder (InVid Tech Paramont camera views) · computer (Piets
+   TV (Piet Box) · recorder (camera views) · computer (Piets
    Software) · phone (Piets Apps). Every screen is drawn in code — no stock art,
    no Canva, no screenshots — and every one carries a sample/demo label.
    Loaded by index.html only, AFTER main.css / theme-ncp.css / v3.css.
@@ -168,7 +168,7 @@
 .pbx__qr i{background:#011F5D;border-radius:.3cqw}
 .pbx__qr i:nth-child(3n){background:#fff}
 
-/* ---------- the recorder: InVid Tech Paramont camera views ---------- */
+/* ---------- the recorder: camera views ---------- */
 .dev--nvr{right:0;top:15%;width:43%;z-index:3;transform:rotateY(-11deg) rotateX(2deg)}
 .dev--nvr .dev__label{bottom:auto;top:-24px;left:auto;right:0;transform:none}
 .dev--nvr .dev__screen{aspect-ratio:16/10.4}

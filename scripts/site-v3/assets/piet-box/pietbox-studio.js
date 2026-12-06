@@ -98,7 +98,7 @@
       { type: 'show', k: 'WEBSITES BY PIETS', t: 'See your new website before you pay a dime', x: 'Answer five questions and watch a demo of your site get built — pietstechsolutions.com/websites', img: '/assets/photos/apps/site-studio.jpg', sec: 7 },
       { type: 'show', k: 'FIELD HQ', t: 'Your job, in one place', x: 'Approve quotes, see visits and photos, pay invoices and message Piets from your phone.', img: '/assets/photos/apps/fieldhq-portal.jpg', sec: 7 },
       { type: 'show', k: 'PIETVUE APPS', t: 'MarinaVue · StableVue · PuppyVue', x: 'Cameras, Wi-Fi and the app that runs the place — for marinas, barns and kennels.', img: '/assets/photos/apps/marinavue.jpg', sec: 7 },
-      { type: 'promo', k: 'Cameras', t: '4K cameras. No cloud fees.', x: 'InVid Tech Paramont systems, installed and supported by Piets · 631-871-5957', sec: 6, color: '#1B0B55' },
+      { type: 'promo', k: 'Cameras', t: '4K cameras. No cloud fees.', x: 'Camera systems installed, serviced and supported by Piets · 631-871-5957', sec: 6, color: '#1B0B55' },
       { type: 'qr', k: 'Advertise here', t: 'Your business on this screen', x: 'Local businesses: scan to ask about an ad.', sec: 7 }
     ]; };
     hero.show(0);

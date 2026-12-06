@@ -23,7 +23,7 @@
       { t: 'Access control',     c: 'Sample Shop · Bay Shore', s: 0 }
     ],
     lines: [
-      { d: 'Paramont 4K camera — supplied, installed, set up', q: 8, p: 0 },
+      { d: '4K camera — supplied, installed, set up', q: 8, p: 0 },
       { d: 'NVR recorder + surveillance drive', q: 1, p: 0 },
       { d: 'Cat6 cable runs, mounts and terminations', q: 1, p: 0 },
       { d: 'Phone app setup and on-site training', q: 1, p: 0 }

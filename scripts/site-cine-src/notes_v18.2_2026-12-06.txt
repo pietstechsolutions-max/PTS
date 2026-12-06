@@ -1,0 +1,30 @@
+v18.2 - Dec 6 2026 (Matt, 12:31 AM: "please fix some of the scenes from looking so glitchy, make it the best quality you can and make sure
+my website always goes back to the home page when you click my logo and make sure everything else i asked RECENTLY got covered")
+
+WHAT WAS WRONG (found by looking at the demo in real Chrome and by measuring)
+ G1 two pictures printed over each other: the change from one shot to the next was tied to the scroll position (the last 22% of a shot).
+    Stop the wheel there and the page rested on a half-way blend, with the old labels still on top.
+ G2 live labels on top of the caption words (4 pages x 3 screen sizes: 5 to 9 clashes per size).
+ G3 soft pictures in the demo copy: inside a frame the picture engine drew at 1 pixel per CSS pixel (half sharpness on a Retina screen) and never
+    more than 2.6 million pixels.
+ G4 the slow-screen governor could drop quality for good after a few long frames while pictures were still loading.
+ L1 with the automatic bar (v18) the logo is off screen while you scroll down; the big PIETS at the bottom was not a link.
+
+WHAT CHANGED
+ scene.js  - the change between two shots runs on the clock (XFMS = 480 ms). Scroll decides which shot is wanted; a stop can never rest between two.
+             Turning back half way runs the same dissolve backwards from where it is. It waits for the next picture before leaving the current one.
+           - sharpness: up to 2 pixels per CSS pixel everywhere (also inside a frame and on phones), at most 3.7 million pixels (pictures are 2560 wide).
+           - governor: nothing judged in the first 3.5 s or while a picture is being sent to the graphics card; only moving frames count;
+             steps 2 -> 1.5 -> 1 -> 70% -> no soft focus -> stills.
+ film.js   - inside a frame the hero film is as sharp as the film's own frames (never more pixels than the frames have).
+ hud.js    - caption guard: 5 times a second each live label is checked against the caption's words. A tag tries its other side, then above its
+             dot; a box label tries the other edge of its box; a label that would still touch the words (16 px beside, 7 px above/below) is not shown.
+             A tag whose dot is under the words is not shown.
+ site.js / shell14.js (mkshell15.py) - a.home18: while the bar is away the logo itself stays in the top-left corner (same link as the bar's logo).
+ build.py  - the big PIETS at the bottom of every page is a link home (a.mark).
+ one.css   - styles for a.home18 and a.mark.
+ Pictures were NOT re-encoded: 5 untouched pictures measured 38.4 to 44.3 dB against their originals (webp quality 84, 2560 wide).
+
+TESTS ADDED
+ scripts/hudclash18.py - now 3 points per shot, counts labels on the words, labels closer than 10 px, and dots on the words.
+ scripts/logo18.py     - bar logo, corner logo and bottom PIETS, at a computer and a phone size: each click must land at the top of the home page.

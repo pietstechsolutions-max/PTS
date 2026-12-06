@@ -1,0 +1,23 @@
+Website v17 (Dec 5 2026, evening) - pictures added in this round
+All made on Higgsfield (Seedream 4.5, 2K, 16:9, Unlimited switch: 0 credits used; balance 6 before and after), then processed with /home/claude/v16/process16.py.
+AI-generated example pictures; labelled as such on every page that shows them.
+
+loc_all      Service Areas page          a long bridge over calm water at blue hour
+loc_li       Long Island page            waterfront homes on a canal at dusk, a dome camera on a gable
+loc_nassau   Nassau County page          a village corner of brick storefronts at blue hour
+loc_suffolk  Suffolk County page         a marina at golden hour, a camera under the eave of a dock house
+loc_nyc      New York City page          a city storefront at dusk, a camera and an intercom beside the door
+loc_hv       Hudson Valley page          a farmhouse and red barn above a river valley in autumn
+loc_cap      Johnstown & Capital Region  a red-brick upstate downtown on a winter evening
+blog_desk    Blog                        a workbench at night with a camera, access point, cable and a notebook
+par_counter  Partners                    a handshake across a shop counter (no faces)
+links_dash   All Piets Links             a phone in a dashboard mount; the screen is a real screenshot of the Piets home page
+fleet_fuel   Piets Fleet                 a fuel truck filling a plain white van (grille emblem and badge painted out)
+fleet_lot    Piets Fleet                 four plain white vans with ladders at sunset
+fin_desk     Equipment Financing         a shop owner signing a blank form beside new equipment
+plan_table   Project Planner             a pencil floor-plan sketch on a kitchen table with a tape measure
+cov_model    Camera Coverage Planner     a white foam scale model of a shop with three small cameras
+nf_cable     Page not found              an unplugged network cable next to an empty wall jack
+
+Not used: cov_floor (a printed floor plan; it came back with small dimension numbers on the drawing, and Matt's rule is no text in generated pictures).
+Words on the new pages: only from Matt's own pages in scripts/site-v3 (service areas, blog posts, partners, links, fleet, financing, coverage, plan, 404).

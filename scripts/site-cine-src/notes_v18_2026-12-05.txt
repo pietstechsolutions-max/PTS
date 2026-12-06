@@ -1,0 +1,29 @@
+Website v18 - Dec 5 2026 (night)  -  Piets Technology Solutions Inc - 631-871-5957
+
+What changed in this round (asked by Matt between 10:43 and 10:51 PM):
+1. Bottom of every page: the quote form melts into one closing scene that holds every way to reach Piets
+   (call, text, email, remote help, service areas, free quote + the four lines from the top of the Contact page),
+   then the links fade in underneath. Words are from Matt's own Contact page.
+2. Menu bar: it moves out of the way while the page goes down and comes back when the page goes up, when the pointer
+   touches the top edge, or when a menu is open. Over the page it is one solid strip, nothing shows through.
+3. Capital letters: buttons, menu and footer links, tiles, tags, pins, form labels and table heads are in title case.
+   Sentences are left as written.
+4. The 13 working-tool pages (X-demo.html): the tool is untouched; the page around it joins the new site
+   (its own picture behind the opening block, centered heads, title case).
+5. Go-live: the Services page keeps the live page's named spots (/services#pos ...), so old links land on the right card.
+
+6. Go-live: each new page carries the same search-engine fact blocks as its live page (place on the site, questions and answers,
+   service, article). 51 of 52 pages match the live page; the home page's questions block is not carried because the new home page
+   does not show those nine questions. One block on the Suffolk County page had been broken by a link tag since v16.3; fixed.
+7. Go-live: the "Ask Piets" chat that is on 50 of the 53 live pages was missing from the new pages. It is on all 55 now and opens
+   from the "Ask Piets" tile in the closing block (no floating button over the pictures). The closing block has eight tiles:
+   call, text, email, Ask Piets, remote help, service areas, hours, free quote.
+8. Phones: the small "AI-generated example pictures" note sits under the menu row instead of behind it.
+
+How the tool pages are made now:
+  scripts/site-cine/X-demo.html are written by Claude's build (v18tool.py) from scripts/site-v3/X.html.
+  build-blog.js still makes its own X-demo copies first; the site-cine files are laid over them and win.
+  If a tool page in scripts/site-v3 is edited later, the matching X-demo.html here must be regenerated.
+
+No new pictures in this round. No prices added. Nothing on the live site (master) was changed.
+Much of this was prepared with AI. Matt does his best to keep it perfect - tell him about any mistake so it gets fixed.
