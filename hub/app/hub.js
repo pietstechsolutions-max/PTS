@@ -64,7 +64,8 @@ function signInScreen(error = '') {
         ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}<button class="btn wide">Sign In</button>
         <p class="hint center">No text? Check your email too. Still nothing? <a href="#" data-act="restart">Try again</a> or call <a href="tel:${TEL}">631-871-5957</a>.</p></form>`;
   return signedOut(`<div class="hero reveal"><span class="pulse">${icon('lock')}</span><h1>One Place For Everything.</h1><p>Your cameras, your website, your bills and your support tickets.</p>${inside()}</div>${form}
-    ${S.pub?.signup_open ? `<p class="center reveal">New here? <a href="${BASE}/signup">Create your account</a>. It takes one minute.</p>` : ''}`);
+    ${S.pub?.signup_open ? `<p class="center reveal">New here? <a href="${BASE}/signup">Create your account</a>. It takes one minute.</p>` : ''}
+    ${PREVIEW ? '<p class="fine center reveal">Preview sign-ins to try: 631-555-0100 (a client), 631-555-0103 (late on a bill), 631-555-0104 (paused), office@example.com (the office). Or pick one under See it as, at the top.</p>' : ''}`);
 }
 function signUpScreen(error = '', v = {}) {
   const needs = (S.pub?.needs || []).map((n) => `<option ${v.need === n ? 'selected' : ''}>${esc(n)}</option>`).join('');
