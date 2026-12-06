@@ -102,7 +102,9 @@
       return;
     }
     o.e.style.transform = 'translate3d(' + q[0].toFixed(1) + 'px,' + q[1].toFixed(1) + 'px,0)';
-    if (!d.up) {
+    o.qx = q[0];
+    if (o.g) { /* v18.2: the caption guard chose this tag's place; leave it there */ }
+    else if (!d.up) {
       var wd = o.cwid || 160, fitsR = q[0] + 34 + wd <= v.cw - 8, fitsL = q[0] - 34 - wd >= 8, left = d.side === 'l';
       if (left && !fitsL && fitsR) left = false; else if (!left && !fitsR && fitsL) left = true;
       if (left !== o.sl) { o.sl = left; o.e.classList.toggle('h-l', left); }
@@ -119,6 +121,45 @@
   sizeTags();
   var rsz = 0; window.addEventListener('resize', function () { clearTimeout(rsz); rsz = setTimeout(sizeTags, 300); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(sizeTags);
+  // ---- v18.2 (Matt, Dec 6 2026: "fix some of the scenes from looking so glitchy"): a label never sits on top of the caption's words.
+  // Checked a few times a second, because labels drift with the camera and the caption changes with the shot and the window.
+  // A tag first tries its other side, then the place above its dot; a box label tries the other edge of its box.
+  // A label that would still cover words is not shown (its box or zone stays).
+  var GT = 0;
+  function capRects(sec) {
+    var c = sec.querySelector('.scn-cap.on'), out = []; if (!c) return out;
+    var els = c.querySelectorAll('small, h1, h2, h3, p, a');
+    for (var i = 0; i < els.length; i++) { if (!els[i].textContent.trim()) continue; var rg = document.createRange(); rg.selectNodeContents(els[i]); var r = rg.getBoundingClientRect(); if (r.width > 2 && r.height > 2) out.push(r); }
+    return out;
+  }
+  function hits(r, R, mx, my) { mx = mx == null ? 16 : mx; my = my == null ? 7 : my; for (var i = 0; i < R.length; i++) { if (Math.min(r.right, R[i].right) - Math.max(r.left, R[i].left) > -mx && Math.min(r.bottom, R[i].bottom) - Math.max(r.top, R[i].top) > -my) return true; } return false; }   // closer than 16 px beside or 7 px above or below counts as touching
+  function fits(r) { return r.width > 0 && r.left >= 6 && r.right <= innerWidth - 6 && r.top >= 6 && r.bottom <= innerHeight - 6; }
+  function setTag(o, left, up) { o.e.classList.toggle('h-l', !!left && !up); o.e.classList.toggle('h-up', !!up); o.chip.style.marginLeft = up && o.d.up && o.dx ? o.dx + 'px' : ''; }
+  function guard(L, sec) {
+    if (!L || !L.length) return;
+    var R = capRects(sec), i, o, lab, r, k, tries, ok;
+    for (i = 0; i < L.length; i++) {
+      o = L[i]; if (!(o.on > 0)) continue;
+      if (o.k === 'tag') {
+        var wd = o.cwid || 160, x = o.qx || 0, fitsR = x + 34 + wd <= innerWidth - 8, fitsL = x - 34 - wd >= 8, left = o.d.side === 'l';
+        if (left && !fitsL && fitsR) left = false; else if (!left && !fitsR && fitsL) left = true;
+        tries = o.d.up ? [[0, 1], [0, 0], [1, 0]] : [[left, 0], [!left, 0], [0, 1]]; ok = -1;
+        var dot = o.dotEl || (o.dotEl = o.e.querySelector('.h-dot')), dotOn = !!dot && hits(dot.getBoundingClientRect(), R, 2, 2);   // the dot marks a spot in the picture and cannot move: a dot under the words takes its tag away
+        for (k = 0; k < tries.length && ok < 0 && !dotOn; k++) { setTag(o, tries[k][0], tries[k][1]); r = o.chip.getBoundingClientRect(); if (!hits(r, R) && (k === 0 || fits(r))) ok = k; }
+        if (ok < 0) { setTag(o, tries[0][0], tries[0][1]); o.g = null; o.sl = !!tries[0][0]; }
+        else { o.g = ok > 0 ? tries[ok] : null; if (!o.g) o.sl = !!tries[0][0]; }
+        if ((ok < 0) !== !!o.gh) { o.gh = ok < 0; o.e.style.visibility = o.gh ? 'hidden' : ''; }
+      } else if (o.k === 'box' || o.k === 'face' || o.lab) {
+        lab = o.lab || o.labEl || (o.labEl = o.e.querySelector('.h-lab')); if (!lab) continue;
+        ok = -1;
+        if (o.lab) { r = lab.getBoundingClientRect(); if (!hits(r, R)) ok = 0; }
+        else { var base = !!o.d.lb; tries = [base, !base];
+          for (k = 0; k < 2 && ok < 0; k++) { o.e.classList.toggle('h-lb', tries[k]); r = lab.getBoundingClientRect(); if (!hits(r, R) && (k === 0 || fits(r))) ok = k; }
+          if (ok < 0) o.e.classList.toggle('h-lb', base); }
+        if ((ok < 0) !== !!o.gh) { o.gh = ok < 0; lab.style.visibility = o.gh ? 'hidden' : ''; }
+      }
+    }
+  }
   var shownA = null, shownB = null;
   function hideList(L) { if (L) L.forEach(function (o) { show(o, 0); }); }
   W.onHud = function (st) {
@@ -132,6 +173,7 @@
     var vis = sstep(0.55, 0.95, st.vis), wa = vis * Math.pow(1 - st.mixv, 2), wb = vis * Math.pow(st.mixv, 2), v, i;
     if (la) { v = view(st.a, st); for (i = 0; i < la.length; i++) place(la[i], v, st.a, wa); }
     if (lb) { v = view(st.b, st); for (i = 0; i < lb.length; i++) place(lb[i], v, st.b, wb); }
+    var nowG = performance.now(); if (nowG - GT > 200) { GT = nowG; guard(la, st.a.sec); if (lb) guard(lb, st.b.sec); }
   };
   window.__hud = {layer: layer, secs: secs};
 })();

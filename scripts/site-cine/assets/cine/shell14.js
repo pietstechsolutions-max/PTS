@@ -126,8 +126,11 @@ addEventListener("keydown", e => { if (e.key === "Escape" && mmOpen) { const t =
     top.classList.toggle("solid", y > 10); top.classList.toggle("aud-off", y > (innerWidth < 760 ? 40 : innerHeight * 0.3));
     if (y < 64 || mmOpen || near) hide = false; else if (acc > 40) hide = true; else if (acc < -30 && (held || performance.now() - inT < 2600)) hide = false;
     top.classList.toggle("hide18", hide);
+    if (home) home.classList.toggle("on", hide);
   };
-  var show = function () { if (hide) { hide = false; acc = 0; top.classList.remove("hide18"); } };
+  var home = null, b18 = top.querySelector("a.brand");   // v18.2: while the bar is away the logo stays in the corner
+  if (b18) { home = document.createElement("a"); home.className = "home18"; home.href = b18.getAttribute("href"); home.setAttribute("aria-label", "Piets Technology Solutions, home"); var im18 = b18.querySelector("img"); if (im18) home.appendChild(im18.cloneNode(true)); R.appendChild(home); }
+  var show = function () { if (hide) { hide = false; acc = 0; top.classList.remove("hide18"); if (home) home.classList.remove("on"); } };
   addEventListener("scroll", function () { if (!tick) { tick = true; requestAnimationFrame(run); } }, { passive: true });
   addEventListener("pointermove", function (e) { if (e.pointerType !== "mouse" || (!e.clientX && !e.clientY)) return; var n = e.clientY < 86; if (n === near) return; near = n; if (n) show(); }, { passive: true });
   top.addEventListener("focusin", show);

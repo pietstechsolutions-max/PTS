@@ -58,13 +58,14 @@
     ' gl_FragColor=vec4(dk,1.);}'
   ].join('\n');
 
-  var dprMax = EMBED ? 1 : (TOUCH ? 1.5 : 2);
+  var dprMax = 2;   // v18.2 (Matt, Dec 6: "make it the best quality you can"): full sharpness everywhere, also inside a frame (the demo copy used to draw at half sharpness); the governor below steps it down only on a screen that proves too slow
   var CAN_BMP = typeof createImageBitmap === 'function' && typeof fetch === 'function' && location.protocol !== 'file:';
   var UPQ = [], STAT = {up: 0, ups: 0, draw: 0, level: 0, warm: 0, world: 0}, RSCALE = 1;
   var portrait = function () { return innerHeight > innerWidth * 1.1; };
   var phoneSet = function () { return TOUCH || innerWidth < 768; };
   var DIM = 1.0;           // v12b: full 'behind the words' look (darker, softer picture); was 0.86 = sink to flat navy
   var XF = 0.22;           // last part of each shot that dissolves into the next
+  var XFMS = 480;          // v18.2: how long that dissolve takes on the clock
   // the page's own background, top to bottom (the old .after gradient), used as the tint behind sections
   var TINT = [[0, [5, 12, 34]], [0.4, [4, 10, 30]], [0.72, [4, 10, 30]], [1, [3, 8, 26]]];   // v14: one deep blue-hour ink, top to bottom
 
@@ -128,6 +129,7 @@
   // what the world shows at scroll position y: shot A (and B dissolving in), each with its camera, plus the dim
   function worldAt(y) {
     var vh = innerHeight, j, s, st;
+    W.dissolving = false;
     // dim: 0 inside a scene's pinned stretch, rising to DIM over ordinary sections
     var vis = 0;
     for (j = 0; j < S.length; j++) {
@@ -146,10 +148,28 @@
       if (y >= s.top && y <= s.end) {
         st = s.state(y);
         var past = clamp((y - s.top - s.span) / vh, 0, 1);   // the stage is scrolling away: keep the camera alive
-        var ta = st.i === s.n - 1 ? linger(st.t) * 0.9 + past * 0.1 : linger(st.t) * 0.9;
-        var A = [s, st.i, cam(s.moves[st.i], ta, 0), clipF(s, st.i, (st.t - 0.04) / 0.84), st.t, clamp((st.t - 0.04) / 0.84, 0, 1)], B = null;
-        if (st.mixv > 0) B = [s, st.i + 1, cam(s.moves[st.i + 1], 0, 0), clipF(s, st.i + 1, 0), 0, 0];
-        return {a: A, b: B, mixv: st.mixv, dim: dim};
+        // v18.2 (Matt, Dec 6: "fix some of the scenes from looking so glitchy"): the change from one shot to the next runs on the clock,
+        // not on the scroll position. Scroll decides WHICH shot is wanted; the dissolve itself always takes XFMS. A page that stops
+        // between two shots can no longer rest on two pictures printed over each other with the old labels still on top.
+        var want = st.mixv > 0.5 ? st.i + 1 : st.i, nowT = performance.now();
+        if (s.dI === undefined || nowT - (s.dSeen || 0) > 400) { s.dI = want; s.dTo = want; s.dMix = 0; }   // first look, or back after being away: no catching up
+        var dtm = Math.min(170, nowT - (s.dSeen || nowT)); s.dSeen = nowT;   // on a slow screen the change still ends on time (in three or four pictures) instead of dragging
+        if (want !== s.dTo) {
+          if (s.dI === s.dTo) { s.dTo = want; s.dMix = 0; }                                // at rest: begin
+          else if (want === s.dI) { s.dI = s.dTo; s.dTo = want; s.dMix = 1 - s.dMix; }     // turned back half way: run it the other way from where it is
+          else { if (s.dMix >= 0.5) s.dI = s.dTo; s.dTo = want; s.dMix = 0; }               // a third shot is wanted: go from whichever shows more
+        }
+        if (s.dI !== s.dTo) {
+          var tN = W.tex[s.ids[s.dTo] + W.set];
+          if ((tN && tN.ok) || s.clip[s.dTo]) { s.dMix += dtm / XFMS; if (s.dMix >= 1) { s.dI = s.dTo; s.dMix = 0; } }   // wait for the next picture before leaving this one
+        }
+        var shotAt = function (k) {
+          var tt = k === st.i ? st.t : (k < st.i ? 1 : 0);
+          var tk = (k === s.n - 1 && k === st.i) ? linger(tt) * 0.9 + past * 0.1 : linger(tt) * 0.9;
+          return [s, k, cam(s.moves[k], tk, 0), clipF(s, k, (tt - 0.04) / 0.84), tt, clamp((tt - 0.04) / 0.84, 0, 1)];
+        };
+        W.dissolving = s.dI !== s.dTo;
+        return {a: shotAt(s.dI), b: W.dissolving ? shotAt(s.dTo) : null, mixv: W.dissolving ? s.dMix : 0, dim: dim};
       }
       var nx = S[j + 1];
       if (nx && y > s.end && y < nx.top) {   // between two scenes: drift on, then dissolve into the next scene
@@ -167,7 +187,7 @@
     if (!W.cv) return;
     var dpr = Math.min(window.devicePixelRatio || 1, dprMax) * RSCALE;
     var cw = W.cv.clientWidth || innerWidth, ch = W.cv.clientHeight || innerHeight;
-    var w = Math.round(cw * dpr), h = Math.round(ch * dpr), cap = 2.6e6;
+    var w = Math.round(cw * dpr), h = Math.round(ch * dpr), cap = 3.7e6;   // v18.2: was 2.6 million pixels; the pictures are 2560 wide, so 2560 x 1440 is the most that can show
     if (w * h > cap) { var k = Math.sqrt(cap / (w * h)); w = Math.round(w * k); h = Math.round(h * k); }
     if (W.cv.width !== w || W.cv.height !== h) { W.cv.width = w; W.cv.height = h; }
     if (W.gl) W.gl.viewport(0, 0, w, h);
@@ -413,10 +433,10 @@
   }
   window.addEventListener('load', function () { setTimeout(function () { idle(warm); }, 700); });
 
-  var slow = 0, prev = 0;
+  var slow = 0, prev = 0, graceTo = performance.now() + 3500, lastY18 = -1;   // v18.2: nothing is judged while the page is still settling
   function loop(now) {
     var y = window.scrollY || pageYOffset, vh = innerHeight, drew = false;
-    if (UPQ.length) UPQ.shift()();
+    if (UPQ.length) { UPQ.shift()(); graceTo = Math.max(graceTo, now + 450); }   // a picture going to the graphics card makes one long frame: that is not a slow screen
     var fb = W.failed;
     for (var k = 0; k < S.length; k++) { var s = S[k]; if (y + vh * 1.5 > s.top && y < s.end + vh) s.captions(y, fb); }
     // v14: once the sheet has reached the top, the film behind it is fully covered: take it out of the picture (it was costing a
@@ -430,10 +450,12 @@
     if (!W.gl && !W.failed && y + vh * 3 > W.afterTop) init();   // reader got here before the idle warm-up
     if (W.gl && visible) { draw(y); drew = true; }
     // governor: if frames run long while the world draws, draw fewer pixels
-    if (prev && drew && !document.hidden) { var dt = now - prev; slow = dt > 36 ? slow + 1 : Math.max(0, slow - 0.25); if (slow > 20 && STAT.level < 4) {
-        // step 1: no more than 1 pixel per CSS pixel; step 2: draw 70% and let the browser scale it; step 3: no soft focus
-        if (dprMax > 1 && STAT.level === 0) dprMax = 1; else if (RSCALE === 1) RSCALE = 0.7; else if (!W.noBlur) W.noBlur = true; else W.noClip = true;   // step 3: no soft focus; step 4: stills instead of clips
-        STAT.level = W.noClip ? 4 : W.noBlur ? 3 : (dprMax === 1 && RSCALE < 1 ? 2 : 1); slow = 0; size();
+    var moving18 = y !== lastY18 || W.dissolving; lastY18 = y;
+    if (prev && drew && !document.hidden && now > graceTo && moving18) { var dt = now - prev; slow = dt > 40 ? slow + 1 : Math.max(0, slow - 0.5); if (slow > 30 && STAT.level < 4) {
+        // v18.2 steps, gentlest first: 1.5 pixels per CSS pixel, then 1, then draw 70% and let the browser scale it, then no soft focus, then stills instead of clips
+        var eff18 = Math.min(window.devicePixelRatio || 1, dprMax);
+        if (eff18 > 1.5) dprMax = 1.5; else if (eff18 > 1) dprMax = 1; else if (RSCALE === 1) RSCALE = 0.7; else if (!W.noBlur) W.noBlur = true; else W.noClip = true;
+        STAT.level = W.noClip ? 4 : W.noBlur ? 3 : (RSCALE < 1 ? 2 : 1); slow = 0; size(); graceTo = now + 1500;
       } }
     prev = now;
     requestAnimationFrame(loop);

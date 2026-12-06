@@ -30,7 +30,7 @@
     var LIMIT = { bitmaps: PHONE ? 14 : 36, radius: PHONE ? 5 : 10, conc: PHONE ? 4 : 6, decodes: 2 };
     var EMBED = (function () { try { return window.self !== window.top; } catch (e) { return true; } })();
     // v11: inside an app frame (the Claude app shows the demo in one) draw at 1x: the frame shares the GPU with the app
-    var dprCaps = EMBED ? [1, 1, 1, 1] : [PHONE ? 1.5 : 2, 1.25, 1, 1];
+    var dprCaps = [PHONE ? 1.5 : 2, 1.25, 1, 1];   // v18.2: the same sharpness inside a frame (the demo copy) as outside one
     var blobs = new Map(), bmp = new Map(), inflight = 0, decoding = 0, queued = new Set();   // all keyed by unit (file), not by frame
     var CAN_BMP = typeof createImageBitmap === 'function' && typeof fetch === 'function' && location.protocol !== 'file:';
     // geometry: measured on load / real resize only, never inside the frame loop
@@ -45,6 +45,7 @@
     }
     function size() {
       var dpr = Math.min(window.devicePixelRatio || 1, dprCaps[st.level]);
+      if (EMBED && st.frameW && cv.clientWidth) dpr = Math.min(dpr, Math.max(1, st.frameW / cv.clientWidth));   // v18.2, inside a frame: as sharp as the film itself is, and not one pixel more (extra pixels cost speed and show nothing)
       var w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
       if (w !== cw || h !== ch) { cw = cv.width = w; ch = cv.height = h; fit = null; lastDrawn = -1; }
     }
@@ -108,7 +109,7 @@
           createImageBitmap(blobs.get(u)).then(function (b) {
             decoding--;
             if (!bmp.has(u) || away(u, Math.round(cur)) > LIMIT.radius * 2) { try { b.close(); } catch (e) {} bmp.delete(u); return; }
-            bmp.set(u, b); st.frameW = b.width / COLS; st.frameH = b.height / ROWS; want = true; evict();
+            bmp.set(u, b); var hadW18 = st.frameW; st.frameW = b.width / COLS; st.frameH = b.height / ROWS; if (EMBED && hadW18 !== st.frameW) size(); want = true; evict();
           }).catch(function () { decoding--; bmp.delete(u); });
         });
       }

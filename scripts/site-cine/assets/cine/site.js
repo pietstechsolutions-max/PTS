@@ -256,7 +256,14 @@ if (!RM) addEventListener("load", () => { const iv = setInterval(() => { let lef
 const rails = $$(".rail").map(r => ({r, track: $(".track", r), line: $(".meta .line i", r), top: 0, span: 0, h: 0, p: -1}));
 const stepLists = $$(".steplist").map(L => ({L, top: 0, h: 0, lis: $$("li", L).map(li => ({li, top: 0, lit: false}))}));
 const mbar = $(".mbar"), firstPanel = $(".after");
-const show18 = () => { if (hide18 && top) { hide18 = false; acc18 = 0; top.classList.remove("hide18"); } };
+/* v18.2 (Matt, Dec 6 12:31 AM: "make sure my website always goes back to the home page when you click my logo"): while the bar is away,
+   the logo itself stays in the corner of the screen. It is the same link as the logo in the bar. */
+let home18 = null;
+if (top) { const b18 = top.querySelector("a.brand");
+  if (b18) { home18 = document.createElement("a"); home18.className = "home18"; home18.href = b18.getAttribute("href"); home18.setAttribute("aria-label", "Piets Technology Solutions, home");
+    const im18 = b18.querySelector("img"); if (im18) home18.appendChild(im18.cloneNode(true));
+    top.insertAdjacentElement("afterend", home18); } }
+const show18 = () => { if (hide18 && top) { hide18 = false; acc18 = 0; top.classList.remove("hide18"); if (home18) home18.classList.remove("on"); } };
 if (top) {
   addEventListener("pointermove", e => { if (e.pointerType !== "mouse" || (!e.clientX && !e.clientY)) return; const n = e.clientY < 86; if (n === near18) return; near18 = n; if (n) show18(); }, { passive: true });
   top.addEventListener("focusin", show18);
@@ -496,6 +503,7 @@ function frame(now) {
       const dy18 = y - barY; if (dy18) acc18 = (dy18 > 0) === (acc18 > 0) ? acc18 + dy18 : dy18;
       if (y < 64 || mmOpen || near18) hide18 = false; else if (acc18 > 40) hide18 = true; else if (acc18 < -30 && (held18 || performance.now() - in18 < 2600)) hide18 = false;   // it only returns when a person moved the page up, not when the page shifts by itself
       top.classList.toggle("hide18", hide18);
+      if (home18) home18.classList.toggle("on", hide18);
       barY = y; top.classList.toggle("bar-off", barOff); }   // v12: the Residential / Commercial tabs show at the top of the page only
     if (mbar) mbar.classList.toggle("on", y > VH * 0.6);
     if (!RM && VW >= 760) for (const R of rails) {
@@ -642,7 +650,7 @@ $$(".nfig").forEach(F => {
 /* ---------- v16.1 (Dec 5 2026): the logo always brings you to the top of the home page ----------
    On the home page itself a link to "this same page" is ignored by some viewers (the Claude demo viewer does nothing), so there the logo scrolls to the top instead. */
 document.addEventListener("click", e => {
-  const a = e.target && e.target.closest ? e.target.closest("a.brand") : null;
+  const a = e.target && e.target.closest ? e.target.closest("a.brand, a.home18, a.mark") : null;   // v18.2: the corner logo and the big PIETS at the bottom are logos too
   if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   let same = false;
   try { const u = new URL(a.getAttribute("href"), location.href), strip = p => p.replace(/index\.html$/, ""); same = u.origin === location.origin && strip(u.pathname) === strip(location.pathname); } catch (err) {}
