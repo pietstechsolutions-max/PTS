@@ -52,7 +52,7 @@ export function liveProblems(env = process.env) {
 export const DEFAULTS = {
   remind_days: '3,7,12', pause_day: '14', lock_day: '30', due_days: '0', signup_open: '1', remember_days: '90', referral_reward: '', network_live: '0', square_pay: '0',
   card_fee_percent: '4', ach_fee_percent: '2', ach_open: '1', // dual pricing, the owner's rule (Dec 6 2026): any card pays the cash price + 4%, a bank transfer + 2%
-  invid_app: 'Paramont CMS', invid_web: 'https://www.autonat.com', ens_app: 'ENS Ti', ens_web: ''
+  invid_app: 'Paramont CMS', invid_cms: 'https://paramontcms.invidtech.com', invid_web: 'https://www.autonat.com', ens_app: 'ENS Ti', ens_web: 'https://www.autonat.com'
 };
 export async function settings(db) {
   const out = { ...DEFAULTS };
@@ -70,7 +70,7 @@ export async function saveSettings(db, body) {
     if (k === 'due_days') v = String(Math.max(0, Math.min(90, parseInt(v, 10) || 0)));
     if (k === 'card_fee_percent' || k === 'ach_fee_percent') v = String(Math.max(0, Math.min(10, Number(v) || 0)));
     if (k === 'signup_open' || k === 'ach_open' || k === 'network_live' || k === 'square_pay') v = v === '1' || v === 'true' ? '1' : '0';
-    if (k.endsWith('_web')) v = safeUrl(v);
+    if (k.endsWith('_web') || k === 'invid_cms') v = safeUrl(v);
     await db.run('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', [k, v]);
   }
   return settings(db);
@@ -190,7 +190,10 @@ export const factoryPassword = (pw, user = '') => FACTORY.has(String(pw).toLower
 export const KINDS = { recorder: 'Camera recorder', camera: 'Camera', network: 'Wi-Fi and network', door: 'Door access', piet_box: 'Piet Box', other: 'Other device' };
 export const DEVICE_STATES = { ok: 'Working', look: 'Needs a look', down: 'Offline', new: 'Not checked yet' };
 export function makers(s) {
-  return { invid: { name: 'InVid Tech Paramont', app: s.invid_app, web: safeUrl(s.invid_web) }, ens: { name: 'ENS Titanium', app: s.ens_app, web: safeUrl(s.ens_web) }, other: { name: '', app: '', web: '' } };
+  // job 8: "View My Cameras" opens the maker's own viewer in a new tab. InVid: the Paramont CMS portal (the client's app account), with the
+  // QR code page (autonat.com, InVid's own help page) as the other way in. ENS: its help page names autonat.com with the QR code number.
+  return { invid: { name: 'InVid Tech Paramont', app: s.invid_app, web: safeUrl(s.invid_cms) || safeUrl(s.invid_web), qr_web: safeUrl(s.invid_web), account: !!safeUrl(s.invid_cms) },
+    ens: { name: 'ENS Titanium', app: s.ens_app, web: safeUrl(s.ens_web), qr_web: safeUrl(s.ens_web), account: false }, other: { name: '', app: '', web: '', qr_web: '', account: false } };
 }
 /** Which camera numbers have a problem, as a clean list: "3, 5" on an 8-camera recorder -> [3, 5]. */
 export const badCams = (text, cameras) => [...new Set(String(text || '').split(/[^0-9]+/).map(Number).filter((n) => n >= 1 && n <= (cameras || 0)))].sort((a, b) => a - b);
@@ -199,7 +202,7 @@ function clientDevice(d, s, paused) {
   const m = makers(s)[d.maker] || makers(s).other; const cam = d.kind === 'recorder' || d.kind === 'camera';
   return { id: d.id, site: d.site || 'Main location', kind: d.kind, kind_name: KINDS[d.kind] || KINDS.other, maker: m.name, label: d.label || KINDS[d.kind], model: d.model,
     serial_end: d.serial ? d.serial.slice(-4) : '', cameras: d.cameras, bad: badCams(d.bad_cams, d.cameras), status: d.status, status_name: DEVICE_STATES[d.status] || DEVICE_STATES.new, status_note: d.status_note, checked_at: d.checked_at,
-    is_camera: cam, live: cam && !paused && !!safeUrl(d.live_url), live_url: cam && !paused ? safeUrl(d.live_url) : '', app: cam ? m.app : '', web: cam && !paused ? m.web : '',
+    is_camera: cam, live: cam && !paused && !!safeUrl(d.live_url), live_url: cam && !paused ? safeUrl(d.live_url) : '', app: cam ? m.app : '', web: cam && !paused ? m.web : '', qr_web: cam && !paused && m.qr_web !== m.web ? m.qr_web : '', account_web: cam && !paused && !!m.account,
     // the saved login: user name and QR code number show; the password itself only after a fresh code (api.js /devices/:id/reveal)
     has_login: !!d.login_secret, login_user: paused ? '' : d.login_user, login_qr: paused ? '' : d.login_qr,
     // Wi-Fi: the names show; the passwords and the join code only after one more code. Changes only where the maker has an official way and the owner allowed it.

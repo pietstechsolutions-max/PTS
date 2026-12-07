@@ -105,6 +105,14 @@ and sees the demo with a notes panel beside it.
 - Photos are made smaller on the phone (1600 pixels at most), 3 at a time, real JPEG, PNG or WebP only. Office and client both see them.
 - The client gets a notice when the status changes, in plain words ("is now Waiting on you").
 
+## View My Cameras (job 8, Dec 7 2026)
+
+- The button opens the maker's own viewer in a new tab, with the client's QR code number and user name right beside it (with Copy buttons).
+- InVid Tech Paramont: paramontcms.invidtech.com (the client signs in with their Paramont CMS app account). The QR code page, autonat.com, is shown as the other way in.
+- ENS Titanium: autonat.com with the 12-digit code under the QR code (ENS's own help page). A web sign-in for ENS Ti Cloud was not found.
+- New tab on purpose: signing in and live video inside a frame on the hub are NOT CONFIRMED, and phones block sign-in inside frames.
+- A Piets-branded viewer from InVid or ENS: NOT CONFIRMED until the reps answer. Live video inside the hub needs a box at the site: parked.
+
 ## Switching it on for real clients (settings on the website host, typed by the owner, never stored in this repo)
 
 | Setting | What it is |

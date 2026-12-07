@@ -156,8 +156,8 @@ async function homeScreen() {
 
 /** The saved login for a device: QR code number and user name in plain view, the password only after one more code. */
 const creds = (d) => (!(d.login_qr || d.login_user || d.has_login) ? '' : `<dl class="creds">
-    ${d.login_qr ? `<div><dt>${icon('qr')} QR Code Number</dt><dd class="mono">${esc(d.login_qr)}</dd></div>` : ''}
-    ${d.login_user ? `<div><dt>${icon('user')} User Name</dt><dd class="mono">${esc(d.login_user)}</dd></div>` : ''}
+    ${d.login_qr ? `<div><dt>${icon('qr')} QR Code Number</dt><dd><span class="mono">${esc(d.login_qr)}</span><button type="button" class="btn small ghost" data-act="copy" data-plain="1" data-value="${esc(d.login_qr)}">Copy</button></dd></div>` : ''}
+    ${d.login_user ? `<div><dt>${icon('user')} User Name</dt><dd><span class="mono">${esc(d.login_user)}</span><button type="button" class="btn small ghost" data-act="copy" data-plain="1" data-value="${esc(d.login_user)}">Copy</button></dd></div>` : ''}
     ${d.has_login ? `<div><dt>${icon('key')} Password</dt><dd><span class="mono" data-pw="${d.id}">••••••••</span><button type="button" class="btn small ghost" data-act="reveal" data-id="${d.id}">${icon('eye')} Show</button><button type="button" class="btn small ghost" data-act="copy" hidden>Copy</button></dd></div>` : ''}</dl>`);
 /** Wi-Fi (job 4): names in plain view; the passwords and the join codes only after one more code.
  *  Changes from the hub only where the maker has an official way and Piets switched it on for this device. */
@@ -187,9 +187,12 @@ async function camerasScreen() {
     const tone = (n) => (r.locked ? 'off' : d.status === 'down' ? 'bad' : d.bad.includes(n) ? 'warn' : 'ok');
     const dots = count && (r.locked || d.status === 'ok' || d.status === 'down' || d.bad.length) ? `<div class="cams" aria-label="${plural(count, 'camera')}${d.bad.length && !r.locked ? ', camera ' + d.bad.join(' and ') + ' needs a look' : ''}">${Array.from({ length: count }, (_, i) => `<i class="${tone(i + 1)}" style="--i:${i}" title="Camera ${i + 1}"></i>`).join('')}</div>` : '';
     const open = r.locked ? '' : d.live ? `<button class="btn" data-act="live" data-url="${esc(d.live_url)}" data-name="${esc(d.label)}">${icon('play')} Watch Live</button>`
-      : d.web ? `<a class="btn" href="${esc(d.web)}" target="_blank" rel="noopener noreferrer">Open My Cameras &nearr;</a>` : '';
-    const how = r.locked || d.live || !(d.app || d.web) ? '' : `<ol class="how">${d.web ? '<li>Tap <strong>Open My Cameras</strong>.</li>' : `<li>Open the <strong>${esc(d.app)}</strong> app on your phone.</li>`}<li>Sign in with your camera user name and password.</li></ol>
-      <p class="fine">${d.web && d.app ? `On your phone, use the <strong>${esc(d.app)}</strong> app. ` : ''}${d.has_login ? 'Your camera password is saved above. Tap Show.' : `Forgot your camera password? <a href="${BASE}/help/new?device=${d.id}">Open a ticket</a>.`}</p>`;
+      : d.web ? `<a class="btn" href="${esc(d.web)}" target="_blank" rel="noopener noreferrer">${icon('camera')} View My Cameras &nearr;</a>` : '';
+    // job 8: the maker's own viewer opens in a new tab (signing in inside a frame is NOT CONFIRMED, and phones block it), with the QR code number and user name right here
+    const how = r.locked || d.live || !(d.app || d.web) ? '' : `<ol class="how">${d.web ? `<li>Tap <strong>View My Cameras</strong>. ${esc(d.maker)}'s own page opens in a new tab.</li>` : `<li>Open the <strong>${esc(d.app)}</strong> app on your phone.</li>`}
+        ${d.web && d.account_web ? `<li>Sign in with the email or phone you use in the <strong>${esc(d.app)}</strong> app.</li>` : '<li>Type the QR code number and user name shown here, then your camera password.</li>'}</ol>
+      ${d.qr_web ? `<p class="fine">No app account? <a href="${esc(d.qr_web)}" target="_blank" rel="noopener noreferrer">Sign in with the QR code number instead &nearr;</a></p>` : ''}
+      <p class="fine">${d.web && d.app ? `On a phone, the <strong>${esc(d.app)}</strong> app works best. ` : ''}${d.has_login ? 'Your camera password is saved above. Tap Show.' : `Forgot your camera password? <a href="${BASE}/help/new?device=${d.id}">Open a ticket</a>.`}</p>`;
     return `<article class="device reveal ${r.locked ? 'locked' : ''}"><div class="dtop"><span class="ico">${icon(d.kind)}</span><div><h3>${esc(d.label)}</h3>
         <p>${esc([d.maker, d.model].filter(Boolean).join(' · '))}${count ? ' · ' + plural(d.cameras, 'camera') : ''}</p>${d.serial_end ? `<p class="mono">Serial &bull;&bull;&bull;&bull; ${esc(d.serial_end)}</p>` : ''}</div></div>
       ${dots}${stateLine(d)}${d.checked_at && !r.locked ? `<p class="fine">Last checked by Piets ${date(d.checked_at)}</p>` : ''}${creds(d)}
@@ -602,7 +605,7 @@ const ACT = {
     });
     document.body.appendChild(box); document.body.classList.add('sheet-open'); box.querySelector('input')?.focus();
   },
-  async copy(el) { try { await navigator.clipboard.writeText(el.dataset.value || ''); toast('Copied. It clears from the screen in a minute.'); } catch { toast('Press and hold the password to copy it.', 'info'); } },
+  async copy(el) { try { await navigator.clipboard.writeText(el.dataset.value || ''); toast(el.dataset.plain ? 'Copied.' : 'Copied. It clears from the screen in a minute.'); } catch { toast(el.dataset.plain ? 'Press and hold it to copy it.' : 'Press and hold the password to copy it.', 'info'); } },
   async ask(el) {
     const note = el.closest('.more')?.querySelector('textarea');
     if (!note) { el.insertAdjacentHTML('beforebegin', `<label class="vh" for="ask-${el.dataset.service}">Anything we should know?</label><textarea id="ask-${el.dataset.service}" rows="2" placeholder="Anything we should know? (optional)"></textarea>`); el.textContent = 'Send to Piets'; el.closest('.more').querySelector('textarea').focus(); return; }

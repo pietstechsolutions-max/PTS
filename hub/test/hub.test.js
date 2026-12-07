@@ -210,8 +210,9 @@ test('cameras: both makers, own sign-in, masked serials, live view only where a 
   const a = person(); await a.signIn('631-555-0100');
   const d = (await a.get('/devices')).j.devices;
   const shop = d.find((x) => x.label === 'Shop cameras'); const home = d.find((x) => x.label === 'Home cameras');
-  assert.deepEqual([shop.maker, shop.app, shop.web, shop.serial_end, shop.cameras, shop.live], ['InVid Tech Paramont', 'Paramont CMS', 'https://www.autonat.com/', '4417', 8, false]);
-  assert.deepEqual([home.maker, home.app, home.web, home.status_name], ['ENS Titanium', 'ENS Ti', '', 'Needs a look']);
+  // job 8: View My Cameras opens the maker's own page: InVid's Paramont CMS portal (the QR code page as the other way in); ENS's QR code page
+  assert.deepEqual([shop.maker, shop.app, shop.web, shop.qr_web, shop.account_web, shop.serial_end, shop.cameras, shop.live], ['InVid Tech Paramont', 'Paramont CMS', 'https://paramontcms.invidtech.com/', 'https://www.autonat.com/', true, '4417', 8, false]);
+  assert.deepEqual([home.maker, home.app, home.web, home.qr_web, home.account_web, home.status_name], ['ENS Titanium', 'ENS Ti', 'https://www.autonat.com/', '', false, 'Needs a look']);
   assert.doesNotMatch(JSON.stringify(d), /EXAMPLE0000004417|notes_private|Paramount/);
   // the office adds a streamer address: the client now gets live view inside the hub
   const office = person(); await office.signIn('office@example.com');
@@ -289,7 +290,7 @@ test('late payments: reminders once per step, pause on the set day, paused clien
   await age(8); assert.equal(await reminders(), 2);
   await age(13); assert.equal(await reminders(), 3); assert.equal(await status(), 'past_due');
   let home = (await lee.get('/home')).j;
-  assert.deepEqual([home.account.late_days, home.account.days_left, home.account.paused, home.devices[0].web], [13, 1, false, 'https://www.autonat.com/']);
+  assert.deepEqual([home.account.late_days, home.account.days_left, home.account.paused, home.devices[0].web], [13, 1, false, 'https://paramontcms.invidtech.com/']);
   // extra time holds the shut-off back
   await office.post(`/office/clients/${id}/hold`, { days: 7 });
   assert.equal((await age(15)).paused, 0); assert.equal(await status(), 'past_due');
@@ -322,7 +323,7 @@ test('late payments: reminders once per step, pause on the set day, paused clien
   assert.equal((await person().post('/practice/pay/' + ref, { method: 'card' })).status, 200);
   assert.equal(await status(), 'active', 'paying turns the account back on straight away');
   const after = (await lee.get('/home')).j;
-  assert.deepEqual([after.account.paused, after.account.late_days, after.websites[0].status, after.devices[0].web], [false, 0, 'live', 'https://www.autonat.com/']);
+  assert.deepEqual([after.account.paused, after.account.late_days, after.websites[0].status, after.devices[0].web], [false, 0, 'live', 'https://paramontcms.invidtech.com/']);
   assert.equal((await lee.get('/invoices/' + invId)).j.invoice.state, 'paid');
   await person().post('/practice/pay/' + ref, { method: 'card' });
   assert.equal((await db.get('SELECT COUNT(*) AS n FROM payments WHERE invoice_id = ?', [invId])).n, 1, 'paying twice does not double count');
