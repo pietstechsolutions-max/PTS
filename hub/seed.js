@@ -1,7 +1,10 @@
 // Example people, devices, bills, tickets and messages for practice mode and for the tests. Never runs on the live hub.
 // The example data tells one consistent story: every bill follows the rule in Settings (due the day it is sent, reminders on
 // day 3, 7 and 12, pause on day 14), and every message in the outbox matches something in the history.
-import { now, day, money } from './core.js';
+import { now, day, money, seal } from './core.js';
+import { hashPassword } from './auth.js';
+/** Every example person signs in with this password in practice mode (shown on the practice sign-in screen). Never used live. */
+export const PRACTICE_PASSWORD = 'Practice-2026';
 const ago = (days) => new Date(Date.now() - days * 86400000).toISOString();
 const dayAgo = (days) => day(new Date(Date.now() - days * 86400000));
 const usd = (cents) => money(cents); // the same money format the hub uses everywhere
@@ -10,10 +13,11 @@ const stamp = (days, hhmm) => new Date(`${dayAgo(days)}T${hhmm}:00Z`).toISOStrin
 
 export async function seedPractice(db, c = {}) {
   if ((await db.get('SELECT COUNT(*) AS n FROM users')).n > 0) return false;
+  const pw = await hashPassword(PRACTICE_PASSWORD); // one scramble for every example person: practice data only
   const name = c.name || 'Piets Technology Solutions'; const base = c.base || 'https://pietstechsolutions.com'; const tel = c.phone || '631-871-5957';
   const user = async (role, first, last, company, phone, email, town, extra = {}) => (await db.run(
-    'INSERT INTO users (role, first_name, last_name, company, phone, email, town, status, paused_at, pause_reason, reminder_day, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [role, first, last, company, phone, email, town, extra.status || 'active', extra.paused_at || null, extra.pause_reason || '', extra.reminder_day || 0, ago(extra.age || 60), now()])).id;
+    'INSERT INTO users (role, first_name, last_name, company, phone, email, town, status, paused_at, pause_reason, reminder_day, pw_hash, pw_at, verified_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [role, first, last, company, phone, email, town, extra.status || 'active', extra.paused_at || null, extra.pause_reason || '', extra.reminder_day || 0, pw, ago(extra.age || 60), ago(extra.age || 60), ago(extra.age || 60), now()])).id;
   const device = (uid, site, kind, maker, label, model, serial, cameras, status = 'ok', note = '', checked = 2.3, bad = '') => db.run(
     'INSERT INTO devices (user_id, site, kind, maker, label, model, serial, cameras, bad_cams, status, status_note, checked_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [uid, site, kind, maker, label, model, serial, cameras, bad, status, note, ago(checked), ago(40), now()]);
@@ -31,7 +35,10 @@ export async function seedPractice(db, c = {}) {
 
   // 1. A client in good standing, with one camera that needs a look
   const demo = await user('client', 'Demo', 'Customer', 'Example Deli', '+16315550100', 'demo@example.com', 'Smithtown');
-  await device(demo, 'Main Street shop', 'recorder', 'invid', 'Shop cameras', '16-channel recorder', 'EXAMPLE0000004417', 8, 'ok', '', 2.3);
+  const shopCams = (await device(demo, 'Main Street shop', 'recorder', 'invid', 'Shop cameras', '16-channel recorder', 'EXAMPLE0000004417', 8, 'ok', '', 2.3)).id;
+  // a saved login, the way the office keeps one: user name and QR code number in plain view, the password scrambled, the client's written OK on file
+  await db.run('UPDATE devices SET login_user = ?, login_qr = ?, login_secret = ?, login_consent_at = ?, login_consent_note = ? WHERE id = ?',
+    ['shopviewer', 'N00000004417', seal(c.vault ? c : { vault: 'practice-only-vault-key-never-used-live' }, 'Example-Cam-Pass-1', 'device:' + shopCams), ago(39), 'Signed device login form (example)', shopCams]);
   await device(demo, 'Main Street shop', 'network', 'other', 'Shop Wi-Fi and network', '', '', 0, 'ok', '', 2.3);
   await device(demo, 'Main Street shop', 'door', 'other', 'Back door keypad', '', '', 0, 'ok', '', 9.1);
   const homeCams = (await device(demo, 'Home', 'recorder', 'ens', 'Home cameras', '8-channel recorder', 'EXAMPLE0000008820', 4, 'look', 'Camera 3 went offline. Visit booked.', 1.2, '3')).id;

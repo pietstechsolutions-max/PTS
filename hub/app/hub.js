@@ -1,11 +1,11 @@
 // Piets Client Hub - the app (fresh build, Dec 2026). Client screens live here; the office loads its own file only for staff.
-import { esc, money, date, dateTime, plural, api, go, here, query, toast, nope, hush, icon, chip, empty, formData, BASE, LOGO, TEL, PREVIEW } from './ui.js';
+import { esc, money, date, dateTime, plural, api, go, here, query, toast, nope, hush, icon, chip, empty, formData, BASE, LOGO, TEL, PREVIEW, errBox, pwBox, waysButtons, guarded, stuck } from './ui.js';
 
 const app = document.getElementById('app');
-export const S = { pub: null, me: null, signin: { id: PREVIEW ? '631-555-0100' : '', code: '', step: 'id' } };
+export const S = { pub: null, me: null, signin: { id: PREVIEW ? '631-555-0100' : '', step: 'login' } };
 
 export async function refresh() { const r = await api('/me'); S.me = r.ok ? r : null; return S.me; }
-export function mount(html) { app.innerHTML = html; window.scrollTo(0, 0); const f = app.querySelector('[autofocus]'); if (f) f.focus({ preventScroll: true }); }
+export function mount(html) { app.innerHTML = html; window.scrollTo(0, 0); const f = app.querySelector('[autofocus]'); if (f) f.focus({ preventScroll: true }); const spot = !PREVIEW && location.hash.length > 1 ? document.getElementById(location.hash.slice(1)) : null; if (spot) spot.scrollIntoView({ block: 'start' }); }
 
 // ---------- the frame every signed-in screen sits in ----------
 const CLIENT_TABS = [['/', 'Home', 'home'], ['/cameras', 'Cameras', 'camera'], ['/website', 'Website', 'globe'], ['/billing', 'Billing', 'card'], ['/help', 'Support', 'help']];
@@ -51,21 +51,45 @@ function signedOut(inner) {
 }
 /** What is inside the hub, as four small moving tiles: the first screen shows it instead of only saying it. */
 const inside = () => `<div class="inside" aria-hidden="true">${[['camera', 'Cameras'], ['globe', 'Website'], ['card', 'Billing'], ['help', 'Support']].map(([ic, t], i) => `<span style="--i:${i}">${icon(ic)}<b>${t}</b></span>`).join('')}</div>`;
+/** Sign-in, the bank way. Step "login": number or email plus password. Step "code": first time on this device, one code, their pick of
+ * text, call or email, and Remember This Device. Step "reset": first time or forgot password. Step "newpw": the code and a new password. */
+const practiceHint = () => (PREVIEW ? '<p class="fine center">Preview: any password of 8 or more characters works, and the code shows on screen.</p>' : S.pub?.practice ? `<p class="fine center">Practice mode: every example person's password is <strong>${esc(S.pub.practice_password || '')}</strong>.</p>` : '');
+const codeBox = (s) => `${s.practice_code ? `<p class="practice-code">${PREVIEW ? 'Preview' : 'Practice mode'}: your code is <strong>${esc(s.practice_code)}</strong></p>` : ''}
+  <label for="code">6-Digit Code</label><input id="code" name="code" class="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" required autofocus>`;
+const rememberBox = () => `<label class="tick"><input type="checkbox" name="remember"> Remember This Device for ${esc(String(S.pub?.remember_days || 90))} days. Skip the code next time. Leave this off on a shared computer.</label>`;
 function signInScreen(error = '') {
-  const s = S.signin;
-  const form = s.step === 'id'
-    ? `<form data-do="start" class="panel reveal"><label for="identifier">Mobile Number or Email</label>
-        <input id="identifier" name="identifier" type="text" inputmode="email" autocomplete="username" placeholder="631-555-0100 or you@example.com" value="${esc(s.id)}" required autofocus>
-        <p class="hint">We send a 6-digit code by text or email. No password needed.</p>
-        ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}<button class="btn wide">Send My Sign-In Code</button></form>`
-    : `<form data-do="verify" class="panel reveal"><p class="center">Enter the 6-digit code we sent to <strong>${esc(s.sent_to || s.id)}</strong>.</p>
-        ${s.practice_code ? `<p class="practice-code">Practice mode: your code is <strong>${esc(s.practice_code)}</strong></p>` : ''}
-        <label for="code">Code</label><input id="code" name="code" class="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" required autofocus>
-        ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}<button class="btn wide">Sign In</button>
-        <p class="hint center">No text? Check your email too. Still nothing? <a href="#" data-act="restart">Try again</a> or call <a href="tel:${TEL}">631-871-5957</a>.</p></form>`;
+  const s = S.signin; let form;
+  if (s.step === 'code') {
+    form = !s.sent_to
+      ? `<div class="panel reveal"><h2>Confirm It Is You</h2><p>${s.office ? 'The office sign-in asks for a code every time.' : 'First time on this phone or computer. We send one code to make sure it is you.'} Where should it go?</p>${waysButtons(s.ways || [])}${errBox(error)}
+          <p class="hint center"><a href="#" data-act="restart">Back</a></p></div>`
+      : `<form data-do="code" class="panel reveal"><h2>Enter Your Code</h2><p class="center">We sent it to <strong>${esc(s.sent_to)}</strong>. It works for 10 minutes.</p>${codeBox(s)}
+          ${s.office ? '' : rememberBox()}${errBox(error)}<button class="btn wide">Sign In</button>
+          <p class="hint center">No code? <a href="#" data-act="other-way">Send it another way</a>.</p></form>`;
+  } else if (s.step === 'reset') {
+    form = `<form data-do="reset" class="panel reveal" autocomplete="on"><h2>First Time or Forgot Password</h2><p class="center">Type the mobile number or email you gave Piets. We send a code, then you pick a password.</p>
+        <label for="identifier">Mobile Number or Email</label><input id="identifier" name="identifier" type="text" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="631-555-0100 or you@example.com" value="${esc(s.id)}" required autofocus>
+        <span class="label">Send My Code By</span><div class="pick">${[['sms', 'Text'], ['call', 'Call'], ['email', 'Email']].map(([v, n], i) => `<label><input type="radio" name="channel" value="${v}" ${i === 0 ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>
+        ${errBox(error)}<button class="btn wide">Send My Code</button><p class="hint center"><a href="#" data-act="restart">Back to Sign In</a></p></form>`;
+  } else if (s.step === 'newpw') {
+    form = `<form data-do="newpw" class="panel reveal"><h2>${s.welcome ? `Hi ${esc(s.welcome)}. Pick Your Password.` : 'Pick a New Password'}</h2><p class="center">${s.sent_to ? `We sent a code to <strong>${esc(s.sent_to)}</strong>.` : 'If that account exists, a code is on its way.'}</p>
+        <input type="text" name="username" autocomplete="username" value="${esc(s.id)}" hidden>${codeBox(s)}
+        ${pwBox('npw', 'new-password', 'New Password', 'aria-describedby="npw-hint"')}<p class="hint" id="npw-hint">8 or more characters. A few words together is easy to remember, like BlueTruck9am.</p>
+        ${rememberBox()}${errBox(error)}<button class="btn wide">Save and Sign In</button>
+        <p class="hint center">No code? <a href="#" data-act="${s.welcome ? 'welcome-again' : 'forgot'}">Send it again</a>.</p></form>`;
+  } else if (s.step === 'welcome') {
+    form = `<div class="panel reveal"><h2>Hi ${esc(s.welcome)}. Your Account Is Ready.</h2><p>Two quick steps: we send a code, then you pick your password. About a minute.</p>${waysButtons(s.ways || [], 'welcome-send')}${errBox(error)}</div>`;
+  } else {
+    form = `<form data-do="login" class="panel reveal" autocomplete="on"><label for="identifier">Mobile Number or Email</label>
+        <input id="identifier" name="identifier" type="text" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="631-555-0100 or you@example.com" value="${esc(s.id)}" required ${s.id ? '' : 'autofocus'}>
+        ${pwBox('password', 'current-password', 'Password', s.id ? 'autofocus' : '')}
+        ${errBox(error)}<button class="btn wide">Sign In</button>
+        <p class="hint center"><a href="#" data-act="forgot">First Time or Forgot Password</a></p></form>`;
+  }
   return signedOut(`<div class="hero reveal"><span class="pulse">${icon('lock')}</span><h1>Client Login</h1><p>Cameras, website, billing and support in one secure account.</p>${inside()}</div>${form}
-    ${S.pub?.signup_open ? `<p class="center reveal">New client? <a href="${BASE}/signup">Create an account</a>. It takes about a minute.</p>` : ''}
-    ${PREVIEW ? '<p class="fine center reveal">Preview sign-ins to try: 631-555-0100 (a client), 631-555-0103 (late on a bill), 631-555-0104 (paused), office@example.com (the office). Or pick one under See it as, at the top.</p>' : ''}`);
+    ${s.step === 'login' && S.pub?.signup_open ? `<p class="center reveal">New client? <a href="${BASE}/signup">Create an account</a>. It takes about a minute.</p>` : ''}
+    ${s.step === 'login' ? practiceHint() : ''}
+    ${PREVIEW && s.step === 'login' ? '<p class="fine center reveal">Preview sign-ins to try: 631-555-0100 (a client), 631-555-0103 (late on a bill), 631-555-0104 (paused), office@example.com (the office). Or pick one under See it as, at the top.</p>' : ''}`);
 }
 function signUpScreen(error = '', v = {}) {
   const needs = (S.pub?.needs || []).map((n) => `<option ${v.need === n ? 'selected' : ''}>${esc(n)}</option>`).join('');
@@ -77,12 +101,13 @@ function signUpScreen(error = '', v = {}) {
         <div><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" value="${esc(v.email)}"></div>
         <div><label for="company">Business name <i>(if any)</i></label><input id="company" name="company" autocomplete="organization" value="${esc(v.company)}"></div>
         <div><label for="town">Town</label><input id="town" name="town" autocomplete="address-level2" value="${esc(v.town)}"></div></div>
+      ${pwBox('npw', 'new-password', 'Pick a Password', 'aria-describedby="su-pw"')}<p class="hint" id="su-pw">8 or more characters. A few words together is easy to remember, like BlueTruck9am.</p>
       <label for="need">What do you have with us, or want help with?</label><select id="need" name="need"><option value="">Pick one</option>${needs}</select>
       <label for="note">Anything we should know? <i>(optional)</i></label><textarea id="note" name="note" rows="3">${esc(v.note)}</textarea>
       <div class="trap" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
       <label class="tick"><input type="checkbox" name="agree" ${v.agree ? 'checked' : ''}> It is OK to text or email me my sign-in codes and account notices.</label>
-      ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}<button class="btn wide">Create Account</button>
-      <p class="hint center">A mobile number or an email is enough. You sign in to the hub with a code we send you. Message and data rates may apply. Reply STOP to stop texts.</p></form>
+      ${errBox(error)}<button class="btn wide">Create Account</button>
+      <p class="hint center">A mobile number or an email is enough. We send one code to check it is yours. Message and data rates may apply. Reply STOP to stop texts.</p></form>
     <p class="center reveal">Already have an account? <a href="${BASE}">Sign in</a>.</p>`);
 }
 
@@ -114,6 +139,11 @@ async function homeScreen() {
     ${tix ? `<section class="panel reveal"><h2>Open Tickets</h2>${tix}<div class="actions"><a class="btn small ghost" href="${BASE}/help/new">New Ticket</a></div></section>` : ''}`, '/', CLIENT_TABS, 'CLIENT HUB', true);
 }
 
+/** The saved login for a device: QR code number and user name in plain view, the password only after one more code. */
+const creds = (d) => (!(d.login_qr || d.login_user || d.has_login) ? '' : `<dl class="creds">
+    ${d.login_qr ? `<div><dt>${icon('qr')} QR Code Number</dt><dd class="mono">${esc(d.login_qr)}</dd></div>` : ''}
+    ${d.login_user ? `<div><dt>${icon('user')} User Name</dt><dd class="mono">${esc(d.login_user)}</dd></div>` : ''}
+    ${d.has_login ? `<div><dt>${icon('key')} Password</dt><dd><span class="mono" data-pw="${d.id}">••••••••</span><button type="button" class="btn small ghost" data-act="reveal" data-id="${d.id}">${icon('eye')} Show</button><button type="button" class="btn small ghost" data-act="copy" hidden>Copy</button></dd></div>` : ''}</dl>`);
 async function camerasScreen() {
   const r = await api('/devices'); if (!r.ok) return fail(r);
   if (!r.devices.length) return shell(head('Cameras and Devices', 'Your Systems') + empty('camera', 'Nothing Here Yet', 'Once we install or take over your cameras, Wi-Fi or door system, it shows up here.', `<a class="btn" href="${BASE}/help/new">Ask Us About It</a>`), '/cameras');
@@ -128,10 +158,10 @@ async function camerasScreen() {
     const open = r.locked ? '' : d.live ? `<button class="btn" data-act="live" data-url="${esc(d.live_url)}" data-name="${esc(d.label)}">${icon('play')} Watch Live</button>`
       : d.web ? `<a class="btn" href="${esc(d.web)}" target="_blank" rel="noopener noreferrer">Open My Cameras &nearr;</a>` : '';
     const how = r.locked || d.live || !(d.app || d.web) ? '' : `<ol class="how">${d.web ? '<li>Tap <strong>Open My Cameras</strong>.</li>' : `<li>Open the <strong>${esc(d.app)}</strong> app on your phone.</li>`}<li>Sign in with your camera user name and password.</li></ol>
-      <p class="fine">${d.web && d.app ? `On your phone, use the <strong>${esc(d.app)}</strong> app. ` : ''}Forgot your camera password? <a href="${BASE}/help/new?device=${d.id}">Open a ticket</a>.</p>`;
+      <p class="fine">${d.web && d.app ? `On your phone, use the <strong>${esc(d.app)}</strong> app. ` : ''}${d.has_login ? 'Your camera password is saved above. Tap Show.' : `Forgot your camera password? <a href="${BASE}/help/new?device=${d.id}">Open a ticket</a>.`}</p>`;
     return `<article class="device reveal ${r.locked ? 'locked' : ''}"><div class="dtop"><span class="ico">${icon(d.kind)}</span><div><h3>${esc(d.label)}</h3>
         <p>${esc([d.maker, d.model].filter(Boolean).join(' · '))}${count ? ' · ' + plural(d.cameras, 'camera') : ''}</p>${d.serial_end ? `<p class="mono">Serial &bull;&bull;&bull;&bull; ${esc(d.serial_end)}</p>` : ''}</div></div>
-      ${dots}${stateLine(d)}${d.checked_at && !r.locked ? `<p class="fine">Last checked by Piets ${date(d.checked_at)}</p>` : ''}
+      ${dots}${stateLine(d)}${d.checked_at && !r.locked ? `<p class="fine">Last checked by Piets ${date(d.checked_at)}</p>` : ''}${creds(d)}
       <div class="actions">${open}<a class="btn ${open ? 'ghost' : ''}" href="${BASE}/help/new?device=${d.id}">Report a Problem</a></div>${how}</article>`;
   };
   // everything else at that place: one tidy list
@@ -241,13 +271,22 @@ async function ticketScreen(id) {
     <p class="fine center reveal">Opened ${dateTime(t.created_at)}${t.closed_at ? ' · solved ' + dateTime(t.closed_at) : ''}</p>`, '/help');
 }
 async function accountScreen() {
-  const u = S.me.user;
+  const u = S.me.user; const sec = await api('/account/security');
+  const devices = sec.ok ? sec.devices.map((d) => `<div class="row flat"><span><strong>${esc(d.label)}${d.this_device ? ' <span class="chip good">This Device</span>' : ''}</strong><small>Last used ${date(d.last_seen)} &middot; remembered until ${date(d.expires_at)}</small></span><span class="end"><button class="btn small ghost" data-act="forget-device" data-id="${d.id}">Forget</button></span></div>`).join('') : '';
   return shell(head('Account', 'Account Details') + `<form data-do="account" class="panel reveal"><div class="two">
       <div><label for="first_name">First name</label><input id="first_name" name="first_name" value="${esc(u.first_name)}" required></div><div><label for="last_name">Last name</label><input id="last_name" name="last_name" value="${esc(u.last_name)}"></div>
-      <div><label for="company">Business name</label><input id="company" name="company" value="${esc(u.company)}"></div><div><label for="town">Town</label><input id="town" name="town" value="${esc(u.town)}"></div>
-      <div><label for="email">Email</label><input id="email" name="email" type="email" value="${esc(u.email)}"></div><div><label>Mobile number</label><input value="${esc(u.phone)}" disabled><p class="hint">To change your number, call or text us.</p></div></div>
+      <div><label for="company">Business name</label><input id="company" name="company" value="${esc(u.company)}"></div><div><label for="town">Town</label><input id="town" name="town" value="${esc(u.town)}"></div></div>
       <label class="tick"><input type="checkbox" name="text_ok" ${u.text_ok ? 'checked' : ''}> Text me about my tickets and bills.</label>
-      <div class="actions"><button class="btn">Save</button><button type="button" class="btn ghost" data-act="signout">Sign Out</button></div></form>`, '/account');
+      <div class="actions"><button class="btn">Save</button><button type="button" class="btn ghost" data-act="signout">Sign Out</button></div></form>
+    <section class="panel reveal" id="security"><h2>Sign-In and Security</h2>
+      <p>Changing these asks for one quick code first, the same as your bank does.</p>
+      <form data-do="contact"><div class="two"><div><label for="c-phone">Mobile Number</label><input id="c-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(u.phone)}"></div>
+        <div><label for="c-email">Email</label><input id="c-email" name="email" type="email" autocomplete="email" value="${esc(u.email)}"></div></div>
+        <div class="actions"><button class="btn ghost">Save Mobile and Email</button></div></form>
+      <form data-do="password"><input type="text" name="username" autocomplete="username" value="${esc(u.email || u.phone)}" hidden>${pwBox('npw', 'new-password', 'New Password')}<p class="hint">8 or more characters. Your other devices get signed out.</p>
+        <div class="actions"><button class="btn ghost">Change Password</button></div></form>
+      <h3>Remembered Devices</h3>${devices || '<p class="fine">None. Every new sign-in asks for a code.</p>'}
+      <div class="actions"><button class="btn ghost small" data-act="signout-all">Sign Out Everywhere</button></div></section>`, '/account');
 }
 export const fail = (r) => (r.status === 401 ? (S.me = null, signInScreen()) : shell(empty('alert', 'That Did Not Work', r.error || 'Please try again, or call 631-871-5957.'), ''));
 
@@ -256,6 +295,12 @@ async function route() {
   const p = here(); let m;
   document.body.classList.remove('viewing');
   if (p.startsWith('/practice-pay/')) return mount(await practicePayScreen(p.split('/')[2]));
+  if ((m = /^\/welcome\/([\w-]{20,40})$/.exec(p)) && S.signin.invite !== m[1]) { // an invite link from the office: say hi, send a code, pick a password
+    if (S.me) return go('/', true);
+    const r = await api('/auth/invite?t=' + m[1]);
+    S.signin = r.ok ? { id: '', step: 'welcome', invite: m[1], welcome: r.first_name, ways: r.ways } : { id: '', step: 'login' };
+    return mount(signInScreen(r.ok ? '' : r.error));
+  }
   if (!S.me) return mount(p === '/signup' && S.pub?.signup_open ? signUpScreen() : signInScreen());
   if (S.me.office) { const O = await import('./office.js'); return mount(await O.screen(p.startsWith('/office') ? p : '/office')); }
   if (p === '/') return mount(await homeScreen());
@@ -271,17 +316,53 @@ async function route() {
   return go('/', true);
 }
 
+async function signedInNow() {
+  S.signin = { id: PREVIEW ? '631-555-0100' : '', step: 'login' }; await refresh();
+  const p = here(); go(S.me?.office ? '/office' : p === '/signup' || p.startsWith('/welcome') ? '/' : p, true);
+}
 // ---------- doing things ----------
 const DO = {
-  async start(f, d) { S.signin.id = d.identifier.trim(); const r = await api('/auth/start', { identifier: S.signin.id }); if (!r.ok) return mount(signInScreen(r.error)); Object.assign(S.signin, { step: 'code', sent_to: r.sent_to, practice_code: r.practice_code || '' }); mount(signInScreen()); },
-  async verify(f, d) { const r = await api('/auth/verify', { identifier: S.signin.id, code: d.code }); if (!r.ok) return mount(signInScreen(r.error)); S.signin = { id: PREVIEW ? '631-555-0100' : '', step: 'id' }; await refresh(); go(S.me?.office ? '/office' : here() === '/signup' ? '/' : here(), true); },
-  async signup(f, d) { const r = await api('/auth/signup', d); if (!r.ok) return mount(signUpScreen(r.error, d)); Object.assign(S.signin, { id: d.phone || d.email, step: 'code', sent_to: r.sent_to, practice_code: r.practice_code || '' }); go('/', true); },
+  async login(f, d) {
+    S.signin.id = d.identifier.trim(); const r = await api('/auth/login', { identifier: S.signin.id, password: d.password });
+    if (!r.ok) return mount(signInScreen(r.error));
+    if (r.need_code) { Object.assign(S.signin, { step: 'code', ways: r.ways, office: r.office, sent_to: '', practice_code: '' }); return mount(signInScreen()); }
+    return signedInNow();
+  },
+  async code(f, d) { const r = await api('/auth/code/check', { code: d.code, remember: d.remember }); if (!r.ok) return mount(signInScreen(r.error)); return signedInNow(); },
+  async reset(f, d) {
+    S.signin.id = d.identifier.trim(); const r = await api('/auth/reset/start', { identifier: S.signin.id, channel: d.channel });
+    if (!r.ok) return mount(signInScreen(r.error));
+    Object.assign(S.signin, { step: 'newpw', sent_to: r.sent_to, practice_code: r.practice_code || '', channel: d.channel, welcome: '' }); mount(signInScreen());
+  },
+  async newpw(f, d) { const r = await api('/auth/reset/finish', { code: d.code, password: d.password, remember: d.remember }); if (!r.ok) return mount(signInScreen(r.error)); toast('Password saved. You are signed in.'); return signedInNow(); },
+  async signup(f, d) {
+    const r = await api('/auth/signup', d); if (!r.ok) return mount(signUpScreen(r.error, d));
+    Object.assign(S.signin, { id: d.phone || d.email, step: 'code', ways: r.ways || [], office: false, sent_to: r.sent_to, practice_code: r.practice_code || '' }); go('/', true);
+  },
   async ticket(f, d) { const r = await api('/tickets', d); if (!r.ok) return nope(r); await refresh(); toast('Got it. Your ticket is open and we have been alerted.'); go('/help/' + r.id); },
   async reply(f, d, btn) { const solved = !!(btn && btn.dataset.solved); if (!d.body.trim() && !solved) return; const r = await api(`/tickets/${f.dataset.id}/reply`, { body: d.body, solved }); if (!r.ok) return nope(r); await refresh(); toast(solved ? 'Marked as solved. Thank you!' : 'Sent.'); route(); },
-  async account(f, d) { const r = await api('/account', d); if (!r.ok) return nope(r); await refresh(); toast('Saved.'); route(); }
+  async account(f, d) { const r = await api('/account', d); if (!r.ok) return nope(r); await refresh(); toast('Saved.'); route(); },
+  async contact(f, d) { const r = await guarded('/account/contact', d); if (r.cancelled) return; if (!r.ok) return nope(r); await refresh(); toast('Saved. We told your old number or email about the change.'); route(); },
+  async password(f, d) { const r = await guarded('/account/password', { password: d.password }); if (r.cancelled) return; if (!r.ok) return nope(r); toast('Password changed. Your other devices are signed out.'); route(); }
 };
 const ACT = {
-  restart() { S.signin = { id: S.signin.id, step: 'id' }; mount(signInScreen()); },
+  restart() { S.signin = { id: S.signin.id, step: 'login' }; go('/', true); },
+  forgot() { Object.assign(S.signin, { step: 'reset', practice_code: '' }); mount(signInScreen()); },
+  'other-way'() { Object.assign(S.signin, { sent_to: '', practice_code: '' }); mount(signInScreen()); },
+  async 'send-code'(el) { el.disabled = true; const r = await api('/auth/code/send', { channel: el.dataset.channel }); el.disabled = false; if (!r.ok) return mount(signInScreen(r.error)); Object.assign(S.signin, { sent_to: r.sent_to, practice_code: r.practice_code || '' }); mount(signInScreen()); },
+  async 'welcome-send'(el) { el.disabled = true; const r = await api('/auth/invite', { t: S.signin.invite, channel: el.dataset.channel }); el.disabled = false; if (!r.ok) return mount(signInScreen(r.error)); Object.assign(S.signin, { step: 'newpw', sent_to: r.sent_to, practice_code: r.practice_code || '' }); mount(signInScreen()); },
+  'welcome-again'() { S.signin.step = 'welcome'; mount(signInScreen()); },
+  async 'reveal'(el) { // a saved device password: one more code first, then shown for one minute
+    el.disabled = true; const r = await guarded(`/devices/${el.dataset.id}/reveal`); el.disabled = false;
+    if (r.cancelled) return; if (!r.ok) return nope(r);
+    const spot = document.querySelector(`[data-pw="${el.dataset.id}"]`); if (!spot) return;
+    spot.textContent = r.password; spot.classList.add('shown'); el.hidden = true;
+    const copy = el.nextElementSibling; if (copy) { copy.hidden = false; copy.dataset.value = r.password; }
+    setTimeout(() => { spot.textContent = '••••••••'; spot.classList.remove('shown'); el.hidden = false; if (copy) { copy.hidden = true; copy.dataset.value = ''; } }, 60000);
+  },
+  async copy(el) { try { await navigator.clipboard.writeText(el.dataset.value || ''); toast('Copied. It clears from the screen in a minute.'); } catch { toast('Press and hold the password to copy it.', 'info'); } },
+  async 'forget-device'(el) { const r = await api('/account/forget', { id: el.dataset.id }); if (!r.ok) return nope(r); toast('That device will ask for a code next time.'); route(); },
+  async 'signout-all'() { const r = await api('/account/signout-all', {}); if (!r.ok) return nope(r); S.me = null; toast('Signed out everywhere.'); go('/', true); },
   async signout() { await api('/auth/signout', {}); S.me = null; go('/', true); },
   async pay(el) { el.disabled = true; const r = await api(`/invoices/${el.dataset.id}/pay`, { method: el.dataset.method }); if (!r.ok) { el.disabled = false; return nope(r); } if (r.practice) { const u = new URL(r.url); go(u.pathname.replace(/^\/hub/, '') + u.search); } else location.href = r.url; },
   async 'practice-pay'(el) { el.disabled = true; const r = await api('/practice/pay/' + el.dataset.ref, { method: el.dataset.method }); if (!r.ok) return nope(r); if (S.me) { await refresh(); go(`/billing/${r.invoice_id}?paid=1`, true); } else { toast('Paid (practice).'); route(); } },

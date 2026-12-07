@@ -75,7 +75,26 @@ export const SCHEMA = [
     spot TEXT NOT NULL DEFAULT '', excerpt TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL, decided_at TEXT)`,
   `CREATE INDEX IF NOT EXISTS demo_notes_demo ON demo_notes(demo_id)`,
   `CREATE TABLE IF NOT EXISTS demo_old (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, demo_id INTEGER NOT NULL, version INTEGER NOT NULL DEFAULT 1, why TEXT NOT NULL DEFAULT '', html TEXT NOT NULL, created_at TEXT NOT NULL)`
+    id INTEGER PRIMARY KEY AUTOINCREMENT, demo_id INTEGER NOT NULL, version INTEGER NOT NULL DEFAULT 1, why TEXT NOT NULL DEFAULT '', html TEXT NOT NULL, created_at TEXT NOT NULL)`,
+  // bank-style sign-in (Dec 7 2026): a sign-in that is half done (password right, code still to come), remembered devices, invite links
+  `CREATE TABLE IF NOT EXISTS pending_auth (
+    token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, purpose TEXT NOT NULL, extra TEXT NOT NULL DEFAULT '', expires_at TEXT NOT NULL, created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS trusted_devices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, token_hash TEXT NOT NULL, label TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL, last_seen TEXT NOT NULL, expires_at TEXT NOT NULL, revoked_at TEXT)`,
+  `CREATE INDEX IF NOT EXISTS trusted_user ON trusted_devices(user_id)`,
+  `CREATE TABLE IF NOT EXISTS invites (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, token_hash TEXT NOT NULL UNIQUE, created_by INTEGER, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT)`
+];
+
+/** Columns added after the first build: [table, column, type]. Only the missing ones are added, so a start costs one look per table. */
+export const UPGRADES = [
+  ['users', 'pw_hash', "TEXT NOT NULL DEFAULT ''"], ['users', 'pw_at', 'TEXT'], ['users', 'fails', 'INTEGER NOT NULL DEFAULT 0'],
+  ['users', 'locked_until', 'TEXT'], ['users', 'verified_at', 'TEXT'], ['users', 'last_signin', 'TEXT'],
+  ['sessions', 'stepup_until', 'TEXT'], ['sessions', 'label', "TEXT NOT NULL DEFAULT ''"],
+  ['login_codes', 'purpose', "TEXT NOT NULL DEFAULT 'signin'"],
+  ['devices', 'login_user', "TEXT NOT NULL DEFAULT ''"], ['devices', 'login_secret', "TEXT NOT NULL DEFAULT ''"], ['devices', 'login_qr', "TEXT NOT NULL DEFAULT ''"],
+  ['devices', 'login_consent_at', 'TEXT'], ['devices', 'login_consent_note', "TEXT NOT NULL DEFAULT ''"]
 ];
 
 const clean = (v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v);
@@ -131,6 +150,10 @@ export function openDb(env = process.env) {
     ready = (async () => {
       const db = env.HUB_DB_URL ? remote(env.HUB_DB_URL, env.HUB_DB_TOKEN || '') : await local(env.HUB_DB_FILE || ':memory:');
       for (const sql of SCHEMA) await db.run(sql);
+      for (const table of [...new Set(UPGRADES.map((u) => u[0]))]) {
+        const have = new Set((await db.all(`PRAGMA table_info(${table})`)).map((r) => r.name));
+        for (const [t, col, type] of UPGRADES) if (t === table && !have.has(col)) await db.run(`ALTER TABLE ${t} ADD COLUMN ${col} ${type}`);
+      }
       return db;
     })();
     ready.catch(() => { ready = null; });

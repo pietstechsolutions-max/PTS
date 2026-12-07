@@ -23,8 +23,8 @@ export function createServer() {
       if (rel && path.extname(rel) && fs.existsSync(file)) return send(res, file);
       return send(res, path.join(ROOT, 'hub', 'app', 'index.html')); // every hub address opens the app; it shows the right screen
     }
-    const pub = path.join(ROOT, 'public', p);
-    if (p.startsWith('/assets/') && fs.existsSync(pub) && fs.statSync(pub).isFile()) return send(res, pub);
+    // the site's own pictures and fonts: public/ after a build, or straight from the cinematic site's sources before one
+    for (const dir of [path.join(ROOT, 'public'), path.join(ROOT, 'scripts', 'site-cine')]) { const f = path.join(dir, p); if (p.startsWith('/assets/') && fs.existsSync(f) && fs.statSync(f).isFile()) return send(res, f); }
     if (p === '/') { res.writeHead(302, { location: '/hub' }); return res.end(); }
     res.writeHead(404); res.end('Not found');
   });

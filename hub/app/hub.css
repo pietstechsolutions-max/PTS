@@ -628,3 +628,40 @@ a[href^="tel:"],.nb{white-space:nowrap}
   .item>summary::after{grid-column:3;grid-row:1;justify-self:end}
 }
 body:has(main.narrow)::after{background:radial-gradient(120% 70% at 50% 24%,rgba(3,8,44,0),rgba(3,8,44,.22) 72%),linear-gradient(180deg,rgba(3,8,44,.30) 0%,rgba(3,8,44,.10) 22%,rgba(4,8,48,.16) 60%,rgba(4,6,40,.34) 100%)}
+
+/* ---------- Bank-style sign-in (Dec 7 2026): password eye, code choices, the quick security check, saved logins ---------- */
+.pw{position:relative}
+.pw input{padding-right:56px}
+.pw .eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:48px;height:44px;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;color:#cfe3ff;cursor:pointer}
+.pw .eye svg{width:22px;height:22px}
+.pw .eye:hover,.pw .eye[aria-pressed=true]{color:#fff;background:rgba(255,255,255,.08)}
+.pw .eye:focus-visible{outline:3px solid rgba(2,215,245,.45)}
+.codeways{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:16px}
+.codeways .btn{min-height:62px;justify-content:center;gap:12px;padding:8px 16px}
+.codeways .btn svg{width:22px;height:22px;flex:none}
+.codeways .btn span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2}
+.codeways .btn small{font:500 12.5px var(--m);letter-spacing:.04em;opacity:.8;margin-top:3px;white-space:nowrap}
+span.label{display:block;font-weight:650;font-size:14px;margin:16px 0 6px;color:var(--ink);text-align:center}
+.pick{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.pick label{margin:0;cursor:pointer}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.pick span{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:999px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.4);color:#fff;font-weight:650}
+.pick input:checked+span{background:linear-gradient(180deg,#6fe6ff,#1ec8f4);color:#04163f;box-shadow:none}
+.pick input:focus-visible+span{outline:3px solid rgba(2,215,245,.45)}
+.panel .tick{color:var(--ink);text-align:left}
+.sheet{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:18px;background:rgba(2,8,36,.62);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.sheet-card{width:min(460px,100%);margin:0;text-align:center;max-height:calc(100dvh - 36px);overflow:auto}
+.sheet-card .pulse{width:72px;height:72px;margin:0 auto 14px;color:var(--cyan)}
+.sheet-card .pulse svg{width:30px;height:30px}
+body.sheet-open{overflow:hidden}
+.creds{display:grid;gap:0;margin:14px auto 0;width:100%;max-width:520px;border-top:1px solid rgba(255,255,255,.14)}
+.creds div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:10px 2px;border-bottom:1px solid rgba(255,255,255,.1)}
+.creds dt{display:flex;align-items:center;gap:8px;font-weight:650;font-size:14px;color:var(--muted)}
+.creds dt svg{width:18px;height:18px}
+.creds dd{margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.creds .mono{font-size:15px;color:var(--ink);word-break:break-all}
+.creds .mono.shown{color:#8ff5c9}
+fieldset.vault{border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:6px 16px 14px;margin:18px 0 6px}
+fieldset.vault legend{display:flex;align-items:center;gap:6px;padding:0 8px;font-weight:700;color:#fff}
+fieldset.vault legend svg{width:18px;height:18px}
+@media (max-width:560px){.codeways{grid-template-columns:1fr}.creds div{justify-content:center;text-align:center}.creds dd{justify-content:center}}

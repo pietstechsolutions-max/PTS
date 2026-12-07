@@ -1,5 +1,5 @@
 // Piets Client Hub - the office (the owner and techs). Loaded only for staff. Plain words, big rows, nothing hidden in menus.
-import { esc, money, date, dateTime, plural, api, go, query, toast, nope, icon, chip, empty, BASE, TEL } from './ui.js';
+import { esc, money, date, dateTime, plural, api, go, query, toast, nope, icon, chip, empty, BASE, TEL, guarded, PREVIEW } from './ui.js';
 import { S, shell, register, rerender, thread, refresh } from './hub.js';
 import * as RV from './review.js';
 
@@ -16,7 +16,7 @@ const DEV_STATES = [['ok', 'Working'], ['look', 'Needs a look'], ['down', 'Offli
 const SITE_STATES = [['building', 'Being built'], ['live', 'Live'], ['off', 'Turned off']];
 const T_STATE = { open: ['New', 'info'], working: ['Being worked on', 'info'], waiting: ['Waiting on client', 'warn'], solved: ['Solved', 'good'] };
 const INV = { draft: ['Not sent yet', ''], open: ['Open', 'info'], late: ['Late', 'bad'], paid: ['Paid', 'good'], void: ['Cancelled', ''] };
-const SENT = { code: 'Sign-in code', office: 'Office alert', ticket: 'Ticket update', reminder: 'Payment reminder', paused: 'Account paused', restored: 'Account back on', invoice: 'Invoice', welcome: 'Welcome' };
+const SENT = { code: 'Code', security: 'Security notice', invite: 'Setup link', office: 'Office alert', ticket: 'Ticket update', reminder: 'Payment reminder', paused: 'Account paused', restored: 'Account back on', invoice: 'Invoice', welcome: 'Welcome' };
 
 const f = (label, control, hint = '') => `<label class="f"><span>${label}</span>${control}${hint ? `<small>${hint}</small>` : ''}</label>`;
 const inp = (name, value = '', more = '') => `<input name="${name}" value="${esc(value)}" ${more}>`;
@@ -61,7 +61,8 @@ async function clients() {
     <section class="panel reveal"><input type="search" data-filter placeholder="Find a client" aria-label="Find a client by name, business, town or number">${rows || '<p class="fine">No clients yet. Add the first one below.</p>'}<p class="fine" data-none hidden>No client matches that.</p></section>
     <details class="panel add reveal"><summary>${icon('plus')} Add A Client</summary><form data-do="o-client-new"><div class="two">
       ${f('First name', inp('first_name', '', 'required'))}${f('Last name', inp('last_name'))}${f('Mobile number', inp('phone', '', 'type="tel" inputmode="tel" placeholder="631-555-0100"'))}${f('Email', inp('email', '', 'type="email"'))}${f('Business name', inp('company'))}${f('Town', inp('town'))}</div>
-      <p class="fine">They sign in with that mobile number or email. No password. The hub sends them a code.</p><div class="actions"><button class="btn">Add Client</button></div></form></details>`, '/office/clients');
+      <p class="fine">The hub texts or emails them one link. They open it, type the code we send, pick their own password, and they are in. Nobody else ever knows their password.</p><div class="actions"><button class="btn">Add Client and Send Invite</button></div></form></details>
+    <div class="actions reveal"><a class="btn ghost" href="${BASE}/office/signin-help">${icon('lock')} Help a Client Sign In</a></div>`, '/office/clients');
 }
 
 const deviceForm = (cid, d = {}) => `<form data-do="o-device" data-client="${cid}" data-id="${d.id || ''}"><div class="two">
@@ -72,7 +73,12 @@ const deviceForm = (cid, d = {}) => `<form data-do="o-device" data-client="${cid
     ${f('Which cameras have a problem', inp('bad_cams', d.bad_cams, 'placeholder="3 or 2, 5"'), 'Camera numbers. The client sees those dots in amber. Only used when it needs a look.')}
     ${f('Short note the client sees', inp('status_note', d.status_note, 'placeholder="Camera 3 went offline. Visit booked."'))}
     ${f('Live view address', inp('live_url', d.live_url, 'type="url" placeholder="https://"'), 'Only if a Piet Box streamer is set up at this site. Never open a port on the client\'s router for this. Leave empty and the client opens the maker page or app instead.')}
-    ${f('Private notes', `<textarea name="notes_private" rows="2">${esc(d.notes_private)}</textarea>`, 'The client never sees these. Do not type camera passwords here. The hub never stores them.')}
+    <fieldset class="vault"><legend>${icon('key')} Saved Login</legend><div class="two">
+      ${f('QR code number', inp('login_qr', d.login_qr, 'placeholder="N00000000000" autocomplete="off"'), 'The code under the QR sticker. The client sees it.')}${f('User name', inp('login_user', d.login_user, 'autocomplete="off"'), 'The client sees it.')}</div>
+      ${f(d.has_login ? 'Change the password' : 'Password', `<input name="login_pass" type="password" autocomplete="new-password" placeholder="${d.has_login ? 'Leave empty to keep the saved one' : ''}">`, 'Scrambled before it is saved. Seeing it takes a fresh code, and every look is logged. Factory passwords like admin or 123456 are refused.')}
+      ${d.has_login ? `<p class="fine">Client agreed in writing ${date(d.login_consent_at)}${d.login_consent_note ? ': ' + esc(d.login_consent_note) : ''}. <button type="button" class="btn small ghost" data-act="o-reveal" data-id="${d.id}">${icon('eye')} Show Password</button> <span class="mono" data-opw="${d.id}"></span></p>
+        <label class="tick"><input type="checkbox" name="login_clear"> Remove the saved password</label>` : `<label class="tick"><input type="checkbox" name="login_consent"> The client agreed in writing to let Piets keep this password.</label>${f('Where that is on file', inp('login_consent_note', '', 'placeholder="Signed device login form, Dec 7 2026"'))}`}</fieldset>
+    ${f('Private notes', `<textarea name="notes_private" rows="2">${esc(d.notes_private)}</textarea>`, 'The client never sees these. No passwords here: use Saved Login above.')}
     <div class="actions"><button class="btn">${d.id ? 'Save Device' : 'Add Device'}</button>${d.id ? `<button type="button" class="btn ghost" data-act="o-archive" data-table="devices" data-id="${d.id}">Archive</button>` : ''}</div></form>`;
 const siteForm = (cid, w = {}) => `<form data-do="o-website" data-client="${cid}" data-id="${w.id || ''}"><div class="two">
     ${f('Name', inp('name', w.name, 'required placeholder="Example Deli website"'))}${f('Web address', inp('domain', w.domain, 'placeholder="example.com"'))}
@@ -81,6 +87,28 @@ const siteForm = (cid, w = {}) => `<form data-do="o-website" data-client="${cid}
     ${f('Private notes', `<textarea name="notes_private" rows="2">${esc(w.notes_private)}</textarea>`, 'The client never sees these.')}
     <div class="actions"><button class="btn">${w.id ? 'Save Website' : 'Add Website'}</button>${w.id ? `<button type="button" class="btn ghost" data-act="o-archive" data-table="websites" data-id="${w.id}">Archive</button>` : ''}</div></form>`;
 
+/** Help a Client Sign In: where they stand, and the three fixes. The client always picks their own password. */
+async function signinPanel(c) {
+  const r = await api(`/office/clients/${c.id}/signin`); if (!r.ok) return '';
+  const i = r.info;
+  const line = i.locked ? `Locked until ${dateTime(i.locked_until)} after 5 wrong passwords.`
+    : !i.has_password ? (i.invite && i.invite.live ? `No password yet. Invite sent ${dateTime(i.invite.sent_at)}, good until ${date(i.invite.expires_at)}.` : 'No password yet. Send them a setup link.')
+      : `Has a password.${i.last_signin ? ' Last signed in ' + dateTime(i.last_signin) + '.' : ' Has not signed in yet.'} ${plural(i.devices.length, 'remembered device')}.`;
+  return `<section class="panel reveal" id="signin"><h2>Sign-In Help</h2><p class="note ${i.locked ? 'bad' : !i.has_password ? 'warn' : ''}">${esc(line)}</p>
+    ${i.devices.length ? i.devices.map((d) => `<div class="row flat"><span><strong>${esc(d.label)}</strong><small>last used ${date(d.last_seen)}</small></span></div>`).join('') : ''}
+    <div class="actions">${i.locked ? `<button class="btn" data-act="o-signin" data-do="unlock" data-id="${c.id}">Unlock Now</button>` : ''}
+      <button class="btn ${i.locked ? 'ghost' : ''}" data-act="o-signin" data-do="invite" data-id="${c.id}">Send a Setup Link</button>
+      <button class="btn ghost" data-act="o-signin" data-do="link" data-id="${c.id}">Copy a Setup Link</button>
+      ${i.devices.length ? `<button class="btn ghost" data-act="o-signin" data-do="forget" data-id="${c.id}">Forget Their Devices</button>` : ''}</div>
+    <p class="fine">A setup link lets them type a code and pick a new password. It works for 7 days, once. Lost their phone too? Fix their mobile number or email under Details first, then send the link.</p></section>`;
+}
+async function signinHelp() {
+  const r = await api('/office/signin-help'); if (!r.ok) return oops(r, '/office/clients');
+  const rows = r.clients.map((c) => `<a class="row" data-find="${esc([c.name, c.company, c.phone, c.email].join(' ').toLowerCase())}" href="${BASE}/office/clients/${c.id}${PREVIEW ? '' : '#signin'}"><span><strong>${esc(c.name)}</strong><small>${esc([c.company, c.phone || c.email].filter(Boolean).join(' · '))}${c.last_signin ? ' · last signed in ' + date(c.last_signin) : ''}</small></span>
+      <span class="end">${c.locked ? chip('Locked', 'bad') : !c.has_password ? chip('No password yet', 'warn') : chip('Can sign in', 'good')}</span></a>`).join('');
+  return frame(`<p class="back reveal"><a href="${BASE}/office/clients">&larr; All Clients</a></p>${head('Office', 'Help a Client Sign In', 'Find them, open them, then Unlock, Send a Setup Link, or Forget Their Devices. About a minute.')}
+    <section class="panel reveal"><input type="search" data-filter placeholder="Find a client" aria-label="Find a client by name, business, number or email">${rows || '<p class="fine">No clients yet.</p>'}<p class="fine" data-none hidden>No client matches that.</p></section>`, '/office/clients');
+}
 async function client(id) {
   const r = await api('/office/clients/' + id); if (!r.ok) return oops(r, '/office/clients');
   const c = r.client; const a = r.account; const own = r.money;
@@ -89,7 +117,7 @@ async function client(id) {
     : own && a.late_days > 0 ? `${plural(a.late_days, 'day')} late. Owes ${money(a.owes_cents)}. ${a.hold ? 'On hold until ' + date(a.hold_until) + '.' : 'Pauses in ' + plural(a.days_left, 'day') + '.'}`
       : own && a.owes_cents ? `Owes ${money(a.owes_cents)}. Not late.` : own ? 'Paid up.' : 'Active.';
   const devices = r.devices.map((d) => `<details class="item"><summary><span><strong>${esc(d.label || d.kind_name)}</strong><small>${esc([d.site || 'Main location', d.kind_name, (MAKERS.find((m) => m[0] === d.maker && d.maker !== 'other') || [])[1], d.cameras ? plural(d.cameras, 'camera') : '', d.bad_cams ? 'problem on camera ' + d.bad_cams : '', d.serial ? 'Serial ' + d.serial : ''].filter(Boolean).join(' · '))}</small></span>
-      <span class="end">${d.live_url ? chip('Live view on', 'good') : ''}${chip(d.status_name, d.status === 'ok' ? 'good' : d.status === 'down' ? 'bad' : d.status === 'look' ? 'warn' : '')}</span></summary>${deviceForm(c.id, d)}</details>`).join('');
+      <span class="end">${d.has_login ? chip('Login saved', 'info') : ''}${d.live_url ? chip('Live view on', 'good') : ''}${chip(d.status_name, d.status === 'ok' ? 'good' : d.status === 'down' ? 'bad' : d.status === 'look' ? 'warn' : '')}</span></summary>${deviceForm(c.id, d)}</details>`).join('');
   const sites = r.websites.map((w) => `<details class="item"><summary><span><strong>${esc(w.name)}</strong><small>${esc([w.domain, w.plan].filter(Boolean).join(' · '))}</small></span><span class="end">${chip(w.status_name, w.status === 'live' ? 'good' : w.status === 'paused' ? 'bad' : 'info')}</span></summary>${siteForm(c.id, w)}</details>`).join('');
   const invoices = r.invoices.map((i) => `<details class="item"><summary><span><strong>${esc(i.title)}</strong><small>${i.number} &middot; ${i.state === 'draft' ? 'not sent yet' : 'due ' + date(i.due_date)}${i.monthly ? ' &middot; monthly plan' : ''}</small></span>
       <span class="end">${chip(i.state === 'late' ? plural(i.late_days, 'day') + ' late' : INV[i.state][0], INV[i.state][1])}<b>${money(i.state === 'paid' ? i.total_cents : i.left_cents)}</b></span></summary>
@@ -105,6 +133,7 @@ async function client(id) {
       ${own ? `<div class="actions">${a.paused ? `<button class="btn" data-act="o-unpause" data-id="${c.id}">Restore Access</button>` : `<button class="btn ghost" data-act="o-pause" data-id="${c.id}">Pause Account</button>`}</div>
       <form data-do="o-hold" data-client="${c.id}" class="inline">${f('Give more time to pay', sel('days', [['3', '3 more days'], ['7', '1 more week'], ['14', '2 more weeks'], ['30', '30 more days'], ['0', 'Remove the extra time']], '7'))}<button class="btn ghost">Save</button></form>
       <p class="fine">Pausing locks their cameras and website pages. Billing and help stay open, so they can always pay or reach you. Paying turns everything back on by itself.</p>` : '<p class="fine">The owner handles billing and pausing.</p>'}</section>
+    ${own ? await signinPanel(c) : ''}
     <section class="panel reveal"><h2>Cameras and Devices</h2>${devices || '<p class="fine">No devices yet.</p>'}<details class="item add"><summary>${icon('plus')} Add A Device</summary>${deviceForm(c.id)}</details></section>
     <section class="panel reveal"><h2>Websites</h2>${sites || '<p class="fine">No website yet.</p>'}<details class="item add"><summary>${icon('plus')} Add A Website</summary>${siteForm(c.id)}</details></section>
     ${own ? `<section class="panel reveal"><h2>Invoices</h2>${invoices || '<p class="fine">No invoices yet.</p>'}
@@ -166,12 +195,14 @@ async function settings() {
     ${k.practice ? '<p class="note reveal">Practice mode is on. The hub uses example data and nothing is really sent or charged.</p>' : ''}
     <section class="panel reveal"><h2>Connections</h2>
       ${link(k.cards, 'Card payments', 'Clients can pay by card. The money goes straight to your own account.', 'Nothing can be charged yet. Invoices still work, and you can record checks and cash.')}
-      ${link(k.texts, 'Text messages', 'Sign-in codes and alerts go out by text.', 'No texts go out yet.')}
+      ${link(k.codes, 'Sign-in codes by text and call', 'Twilio Verify sends and checks the codes.', 'No codes by text or call yet. Email codes still work if email is connected.')}
+      ${link(k.texts, 'Text notices', 'Bill reminders and alerts can go out by text.', 'Notices go out by email. Texting notices needs a registered Twilio number.')}
       ${link(k.email, 'Email', 'Sign-in codes and alerts can go out by email.', 'No emails go out yet.')}</section>
     <form data-do="o-settings" class="panel reveal"><h2>Late Payments</h2><div class="two">
       ${f('Send reminders on these days late', inp('remind_days', s.remind_days, 'placeholder="3,7,12"'), 'Numbers with commas.')}${f('Pause the account on day', inp('pause_day', s.pause_day, 'inputmode="numeric"'))}
       ${f('Days to pay a new invoice', inp('due_days', s.due_days, 'inputmode="numeric"'), '0 means due on receipt.')}</div>
       <label class="tick"><input type="checkbox" name="signup_open" ${s.signup_open === '1' ? 'checked' : ''}> Let new people create their own account from the sign-in page</label>
+      <h2>Sign-In</h2><div class="two">${f('Remember a device for this many days', inp('remember_days', s.remember_days, 'inputmode="numeric"'), 'When a client ticks Remember This Device, that phone or computer skips the code for this long. Your own office sign-in asks for a code every time.')}</div>
       <h2>Dual Pricing</h2><p class="fine">One bill, three prices. Every bill lists the card price next to the cash price, in dollars, before anyone pays. Cash, check, wire, Zelle, Venmo and Cash App get the cash discount price.</p><div class="two">
       ${f('Card price: percent above the cash price', inp('card_fee_percent', s.card_fee_percent, 'inputmode="decimal"'), 'Your rule: 4. The same for any debit or credit card.')}${f('Bank transfer (ACH) price: percent above the cash price', inp('ach_fee_percent', s.ach_fee_percent, 'inputmode="decimal"'), 'Your rule: 2.')}</div>
       <label class="tick"><input type="checkbox" name="ach_open" ${s.ach_open === '1' ? 'checked' : ''}> Offer bank transfer (ACH) on bills</label>
@@ -202,6 +233,7 @@ export async function screen(p) {
   if ((m = /^\/office\/demos\/(\d+)$/.exec(p))) return RV.officeScreen(m[1], frame);
   if (p === '/office') { const w = await api('/office/demos-waiting'); return today(w.ok ? w.demos : []); }
   if (p === '/office/clients') return clients();
+  if (S.me.owner && p === '/office/signin-help') return signinHelp();
   if ((m = /^\/office\/clients\/(\d+)$/.exec(p))) return client(m[1]);
   if (p === '/office/tickets') return tickets();
   if ((m = /^\/office\/tickets\/(\d+)$/.exec(p))) return ticket(m[1]);
@@ -215,9 +247,9 @@ export async function screen(p) {
 // ---------- doing things ----------
 const done = async (r, text) => { if (!r.ok) return nope(r); await refresh(); toast(text); rerender(); };
 register({
-  async 'o-client-new'(form, d) { const r = await api('/office/clients', d); if (!r.ok) return nope(r); toast('Client added.'); go('/office/clients/' + r.id); },
+  async 'o-client-new'(form, d) { const r = await api('/office/clients', d); if (!r.ok) return nope(r); toast('Client added. Their setup link is on its way.'); go('/office/clients/' + r.id); },
   async 'o-client-save'(form, d) { done(await api('/office/clients/' + form.dataset.id, d), 'Saved.'); },
-  async 'o-device'(form, d) { done(await api(form.dataset.id ? '/office/devices/' + form.dataset.id : `/office/clients/${form.dataset.client}/devices`, d), form.dataset.id ? 'Device saved.' : 'Device added.'); },
+  async 'o-device'(form, d) { const r = await api(form.dataset.id ? '/office/devices/' + form.dataset.id : `/office/clients/${form.dataset.client}/devices`, d); if (r.ok && r.login_error) toast(`Device added. The password was not saved: ${r.login_error}`, 'bad'); else done(r, form.dataset.id ? 'Device saved.' : 'Device added.'); },
   async 'o-website'(form, d) { done(await api(form.dataset.id ? '/office/websites/' + form.dataset.id : `/office/clients/${form.dataset.client}/websites`, d), form.dataset.id ? 'Website saved.' : 'Website added.'); },
   async 'o-invoice'(form, d) { const items = [1, 2, 3].map((n) => ({ what: d['what' + n], amount: d['amount' + n] })).filter((x) => x.what && Number(x.amount) > 0); done(await api(`/office/clients/${form.dataset.client}/invoices`, { title: d.title, due_date: d.due_date, items, send: d.send }), d.send ? 'Invoice sent.' : 'Invoice saved. Not sent yet.'); },
   async 'o-payment'(form, d) { done(await api(`/office/invoices/${form.dataset.id}/payment`, d), 'Payment recorded.'); },
@@ -226,8 +258,17 @@ register({
   async 'o-reply'(form, d) { const b = { body: d.body, private: d.private, urgent: d.urgent, owner_name: d.owner_name }; if (d.status) b.status = d.status; done(await api(`/office/tickets/${form.dataset.id}/reply`, b), d.private ? 'Private note saved.' : 'Sent.'); },
   async 'o-hold'(form, d) { done(await api(`/office/clients/${form.dataset.client}/hold`, d), Number(d.days) ? 'They have more time.' : 'Extra time removed.'); },
   async 'o-settings'(form, d) { done(await api('/office/settings', d), 'Settings saved.'); },
-  async 'o-team'(form, d) { done(await api('/office/team', d), 'Tech added. They can sign in now.'); }
+  async 'o-team'(form, d) { done(await api('/office/team', d), 'Tech added. Their setup link is on its way.'); }
 }, {
+  async 'o-signin'(el) {
+    el.disabled = true; const r = await api(`/office/clients/${el.dataset.id}/signin`, { do: el.dataset.do }); el.disabled = false; if (!r.ok) return nope(r);
+    if (el.dataset.do === 'link') { try { await navigator.clipboard.writeText(r.link); toast('Setup link copied. Paste it in a text to them.'); } catch { toast('Copy this setup link and text it to them: ' + r.link, 'info'); } return rerender(); }
+    toast({ unlock: 'Unlocked. They can sign in now.', invite: 'Setup link sent.', forget: 'Their devices are forgotten and signed out.' }[el.dataset.do]); rerender();
+  },
+  async 'o-reveal'(el) {
+    el.disabled = true; const r = await guarded(`/office/devices/${el.dataset.id}/reveal`); el.disabled = false; if (r.cancelled) return; if (!r.ok) return nope(r);
+    const spot = document.querySelector(`[data-opw="${el.dataset.id}"]`); if (spot) { spot.textContent = r.password; setTimeout(() => { spot.textContent = ''; }, 60000); }
+  },
   async 'o-pause'(el) { done(await api(`/office/clients/${el.dataset.id}/pause`, { reason: 'non-payment' }), 'Account paused. They were told.'); },
   async 'o-unpause'(el) { done(await api(`/office/clients/${el.dataset.id}/unpause`, {}), 'Account is back on.'); },
   async 'o-send'(el) { done(await api(`/office/invoices/${el.dataset.id}/send`, {}), 'Invoice sent.'); },

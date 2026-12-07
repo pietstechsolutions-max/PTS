@@ -1,7 +1,21 @@
 // Piets Client Hub - click-through preview. There is no server here: the answers below were recorded from the real hub
 // running on example data. Looking around works; saving is switched off on purpose and says so.
 (function () {
-  var DATA = window.HUB_PREVIEW_DATA, who = '', pending = 'client', CODE = '246810', paidWith = null;
+  var DATA = window.HUB_PREVIEW_DATA, who = '', pending = 'client', CODE = '246810', paidWith = null, remembered = {}, stepUntil = 0, remember = false;
+  var STUCK = ' Stuck? Call or text 631-871-5957.';
+  // the new sign-in (Dec 7 2026): password, then one code on a device the hub does not know yet. The preview keeps it all in this tab.
+  var mask = function (u) {
+    var out = []; if (!u) return out;
+    if (u.phone) { var end = u.phone.replace(/\D/g, '').slice(-4); out.push({ channel: 'sms', name: 'Text Me', to: '•••-•••-' + end }, { channel: 'call', name: 'Call Me', to: '•••-•••-' + end }); }
+    if (u.email) out.push({ channel: 'email', name: 'Email Me', to: u.email[0] + '•••@' + u.email.split('@')[1] });
+    return out;
+  };
+  var waysOf = function (k) { var p = DATA.people[k]; return mask(p && p['/me'] && p['/me'].user); };
+  var isOffice = function (k) { return k === 'owner' || k === 'tech'; };
+  var stepped = function () { return Date.now() < stepUntil; };
+  var needCode = function (k) { return { ok: false, status: 428, need_code: true, error: 'For your safety, enter a quick code first.', ways: waysOf(k) }; };
+  var EASY = ['password', 'password1', 'password123', '12345678', '123456789', 'qwerty123', 'iloveyou', '11111111', 'abc12345'];
+  var pwProblem = function (v) { v = String(v || ''); return v.length < 8 ? 'Use 8 or more characters.' : EASY.indexOf(v.toLowerCase()) >= 0 ? 'That one is too easy to guess. Try a few words together, like BlueTruck9am.' : ''; };
   var IDS = { '6315550100': 'client', 'demo@example.com': 'client', '6315550103': 'late', 'sam@example.com': 'late', '6315550104': 'paused', 'pat@example.com': 'paused',
     '6315550001': 'owner', 'office@example.com': 'owner', '6315550002': 'tech', 'tech@example.com': 'tech', '6315550211': 'new', 'nina@example.com': 'new' };
   var SAVE = { ok: false, preview: true, status: 0, error: 'Preview only. On the real hub this is saved. The example data here stays the same.' };
@@ -97,19 +111,43 @@
   function answer(path, body) {
     var post = body !== undefined, m;
     if (!post && path === '/public') return good(DATA.public);
-    if (post && path === '/auth/start') {
+    if (post && path === '/auth/login') {
       var key = String(body.identifier || '').trim().toLowerCase(), digits = key.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
-      if (!key) return bad(400, 'Type your mobile number or email.');
+      if (!key) return bad(400, 'Type the mobile number or email you use with Piets.' + STUCK);
+      if (String(body.password || '').length < 8) return bad(401, 'That number, email or password is not right. First time here, or forgot it? Tap First Time or Forgot Password.' + STUCK);
       pending = IDS[key] || IDS[digits] || 'client';
-      return good({ sent_to: body.identifier, practice_code: CODE });
+      if (remembered[pending] && !isOffice(pending)) { who = pending; return good({ office: false }); }
+      return good({ need_code: true, ways: waysOf(pending), office: isOffice(pending) });
+    }
+    if (post && (path === '/auth/code/send' || path === '/step/send')) {
+      var k2 = path === '/step/send' ? who.replace('-paid', '') : pending, w = waysOf(k2).filter(function (x) { return x.channel === body.channel; })[0] || waysOf(k2)[0];
+      return good({ channel: w ? w.channel : 'sms', sent_to: w ? w.to : '', practice_code: CODE });
+    }
+    if (post && path === '/auth/code/check') {
+      if (String(body.code || '').trim() !== CODE) return bad(401, 'That code is not right, or it ran out. Ask for a new one.' + STUCK);
+      who = pending; if (body.remember && !isOffice(who)) remembered[who] = true; stepUntil = Date.now() + 300000; return good({ office: isOffice(who) });
+    }
+    if (post && path === '/step/check') { if (String(body.code || '').trim() !== CODE) return bad(401, 'That code is not right, or it ran out. Ask for a new one.' + STUCK); stepUntil = Date.now() + 300000; return good(); }
+    if (post && path === '/auth/reset/start') {
+      var rk = String(body.identifier || '').trim().toLowerCase(), rd = rk.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+      if (!rk) return bad(400, 'Type the mobile number or email you use with Piets.' + STUCK);
+      pending = IDS[rk] || IDS[rd] || 'client'; var rw = waysOf(pending).filter(function (x) { return x.channel === body.channel; })[0] || waysOf(pending)[0];
+      return good({ sent_to: rw ? rw.to : '', practice_code: CODE });
+    }
+    if (post && path === '/auth/reset/finish') {
+      var prob = pwProblem(body.password); if (prob) return bad(400, prob + STUCK);
+      if (String(body.code || '').trim() !== CODE) return bad(401, 'That code is not right, or it ran out. Ask for a new one.' + STUCK);
+      who = pending; if (body.remember && !isOffice(who)) remembered[who] = true; stepUntil = Date.now() + 300000; return good({ office: isOffice(who) });
     }
     if (post && path === '/auth/signup') {
-      if (!String(body.first_name || '').trim()) return bad(400, 'Type your first name.');
-      if (!String(body.phone || '').trim() && !String(body.email || '').trim()) return bad(400, 'Type a mobile number or an email. That is how you sign in.');
-      if (!body.agree) return bad(400, 'Please tick the box so we can send your sign-in codes.');
-      pending = 'new'; return good({ sent_to: body.phone || body.email, practice_code: CODE });
+      if (!String(body.first_name || '').trim()) return bad(400, 'Please tell us your first name.' + STUCK);
+      if (!String(body.phone || '').trim() && !String(body.email || '').trim()) return bad(400, 'Give a mobile number or an email. That is how you sign in.' + STUCK);
+      var sp = pwProblem(body.password); if (sp) return bad(400, sp + STUCK);
+      if (!body.agree) return bad(400, 'Please tick the box so we may send you codes and account notices.' + STUCK);
+      pending = 'new'; return good({ channel: 'sms', sent_to: waysOf('new')[0].to, practice_code: CODE, ways: waysOf('new') });
     }
-    if (post && path === '/auth/verify') { if (String(body.code || '').trim() !== CODE) return bad(401, 'That code is not right, or it ran out. Ask for a new one.'); who = pending; return good({ office: who === 'owner' || who === 'tech' }); }
+    if (!post && /^\/auth\/invite\?t=/.test(path)) return good({ first_name: 'Nina', ways: waysOf('new') });
+    if (post && path === '/auth/invite') { pending = 'new'; var iw = waysOf('new').filter(function (x) { return x.channel === body.channel; })[0] || waysOf('new')[0]; return good({ channel: iw.channel, sent_to: iw.to, practice_code: CODE }); }
     if (post && path === '/auth/signout') { who = ''; return good(); }
     var mine = DATA.people[who], q = path.indexOf('?') >= 0 ? path.slice(path.indexOf('?') + 1) : '', bare = path.split('?')[0];
     var pick = function (inv, method) { return (inv.ways || []).filter(function (w) { return w.method === (method === 'ach' ? 'ach' : 'card'); })[0]; };
@@ -127,7 +165,15 @@
       if (!chosen) return bad(400, 'Pick card or bank transfer.');
       return good({ practice: true, method: chosen.method, fee_cents: chosen.fee_cents, total_cents: chosen.total_cents, url: 'https://preview.invalid/hub/practice-pay/preview-' + m[1] + '?method=' + chosen.method });
     }
-    var base = who.replace('-paid', ''), rv = rvAnswer(bare, body, base);
+    var base0 = who.replace('-paid', '');
+    // the few risky things ask for one more code first, the same as the real hub
+    if (post && (m = /^\/(office\/)?devices\/(\d+)\/reveal$/.exec(path))) {
+      if (!stepped()) return needCode(base0);
+      var shown = m[1] ? DATA.people.owner && DATA.people.owner['/office/devices/' + m[2] + '/reveal'] : mine['/devices/' + m[2] + '/reveal'];
+      return shown ? good(shown) : bad(404, 'Not found.');
+    }
+    if (post && (path === '/account/password' || path === '/account/contact')) return stepped() ? SAVE : needCode(base0);
+    var base = base0, rv = rvAnswer(bare, body, base);
     if (rv) return rv;
     if (post) return SAVE;
     if (path === '/home' && mine[path]) { var home = good(mine[path]); home.demos = rvAll().filter(function (d) { return d.persona === base; }).map(function (d) { return rvMeta(d, true); }); return home; }

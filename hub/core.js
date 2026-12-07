@@ -13,11 +13,14 @@ const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 // ---------- setup ----------
 export function config(env = process.env) {
   const stripe = env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET ? { key: env.STRIPE_SECRET_KEY, hook: env.STRIPE_WEBHOOK_SECRET } : null;
+  // texts that are not codes (notices, reminders) need a registered Twilio number; sign-in codes go through Twilio Verify, which needs no number
   const twilio = env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_PHONE_NUMBER ? { sid: env.TWILIO_ACCOUNT_SID, token: env.TWILIO_AUTH_TOKEN, from: env.TWILIO_PHONE_NUMBER } : null;
+  const verify = env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_VERIFY_SID ? { sid: env.TWILIO_ACCOUNT_SID, token: env.TWILIO_AUTH_TOKEN, service: env.TWILIO_VERIFY_SID } : null;
   const smtp = env.SMTP_USER && env.SMTP_PASS ? { host: env.SMTP_HOST || 'smtp.gmail.com', port: Number(env.SMTP_PORT || 465), secure: String(env.SMTP_SECURE || 'true') !== 'false', user: env.SMTP_USER, pass: env.SMTP_PASS } : null;
   const practice = !env.HUB_DB_URL; // practice mode shows sign-in codes on screen, so it can never sit on top of a real database
   return {
-    practice, stripe: practice ? null : stripe, twilio: practice ? null : twilio, smtp: practice ? null : smtp,
+    practice, stripe: practice ? null : stripe, twilio: practice ? null : twilio, verify: practice ? null : verify, smtp: practice ? null : smtp,
+    vault: practice ? 'practice-only-vault-key-never-used-live' : env.HUB_VAULT_KEY || '',
     base: (env.HUB_BASE_URL || 'https://pietstechsolutions.com').replace(/\/+$/, ''),
     pepper: env.HUB_SECRET || 'practice-only-secret', cron: env.CRON_SECRET || '',
     ownerEmail: (env.HUB_OWNER_EMAIL || env.OWNER_EMAIL || '').toLowerCase(), ownerPhone: phoneE164(env.HUB_OWNER_PHONE || ''),
@@ -35,13 +38,14 @@ export function liveProblems(env = process.env) {
   if (!env.HUB_DB_TOKEN) out.push('HUB_DB_TOKEN is missing');
   if (!env.HUB_SECRET || env.HUB_SECRET.length < 32) out.push('HUB_SECRET must be a long random string (32+ characters)');
   if (!(env.HUB_OWNER_EMAIL || env.OWNER_EMAIL) && !env.HUB_OWNER_PHONE) out.push('HUB_OWNER_EMAIL or HUB_OWNER_PHONE is missing, so nobody could open the office');
-  const texts = env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_PHONE_NUMBER; const mail = env.SMTP_USER && env.SMTP_PASS;
-  if (!texts && !mail) out.push('No way to send sign-in codes: connect text messages or email first, or nobody can sign in');
+  if (!env.HUB_VAULT_KEY || env.HUB_VAULT_KEY.length < 32) out.push('HUB_VAULT_KEY must be a long random string (32+ characters): it locks the saved device passwords');
+  const codes = env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_VERIFY_SID; const mail = env.SMTP_USER && env.SMTP_PASS;
+  if (!codes && !mail) out.push('No way to send sign-in codes: connect Twilio Verify (texts and calls) or email first, or nobody can sign in');
   return out;
 }
 
 export const DEFAULTS = {
-  remind_days: '3,7,12', pause_day: '14', due_days: '0', signup_open: '1',
+  remind_days: '3,7,12', pause_day: '14', lock_day: '30', due_days: '0', signup_open: '1', remember_days: '90',
   card_fee_percent: '4', ach_fee_percent: '2', ach_open: '1', // dual pricing, the owner's rule (Dec 6 2026): any card pays the cash price + 4%, a bank transfer + 2%
   invid_app: 'Paramont CMS', invid_web: 'https://www.autonat.com', ens_app: 'ENS Ti', ens_web: ''
 };
@@ -56,6 +60,8 @@ export async function saveSettings(db, body) {
     let v = String(body[k] ?? '').trim().slice(0, 200);
     if (k === 'remind_days') v = v.split(',').map((x) => parseInt(x, 10)).filter((n) => n > 0 && n < 366).sort((a, b) => a - b).join(',');
     if (k === 'pause_day') v = String(Math.max(1, Math.min(365, parseInt(v, 10) || 14)));
+    if (k === 'lock_day') v = String(Math.max(1, Math.min(365, parseInt(v, 10) || 30)));
+    if (k === 'remember_days') v = String(Math.max(1, Math.min(365, parseInt(v, 10) || 90)));
     if (k === 'due_days') v = String(Math.max(0, Math.min(90, parseInt(v, 10) || 0)));
     if (k === 'card_fee_percent' || k === 'ach_fee_percent') v = String(Math.max(0, Math.min(10, Number(v) || 0)));
     if (k === 'signup_open' || k === 'ach_open') v = v === '1' || v === 'true' ? '1' : '0';
@@ -140,79 +146,40 @@ export async function ensureOwner(db, c) {
   if (!u) await db.run("INSERT INTO users (role, first_name, company, phone, email, created_at, updated_at) VALUES ('owner', 'Piets', ?, ?, ?, ?, ?)", [c.name, c.ownerPhone, c.ownerEmail, now(), now()]);
   else if (u.role !== 'owner') await db.run("UPDATE users SET role = 'owner', updated_at = ? WHERE id = ?", [now(), u.id]);
 }
-export async function startLogin(db, c, identifier, ip = '') {
-  const raw = String(identifier || '').trim();
-  if (!isEmail(raw) && !phoneE164(raw)) return { ok: false, error: 'Type a mobile number or an email.' };
-  const okId = await allow(db, 'start:' + raw.toLowerCase(), 5, 15); const okIp = await allow(db, 'start-ip:' + ip, 30, 15);
-  if (!okId || !okIp) return { ok: false, error: 'Too many tries. Wait 15 minutes, or call us.', status: 429 };
-  const user = await findUser(db, raw);
-  const out = { ok: true, sent_to: isEmail(raw) ? emailNorm(raw) : prettyPhone(phoneE164(raw)) };
-  if (!user) return out; // same answer whether the account exists or not
-  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-  // send it the way they asked; if that way is not connected yet, use the other one on file so they are never locked out
-  const want = isEmail(raw) ? 'email' : 'sms'; const can = { sms: c.practice || !!c.twilio, email: c.practice || !!c.smtp };
-  const channel = can[want] ? want : want === 'sms' && user.email && can.email ? 'email' : want === 'email' && user.phone && can.sms ? 'sms' : want;
-  await db.run('UPDATE login_codes SET used_at = ? WHERE user_id = ? AND used_at IS NULL', [now(), user.id]);
-  await db.run('INSERT INTO login_codes (user_id, code_hash, channel, dest, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)', [user.id, sha(code + c.pepper), channel, channel === 'email' ? user.email : user.phone, addDays(10 / 1440).toISOString(), now()]);
-  const msg = `${c.name} sign-in code: ${code}. It works for 10 minutes. Did not ask for it? Ignore this.`;
-  await tell(db, c, channel === 'email' ? { ...user, phone: '' } : { ...user, email: '' }, 'Your sign-in code', msg, 'code', true, msg.replace(code, '••••••'));
-  if (c.practice) out.practice_code = code; // practice mode only: shown on screen so the hub can be tried without a phone
-  return out;
-}
-export async function verifyLogin(db, c, identifier, code) {
-  const user = await findUser(db, identifier);
-  const clean = String(code || '').replace(/\D/g, '');
-  if (!user || clean.length !== 6) return null;
-  const row = await db.get('SELECT * FROM login_codes WHERE user_id = ? AND used_at IS NULL AND expires_at > ? ORDER BY id DESC LIMIT 1', [user.id, now()]);
-  if (!row) return null;
-  if (row.attempts >= 5) { await db.run('UPDATE login_codes SET used_at = ? WHERE id = ?', [now(), row.id]); return null; }
-  const good = crypto.timingSafeEqual(Buffer.from(row.code_hash), Buffer.from(sha(clean + c.pepper)));
-  if (!good) { await db.run('UPDATE login_codes SET attempts = attempts + 1 WHERE id = ?', [row.id]); await log(db, null, user.id, 'wrong sign-in code'); return null; }
-  await db.run('UPDATE login_codes SET used_at = ? WHERE id = ?', [now(), row.id]);
-  const token = crypto.randomBytes(32).toString('base64url');
-  await db.run('INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_seen) VALUES (?, ?, ?, ?, ?)', [sha(token + c.pepper), user.id, now(), addDays(30).toISOString(), now()]);
-  await log(db, user.id, user.id, 'signed in');
-  return { token, user };
-}
 export async function sessionUser(db, c, token) {
   if (!token) return null;
   const s = await db.get('SELECT * FROM sessions WHERE token_hash = ? AND expires_at > ?', [sha(token + c.pepper), now()]);
   if (!s) return null;
-  return db.get('SELECT * FROM users WHERE id = ? AND archived = 0', [s.user_id]);
+  const u = await db.get('SELECT * FROM users WHERE id = ? AND archived = 0', [s.user_id]);
+  return u ? Object.defineProperty(u, 'session', { value: s, enumerable: false }) : null;
 }
 export async function signOut(db, c, token) { if (token) await db.run('DELETE FROM sessions WHERE token_hash = ?', [sha(token + c.pepper)]); }
 
 export const NEEDS = ['Security cameras', 'Wi-Fi and network', 'Website', 'Computer and IT support', 'Door access', 'Something else'];
-export async function signUp(db, c, body, ip = '') {
-  const s = await settings(db);
-  if (s.signup_open !== '1') return { ok: false, error: 'Sign-up is closed right now. Call us and we set you up.' };
-  const v = { first_name: text(body.first_name, 60), last_name: text(body.last_name, 60), company: text(body.company, 120), phone: phoneE164(body.phone), email: emailNorm(body.email), town: text(body.town, 80), need: NEEDS.includes(body.need) ? body.need : '', note: text(body.note, 1000) };
-  if (!v.first_name) return { ok: false, error: 'Please tell us your first name.' };
-  if (body.email && !isEmail(v.email)) return { ok: false, error: 'That email does not look right.' };
-  if (body.phone && !v.phone) return { ok: false, error: 'That mobile number does not look right.' };
-  if (!v.phone && !v.email) return { ok: false, error: 'Give a mobile number or an email so we can send your code.' };
-  if (!body.agree) return { ok: false, error: 'Please tick the box so we may send you codes and notices.' };
-  const identifier = v.phone || v.email;
-  if (text(body.website, 50)) return { ok: true, sent_to: v.phone ? prettyPhone(v.phone) : v.email }; // hidden field: only robots fill it. Same answer, nothing saved.
-  if (!(await allow(db, 'signup-ip:' + ip, 10, 60))) return { ok: false, error: 'Too many tries. Call us and we set you up.', status: 429 };
-  let user = (v.phone && await findUser(db, v.phone)) || (v.email && await findUser(db, v.email));
-  if (!user) {
-    const r = await db.run('INSERT INTO users (role, first_name, last_name, company, phone, email, town, need, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', ['client', v.first_name, v.last_name, v.company, v.phone, v.email, v.town, v.need, now(), now()]);
-    user = await db.get('SELECT * FROM users WHERE id = ?', [r.id]);
-    await log(db, user.id, user.id, 'made an account', v.need);
-    if (v.note) await db.run('UPDATE users SET notes_private = ? WHERE id = ?', ['From sign-up: ' + v.note, user.id]);
-    await tellOffice(db, c, `New hub account: ${fullName(user)}${v.company ? ' (' + v.company + ')' : ''}, ${prettyPhone(v.phone) || v.email}. Wants: ${v.need || 'not said'}. ${c.base}/hub/office/clients/${user.id}`);
-  }
-  return startLogin(db, c, identifier, ip);
-}
+/** Name, business, town and texts. The mobile number and email are sign-in details: they change in Sign-In and Security, behind a code. */
 export async function saveAccount(db, user, body) {
-  const email = emailNorm(body.email);
-  if (body.email && !isEmail(email)) return { ok: false, error: 'That email does not look right.' };
-  await db.run('UPDATE users SET first_name = ?, last_name = ?, company = ?, town = ?, email = CASE WHEN ? != \'\' THEN ? ELSE email END, text_ok = ?, updated_at = ? WHERE id = ?',
-    [text(body.first_name, 60) || user.first_name, text(body.last_name, 60), text(body.company, 120), text(body.town, 80), email, email, body.text_ok ? 1 : 0, now(), user.id]);
+  await db.run('UPDATE users SET first_name = ?, last_name = ?, company = ?, town = ?, text_ok = ?, updated_at = ? WHERE id = ?',
+    [text(body.first_name, 60) || user.first_name, text(body.last_name, 60), text(body.company, 120), text(body.town, 80), body.text_ok ? 1 : 0, now(), user.id]);
   await log(db, user.id, user.id, 'updated their details');
   return { ok: true };
 }
+
+// ---------- the vault: saved device logins ----------
+const vaultKey = (c) => crypto.createHash('sha256').update('piets-hub-vault:' + c.vault).digest();
+/** Scrambles a value before it is saved. `place` ties it to its own row, so a copied value does not open on another device. */
+export function seal(c, value, place) {
+  const iv = crypto.randomBytes(12); const ci = crypto.createCipheriv('aes-256-gcm', vaultKey(c), iv); ci.setAAD(Buffer.from(place));
+  const ct = Buffer.concat([ci.update(String(value), 'utf8'), ci.final()]);
+  return ['v1', iv.toString('base64url'), ci.getAuthTag().toString('base64url'), ct.toString('base64url')].join('.');
+}
+export function unseal(c, blob, place) {
+  const [v, iv, tag, ct] = String(blob || '').split('.');
+  if (v !== 'v1' || !ct) return null;
+  try { const d = crypto.createDecipheriv('aes-256-gcm', vaultKey(c), Buffer.from(iv, 'base64url')); d.setAAD(Buffer.from(place)); d.setAuthTag(Buffer.from(tag, 'base64url')); return Buffer.concat([d.update(Buffer.from(ct, 'base64url')), d.final()]).toString('utf8'); } catch { return null; }
+}
+/** Factory passwords never go in the vault: the maker's own pages list them (InVid: admin / 123456). */
+const FACTORY = new Set(['', 'admin', '123456', '12345', '1234', '12345678', '123456789', 'password', 'admin123', 'admin1234', '888888', '666666', '111111', '000000', 'user', 'guest', 'default', 'root', 'pass', 'abc123']);
+export const factoryPassword = (pw, user = '') => FACTORY.has(String(pw).toLowerCase()) || String(pw) === String(user);
 
 // ---------- cameras and devices ----------
 export const KINDS = { recorder: 'Camera recorder', camera: 'Camera', network: 'Wi-Fi and network', door: 'Door access', piet_box: 'Piet Box', other: 'Other device' };
@@ -227,13 +194,41 @@ function clientDevice(d, s, paused) {
   const m = makers(s)[d.maker] || makers(s).other; const cam = d.kind === 'recorder' || d.kind === 'camera';
   return { id: d.id, site: d.site || 'Main location', kind: d.kind, kind_name: KINDS[d.kind] || KINDS.other, maker: m.name, label: d.label || KINDS[d.kind], model: d.model,
     serial_end: d.serial ? d.serial.slice(-4) : '', cameras: d.cameras, bad: badCams(d.bad_cams, d.cameras), status: d.status, status_name: DEVICE_STATES[d.status] || DEVICE_STATES.new, status_note: d.status_note, checked_at: d.checked_at,
-    is_camera: cam, live: cam && !paused && !!safeUrl(d.live_url), live_url: cam && !paused ? safeUrl(d.live_url) : '', app: cam ? m.app : '', web: cam && !paused ? m.web : '' };
+    is_camera: cam, live: cam && !paused && !!safeUrl(d.live_url), live_url: cam && !paused ? safeUrl(d.live_url) : '', app: cam ? m.app : '', web: cam && !paused ? m.web : '',
+    // the saved login: user name and QR code number show; the password itself only after a fresh code (api.js /devices/:id/reveal)
+    has_login: !!d.login_secret, login_user: paused ? '' : d.login_user, login_qr: paused ? '' : d.login_qr };
 }
 export async function listDevices(db, userId, { forClient = true, paused = false } = {}) {
   const rows = await db.all('SELECT * FROM devices WHERE user_id = ? AND archived = 0 ORDER BY site, kind, id', [userId]);
-  if (!forClient) return rows.map((d) => ({ ...d, kind_name: KINDS[d.kind] || KINDS.other, status_name: DEVICE_STATES[d.status] || DEVICE_STATES.new }));
+  if (!forClient) return rows.map(({ login_secret, ...d }) => ({ ...d, has_login: !!login_secret, kind_name: KINDS[d.kind] || KINDS.other, status_name: DEVICE_STATES[d.status] || DEVICE_STATES.new }));
   const s = await settings(db);
   return rows.map((d) => clientDevice(d, s, paused));
+}
+/** Saves the user name, QR code number and (scrambled) password of a device. A password needs the client's written OK first. */
+export async function saveLogin(db, c, actor, userId, id, b) {
+  if (!('login_user' in b) && !('login_pass' in b) && !('login_qr' in b)) return { ok: true };
+  const row = await db.get('SELECT * FROM devices WHERE id = ? AND user_id = ?', [id, userId]);
+  if (!row) return { ok: false, error: 'Device not found.' };
+  const user = text(b.login_user, 80); const qr = text(b.login_qr, 40).replace(/\s+/g, ''); const pass = String(b.login_pass ?? '');
+  if (pass.length > 120) return { ok: false, error: 'That password is too long.' };
+  let secret = row.login_secret; let consentAt = row.login_consent_at; let note = row.login_consent_note;
+  if (b.login_clear) secret = '';
+  else if (pass) {
+    if (factoryPassword(pass, user)) return { ok: false, error: 'That is a factory password. Change it on the device first, then save the new one here.' };
+    if (!b.login_consent && !row.login_consent_at) return { ok: false, error: 'Get the client to agree in writing first, then tick the box that says they did.' };
+    secret = seal(c, pass, 'device:' + id);
+    if (b.login_consent) { consentAt = consentAt || now(); note = text(b.login_consent_note, 200) || note || 'Client agreed in writing'; }
+  }
+  await db.run('UPDATE devices SET login_user = ?, login_qr = ?, login_secret = ?, login_consent_at = ?, login_consent_note = ?, updated_at = ? WHERE id = ?', [user, qr, secret, consentAt, note, now(), id]);
+  if (pass || b.login_clear) await log(db, actor.id, userId, b.login_clear ? 'device password removed' : 'device password saved', row.label);
+  return { ok: true };
+}
+/** The one place a saved device password is ever unscrambled. Every look is written to the log, with who looked. */
+export async function revealLogin(db, c, actor, device) {
+  const pass = unseal(c, device.login_secret, 'device:' + device.id);
+  if (pass === null) return { ok: false, error: 'This password cannot be opened. Ask Piets to save it again.' };
+  await log(db, actor.id, device.user_id, 'saw a device password', device.label || KINDS[device.kind]);
+  return { ok: true, login_user: device.login_user, login_qr: device.login_qr, password: pass };
 }
 export async function saveDevice(db, actor, userId, id, b) {
   const f = [text(b.site, 80), KINDS[b.kind] ? b.kind : 'other', ['invid', 'ens', 'other'].includes(b.maker) ? b.maker : 'other', text(b.label, 120), text(b.model, 80), text(b.serial, 80),
@@ -530,7 +525,7 @@ export async function officeSummary(db, today = day()) {
   return { clients: clients.length, late: clients.filter((c) => c.account.late_days > 0 && !c.account.paused), paused: clients.filter((c) => c.account.paused), owed_cents: clients.reduce((s, c) => s + c.account.owes_cents, 0),
     tickets, urgent: tickets.filter((t) => t.urgent).length, devices_bad: dev.map((d) => ({ id: d.id, label: d.label || KINDS[d.kind], status_name: DEVICE_STATES[d.status], status_note: d.status_note, site: d.site, user_id: d.user_id, client: fullName(d) })) };
 }
-const WORDS = { 'made an account': 'made an account', 'ticket opened': 'opened a ticket', 'wrote on ticket': 'wrote on a ticket', 'payment received': 'payment received', 'account paused': 'account was paused', 'account back on': 'account is back on', 'payment reminder': 'was sent a payment reminder', 'invoice sent': 'was sent an invoice', 'updated their details': 'updated their details', 'device added': 'got a new device', 'website added': 'got a website', 'given more time': 'was given more time to pay' };
+const WORDS = { 'saw a device password': 'looked at a saved device password', 'device password saved': 'had a device password saved', 'device password removed': 'had a device password removed', 'set a new password': 'set a new password', 'changed their password': 'changed their password', 'locked after wrong passwords': 'was locked for 15 minutes after 5 wrong passwords', 'signed in on a new device': 'signed in on a new device', 'invite sent': 'was sent a sign-up invite', 'unlocked by the office': 'was unlocked by the office', 'devices forgotten': 'had their remembered devices forgotten', 'changed their contact details': 'changed their mobile or email', 'made an account': 'made an account', 'ticket opened': 'opened a ticket', 'wrote on ticket': 'wrote on a ticket', 'payment received': 'payment received', 'account paused': 'account was paused', 'account back on': 'account is back on', 'payment reminder': 'was sent a payment reminder', 'invoice sent': 'was sent an invoice', 'updated their details': 'updated their details', 'device added': 'got a new device', 'website added': 'got a website', 'given more time': 'was given more time to pay' };
 /** Recent activity in plain words, with names. Sign-in codes and system noise never show. */
 export async function activity(db, { userId = null, limit = 12 } = {}) {
   const rows = await db.all(`SELECT l.*, u.first_name, u.last_name FROM log l LEFT JOIN users u ON u.id = l.user_id WHERE l.what IN (${Object.keys(WORDS).map(() => '?').join(',')}) ${userId ? 'AND l.user_id = ?' : ''} ORDER BY l.created_at DESC, l.id DESC LIMIT ?`, [...Object.keys(WORDS), ...(userId ? [userId] : []), limit]);

@@ -2,8 +2,9 @@
 // handle({ method, path, query, headers, raw, ip }, env) -> { status, headers, body }
 import { openDb } from './db.js';
 import * as H from './core.js';
-import { seedPractice } from './seed.js';
+import { seedPractice, PRACTICE_PASSWORD } from './seed.js';
 import * as R from './review.js';
+import * as A from './auth.js';
 
 const json = (status, body, headers = {}) => ({ status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers }, body: JSON.stringify(body) });
 const bad = (error, status = 400) => json(status, { ok: false, error });
@@ -66,19 +67,37 @@ export async function handle(req, env = process.env) {
     if (rawText) { try { body = JSON.parse(rawText); } catch { return bad('Could not read that.'); } }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return bad('Could not read that.');
   }
-  const token = cookieOf(req.headers).hub_s;
+  const jar = cookieOf(req.headers); const token = jar.hub_s; const ua = String(req.headers['user-agent'] || '').slice(0, 300);
   const secure = c.base.startsWith('https') && !c.practice ? ' Secure;' : '';
-  const setCookie = (value, age) => ({ 'set-cookie': `hub_s=${value}; Path=/; HttpOnly;${secure} SameSite=Lax; Max-Age=${age}` });
+  const cookie = (name, value, age, same = 'Lax') => `${name}=${value}; Path=/; HttpOnly;${secure} SameSite=${same}; Max-Age=${age}`;
+  const setCookie = (value, age) => ({ 'set-cookie': cookie('hub_s', value, age) });
+  const rememberAge = async () => Math.max(1, parseInt((await H.settings(db)).remember_days, 10) || 90) * 86400;
+  /** A finished sign-in: the session cookie, the half-done cookie cleared, and the remembered-device cookie when they ticked the box. */
+  const signedIn = async (r) => json(200, { ok: true, office: A.isOffice(r.user) }, { 'set-cookie': [cookie('hub_s', r.token, r.user.role === 'owner' ? 12 * 3600 : 30 * 86400), cookie('hub_p', '', 0, 'Strict'), ...(r.device ? [cookie('hub_d', r.device, await rememberAge())] : [])] });
+  const halfway = (r, extra = {}) => json(r.status || (r.ok ? 200 : 400), { ...r, pending: undefined, user: undefined, ...extra }, r.pending ? { 'set-cookie': cookie('hub_p', r.pending, 15 * 60, 'Strict') } : {});
 
-  if (is('GET', /^\/public$/)) { const s = await H.settings(db); return json(200, { ok: true, practice: c.practice, signup_open: s.signup_open === '1', needs: H.NEEDS, about: H.ABOUT, phone: c.phone, name: c.name, email: c.email, site: c.site }); }
-  if (is('POST', /^\/auth\/start$/)) { const r = await H.startLogin(db, c, body.identifier, req.ip); return json(r.status || (r.ok ? 200 : 400), r); }
-  if (is('POST', /^\/auth\/signup$/)) { const r = await H.signUp(db, c, body, req.ip); return json(r.status || (r.ok ? 200 : 400), r); }
-  if (is('POST', /^\/auth\/verify$/)) {
-    if (!(await H.allow(db, 'verify-ip:' + req.ip, 40, 15))) return bad('Too many tries. Wait 15 minutes, or call us.', 429);
-    const r = await H.verifyLogin(db, c, body.identifier, body.code);
-    if (!r) return bad('That code is not right, or it ran out. Ask for a new one.', 401);
-    return json(200, { ok: true, office: OFFICE.includes(r.user.role) }, setCookie(r.token, 30 * 86400));
+  if (is('GET', /^\/public$/)) { const s = await H.settings(db); return json(200, { ok: true, practice: c.practice, signup_open: s.signup_open === '1', remember_days: Number(s.remember_days) || 90, needs: H.NEEDS, about: H.ABOUT, phone: c.phone, name: c.name, email: c.email, site: c.site, ...(c.practice ? { practice_password: PRACTICE_PASSWORD } : {}) }); }
+  // ---- signing in (bank style: password, then a code only on a device we do not know yet) ----
+  if (is('POST', /^\/auth\/login$/)) {
+    const r = await A.login(db, c, { identifier: body.identifier, password: body.password, device: jar.hub_d, ip: req.ip, ua });
+    if (!r.ok) return json(r.status || 400, r);
+    return r.need_code ? halfway(r) : signedIn(r);
   }
+  if (is('POST', /^\/auth\/code\/send$/)) { const r = await A.codeSend(db, c, jar.hub_p, body.channel); return json(r.status || (r.ok ? 200 : 400), r); }
+  if (is('POST', /^\/auth\/code\/check$/)) {
+    if (!(await H.allow(db, 'verify-ip:' + req.ip, 40, 15))) return bad(`Too many tries. Wait 15 minutes. ${A.STUCK}`, 429);
+    const r = await A.codeCheck(db, c, { pending: jar.hub_p, code: body.code, remember: body.remember, device: jar.hub_d, ua });
+    return r.ok ? signedIn(r) : json(r.status || 400, r);
+  }
+  if (is('POST', /^\/auth\/reset\/start$/)) return halfway(await A.resetStart(db, c, { identifier: body.identifier, channel: body.channel, ip: req.ip }));
+  if (is('POST', /^\/auth\/reset\/finish$/)) {
+    if (!(await H.allow(db, 'verify-ip:' + req.ip, 40, 15))) return bad(`Too many tries. Wait 15 minutes. ${A.STUCK}`, 429);
+    const r = await A.resetFinish(db, c, { pending: jar.hub_p, code: body.code, password: body.password, remember: body.remember, device: jar.hub_d, ua });
+    return r.ok ? signedIn(r) : json(r.status || 400, r);
+  }
+  if (is('POST', /^\/auth\/signup$/)) return halfway(await A.signUp(db, c, body, req.ip));
+  if (is('GET', /^\/auth\/invite$/)) { const r = await A.inviteInfo(db, c, req.query.t); return json(r.status || 200, r); }
+  if (is('POST', /^\/auth\/invite$/)) return halfway(await A.inviteSend(db, c, body.t, body.channel));
   if (is('POST', /^\/auth\/signout$/)) { await H.signOut(db, c, token); return json(200, { ok: true }, setCookie('', 0)); }
   if ((x = /^\/practice\/pay\/([\w-]{10,60})$/.exec(path))) {
     if (!c.practice) return bad('Not found.', 404); // the practice checkout exists in practice mode only
@@ -96,6 +115,19 @@ export async function handle(req, env = process.env) {
   // ---- signed-in people only ----
   const me = await H.sessionUser(db, c, token);
   if (!me) return bad('Please sign in.', 401);
+  // the few risky things (seeing a saved password, changing Wi-Fi, the card, the phone, email or password) need one more code
+  const needCode = async () => (await A.stepped(me) ? null : json(428, { ok: false, need_code: true, error: 'For your safety, enter a quick code first.', ways: A.waysFor(c, me) }));
+  if (is('POST', /^\/step\/send$/)) { const r = await A.sendCode(db, c, me, body.channel, 'step'); return json(r.status || (r.ok ? 200 : 400), r); }
+  if (is('POST', /^\/step\/check$/)) {
+    if (!(await A.checkCode(db, c, me, 'step', body.code))) return bad(`That code is not right, or it ran out. Ask for a new one. ${A.STUCK}`, 401);
+    await db.run('UPDATE sessions SET stepup_until = ? WHERE token_hash = ?', [new Date(Date.now() + 5 * 60000).toISOString(), me.session.token_hash]);
+    return json(200, { ok: true });
+  }
+  if (is('GET', /^\/account\/security$/)) return json(200, { ok: true, devices: await A.remembered(db, c, me, jar.hub_d), remember_days: Number((await H.settings(db)).remember_days), has_password: !!me.pw_hash, pw_at: me.pw_at, last_signin: me.last_signin, ways: A.waysFor(c, me) });
+  if (is('POST', /^\/account\/password$/)) { const no = await needCode(); if (no) return no; const r = await A.changePassword(db, c, me, body.password); return json(r.status || (r.ok ? 200 : 400), r); }
+  if (is('POST', /^\/account\/contact$/)) { const no = await needCode(); if (no) return no; const r = await A.changeContact(db, c, me, body); return json(r.status || (r.ok ? 200 : 400), r); }
+  if (is('POST', /^\/account\/forget$/)) { await A.forgetDevices(db, c, me, me, body.id || null); return json(200, { ok: true }); }
+  if (is('POST', /^\/account\/signout-all$/)) { await db.run('DELETE FROM sessions WHERE user_id = ?', [me.id]); await A.forgetDevices(db, c, me, me); return json(200, { ok: true }, { 'set-cookie': [cookie('hub_s', '', 0), cookie('hub_d', '', 0)] }); }
   const acct = me.role === 'client' ? await H.accountState(db, me) : null;
   const isOffice = OFFICE.includes(me.role); const isOwner = me.role === 'owner';
 
@@ -112,6 +144,13 @@ export async function handle(req, env = process.env) {
       return json(200, { ok: true, account: acct, devices, websites: await H.listWebsites(db, me.id, { paused: acct.paused }), invoices, tickets: await H.listTickets(db, { userId: me.id, openOnly: true }), demos: await R.listDemos(db, me.id, true) });
     }
     if (is('GET', /^\/devices$/)) return json(200, { ok: true, locked: acct.paused, devices: await H.listDevices(db, me.id, { paused: acct.paused }) });
+    if ((x = is('POST', /^\/devices\/(\d+)\/reveal$/))) {
+      const d = await db.get('SELECT * FROM devices WHERE id = ? AND user_id = ? AND archived = 0', [Number(x[1]), me.id]);
+      if (!d || !d.login_secret) return bad('Not found.', 404);
+      if (acct.paused) return bad(`Your account is paused. Pay what is due and this opens again. ${A.STUCK}`, 403);
+      const no = await needCode(); if (no) return no;
+      const r = await H.revealLogin(db, c, me, d); return json(r.ok ? 200 : 400, r);
+    }
     if (is('GET', /^\/websites$/)) return json(200, { ok: true, locked: acct.paused, websites: await H.listWebsites(db, me.id, { paused: acct.paused }) });
     if (is('GET', /^\/invoices$/)) return json(200, { ok: true, account: acct, invoices: await H.listInvoices(db, me.id), rules: await H.rules(db) });
     if ((x = /^\/invoices\/(\d+)(\/pay)?$/.exec(path))) {
@@ -172,7 +211,33 @@ export async function handle(req, env = process.env) {
     if ((phone && await H.findUser(db, phone)) || (H.isEmail(email) && await H.findUser(db, email))) return bad('Someone with that number or email is already in the hub.');
     const r = await db.run("INSERT INTO users (role, first_name, last_name, company, phone, email, town, created_at, updated_at) VALUES ('client', ?, ?, ?, ?, ?, ?, ?, ?)", [String(body.first_name).trim().slice(0, 60), String(body.last_name || '').trim().slice(0, 60), String(body.company || '').trim().slice(0, 120), phone, H.isEmail(email) ? email : '', String(body.town || '').trim().slice(0, 80), H.now(), H.now()]);
     await H.log(db, me.id, r.id, 'client added by the office');
-    return json(200, { ok: true, id: r.id });
+    const added = await db.get('SELECT * FROM users WHERE id = ?', [r.id]);
+    const inv = body.invite === false ? null : await A.makeInvite(db, c, me, added, true);
+    return json(200, { ok: true, id: r.id, invite: inv ? inv.link : '' });
+  }
+  // Help a Client Sign In: the owner unlocks, forgets their devices, or sends a fresh setup link. The client then picks their own password.
+  if ((x = /^\/office\/clients\/(\d+)\/signin$/.exec(path))) {
+    const no = ownerOnly(); if (no) return no;
+    const u = await client(x[1]); if (!u) return bad('Not found.', 404);
+    if (m === 'POST') {
+      if (body.do === 'unlock') await A.unlock(db, me, u);
+      else if (body.do === 'forget') { await A.forgetDevices(db, c, me, u); await db.run('DELETE FROM sessions WHERE user_id = ?', [u.id]); }
+      else if (body.do === 'invite' || body.do === 'link') { const inv = await A.makeInvite(db, c, me, u, body.do === 'invite'); return json(200, { ok: true, link: inv.link, info: await A.signinInfo(db, c, await client(u.id)) }); }
+      else return bad('Pick unlock, forget or invite.');
+    }
+    return json(200, { ok: true, info: await A.signinInfo(db, c, await client(u.id)) });
+  }
+  if (is('GET', /^\/office\/signin-help$/)) {
+    const no = ownerOnly(); if (no) return no;
+    const rows = await db.all("SELECT * FROM users WHERE role = 'client' AND archived = 0 ORDER BY first_name, last_name");
+    const t = H.now();
+    return json(200, { ok: true, clients: rows.map((u) => ({ id: u.id, name: H.fullName(u), company: u.company, phone: H.prettyPhone(u.phone), email: u.email, has_password: !!u.pw_hash, locked: !!(u.locked_until && u.locked_until > t), last_signin: u.last_signin })) });
+  }
+  if ((x = is('POST', /^\/office\/devices\/(\d+)\/reveal$/))) {
+    const d = await db.get('SELECT * FROM devices WHERE id = ? AND archived = 0', [Number(x[1])]);
+    if (!d || !d.login_secret) return bad('Not found.', 404);
+    const no = await needCode(); if (no) return no;
+    const r = await H.revealLogin(db, c, me, d); return json(r.ok ? 200 : 400, r);
   }
   if ((x = /^\/office\/clients\/(\d+)(?:\/(devices|websites|invoices|plans|tickets|pause|unpause|hold))?$/.exec(path))) {
     const u = await client(x[1]);
@@ -192,7 +257,7 @@ export async function handle(req, env = process.env) {
       await H.log(db, me.id, u.id, 'client details changed by the office');
       return json(200, { ok: true });
     }
-    if (part === 'devices') return json(200, { ok: true, id: await H.saveDevice(db, me, u.id, null, body) });
+    if (part === 'devices') { const id = await H.saveDevice(db, me, u.id, null, body); const l = await H.saveLogin(db, c, me, u.id, id, body); return json(200, { ok: true, id, login_error: l.ok ? '' : l.error }); }
     if (part === 'websites') return json(200, { ok: true, id: await H.saveWebsite(db, me, u.id, null, body) });
     if (part === 'tickets') { const r = await H.openTicket(db, c, me, u, body); return json(r.status || (r.ok ? 200 : 400), r); }
     const no = ownerOnly(); if (no) return no;
@@ -219,7 +284,10 @@ export async function handle(req, env = process.env) {
     const table = x[1]; const row = await db.get(`SELECT * FROM ${table} WHERE id = ?`, [Number(x[2])]);
     if (!row) return bad('Not found.', 404);
     if (x[3]) { await db.run(`UPDATE ${table} SET archived = ?, updated_at = ? WHERE id = ?`, [body.restore ? 0 : 1, H.now(), row.id]); await H.log(db, me.id, row.user_id, table === 'devices' ? 'device put away' : 'website put away'); return json(200, { ok: true }); }
-    if (table === 'devices') await H.saveDevice(db, me, row.user_id, row.id, body); else await H.saveWebsite(db, me, row.user_id, row.id, body);
+    if (table === 'devices') {
+      const l = await H.saveLogin(db, c, me, row.user_id, row.id, body); if (!l.ok) return bad(l.error); // check the password first, so nothing half-saves
+      await H.saveDevice(db, me, row.user_id, row.id, body);
+    } else await H.saveWebsite(db, me, row.user_id, row.id, body);
     return json(200, { ok: true });
   }
   if ((x = /^\/office\/invoices\/(\d+)\/(send|payment|void)$/.exec(path)) && m === 'POST') {
@@ -250,15 +318,16 @@ export async function handle(req, env = process.env) {
     const no = ownerOnly(); if (no) return no;
     if (m === 'POST') await H.saveSettings(db, body);
     const team = await db.all("SELECT id, role, first_name, last_name, phone, email FROM users WHERE role IN ('owner', 'tech') AND archived = 0 ORDER BY role, first_name");
-    return json(200, { ok: true, settings: await H.settings(db), connected: { cards: !!c.stripe, texts: !!c.twilio, email: !!c.smtp, practice: c.practice }, team: team.map((t) => ({ ...t, phone: H.prettyPhone(t.phone) })) });
+    return json(200, { ok: true, settings: await H.settings(db), connected: { cards: !!c.stripe, codes: !!c.verify, texts: !!c.twilio, email: !!c.smtp, practice: c.practice }, team: team.map((t) => ({ ...t, phone: H.prettyPhone(t.phone) })) });
   }
   if (is('POST', /^\/office\/team$/)) {
     const no = ownerOnly(); if (no) return no;
     const phone = H.phoneE164(body.phone); const email = H.emailNorm(body.email);
     if (!String(body.first_name || '').trim() || (!phone && !H.isEmail(email))) return bad('Type a first name and a mobile number or email.');
     if ((phone && await H.findUser(db, phone)) || (H.isEmail(email) && await H.findUser(db, email))) return bad('Someone with that number or email is already in the hub.');
-    await db.run("INSERT INTO users (role, first_name, last_name, phone, email, created_at, updated_at) VALUES ('tech', ?, ?, ?, ?, ?, ?)", [String(body.first_name).trim().slice(0, 60), String(body.last_name || '').trim().slice(0, 60), phone, H.isEmail(email) ? email : '', H.now(), H.now()]);
-    return json(200, { ok: true });
+    const r = await db.run("INSERT INTO users (role, first_name, last_name, phone, email, created_at, updated_at) VALUES ('tech', ?, ?, ?, ?, ?, ?)", [String(body.first_name).trim().slice(0, 60), String(body.last_name || '').trim().slice(0, 60), phone, H.isEmail(email) ? email : '', H.now(), H.now()]);
+    const inv = await A.makeInvite(db, c, me, await db.get('SELECT * FROM users WHERE id = ?', [r.id]), true); // they pick their own password; nobody else ever knows it
+    return json(200, { ok: true, invite: inv.link });
   }
   if (is('GET', /^\/office\/outbox$/)) { const no = ownerOnly(); if (no) return no; return json(200, { ok: true, practice: c.practice, rows: await db.all('SELECT o.id, o.channel, o.dest, o.subject, o.body, o.kind, o.sent, o.error, o.created_at, u.first_name, u.last_name FROM outbox o LEFT JOIN users u ON u.id = o.user_id ORDER BY o.created_at DESC, o.id DESC LIMIT 60') }); }
   return bad('Not found.', 404);

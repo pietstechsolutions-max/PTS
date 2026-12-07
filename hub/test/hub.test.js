@@ -19,18 +19,31 @@ before(async () => {
 });
 after(async () => { await new Promise((r) => server.close(r)); await closeDb(); });
 
+const PW = 'Practice-2026'; // the example people's practice password (hub/seed.js)
 function person() {
-  let cookie = '';
+  const jar = {};
   const call = async (method, path, body, headers = {}) => {
-    const h = { ...headers }; if (cookie) h.cookie = cookie;
+    const h = { ...headers }; const ck = Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; '); if (ck) h.cookie = ck;
     if (method !== 'GET') { h['content-type'] = 'application/json'; if (!('x-hub' in headers)) h['x-hub'] = '1'; }
     for (const k of Object.keys(h)) if (h[k] === null) delete h[k];
     const r = await fetch(base + '/api/hub' + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
-    const sc = r.headers.getSetCookie?.()[0]; if (sc) cookie = sc.split(';')[0];
+    for (const sc of r.headers.getSetCookie?.() || []) { const [kv] = sc.split(';'); const i = kv.indexOf('='); const k = kv.slice(0, i); const v = kv.slice(i + 1); if (!v || /Max-Age=0/.test(sc)) delete jar[k]; else jar[k] = v; }
     let j = null; try { j = await r.json(); } catch { /* not json */ }
     return { status: r.status, j };
   };
-  return { get: (p) => call('GET', p), post: (p, b = {}, h) => call('POST', p, b, h), signIn: async (id) => { const s = await call('POST', '/auth/start', { identifier: id }); assert.ok(s.j.practice_code, 'practice mode shows the code'); const v = await call('POST', '/auth/verify', { identifier: id, code: s.j.practice_code }); assert.equal(v.status, 200); return v.j; } };
+  const signIn = async (id, { remember = false, password = PW } = {}) => {
+    const l = await call('POST', '/auth/login', { identifier: id, password });
+    assert.equal(l.status, 200, JSON.stringify(l.j));
+    if (!l.j.need_code) return l.j;
+    const s = await call('POST', '/auth/code/send', { channel: 'sms' }); assert.ok(s.j.practice_code, 'practice mode shows the code');
+    const v = await call('POST', '/auth/code/check', { code: s.j.practice_code, remember }); assert.equal(v.status, 200, JSON.stringify(v.j)); return v.j;
+  };
+  /** An office invite, the way a client takes it: open the link, get a code, pick a password. */
+  const acceptInvite = async (link, password = 'Fresh-Client-Pass-1') => {
+    const t = link.split('/').pop(); const s = await call('POST', '/auth/invite', { t, channel: 'sms' }); assert.ok(s.j.practice_code, JSON.stringify(s.j));
+    const f = await call('POST', '/auth/reset/finish', { code: s.j.practice_code, password }); assert.equal(f.status, 200, JSON.stringify(f.j)); return f.j;
+  };
+  return { jar, get: (p) => call('GET', p), post: (p, b = {}, h) => call('POST', p, b, h), signIn, acceptInvite };
 }
 const daysAgo = (n) => H.day(new Date(Date.now() - n * 86400000)); // the business's own calendar day
 
@@ -42,52 +55,155 @@ test('health and public facts; the hub starts in practice mode with example peop
   assert.equal(p.j.signup_open, true);
 });
 
-test('sign-in: a code, no password; wrong codes lock it; strangers learn nothing; forged requests are refused', async () => {
+test('sign-in, the bank way: password, one code on a new device, remember the device, owner gives a code every time, plain errors', async () => {
   const a = person();
   assert.equal((await a.get('/me')).status, 401);
-  // unknown number: same friendly answer, no code made
-  const ghost = await a.post('/auth/start', { identifier: '631-555-0999' });
-  assert.equal(ghost.status, 200); assert.equal(ghost.j.practice_code, undefined);
-  assert.equal((await a.post('/auth/start', { identifier: 'not a phone' })).status, 400);
-  // five wrong tries kill the code
-  let s = await a.post('/auth/start', { identifier: '631-555-0100' });
-  const code = s.j.practice_code; const wrong = code === '111111' ? '222222' : '111111';
-  for (let i = 0; i < 5; i++) assert.equal((await a.post('/auth/verify', { identifier: '631-555-0100', code: wrong })).status, 401);
-  assert.equal((await a.post('/auth/verify', { identifier: '631-555-0100', code })).status, 401, 'right code is dead after five wrong ones');
-  // a fresh code works, by phone or by email
-  const me = await a.signIn('demo@example.com');
-  assert.equal(me.office, false);
-  const who = await a.get('/me');
-  assert.equal(who.j.user.name, 'Demo Customer'); assert.equal(who.j.account.paused, false);
-  // the code itself is never kept on file
-  const kept = await db.all("SELECT body FROM outbox WHERE kind = 'code'");
-  assert.ok(kept.length >= 2); for (const k of kept) assert.doesNotMatch(k.body, /\d{6}/);
+  assert.equal((await a.post('/auth/login', { identifier: 'not a phone', password: PW })).status, 400);
+  // a stranger and a wrong password get the same answer, and every error says what to do next
+  const ghost = await a.post('/auth/login', { identifier: '631-555-0999', password: PW });
+  const wrong = await a.post('/auth/login', { identifier: '631-555-0100', password: 'Not-The-One-1' });
+  assert.deepEqual([ghost.status, wrong.status], [401, 401]); assert.equal(ghost.j.error, wrong.j.error);
+  assert.match(wrong.j.error, /First Time or Forgot Password/); assert.match(wrong.j.error, /Stuck\? Call or text 631-871-5957\.$/);
+  // right password, new device: one code, their pick of text, call or email, addresses hidden but the end
+  const l = await a.post('/auth/login', { identifier: '631-555-0100', password: PW });
+  assert.equal(l.j.need_code, true); assert.equal(l.j.pending, undefined, 'the half-done sign-in rides in a cookie, never in the page');
+  assert.deepEqual(l.j.ways.map((w) => [w.channel, w.to]), [['sms', '•••-•••-0100'], ['call', '•••-•••-0100'], ['email', 'd•••@example.com']]);
+  assert.equal((await a.get('/me')).status, 401, 'not signed in until the code');
+  const s1 = await a.post('/auth/code/send', { channel: 'call' }); assert.equal(s1.j.channel, 'call'); assert.ok(s1.j.practice_code);
+  const bad = s1.j.practice_code === '111111' ? '222222' : '111111';
+  for (let i = 0; i < 5; i++) assert.equal((await a.post('/auth/code/check', { code: bad })).status, 401);
+  assert.equal((await a.post('/auth/code/check', { code: s1.j.practice_code })).status, 401, 'right code is dead after five wrong ones');
+  const s2 = await a.post('/auth/code/send', { channel: 'sms' });
+  const v = await a.post('/auth/code/check', { code: s2.j.practice_code, remember: true });
+  assert.equal(v.status, 200); assert.equal(v.j.office, false); assert.ok(a.jar.hub_d, 'Remember This Device leaves a device cookie');
+  assert.equal((await a.get('/me')).j.user.name, 'Demo Customer');
+  // the same device next time: password only, no code
+  const again = person(); again.jar.hub_d = a.jar.hub_d;
+  const quick = await again.post('/auth/login', { identifier: 'demo@example.com', password: PW });
+  assert.equal(quick.status, 200); assert.equal(quick.j.need_code, undefined); assert.equal((await again.get('/me')).status, 200);
+  // a different device asks for a code, and the client hears about the new sign-in
+  const before = (await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'security'")).n;
+  const other = person(); await other.signIn('demo@example.com');
+  assert.equal((await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'security'")).n, before + 1, 'a notice about the new device');
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'security' ORDER BY id DESC LIMIT 1")).body, /new sign-in to your account on/);
+  // the owner's sign-in is the master key: a code every time, even on a remembered device
+  const o = person(); await o.signIn('office@example.com', { remember: true });
+  const o2 = person(); o2.jar.hub_d = o.jar.hub_d || 'none';
+  assert.equal((await o2.post('/auth/login', { identifier: 'office@example.com', password: PW })).j.need_code, true);
+  // nothing secret is kept in plain words: not the codes, not the passwords
+  for (const k of await db.all("SELECT body FROM outbox WHERE kind = 'code'")) assert.doesNotMatch(k.body, /\d{6}/);
   assert.equal((await db.all('SELECT code_hash FROM login_codes')).every((r) => /^[0-9a-f]{64}$/.test(r.code_hash)), true);
+  for (const u of await db.all("SELECT pw_hash FROM users WHERE pw_hash != ''")) { assert.match(u.pw_hash, /^s1\$131072\$8\$1\$/); assert.doesNotMatch(u.pw_hash, /Practice/); }
   // writes need our own header and our own address
   assert.equal((await a.post('/account', { first_name: 'X' }, { 'x-hub': null })).status, 403);
   assert.equal((await a.post('/account', { first_name: 'X' }, { origin: 'https://evil.example' })).status, 403);
-  // sign out really ends it
   await a.post('/auth/signout');
   assert.equal((await a.get('/me')).status, 401);
 });
 
-test('sign-up: a new person makes an account, the office is told, robots and bad input are turned away', async () => {
+test('5 wrong passwords lock it for 15 minutes; forgot password unlocks it with one code; strangers learn nothing', async () => {
+  const p = person();
+  for (let i = 0; i < 4; i++) assert.equal((await p.post('/auth/login', { identifier: 'pat@example.com', password: 'Wrong-Guess-' + i })).status, 401);
+  const fifth = await p.post('/auth/login', { identifier: 'pat@example.com', password: 'Wrong-Guess-5' });
+  assert.equal(fifth.status, 423); assert.match(fifth.j.error, /locked for 15 more minutes/);
+  assert.equal((await p.post('/auth/login', { identifier: 'pat@example.com', password: PW })).status, 423, 'even the right password waits');
+  // forgot password: same calm answer for a number nobody has
+  const ghost = await person().post('/auth/reset/start', { identifier: '631-555-0999', channel: 'sms' });
+  assert.equal(ghost.status, 200); assert.equal(ghost.j.practice_code, undefined); assert.equal(ghost.j.sent_to, '•••-•••-0999');
+  const r = await p.post('/auth/reset/start', { identifier: '631-555-0104', channel: 'sms' });
+  assert.equal(r.j.sent_to, '•••-•••-0104'); assert.ok(r.j.practice_code);
+  assert.equal((await p.post('/auth/reset/finish', { code: r.j.practice_code, password: 'short' })).status, 400, '8 or more characters');
+  assert.equal((await p.post('/auth/reset/finish', { code: r.j.practice_code, password: 'password123' })).status, 400, 'too easy');
+  const done = await p.post('/auth/reset/finish', { code: r.j.practice_code, password: 'Corner-Market-77', remember: true });
+  assert.equal(done.status, 200); assert.equal((await p.get('/me')).j.user.first_name, 'Pat');
+  assert.equal((await person().post('/auth/login', { identifier: 'pat@example.com', password: PW })).status, 401, 'old password is gone');
+  assert.equal((await db.get("SELECT locked_until FROM users WHERE email = 'pat@example.com'")).locked_until, null);
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'security' ORDER BY id DESC LIMIT 1")).body, /password was just changed/);
+  // put the example password back for the rest of the tests
+  const back = await p.post('/auth/reset/start', { identifier: 'pat@example.com', channel: 'email' });
+  assert.equal(back.j.sent_to, 'p•••@example.com');
+  assert.equal((await p.post('/auth/reset/finish', { code: back.j.practice_code, password: PW })).status, 200);
+});
+
+test('sign-up and invites: a new client is in within one form and one code; an office invite is one link, one code, one password', async () => {
   const a = person();
-  assert.equal((await a.post('/auth/signup', { first_name: 'Nina', agree: true })).status, 400);
-  assert.equal((await a.post('/auth/signup', { first_name: 'Nina', phone: '631-555-0211' })).status, 400, 'must agree to get codes');
-  const bot = await a.post('/auth/signup', { first_name: 'Bot', phone: '631-555-0666', agree: true, website: 'http://spam.example' });
+  assert.equal((await a.post('/auth/signup', { first_name: 'Nina', phone: '631-555-0211', agree: true })).status, 400, 'needs a password');
+  assert.equal((await a.post('/auth/signup', { first_name: 'Nina', phone: '631-555-0211', password: 'Bakery-Sayville-1' })).status, 400, 'must agree to get codes');
+  assert.equal((await a.post('/auth/signup', { first_name: 'Nina', agree: true, password: 'Bakery-Sayville-1' })).status, 400);
+  const bot = await a.post('/auth/signup', { first_name: 'Bot', phone: '631-555-0666', agree: true, password: 'Spam-Spam-Spam-1', website: 'http://spam.example' });
   assert.equal(bot.status, 200); assert.equal(await db.get("SELECT id FROM users WHERE phone = '+16315550666'"), null);
   const before = (await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'office'")).n;
-  const r = await a.post('/auth/signup', { first_name: 'Nina', last_name: 'Park', company: 'Example Bakery', phone: '631-555-0211', email: 'nina@example.com', town: 'Sayville', need: 'Website', agree: true });
-  assert.equal(r.status, 200); assert.ok(r.j.practice_code);
+  const r = await a.post('/auth/signup', { first_name: 'Nina', last_name: 'Park', company: 'Example Bakery', phone: '631-555-0211', email: 'nina@example.com', town: 'Sayville', need: 'Website', password: 'Bakery-Sayville-1', agree: true });
+  assert.equal(r.status, 200); assert.ok(r.j.practice_code); assert.equal(r.j.channel, 'sms');
   const u = await db.get("SELECT * FROM users WHERE phone = '+16315550211'");
-  assert.deepEqual([u.role, u.company, u.email, u.need, u.status], ['client', 'Example Bakery', 'nina@example.com', 'Website', 'active']);
+  assert.deepEqual([u.role, u.company, u.email, u.need, u.status, !!u.verified_at], ['client', 'Example Bakery', 'nina@example.com', 'Website', 'active', false]);
   assert.equal((await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'office'")).n, before + 1, 'office gets one notice');
-  assert.equal((await a.post('/auth/verify', { identifier: '631-555-0211', code: r.j.practice_code })).status, 200);
+  assert.equal((await a.post('/auth/code/check', { code: r.j.practice_code, remember: true })).status, 200);
   const home = await a.get('/home');
   assert.deepEqual([home.j.devices.length, home.j.websites.length, home.j.invoices.length, home.j.tickets.length], [0, 0, 0, 0]);
-  await person().post('/auth/signup', { first_name: 'Nina', phone: '6315550211', agree: true });
-  assert.equal((await db.get("SELECT COUNT(*) AS n FROM users WHERE phone = '+16315550211'")).n, 1, 'same number never makes a second account');
+  const dup = await person().post('/auth/signup', { first_name: 'Nina', phone: '6315550211', agree: true, password: 'Another-One-22' });
+  assert.equal(dup.status, 409); assert.equal((await db.get("SELECT COUNT(*) AS n FROM users WHERE phone = '+16315550211'")).n, 1, 'same number never makes a second account');
+  // the office adds a client; the client gets one link, picks text or email, types the code and a password, and is in
+  const office = person(); await office.signIn('office@example.com');
+  const add = await office.post('/office/clients', { first_name: 'Kim', last_name: 'Lopez', phone: '631-555-0233', email: 'kim@example.com' });
+  assert.equal(add.status, 200); assert.match(add.j.invite, /\/hub\/welcome\/[\w-]{20,}$/);
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'invite' ORDER BY id DESC LIMIT 1")).body, /account is ready\. Tap to finish setting it up/);
+  const t = add.j.invite.split('/').pop(); const lee = person();
+  assert.equal((await lee.post('/auth/login', { identifier: '631-555-0233', password: 'Anything-At-All' })).status, 401, 'no password yet');
+  const info = await lee.get('/auth/invite?t=' + t); assert.equal(info.j.first_name, 'Kim'); assert.equal(info.j.ways.length, 3);
+  const sent = await lee.post('/auth/invite', { t, channel: 'email' }); assert.ok(sent.j.practice_code); assert.equal(sent.j.channel, 'email');
+  assert.equal((await lee.post('/auth/reset/finish', { code: sent.j.practice_code, password: 'Kim-Lopez-Home-9', remember: true })).status, 200);
+  assert.equal((await lee.get('/me')).j.user.name, 'Kim Lopez');
+  assert.equal((await person().get('/auth/invite?t=' + t)).status, 404, 'an invite works once');
+  // help a client sign in: the owner sees where they stand and can unlock, forget devices, or send a fresh link
+  const help = await office.get(`/office/clients/${add.j.id}/signin`);
+  assert.deepEqual([help.j.info.has_password, help.j.info.locked, help.j.info.devices.length], [true, false, 1]);
+  const fresh = await office.post(`/office/clients/${add.j.id}/signin`, { do: 'link' }); assert.match(fresh.j.link, /\/hub\/welcome\//);
+  await office.post(`/office/clients/${add.j.id}/signin`, { do: 'forget' });
+  assert.equal((await office.get(`/office/clients/${add.j.id}/signin`)).j.info.devices.length, 0);
+  assert.equal((await lee.get('/me')).status, 401, 'forgetting their devices signs them out too');
+  const tech = person(); await tech.signIn('tech@example.com');
+  assert.equal((await tech.get(`/office/clients/${add.j.id}/signin`)).status, 403, 'only the owner resets people');
+  assert.ok((await office.get('/office/signin-help')).j.clients.some((x) => x.name === 'Kim Lopez' && x.has_password));
+});
+
+test('the risky things need one more code; saved device logins are scrambled, logged, and only ever shown to their own client', async () => {
+  const a = person(); await a.signIn('631-555-0100', { remember: true });
+  const quiet = person(); quiet.jar.hub_d = a.jar.hub_d; await quiet.signIn('631-555-0100'); // remembered device: no code, so no fresh-code window either
+  const devs = (await quiet.get('/devices')).j.devices; const cams = devs.find((d) => d.has_login);
+  assert.deepEqual([cams.label, cams.login_user, cams.login_qr], ['Shop cameras', 'shopviewer', 'N00000004417']);
+  assert.doesNotMatch(JSON.stringify(devs), /Example-Cam-Pass-1|login_secret|password/);
+  const blocked = await quiet.post(`/devices/${cams.id}/reveal`);
+  assert.equal(blocked.status, 428); assert.equal(blocked.j.need_code, true); assert.equal(blocked.j.ways.length, 3);
+  const sc = await quiet.post('/step/send', { channel: 'sms' }); assert.ok(sc.j.practice_code);
+  assert.equal((await quiet.post('/step/check', { code: '000000' === sc.j.practice_code ? '111111' : '000000' })).status, 401);
+  assert.equal((await quiet.post('/step/check', { code: sc.j.practice_code })).status, 200);
+  const seen = await quiet.post(`/devices/${cams.id}/reveal`);
+  assert.equal(seen.status, 200); assert.equal(seen.j.password, 'Example-Cam-Pass-1');
+  const look = await db.get("SELECT actor_id, detail FROM log WHERE what = 'saw a device password' ORDER BY id DESC LIMIT 1");
+  assert.equal(look.detail, 'Shop cameras'); assert.ok(look.actor_id);
+  // in the database the password is scrambled, and tied to its own row
+  const row = await db.get('SELECT * FROM devices WHERE id = ?', [cams.id]);
+  assert.doesNotMatch(row.login_secret, /Example-Cam/); assert.match(row.login_secret, /^v1\./);
+  const c = H.config(process.env);
+  assert.equal(H.unseal(c, row.login_secret, 'device:' + cams.id), 'Example-Cam-Pass-1'); assert.equal(H.unseal(c, row.login_secret, 'device:' + (cams.id + 1)), null);
+  // client B never reaches client A's things
+  const sam = person(); await sam.signIn('631-555-0103');
+  assert.equal((await sam.post('/step/send', { channel: 'sms' })).status, 200);
+  assert.equal((await sam.post(`/devices/${cams.id}/reveal`)).status, 404);
+  assert.equal((await sam.get('/devices')).j.devices.some((d) => d.id === cams.id), false);
+  // changing the password needs the code too, and signs out every other device
+  const pw = await quiet.post('/account/password', { password: 'New-Deli-Pass-55' }); assert.equal(pw.status, 200, 'fresh code window still open');
+  assert.equal((await a.get('/me')).status, 401, 'other devices are signed out');
+  await quiet.post('/account/password', { password: PW });
+  // the office keeps the logins: factory passwords and missing consent are refused
+  const owner = person(); await owner.signIn('office@example.com');
+  const recId = devs.find((d) => d.label === 'Home cameras').id;
+  assert.match((await owner.post(`/office/devices/${recId}`, { label: 'Home cameras', kind: 'recorder', login_user: 'admin', login_pass: '123456', login_consent: true })).j.error, /factory password/);
+  assert.match((await owner.post(`/office/devices/${recId}`, { label: 'Home cameras', kind: 'recorder', login_user: 'homeviewer', login_pass: 'Home-Cam-Pass-2' })).j.error, /agree in writing/);
+  assert.equal((await owner.post(`/office/devices/${recId}`, { label: 'Home cameras', kind: 'recorder', maker: 'ens', cameras: 4, status: 'look', bad_cams: '3', login_user: 'homeviewer', login_pass: 'Home-Cam-Pass-2', login_qr: 'N00000008820', login_consent: true })).status, 200);
+  assert.equal((await owner.post(`/office/devices/${recId}/reveal`)).j.password, 'Home-Cam-Pass-2', 'the owner just gave a code at sign-in');
+  assert.equal((await owner.get(`/office/clients/${(await quiet.get('/me')).j.user.id}`)).j.devices.some((d) => 'login_secret' in d), false, 'the office list never carries the scrambled value either');
 });
 
 test('cameras: both makers, own sign-in, masked serials, live view only where a streamer is set, no password stored anywhere', async () => {
@@ -110,9 +226,8 @@ test('cameras: both makers, own sign-in, masked serials, live view only where a 
   assert.deepEqual([again.live, again.live_url], [true, 'https://stream.example.com/shop']);
   await office.post('/office/devices/' + full.id, { ...full, live_url: 'javascript:alert(1)' });
   assert.equal((await a.get('/devices')).j.devices.find((x) => x.label === 'Shop cameras').live, false, 'unsafe address is dropped');
-  // no table has a column that could hold a camera password
-  const cols = (await db.all("SELECT name FROM pragma_table_info('devices')")).map((r) => r.name).join(',');
-  assert.doesNotMatch(cols, /pass|secret|credential/i);
+  // a saved camera password never rides along with the device list (the vault test covers how it is kept)
+  assert.doesNotMatch(JSON.stringify((await a.get('/devices')).j), /login_secret|v1\.[\w-]{10,}/);
   // another client sees only their own
   const sam = person(); await sam.signIn('631-555-0103');
   assert.deepEqual((await sam.get('/devices')).j.devices.map((x) => x.site), ['Shop']);
@@ -165,7 +280,7 @@ test('late payments: reminders once per step, pause on the set day, paused clien
   const age = async (n) => { await db.run('UPDATE invoices SET due_date = ? WHERE id = ?', [daysAgo(n), invId]); return (await (await fetch(base + '/api/hub/cron/billing')).json()); };
   const reminders = async () => (await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'reminder' AND user_id = ?", [id])).n;
   const status = async () => (await db.get('SELECT status FROM users WHERE id = ?', [id])).status;
-  const lee = person(); await lee.signIn('631-555-0222');
+  const lee = person(); await lee.acceptInvite(made.j.invite, 'Lee-Brooks-Shop-4');
 
   await age(0); assert.equal(await status(), 'active'); assert.equal(await reminders(), 0);
   await age(2); assert.equal(await status(), 'past_due'); assert.equal(await reminders(), 0, 'no reminder before day 3');
@@ -247,7 +362,7 @@ test('monthly plans make one invoice a month; settings hold the rules; roles kee
   assert.deepEqual([s.j.settings.pause_day, s.j.settings.remind_days, s.j.settings.ens_web, s.j.settings.card_fee_percent, s.j.settings.ach_fee_percent], ['10', '2,5,30', 'https://ens.example.com/login', '10', '0']);
   assert.deepEqual(await H.rules(db), { pauseDay: 10, reminders: [2, 5] });
   await office.post('/office/settings', { pause_day: '14', remind_days: '3,7,12', ens_web: '', card_fee_percent: '4', ach_fee_percent: '2' });
-  assert.deepEqual(s.j.connected, { cards: false, texts: false, email: false, practice: true });
+  assert.deepEqual(s.j.connected, { cards: false, codes: false, texts: false, email: false, practice: true });
   // a tech: sees clients, devices and tickets; never money, billing or settings
   const tech = person(); const me = await tech.signIn('tech@example.com'); assert.equal(me.office, true);
   const list = (await tech.get('/office/clients')).j;
@@ -262,15 +377,18 @@ test('monthly plans make one invoice a month; settings hold the rules; roles kee
   for (const p of ['/office/summary', '/office/clients', '/office/tickets', '/office/billing', '/office/settings', '/office/outbox']) assert.equal((await a.get(p)).status, 404, p);
   assert.equal((await a.post(`/office/clients/${lee.id}/pause`)).status, 404);
   // the owner adds a tech; that person can then sign in
-  assert.equal((await office.post('/office/team', { first_name: 'Alex', phone: '631-555-0303' })).status, 200);
-  assert.equal((await person().signIn('631-555-0303')).office, true);
+  const alex = await office.post('/office/team', { first_name: 'Alex', phone: '631-555-0303' });
+  assert.equal(alex.status, 200); assert.equal((await person().acceptInvite(alex.j.invite)).office, true);
 });
 
 test('the live hub refuses to run half set up, and the daily check needs its secret', async () => {
   assert.deepEqual(H.liveProblems({}), []);
-  assert.equal(H.liveProblems({ HUB_DB_URL: 'libsql://x' }).length, 4);
-  assert.equal(H.liveProblems({ HUB_DB_URL: 'libsql://x', HUB_DB_TOKEN: 't', HUB_SECRET: 'x'.repeat(40), HUB_OWNER_EMAIL: 'o@example.com' }).length, 1, 'a live hub needs a way to send sign-in codes');
-  assert.deepEqual(H.liveProblems({ HUB_DB_URL: 'libsql://x', HUB_DB_TOKEN: 't', HUB_SECRET: 'x'.repeat(40), HUB_OWNER_EMAIL: 'o@example.com', SMTP_USER: 'u', SMTP_PASS: 'p' }), []);
+  assert.equal(H.liveProblems({ HUB_DB_URL: 'libsql://x' }).length, 5);
+  const set = { HUB_DB_URL: 'libsql://x', HUB_DB_TOKEN: 't', HUB_SECRET: 'x'.repeat(40), HUB_OWNER_EMAIL: 'o@example.com', HUB_VAULT_KEY: 'v'.repeat(40) };
+  assert.equal(H.liveProblems(set).length, 1, 'a live hub needs a way to send sign-in codes');
+  assert.match(H.liveProblems({ ...set, HUB_VAULT_KEY: 'short' })[0], /HUB_VAULT_KEY/, 'saved device passwords need their own long key');
+  assert.deepEqual(H.liveProblems({ ...set, SMTP_USER: 'u', SMTP_PASS: 'p' }), []);
+  assert.deepEqual(H.liveProblems({ ...set, TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 't', TWILIO_VERIFY_SID: 'VA1' }), [], 'Twilio Verify alone is enough for texts and calls');
   const { handle } = await import('../api.js');
   const res = await handle({ method: 'GET', path: '/me', query: {}, headers: {}, raw: null, ip: '' }, { HUB_DB_URL: 'libsql://x' });
   assert.equal(res.status, 503);

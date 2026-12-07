@@ -9,13 +9,14 @@ plus an office side for the owner and techs. Built new. It does not use the old 
 |---|---|
 | `hub/app/` | The screens (plain JavaScript, no framework, no new packages). Opens at `/hub`. |
 | `hub/api.js` | Every hub address in one place (`/api/hub?__p=...`). Who may see what is decided here. |
-| `hub/core.js` | The rules: sign-in codes, late-payment steps, pause and restore, tickets, invoices, plans. |
+| `hub/core.js` | The rules: late-payment steps, pause and restore, tickets, invoices, plans, the vault for saved device logins. |
+| `hub/auth.js` | Sign-in, the bank way: passwords, codes, remembered devices, invites, the extra code for risky things. |
 | `hub/review.js` | Demo review: a client looks at a demo page, points at things and leaves notes. The owner decides. |
 | `hub/db.js` | The data. Practice and tests use Node's built-in SQLite. The live hub uses a hosted libSQL database over HTTPS. |
 | `hub/seed.js` | Example people for practice mode only. Never runs on the live hub. |
 | `api/hub.js`, `api/hub-daily.js` | The two website functions: the hub itself, and the daily check. |
 | `hub/preview/` | Builds the click-through preview (recorded example answers, no server). |
-| `hub/test/` | 10 tests. `npm run test:hub` |
+| `hub/test/` | 12 tests. `npm run test:hub` |
 
 ## Try it on a computer
 
@@ -24,18 +25,31 @@ npm run hub        # http://127.0.0.1:8880/hub  (practice mode: example data, no
 npm run test:hub
 ```
 
-In practice mode the sign-in code is shown on the screen, so no phone is needed. Example sign-ins:
+In practice mode the sign-in code is shown on the screen, so no phone is needed. Example sign-ins, all with the password `Practice-2026`:
 `631-555-0100` (client), `631-555-0103` (late), `631-555-0104` (paused), `office@example.com` (owner), `tech@example.com` (tech).
 
-## How it keeps people safe
+## Sign-in, the bank way (owner's ask, Dec 7 2026)
 
-- No passwords. A 6-digit code by text or email, good for 10 minutes, 5 tries. Only a fingerprint of the code is stored.
-- Camera passwords are never stored. There is no place in the data to put one. Clients open their cameras on the maker's own page or app.
-- A client sees the last 4 of a serial number, never the whole thing, and never the office's private notes.
-- A tech sees clients, devices and tickets. Never money, billing or settings.
+What the client sees:
+- An email or mobile number and a password they pick (8 or more characters, a show and hide eye). The boxes are marked as user name and password, so the phone or computer offers to save it.
+- First time on a phone or computer: one 6-digit code by text, call or email, their pick, and a Remember This Device box (90 days, set in Settings). A remembered device signs in with the password only.
+- First Time or Forgot Password: type the number or email, get one code, pick a password, done. The answer looks the same whether an account exists or not.
+- One more code only for the risky things: seeing a saved device password, changing their mobile number, email or password (Wi-Fi changes and the saved card use the same check when they are built). A code just typed counts for 5 minutes.
+- 5 wrong passwords lock sign-in for 15 minutes. First Time or Forgot Password still works during the lock.
+- A notice when someone signs in on a new device, and when the password or contact details change (sent to the old address).
+- The office (owner and techs) gives a code every time. The owner's session lasts 12 hours.
+- Lost everything: the owner opens Help a Client Sign In (Office > Clients), fixes their number or email if needed, and sends a setup link. The client picks their own password. Nobody else ever knows it.
+- Every error says what to do next and ends with "Stuck? Call or text 631-871-5957."
+
+Under the hood:
+- Passwords are scrambled with scrypt (N=2^17, r=8, p=1, a salt per password). Codes are kept as fingerprints only. Codes by text and call are sent and checked by Twilio Verify.
+- Remembered devices are a long random cookie; only its fingerprint is kept. Every session can be ended from Account or by the owner.
+- Saved device logins: the user name and QR code number are plain; the password is scrambled with AES-256-GCM, tied to its own device row, the key only in `HUB_VAULT_KEY` on the website host. Factory passwords (admin, 123456 and the like) are refused, and the office must tick that the client agreed in writing. Every look is written to the log with who looked.
+- A client sees only their own records: every address checks the record belongs to them. A tech sees clients, devices and tickets. Never money, billing or settings.
 - Practice mode cannot run on top of a real database, and it stays shut on the website's host unless `HUB_PRACTICE=1` is set by name.
 - The live hub refuses to start half set up. `/api/hub?__p=health` lists what is missing.
-- No default office login exists. The owner is whoever holds `HUB_OWNER_EMAIL` or `HUB_OWNER_PHONE`.
+- No default office login exists. The owner is whoever holds `HUB_OWNER_EMAIL` or `HUB_OWNER_PHONE`, and makes their own password the first time with First Time or Forgot Password.
+- Face ID or fingerprint (passkeys): NOT BUILT YET. Planned as an option in Account, off by default.
 
 ## Late payments (the owner can change the numbers in Settings)
 
@@ -73,9 +87,12 @@ and sees the demo with a notes panel beside it.
 |---|---|
 | `HUB_DB_URL`, `HUB_DB_TOKEN` | The hosted libSQL database |
 | `HUB_SECRET` | A long random string, 32 characters or more |
+| `HUB_VAULT_KEY` | Another long random string, 32 characters or more. It locks the saved device passwords. Losing it means saving them again. |
 | `HUB_OWNER_EMAIL` or `HUB_OWNER_PHONE` | Who the owner is |
 | `HUB_BASE_URL` | `https://pietstechsolutions.com` |
-| `SMTP_USER`, `SMTP_PASS` and/or `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` | How sign-in codes and alerts go out |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SID` | Sign-in codes by text and call (Twilio Verify: no sending number or carrier sign-up needed) |
+| `SMTP_USER`, `SMTP_PASS` | Codes and notices by email (Gmail with an app password works) |
+| `TWILIO_PHONE_NUMBER` | Optional. Notices by text need a registered number; without it notices go by email |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Card payments, straight to the owner's own account. Webhook address: `/api/hub?__p=stripe/webhook` |
 | `CRON_SECRET` | Lets the daily check run |
 
@@ -86,4 +103,5 @@ Without the card settings, clients still see their bills and the owner records c
 - Never run against a real hosted database, a real card account, real texts or real email. The test stands a look-alike database in their place.
 - Never deployed to the website host. The deep-link rule (`/hub/...` opens the app) and the daily timer in `vercel.json` are untried there.
 - Demo review was driven in a headless browser against the practice hub and in the click-through preview. It has never run on the website host; the frame rule in `vercel.json` (`frame-src 'self'`) is untried there.
+- The new sign-in has never sent a real text, call or email, and has never run on the website host. Twilio Verify and Gmail sending are written to their published formats only.
 - ENS has no confirmed web sign-in page, so ENS clients get app steps. Live view inside the hub needs a Piet Box streamer at the site. That part is not built.

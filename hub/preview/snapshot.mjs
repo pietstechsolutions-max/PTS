@@ -7,16 +7,22 @@ const { createServer } = await import('../dev-server.js');
 const server = createServer(); await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/api/hub`;
 
+const { PRACTICE_PASSWORD } = await import('../seed.js');
 function person() {
-  let cookie = '';
+  const jar = {};
   const call = async (method, path, body) => {
-    const h = cookie ? { cookie } : {}; if (method === 'POST') { h['content-type'] = 'application/json'; h['x-hub'] = '1'; }
+    const h = {}; const ck = Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; '); if (ck) h.cookie = ck;
+    if (method === 'POST') { h['content-type'] = 'application/json'; h['x-hub'] = '1'; }
     const r = await fetch(base + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
-    const sc = r.headers.getSetCookie?.()[0]; if (sc) cookie = sc.split(';')[0];
+    for (const sc of r.headers.getSetCookie?.() || []) { const [kv] = sc.split(';'); const i = kv.indexOf('='); if (/Max-Age=0/.test(sc)) delete jar[kv.slice(0, i)]; else jar[kv.slice(0, i)] = kv.slice(i + 1); }
     return { status: r.status, j: await r.json() };
   };
-  return { get: (p) => call('GET', p), post: (p, b = {}) => call('POST', p, b),
-    signIn: async (id) => { const s = await call('POST', '/auth/start', { identifier: id }); await call('POST', '/auth/verify', { identifier: id, code: s.j.practice_code }); } };
+  // the new sign-in: password, then one code (practice mode shows it), the way a first visit on a new device goes
+  const signIn = async (id) => {
+    const l = await call('POST', '/auth/login', { identifier: id, password: PRACTICE_PASSWORD }); if (l.status !== 200) throw new Error('snapshot: sign-in failed for ' + id);
+    if (l.j.need_code) { const s = await call('POST', '/auth/code/send', { channel: 'sms' }); const v = await call('POST', '/auth/code/check', { code: s.j.practice_code }); if (v.status !== 200) throw new Error('snapshot: code failed for ' + id); }
+  };
+  return { get: (p) => call('GET', p), post: (p, b = {}) => call('POST', p, b), signIn };
 }
 async function record(p, paths) {
   const out = {};
@@ -24,21 +30,24 @@ async function record(p, paths) {
   return out;
 }
 async function client(p) {
-  const out = await record(p, ['/me', '/home', '/devices', '/websites', '/invoices', '/tickets']);
+  const out = await record(p, ['/me', '/home', '/devices', '/websites', '/invoices', '/tickets', '/account/security']);
   Object.assign(out, await record(p, [...out['/invoices'].invoices.map((i) => '/invoices/' + i.id), ...out['/tickets'].tickets.map((t) => '/tickets/' + t.id)]));
+  // a saved device password, as it shows after the quick security check (the preview asks for the code first, the same way)
+  for (const d of out['/devices'].devices.filter((x) => x.has_login)) { const r = await p.post(`/devices/${d.id}/reveal`); if (r.status !== 200) throw new Error('snapshot: reveal gave ' + r.status); delete r.j.ok; out[`/devices/${d.id}/reveal`] = r.j; }
   return out;
 }
 async function office(p, owner) {
-  const out = await record(p, ['/me', '/office/summary', '/office/clients', '/office/tickets', '/office/tickets?all=1', ...(owner ? ['/office/billing', '/office/settings', '/office/outbox'] : [])]);
-  Object.assign(out, await record(p, [...out['/office/clients'].clients.map((c) => '/office/clients/' + c.id), ...out['/office/tickets?all=1'].tickets.map((t) => '/office/tickets/' + t.id)]));
+  const out = await record(p, ['/me', '/office/summary', '/office/clients', '/office/tickets', '/office/tickets?all=1', ...(owner ? ['/office/billing', '/office/settings', '/office/outbox', '/office/signin-help'] : [])]);
+  Object.assign(out, await record(p, [...out['/office/clients'].clients.map((c) => '/office/clients/' + c.id), ...out['/office/tickets?all=1'].tickets.map((t) => '/office/tickets/' + t.id), ...(owner ? out['/office/clients'].clients.map((c) => `/office/clients/${c.id}/signin`) : [])]));
+  for (const c of out['/office/clients'].clients) for (const d of out['/office/clients/' + c.id].devices.filter((x) => x.has_login)) { const r = await p.post(`/office/devices/${d.id}/reveal`); if (r.status === 200) { delete r.j.ok; out[`/office/devices/${d.id}/reveal`] = r.j; } }
   return out;
 }
 
 const pub = (await person().get('/public')).j; delete pub.ok;
 const who = { client: person(), late: person(), paused: person(), owner: person(), tech: person(), new: person() };
 // a brand-new person signs up first, so the office sees it happen
-const su = await who.new.post('/auth/signup', { first_name: 'Nina', last_name: 'Park', company: 'Example Bakery', phone: '631-555-0211', email: 'nina@example.com', town: 'Sayville', need: 'Website', agree: true });
-await who.new.post('/auth/verify', { identifier: '631-555-0211', code: su.j.practice_code });
+const su = await who.new.post('/auth/signup', { first_name: 'Nina', last_name: 'Park', company: 'Example Bakery', phone: '631-555-0211', email: 'nina@example.com', town: 'Sayville', need: 'Website', password: PRACTICE_PASSWORD, agree: true });
+await who.new.post('/auth/code/check', { code: su.j.practice_code });
 await who.client.signIn('631-555-0100'); await who.late.signIn('631-555-0103'); await who.paused.signIn('631-555-0104'); await who.owner.signIn('office@example.com'); await who.tech.signIn('tech@example.com');
 
 const people = {};
