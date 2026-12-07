@@ -8,3 +8,12 @@ open(out, 'w', encoding='utf-8').write('\n;'.join('/* ' + f + ' */\n' + open(os.
 b = os.path.join(DST, 'assets/cine/tools21/builder21.js'); s = open(b, encoding='utf-8').read()
 s, k = re.subn(r"var FILES = \[[^\]]*\];", "var FILES = ['engine-all.js'];", s, count=1); assert k == 1; open(b, 'w', encoding='utf-8').write(s)
 tot = sum(len(fs) for _, _, fs in os.walk(DST)); print('pub21extra: engine joined into one file,', os.path.getsize(out) // 1024, 'KB | DEMO FILES', tot); assert tot <= 512, 'over the artifact limit'
+# demo copy only: the Client Login link opens the hub preview (the real site uses /hub)
+HUBPREV = 'https://claude.ai/artifact/FKjcBeEMj2rKNeHekrMuzt'; n21 = 0
+for dp, _, fs in os.walk(DST):
+    for f in fs:
+        if f.endswith('.html'):
+            p = os.path.join(dp, f); h = open(p, encoding='utf-8').read()
+            h2 = re.sub(r'class="login21" href="[^"]*"', 'class="login21" href="' + HUBPREV + '" target="_blank" rel="noopener"', h)
+            if h2 != h: open(p, 'w', encoding='utf-8').write(h2); n21 += 1
+print('pub21extra: Client Login points at the hub preview on', n21, 'pages')

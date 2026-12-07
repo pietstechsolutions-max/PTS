@@ -96,7 +96,18 @@
   }
   /* v21 review: the demo shows only what the owner typed or uploaded. The engine's sample overlays (live camera badge, job card, counters, claim chips) are hidden, and its header fits a phone. */
   var HONEST = '<style id="piets-honest">.htop,.pv-hud,.pv-job,.pv-ts,.pv-br,.hgauge,.checks,.hmsg p{display:none!important}@media (max-width:520px){.hdr .btn.gh.sm{display:none!important}.hdr .wrap{gap:8px}.logo b{max-width:none;font-size:.9rem}.logo small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}.hdr .btn.go.sm{white-space:nowrap;flex:none}}</style>';
-  function honest(h) { return h && h.indexOf('</head>') > 0 ? h.replace('</head>', HONEST + '</head>') : h; }
+  function honest(h) {
+    if (!h || h.indexOf('</head>') < 0) return h;
+    h = h.replace('</head>', HONEST + '</head>');
+    try {   // the demo's buttons and menu in the same Title Case as the rest of the site
+      var d = new DOMParser().parseFromString(h, 'text/html');
+      Array.prototype.forEach.call(d.querySelectorAll('a.btn, button, nav a, .hdock span'), function (el) {
+        for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && /[a-z]/.test(n.nodeValue)) n.nodeValue = tc(n.nodeValue);
+        Array.prototype.forEach.call(el.querySelectorAll('span'), function (sp) { if (!sp.children.length && /[a-z]/.test(sp.textContent) && !/\d{3}/.test(sp.textContent)) sp.textContent = tc(sp.textContent); });
+      });
+      return '<!doctype html>' + d.documentElement.outerHTML;
+    } catch (e) { return h; }
+  }
   function tc(s) { return String(s || '').replace(/(^|[\s(\/&-])([a-z])([a-z']*)/g, function (m, pre, a, r, i) { return i && /^(a|an|the|to|of|or|and|in|on|for|at|by|with)$/.test(a + r) ? m : pre + a.toUpperCase() + r; }); }
   function msg(t, ok) { var m = $('.t21-msg'); if (m) { m.className = 't21-msg ' + (ok ? 'ok' : 'bad'); m.textContent = t; } }
   function check() {
@@ -139,12 +150,12 @@
   function sms(extra) { return 'sms:+16318715957?&body=' + encodeURIComponent('Hi Piets, this is ' + val('cname') + ' from ' + val('biz') + '. I built a website demo on your site' + (extra || '') + '.'); }
   function preview() {
     var tiers = (CFG.tiers || []).map(function (t) {
-      return '<div class="wb21-tier"><small>' + esc(t.tag || '') + '</small><h4>' + esc(t.name) + '</h4><ul>' + (t.features || []).slice(0, 5).map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>' +
+      return '<div class="wb21-tier"><small>' + esc(t.tag || '') + '</small><h4>' + esc(t.name) + '</h4><ul>' + (t.features || []).slice(0, 5).map(function (f) { return '<li>' + esc(f).replace(/(\w)-(\w)/g, '$1\u2011$2') + '</li>'; }).join('') + '</ul>' +
         '<button type="button" class="btn ' + (S.asked === t.id ? 'ghost' : 'pri') + '" data-tier="' + t.id + '">' + (S.asked === t.id ? 'Asked. We Will Text You' : 'Ask About ' + esc(t.name)) + '</button></div>';
     }).join('');
     root.innerHTML = '<h3 class="t21-h" style="font-size:clamp(22px,2.6vw,32px)">' + esc(val('biz')) + ' Is Looking Good.</h3>' +
       '<p class="t21-hint">' + (S.ai ? 'The words were written from your answers.' : 'Built from our wording for your trade and your answers.') + ' Scroll it and tap it like a real site.</p>' +
-      (S.sent ? '<p class="t21-msg ok">Sent to Piets. A real person follows up at ' + esc(val('cmobile')) + '.</p>'
+      (S.sent ? '<p class="t21-msg ok">Sent to Piets. A real person follows up at <span class="t21-nb">' + esc(val('cmobile')) + '</span>.</p>'
         : '<p class="t21-msg bad">' + (LIVE ? 'Your demo is ready, but it did not reach our office from here.' : 'This is a preview of the new website, so your demo was not sent to our office.') + ' <a href="' + sms() + '" style="color:#fff;text-decoration:underline">Text Piets ' + PHONE + '</a> and we take it from there.</p>') +
       '<div class="t21-row wb21-view"><div class="t21-seg" role="group" aria-label="Screen size"><button type="button" data-view="computer" aria-pressed="' + (S.view === 'computer') + '">Computer</button><button type="button" data-view="phone" aria-pressed="' + (S.view === 'phone') + '">Phone</button></div>' +
       '<button type="button" class="t21-chip" data-act="full">Open Full Screen</button><button type="button" class="t21-chip" data-act="edit">Change My Answers</button></div>' +

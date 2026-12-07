@@ -30,7 +30,7 @@ export async function handle(req, env = process.env) {
     try { const db = await boot(env); const n = await db.get('SELECT COUNT(*) AS n FROM users'); return json(200, { ok: true, practice: c.practice, database: db.kind, people: n.n, cards: !!c.stripe, texts: !!c.twilio, email: !!c.smtp }); }
     catch (e) { return json(503, { ok: false, problems: ['database: ' + e.message] }); }
   }
-  if (live.length) return bad('The hub is not open yet.', 503);
+  if (live.length) return bad('Client sign-in is not open yet. Call or text 631-871-5957 and we will help you right now.', 503);
   const db = await boot(env);
   const m = req.method.toUpperCase();
   const is = (method, re) => (m === method ? re.exec(path) : null);

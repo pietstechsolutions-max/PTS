@@ -29,7 +29,7 @@
     '<label class="t21-chip" style="display:inline-flex;align-items:center;cursor:pointer">Use My Photo<input type="file" accept="image/*" data-file style="position:absolute;opacity:0;width:1px;height:1px"></label>' +
     '<button type="button" class="t21-chip" data-sample="home">Sample Home</button><button type="button" class="t21-chip" data-sample="business">Sample Business</button><a class="t21-chip" style="display:inline-flex;align-items:center;text-decoration:none" href="' + BASE + '../../../coverage-demo.html">Floor Plan Planner</a></div>' +
     '<p class="t21-hint" data-hint></p>' +
-    '<div class="ds21-grid"><div><div class="ds21-stage"><canvas tabindex="0" role="img" aria-label="Your photo with the cameras and lights you placed"></canvas><span class="ds21-tag" data-tag></span></div>' +
+    '<div class="ds21-grid"><div class="ds21-main"><div class="ds21-stage"><canvas tabindex="0" role="img" aria-label="Your photo with the cameras and lights you placed"></canvas><span class="ds21-tag" data-tag></span></div>' +
     '<p class="t21-fine">Your photo stays on this device until you press Send. The cones and lights are a sketch, not a measurement.</p></div>' +
     '<div class="ds21-side" data-side></div></div>' +
     '<div class="t21-row ds21-actions"><button type="button" class="btn pri" data-act="send">Send It to Piets <span class="arr">&rarr;</span></button><button type="button" class="btn ghost" data-act="save">Save the Picture</button><button type="button" class="btn ghost" data-act="clear">Start Over</button></div>' +
@@ -277,7 +277,7 @@
     fetch('/api/leads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { s: r.status, j: j }; }); })
       .then(function (r) {
-        if (r.s === 200 && r.j && r.j.ok) { sent = true; $('[data-form]').innerHTML = '<div class="t21-done"><h3>Sent. We Have Your Design.</h3><p>We look at it and call or text you at ' + esc(body.phone) + '. Need us sooner? Call or text ' + PHONE + ', 24/7.</p><div class="t21-row" style="margin-top:12px"><button type="button" class="t21-chip" data-act="again">Change the Design</button></div></div>'; var dn = $('.t21-done'); if (dn) setTimeout(function () { dn.scrollIntoView({ block: 'center' }); }, 80); }
+        if (r.s === 200 && r.j && r.j.ok) { sent = true; $('[data-form]').innerHTML = '<div class="t21-done"><h3>Sent. We Have Your Design.</h3><p>We look at it and call or text you at <span class="t21-nb">' + esc(body.phone) + '</span>. Need us sooner? Call or text <span class="t21-nb">' + PHONE + '</span>, 24/7.</p><div class="t21-row" style="margin-top:12px"><button type="button" class="t21-chip" data-act="again">Change the Design</button></div></div>'; var dn = $('.t21-done'); if (dn) setTimeout(function () { dn.scrollIntoView({ block: 'center' }); }, 80); }
         else fail(r.j && r.j.error ? r.j.error + ' You can also press Save the Picture and text it to us.' : '');
       }).catch(function () { fail(); });
   });

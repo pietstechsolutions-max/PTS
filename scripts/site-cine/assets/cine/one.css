@@ -642,3 +642,20 @@ html body footer.foot{background:linear-gradient(180deg,#12347e 0%,#0d2868 50%,#
 .film-lite .top.mm-open::before,.film-lite .top.air16.mm-open::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(5,10,31,.95)!important}
 @media (prefers-reduced-transparency:reduce){.top.mm-open::before,.top.air16.mm-open::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(5,10,31,.97)!important}}
 .top .nav.nav a,.top .nav.nav button{text-shadow:0 1px 3px rgba(0,8,30,.7)}
+
+/* v21 pass 2 (Dec 6 2026, 9:06 PM): everything centered includes the form labels; the closing block's words sit on a solid card so the moving dots never cross them; small picture labels stay readable over a light photo */
+form.form.lead{text-align:center}
+form.form.lead .field label,form.form.lead h3,form.form.lead .note,form.form.lead .fine{text-align:center}
+form.form.lead input,form.form.lead select,form.form.lead textarea{text-align:left}
+.qband .wrap.quote>div:first-child::before{inset:-22px -28px;border-radius:28px;background:rgba(6,16,48,.92);box-shadow:inset 0 0 0 1px rgba(150,220,255,.14)}
+@media (max-width:760px){.qband .wrap.quote>div:first-child::before{inset:-14px -8px;border-radius:22px}}
+.scn-cap small{text-shadow:0 1px 3px rgba(0,8,30,.9),0 0 14px rgba(0,8,30,.65)}
+
+/* v21 pass 2 (Matt, Dec 6 2026, 9:14 PM: "there should also be a login for clients on the top of the site"): Client Login in the top bar on every page */
+.top .login21{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border-radius:999px;font:600 14px/1 var(--f);color:#fff;white-space:nowrap;text-decoration:none;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05));box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);-webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%);text-shadow:0 1px 2px rgba(0,8,30,.55);transition:background .2s}
+.top .login21:hover,.top .login21:focus-visible{background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.1))}
+.top .login21 svg{width:15px;height:15px;flex:none}
+@media (max-width:1400px){.top .login21 .w{display:none}}
+@media (max-width:1240px) and (min-width:1081px){.top .tel span{display:none}}
+@media (max-width:1080px){.top .login21{margin-left:auto;min-height:38px;padding:0 12px;font-size:13.5px}.top .btn.pri{margin-left:8px!important}}
+@media (max-width:360px){.top .login21 svg{display:none}.top .login21{padding:0 10px}}

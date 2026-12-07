@@ -107,3 +107,11 @@
 .wb21-tier ul{list-style:none;padding:0;text-align:center}
 .wb21-tier ul li+li{margin-top:6px}
 .t21-done{scroll-margin-top:140px}
+
+/* v21 pass 2 (Matt, Dec 6 2026, 9:06 PM: "reread everything fix any mistakes make improvements and test everything") */
+.t21-nb{white-space:nowrap}
+.t21-form .field label,.t21-form .t21-k{text-align:center}
+.t21-form .field label.wb21-drop{text-align:center}
+.t21-form input,.t21-form select,.t21-form textarea{text-align:left}
+.wb21-drop::before{content:"+";display:grid;place-items:center;width:38px;height:38px;border-radius:50%;font:500 24px/1 var(--f);color:#7fe6ff;background:rgba(2,215,245,.12);box-shadow:inset 0 0 0 1px rgba(2,215,245,.5)}
+@media (min-width:981px){.ds21-main{position:sticky;top:104px;align-self:start}}

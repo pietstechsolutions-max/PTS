@@ -52,3 +52,14 @@ AFTER THE SECOND BLIND REVIEW (verdict "fix": 4 of 8 resolved, 4 partial; the lo
  Still open     - form labels left-aligned (same as the live quote form; owner's call); the moving dots still touch the small label of
                   the closing block at 1440; the generated demo keeps the engine's own layout and sentence-case buttons ("Free quote");
                   phone numbers can wrap in the Sent box on a phone; small cyan labels over light parts of a photo.
+
+PASS 2 (Matt, 9:06 PM: "GO MAKE SURE TO REREAD EVERYTHING FIX ANY MISTAKES MAKE IMPROVEMENTS AND TEST EVERYTHING"; 9:14 PM: "THERE SHOULD
+ALSO BE A LOGIN FOR CLIENTS ON THE TOP OF THE SITE...")
+ Client Login   - a glass "Client Login" link in the top bar of every page (build.py header), computer and phone, opening /hub (the client
+                  hub sign-in). In the demo copy it opens the hub preview. Tested at 20 window widths on 3 kinds of page: nothing overlaps
+                  or leaves the window (scripts/site-cine-src/v21/login21.py). While the hub is shut on the host, signing in says
+                  "Client sign-in is not open yet. Call or text 631-871-5957 and we will help you right now." (hub/api.js).
+ Open items from the second review, fixed: form labels centered (tools and the quote form on every page); the closing block's words sit
+                  on a solid card so the moving dots never cross them; phone numbers never wrap in the Sent messages; the demo site's
+                  buttons and menu in Title Case; small picture labels readable over a light photo; the studio picture stays in view
+                  while the controls scroll; upload boxes have an icon.
