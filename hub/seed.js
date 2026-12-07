@@ -103,6 +103,8 @@ export async function seedPractice(db, c = {}) {
   await note('missing', '', '', '', 'Our hours are missing. We are open 6 AM to 4 PM, closed Sunday.', 'approved');
   await note('change', '', '', '', 'Put the phone number at the very top.', 'new');
   await db.run('INSERT INTO log (actor_id, user_id, what, detail, created_at) VALUES (?, ?, ?, ?, ?)', [demo, demo, 'demo notes sent', 'Example Deli Website (Demo): 5', ago(0.1)]);
+  // a partner trade the owner sends clients to (example only)
+  await db.run('INSERT INTO partners (name, trade, line, url, phone, deal, active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)', ['Example Electric', 'Electrician', 'Panels, generators and EV chargers (example)', 'https://example.com/electric', '631-555-0400', 'Example deal: 10% of the job', ago(20), ago(20)]);
   return true;
 }
 

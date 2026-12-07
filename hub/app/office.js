@@ -16,7 +16,7 @@ const DEV_STATES = [['ok', 'Working'], ['look', 'Needs a look'], ['down', 'Offli
 const SITE_STATES = [['building', 'Being built'], ['live', 'Live'], ['off', 'Turned off']];
 const T_STATE = { open: ['New', 'info'], working: ['Being worked on', 'info'], waiting: ['Waiting on client', 'warn'], solved: ['Solved', 'good'] };
 const INV = { draft: ['Not sent yet', ''], open: ['Open', 'info'], late: ['Late', 'bad'], paid: ['Paid', 'good'], void: ['Cancelled', ''] };
-const SENT = { code: 'Code', security: 'Security notice', invite: 'Setup link', office: 'Office alert', ticket: 'Ticket update', reminder: 'Payment reminder', paused: 'Account paused', restored: 'Account back on', invoice: 'Invoice', welcome: 'Welcome' };
+const SENT = { ask: 'Ask About This', referral: 'Referral', locked: 'Account locked', code: 'Code', security: 'Security notice', invite: 'Setup link', office: 'Office alert', ticket: 'Ticket update', reminder: 'Payment reminder', paused: 'Account paused', restored: 'Account back on', invoice: 'Invoice', welcome: 'Welcome' };
 
 const f = (label, control, hint = '') => `<label class="f"><span>${label}</span>${control}${hint ? `<small>${hint}</small>` : ''}</label>`;
 const inp = (name, value = '', more = '') => `<input name="${name}" value="${esc(value)}" ${more}>`;
@@ -45,6 +45,7 @@ async function today(waiting = []) {
       ${r.money ? tile('/office/billing', 'card', money(r.owed_cents), 'Outstanding', `${r.late.length} late, ${r.paused.length} paused`) : tile('/office/clients', 'lock', String(r.paused.length), 'Paused Accounts', 'the owner handles billing')}
       ${tile('/office/clients', 'people', String(r.clients), r.clients === 1 ? 'Client' : 'Clients', 'active accounts')}
     </div>
+    ${S.me.owner ? `<div class="actions reveal"><a class="btn ghost" href="${BASE}/office/growth">${icon('people')} Asks, Referrals and Partners</a><a class="btn ghost" href="${BASE}/office/signin-help">${icon('lock')} Help a Client Sign In</a></div>` : ''}
     ${r.tickets.length ? `<section class="panel reveal"><h2>Tickets</h2>${r.tickets.slice(0, 6).map((t) => trow(t)).join('')}<div class="actions"><a class="btn small ghost" href="${BASE}/office/tickets">View All</a></div></section>` : ''}
     ${dev ? `<section class="panel reveal"><h2>Devices to Check</h2>${dev}</section>` : ''}
     ${late ? `<section class="panel reveal"><h2>Past Due</h2>${late}</section>` : ''}
@@ -103,6 +104,26 @@ async function signinPanel(c) {
       <button class="btn ghost" data-act="o-signin" data-do="link" data-id="${c.id}">Copy a Setup Link</button>
       ${i.devices.length ? `<button class="btn ghost" data-act="o-signin" data-do="forget" data-id="${c.id}">Forget Their Devices</button>` : ''}</div>
     <p class="fine">A setup link lets them type a code and pick a new password. It works for 7 days, once. Lost their phone too? Fix their mobile number or email under Details first, then send the link.</p></section>`;
+}
+// ---------- Asks, referrals and partners ----------
+const partnerForm = (p = {}) => `<form data-do="o-partner" data-id="${p.id || ''}"><div class="two">
+    ${f('Name', inp('name', p.name, 'required placeholder="Example Electric"'))}${f('Trade', inp('trade', p.trade, 'placeholder="Electrician"'))}
+    ${f('Web address', inp('url', p.url, 'type="url" required placeholder="https://"'), 'Clients go here through your tracked link.')}${f('Phone', inp('phone', p.phone, 'type="tel"'))}</div>
+    ${f('One line clients see', inp('line', p.line, 'placeholder="Panels, generators and EV chargers"'))}
+    ${f('Your deal (private)', inp('deal', p.deal, 'placeholder="10% of the job, paid monthly"'), 'Clients never see this.')}
+    <label class="tick"><input type="checkbox" name="active" ${p.id && !p.active ? '' : 'checked'}> Show this partner to clients</label>
+    <div class="actions"><button class="btn">${p.id ? 'Save Partner' : 'Add Partner'}</button>${p.id ? `<button type="button" class="btn ghost" data-act="o-partner-archive" data-id="${p.id}">Archive</button>` : ''}</div></form>`;
+async function growth() {
+  const r = await api('/office/growth'); if (!r.ok) return oops(r, '/office');
+  const asks = r.asks.map((a) => `<div class="row flat"><span><strong>${esc(a.client)}${a.company ? ' &middot; ' + esc(a.company) : ''}</strong><small>${esc(a.about)}${a.note ? ' &middot; &ldquo;' + esc(a.note) + '&rdquo;' : ''} &middot; ${dateTime(a.created_at)}</small></span>
+      <span class="end">${a.phone ? `<a class="btn small" href="tel:${esc(a.phone.replace(/[^\d+]/g, ''))}">Call</a>` : ''}<button class="btn small ghost" data-act="o-ask-done" data-id="${a.id}">Done</button></span></div>`).join('');
+  const refs = r.referrals.rows.map((x) => `<div class="row flat"><span><strong>${esc(x.referrer)} brought ${esc(x.friend)}</strong><small>joined ${date(x.joined)}${x.rewarded_at ? ' &middot; thank-you given ' + date(x.rewarded_at) + (x.reward_note ? ': ' + esc(x.reward_note) : '') : ''}</small></span>
+      <span class="end">${x.rewarded_at ? chip('Given', 'good') : x.due ? chip('Reward due', 'warn') : chip('Not paying yet', '')}${x.due ? `<form data-do="o-reward" data-id="${x.id}" class="inline">${inp('note', r.referrals.reward, 'placeholder="What you gave" aria-label="What you gave"')}<button class="btn small">Mark Given</button></form>` : ''}</span></div>`).join('');
+  const parts = r.partners.map((p) => `<details class="item"><summary><span><strong>${esc(p.name)}</strong><small>${esc([p.trade, p.deal].filter(Boolean).join(' · '))}</small></span><span class="end">${chip(plural(p.clicks_month, 'click') + ' this month', 'info')}${chip(plural(p.clicks, 'click') + ' in all', '')}${p.active ? '' : chip('Hidden', '')}</span></summary>${partnerForm(p)}</details>`).join('');
+  return frame(`<p class="back reveal"><a href="${BASE}/office">&larr; Today</a></p>${head('Office', 'Asks, Referrals and Partners', 'Who wants to hear about more, who sent you a client, and where you send clients. The hub never pays anyone by itself.')}
+    <section class="panel reveal"><h2>Ask About This</h2>${asks || '<p class="fine">No open asks.</p>'}</section>
+    <section class="panel reveal"><h2>Referrals</h2><p class="fine">Reward: ${r.referrals.reward ? esc(r.referrals.reward) : 'a credit on their next bill. Set the amount in Settings.'} A reward is due once the friend has paid a bill.</p>${refs || '<p class="fine">No referrals yet. Every client has a Refer a Friend link in their hub.</p>'}</section>
+    <section class="panel reveal"><h2>Partners</h2><p class="fine">Trades you send clients to. Each Visit button is your tracked link, so you can see what you are owed.</p>${parts}<details class="item add"><summary>${icon('plus')} Add A Partner</summary>${partnerForm()}</details></section>`, '/office');
 }
 async function signinHelp() {
   const r = await api('/office/signin-help'); if (!r.ok) return oops(r, '/office/clients');
@@ -206,6 +227,7 @@ async function settings() {
       ${f('Send reminders on these days late', inp('remind_days', s.remind_days, 'placeholder="3,7,12"'), 'Numbers with commas.')}${f('Pause the account on day', inp('pause_day', s.pause_day, 'inputmode="numeric"'), 'Camera and website pages lock. Billing and Support stay open.')}${f('Lock the account fully on day', inp('lock_day', s.lock_day, 'inputmode="numeric"'), 'Every hub page but Billing and Support. Never equipment they own. Must be after the pause day.')}
       ${f('Days to pay a new invoice', inp('due_days', s.due_days, 'inputmode="numeric"'), '0 means due on receipt.')}</div>
       <label class="tick"><input type="checkbox" name="signup_open" ${s.signup_open === '1' ? 'checked' : ''}> Let new people create their own account from the sign-in page</label>
+      <h2>Refer a Friend</h2><div class="two">${f('The thank-you for a referral', inp('referral_reward', s.referral_reward, 'placeholder="a $50 credit on your next bill"'), 'Clients see this on their Refer a Friend page. Empty shows: a credit on your next bill.')}</div>
       <h2>Sign-In</h2><div class="two">${f('Remember a device for this many days', inp('remember_days', s.remember_days, 'inputmode="numeric"'), 'When a client ticks Remember This Device, that phone or computer skips the code for this long. Your own office sign-in asks for a code every time.')}</div>
       <h2>Dual Pricing</h2><p class="fine">One bill, three prices. Every bill lists the card price next to the cash price, in dollars, before anyone pays. Cash, check, wire, Zelle, Venmo and Cash App get the cash discount price.</p><div class="two">
       ${f('Card price: percent above the cash price', inp('card_fee_percent', s.card_fee_percent, 'inputmode="decimal"'), 'Your rule: 4. The same for any debit or credit card.')}${f('Bank transfer (ACH) price: percent above the cash price', inp('ach_fee_percent', s.ach_fee_percent, 'inputmode="decimal"'), 'Your rule: 2.')}</div>
@@ -238,6 +260,7 @@ export async function screen(p) {
   if (p === '/office') { const w = await api('/office/demos-waiting'); return today(w.ok ? w.demos : []); }
   if (p === '/office/clients') return clients();
   if (S.me.owner && p === '/office/signin-help') return signinHelp();
+  if (S.me.owner && p === '/office/growth') return growth();
   if ((m = /^\/office\/clients\/(\d+)$/.exec(p))) return client(m[1]);
   if (p === '/office/tickets') return tickets();
   if ((m = /^\/office\/tickets\/(\d+)$/.exec(p))) return ticket(m[1]);
@@ -262,6 +285,8 @@ register({
   async 'o-reply'(form, d) { const b = { body: d.body, private: d.private, urgent: d.urgent, owner_name: d.owner_name }; if (d.status) b.status = d.status; done(await api(`/office/tickets/${form.dataset.id}/reply`, b), d.private ? 'Private note saved.' : 'Sent.'); },
   async 'o-hold'(form, d) { done(await api(`/office/clients/${form.dataset.client}/hold`, d), Number(d.days) ? 'They have more time.' : 'Extra time removed.'); },
   async 'o-settings'(form, d) { done(await api('/office/settings', d), 'Settings saved.'); },
+  async 'o-partner'(form, d) { done(await api('/office/partners' + (form.dataset.id ? '/' + form.dataset.id : ''), d), form.dataset.id ? 'Partner saved.' : 'Partner added.'); },
+  async 'o-reward'(form, d) { done(await api('/office/referrals/' + form.dataset.id, d), 'Marked as given.'); },
   async 'o-team'(form, d) { done(await api('/office/team', d), 'Tech added. Their setup link is on its way.'); }
 }, {
   async 'o-signin'(el) {
@@ -273,6 +298,8 @@ register({
     el.disabled = true; const r = await guarded(`/office/devices/${el.dataset.id}/reveal`); el.disabled = false; if (r.cancelled) return; if (!r.ok) return nope(r);
     const spot = document.querySelector(`[data-opw="${el.dataset.id}"]`); if (spot) { spot.textContent = r.password; setTimeout(() => { spot.textContent = ''; }, 60000); }
   },
+  async 'o-ask-done'(el) { done(await api('/office/asks/' + el.dataset.id, { status: 'done' }), 'Done. Kept on file.'); },
+  async 'o-partner-archive'(el) { done(await api('/office/partners/' + el.dataset.id, { archive: true }), 'Put away. Nothing is deleted.'); },
   async 'o-pause'(el) { done(await api(`/office/clients/${el.dataset.id}/pause`, { reason: 'non-payment' }), 'Account paused. They were told.'); },
   async 'o-unpause'(el) { done(await api(`/office/clients/${el.dataset.id}/unpause`, {}), 'Account is back on.'); },
   async 'o-send'(el) { done(await api(`/office/invoices/${el.dataset.id}/send`, {}), 'Invoice sent.'); },

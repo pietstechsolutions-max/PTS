@@ -83,6 +83,16 @@ export const SCHEMA = [
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, token_hash TEXT NOT NULL, label TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL, last_seen TEXT NOT NULL, expires_at TEXT NOT NULL, revoked_at TEXT)`,
   `CREATE INDEX IF NOT EXISTS trusted_user ON trusted_devices(user_id)`,
+  // job 2 (Dec 7 2026): Ask About This, Refer a Friend, the owner's partner list and its tracked clicks
+  `CREATE TABLE IF NOT EXISTS asks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, by_id INTEGER, service TEXT NOT NULL DEFAULT '', about TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL, done_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS referrals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, referrer_id INTEGER NOT NULL, referred_id INTEGER NOT NULL UNIQUE, created_at TEXT NOT NULL, rewarded_at TEXT, reward_note TEXT NOT NULL DEFAULT '')`,
+  `CREATE TABLE IF NOT EXISTS partners (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, trade TEXT NOT NULL DEFAULT '', line TEXT NOT NULL DEFAULT '', url TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '',
+    deal TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1, archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS partner_clicks (id INTEGER PRIMARY KEY AUTOINCREMENT, partner_id INTEGER NOT NULL, user_id INTEGER, created_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS invites (
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, token_hash TEXT NOT NULL UNIQUE, created_by INTEGER, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT)`
 ];
@@ -96,7 +106,8 @@ export const UPGRADES = [
   ['devices', 'login_user', "TEXT NOT NULL DEFAULT ''"], ['devices', 'login_secret', "TEXT NOT NULL DEFAULT ''"], ['devices', 'login_qr', "TEXT NOT NULL DEFAULT ''"],
   ['devices', 'login_consent_at', 'TEXT'], ['devices', 'login_consent_note', "TEXT NOT NULL DEFAULT ''"],
   // job 1 (Dec 7 2026): the full lock after the pause, one more person on an account, the client's Square customer record
-  ['users', 'locked_at', 'TEXT'], ['users', 'account_of', 'INTEGER'], ['users', 'square_id', "TEXT NOT NULL DEFAULT ''"]
+  ['users', 'locked_at', 'TEXT'], ['users', 'account_of', 'INTEGER'], ['users', 'square_id', "TEXT NOT NULL DEFAULT ''"],
+  ['users', 'ref_code', "TEXT NOT NULL DEFAULT ''"]
 ];
 
 const clean = (v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v);

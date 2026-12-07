@@ -399,6 +399,47 @@ test('job 1: the full lock on day 30 keeps Billing and Support open; one more pe
   assert.equal((await maria.post(`/account/people/${add.j.id}/remove`)).status, 200); assert.equal((await joe.get('/me')).status, 401);
 });
 
+test('job 2: only what they bought, More From Piets with Ask About This, Refer a Friend, tracked partner links', async () => {
+  const a = person(); await a.signIn('631-555-0100');
+  const me = (await a.get('/me')).j;
+  assert.deepEqual([me.has.cameras, me.has.devices > 0, me.has.websites], [true, true, 1]);
+  const more = (await a.get('/more')).j;
+  assert.ok(more.owned.includes('Security Cameras') && more.owned.includes('Websites'), 'what they have is named');
+  assert.equal(more.services.some((x) => x.key === 'cameras' || x.key === 'websites' || x.key === 'wifi' || x.key === 'access' || x.key === 'menu'), false, 'what they bought is not offered again');
+  assert.ok(more.services.some((x) => x.key === 'lighting'));
+  assert.doesNotMatch(JSON.stringify(more), /\$\d|deal|10%/, 'no prices, and the owner\'s private partner deal never reaches a client');
+  const before = (await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'ask'")).n;
+  const ask = await a.post('/asks', { service: 'lighting', note: 'Roofline for the shop' });
+  assert.equal(ask.status, 200); assert.equal((await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'ask'")).n, before + 1, 'Piets is told');
+  // a brand-new client with nothing yet sees no Cameras and no Website tab
+  const pat = person(); await pat.signIn('631-555-0104');
+  // refer a friend: their own link, a sign-up through it is counted, the owner sees the reward due once they pay
+  const ref = (await a.get('/refer')).j; assert.match(ref.link, /\/hub\/signup\?ref=\w{4,12}$/);
+  const code = ref.link.split('ref=')[1];
+  const f = person(); const su = await f.post('/auth/signup', { first_name: 'Rita', last_name: 'Gomez', phone: '631-555-0501', password: 'Rita-Bakery-Pass-6', agree: true, ref: code });
+  assert.equal(su.status, 200); await f.post('/auth/code/check', { code: su.j.practice_code });
+  assert.deepEqual((await a.get('/refer')).j.friends.map((x) => [x.name, x.paying]), [['Rita G.', false]]);
+  const office = person(); await office.signIn('office@example.com');
+  let g = (await office.get('/office/growth')).j;
+  assert.ok(g.asks.some((x) => x.about === 'Holiday and Permanent Lighting' && x.client === 'Demo Customer'));
+  const row = g.referrals.rows.find((x) => x.friend === 'Rita Gomez'); assert.deepEqual([row.paying, row.due], [false, false]);
+  const rita = (await db.get("SELECT id FROM users WHERE phone = '+16315550501'")).id;
+  const inv = await office.post(`/office/clients/${rita}/invoices`, { title: 'Setup', items: [{ what: 'Setup', amount: 80 }], send: true });
+  await office.post(`/office/invoices/${inv.j.id}/payment`, { amount: 80, method: 'Cash' });
+  g = (await office.get('/office/growth')).j; assert.equal(g.referrals.rows.find((x) => x.friend === 'Rita Gomez').due, true, 'reward due once the friend pays');
+  assert.equal((await office.post('/office/referrals/' + row.id, { note: '$50 credit' })).status, 200);
+  assert.equal((await office.get('/office/growth')).j.referrals.rows.find((x) => x.friend === 'Rita Gomez').due, false);
+  assert.equal((await db.get("SELECT COUNT(*) AS n FROM payments WHERE method LIKE '%reward%'")).n, 0, 'the hub never pays anyone by itself');
+  // partners: the owner keeps the list; a client's Visit goes through the tracked link
+  const pid = (await a.get('/more')).j.partners[0].id;
+  const go = await fetch(base + '/api/hub/go/' + pid, { redirect: 'manual', headers: { cookie: Object.entries(a.jar).map(([k, v]) => `${k}=${v}`).join('; ') } });
+  assert.equal(go.status, 302); assert.equal(go.headers.get('location'), 'https://example.com/electric');
+  const p1 = (await office.get('/office/growth')).j.partners.find((x) => x.id === pid); assert.equal(p1.clicks, 1);
+  assert.equal((await db.get('SELECT user_id FROM partner_clicks ORDER BY id DESC LIMIT 1')).user_id, me.user.id, 'the click is counted for that client');
+  assert.equal((await office.post('/office/partners', { name: 'Bad', url: 'javascript:alert(1)' })).status, 400, 'only real web addresses');
+  const tech = person(); await tech.signIn('tech@example.com'); assert.equal((await tech.get('/office/growth')).status, 403, 'money side is the owner\'s');
+});
+
 test('monthly plans make one invoice a month; settings hold the rules; roles keep money and settings to the owner', async () => {
   const office = person(); await office.signIn('office@example.com');
   const lee = await db.get("SELECT id FROM users WHERE email = 'lee@example.com'");

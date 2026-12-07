@@ -5,6 +5,7 @@
 // risky look written to the log, 5 wrong passwords = 15 minutes locked.
 import crypto from 'node:crypto';
 import { now, log, tell, tellOffice, allow, findUser, isEmail, emailNorm, phoneE164, prettyPhone, settings, fullName, NEEDS } from './core.js';
+import { referredBy } from './grow.js';
 
 const MIN = 60000;
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
@@ -158,7 +159,8 @@ export async function login(db, c, { identifier, password, device, ip = '', ua =
   const raw = text(identifier, 120);
   if (!isEmail(raw) && !phoneE164(raw)) return no(`Type the mobile number or email you use with Piets. ${STUCK}`);
   if (!password) return no(`Type your password. ${STUCK}`);
-  if (!(await allow(db, 'login-ip:' + ip, 120, 15))) return no(`Too many tries from here. Wait 15 minutes. ${STUCK}`, 429);
+  // practice mode (tests, the preview recording) signs many people in from one address, so the per-address limit is live only
+  if (!c.practice && !(await allow(db, 'login-ip:' + ip, 120, 15))) return no(`Too many tries from here. Wait 15 minutes. ${STUCK}`, 429);
   const u = await findUser(db, raw);
   if (u && u.locked_until && u.locked_until > now()) return no(lockedText(u), 423);
   const good = await checkPassword(password, u?.pw_hash || '');
@@ -246,6 +248,7 @@ export async function signUp(db, c, body, ip = '') {
   await log(db, u.id, u.id, 'made an account', v.need);
   if (v.note) await db.run('UPDATE users SET notes_private = ? WHERE id = ?', ['From sign-up: ' + v.note, u.id]);
   await tellOffice(db, c, `New hub account: ${fullName(u)}${v.company ? ' (' + v.company + ')' : ''}, ${prettyPhone(v.phone) || v.email}. Wants: ${v.need || 'not said'}. ${c.base}/hub/office/clients/${u.id}`);
+  if (body.ref) await referredBy(db, c, String(body.ref), u); // they came from a client's Refer a Friend link
   const pending = await makePending(db, c, u.id, 'signin');
   const sent = await sendCode(db, c, u, body.channel || (v.phone ? 'sms' : 'email'), 'signin');
   return { ...sent, ok: sent.ok, pending, ways: waysFor(c, u) };

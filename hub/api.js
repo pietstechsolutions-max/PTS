@@ -5,6 +5,7 @@ import * as H from './core.js';
 import { seedPractice, PRACTICE_PASSWORD } from './seed.js';
 import * as R from './review.js';
 import * as A from './auth.js';
+import * as G from './grow.js';
 
 const json = (status, body, headers = {}) => ({ status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers }, body: JSON.stringify(body) });
 const bad = (error, status = 400) => json(status, { ok: false, error });
@@ -85,13 +86,13 @@ export async function handle(req, env = process.env) {
   }
   if (is('POST', /^\/auth\/code\/send$/)) { const r = await A.codeSend(db, c, jar.hub_p, body.channel); return json(r.status || (r.ok ? 200 : 400), r); }
   if (is('POST', /^\/auth\/code\/check$/)) {
-    if (!(await H.allow(db, 'verify-ip:' + req.ip, 40, 15))) return bad(`Too many tries. Wait 15 minutes. ${A.STUCK}`, 429);
+    if (!c.practice && !(await H.allow(db, 'verify-ip:' + req.ip, 40, 15))) return bad(`Too many tries. Wait 15 minutes. ${A.STUCK}`, 429);
     const r = await A.codeCheck(db, c, { pending: jar.hub_p, code: body.code, remember: body.remember, device: jar.hub_d, ua });
     return r.ok ? signedIn(r) : json(r.status || 400, r);
   }
   if (is('POST', /^\/auth\/reset\/start$/)) return halfway(await A.resetStart(db, c, { identifier: body.identifier, channel: body.channel, ip: req.ip }));
   if (is('POST', /^\/auth\/reset\/finish$/)) {
-    if (!(await H.allow(db, 'verify-ip:' + req.ip, 40, 15))) return bad(`Too many tries. Wait 15 minutes. ${A.STUCK}`, 429);
+    if (!c.practice && !(await H.allow(db, 'verify-ip:' + req.ip, 40, 15))) return bad(`Too many tries. Wait 15 minutes. ${A.STUCK}`, 429);
     const r = await A.resetFinish(db, c, { pending: jar.hub_p, code: body.code, password: body.password, remember: body.remember, device: jar.hub_d, ua });
     return r.ok ? signedIn(r) : json(r.status || 400, r);
   }
@@ -110,6 +111,13 @@ export async function handle(req, env = process.env) {
     if (m === 'GET') return json(200, { ok: true, invoice: { number: inv.number, title: inv.title, left_cents: inv.left_cents, state: inv.state }, way });
     if (inv.left_cents > 0) await H.recordPayment(db, c, null, inv.id, { amount_cents: inv.left_cents, fee_cents: way.fee_cents, method: way.method === 'ach' ? 'Bank transfer (practice)' : 'Card (practice)', reference: 'practice checkout', provider_id: 'practice_' + x[1] + '_' + inv.paid_cents });
     return json(200, { ok: true, invoice_id: inv.id });
+  }
+
+  // a partner's tracked link: count the click, then send the person on (works signed in or not)
+  if ((x = is('GET', /^\/go\/(\d+)$/))) {
+    const who = await H.sessionUser(db, c, token);
+    const to = await G.partnerGo(db, x[1], who ? who.account_of || who.id : null);
+    return to ? { status: 302, headers: { location: to, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }, body: '' } : bad('That link is not active.', 404);
   }
 
   // ---- signed-in people only ----
@@ -137,7 +145,7 @@ export async function handle(req, env = process.env) {
   if (is('GET', /^\/me$/)) {
     if (!c.practice) await H.dailyOnce(db, c).catch((e) => console.error('hub daily check', e)); // backup for the daily timer
     const open = me.role === 'client' ? (await db.get("SELECT COUNT(*) AS n FROM tickets WHERE user_id = ? AND archived = 0 AND status != 'solved'", [acc.id])).n : (await db.get("SELECT COUNT(*) AS n FROM tickets WHERE archived = 0 AND status != 'solved'")).n;
-    return json(200, { ok: true, user: H.publicUser(me), account: acct, tickets_open: open, office: isOffice, owner: isOwner, practice: c.practice, holder: acc.id !== me.id ? H.fullName(acc) : '' });
+    return json(200, { ok: true, user: H.publicUser(me), account: acct, tickets_open: open, office: isOffice, owner: isOwner, practice: c.practice, holder: acc.id !== me.id ? H.fullName(acc) : '', has: me.role === 'client' ? await G.owned(db, acc.id) : null });
   }
 
   if (me.role === 'client') {
@@ -200,6 +208,10 @@ export async function handle(req, env = process.env) {
       await H.log(db, me.id, acc.id, 'removed a person', H.fullName(u));
       return json(200, { ok: true });
     }
+    // More From Piets: what else Piets does (minus what they have), Ask About This, the owner's partners. Refer a Friend.
+    if (is('GET', /^\/more$/)) { const own = await G.owned(db, acc.id); return json(200, { ok: true, services: G.SERVICES.filter((s) => !own.keys.includes(s.key)), owned: G.SERVICES.filter((s) => own.keys.includes(s.key)).map((s) => s.name), partners: await G.partners(db) }); }
+    if (is('POST', /^\/asks$/)) { if (!(await H.allow(db, 'asks:' + me.id, 10, 60))) return bad(`That is a lot of asks in one hour. Please call 631-871-5957.`, 429); const r = await G.ask(db, c, me, acc, body); return json(r.ok ? 200 : 400, r); }
+    if (is('GET', /^\/refer$/)) return json(200, { ok: true, ...(await G.referral(db, c, acc)) });
     // demo review: look at the demo, point at things, leave notes, send them to the office
     if (is('GET', /^\/demos$/)) return json(200, { ok: true, demos: acct.locked ? [] : await R.listDemos(db, acc.id, true) });
     if ((x = /^\/demos\/(\d+)(\/notes(?:\/(\d+)\/remove)?|\/send)?$/.exec(path))) {
@@ -237,6 +249,11 @@ export async function handle(req, env = process.env) {
   if ((x = is('POST', /^\/office\/demo-notes\/(\d+)$/))) { const no = ownerOnly(); if (no) return no; const r = await R.decideNote(db, me, x[1], body.state); return json(r.status || (r.ok ? 200 : 400), r); }
   if (is('GET', /^\/office\/demos-waiting$/)) return json(200, { ok: true, demos: await R.demosWaiting(db) });
   if (is('GET', /^\/office\/clients$/)) return json(200, { ok: true, clients: (await H.officeClients(db)).map(noMoney), money: isOwner });
+  // Asks, referrals and partners (the owner's money side)
+  if (is('GET', /^\/office\/growth$/)) { const no = ownerOnly(); if (no) return no; return json(200, { ok: true, asks: await G.asks(db, { open: req.query.all !== '1' }), referrals: await G.officeReferrals(db), partners: await G.partners(db, { forClient: false }) }); }
+  if ((x = is('POST', /^\/office\/asks\/(\d+)$/))) { await db.run('UPDATE asks SET status = ?, done_at = ? WHERE id = ?', [body.status === 'new' ? 'new' : 'done', H.now(), Number(x[1])]); return json(200, { ok: true }); }
+  if ((x = is('POST', /^\/office\/referrals\/(\d+)$/))) { const no = ownerOnly(); if (no) return no; const r = await G.markRewarded(db, me, x[1], body.note); return json(r.status || (r.ok ? 200 : 400), r); }
+  if ((x = is('POST', /^\/office\/partners(?:\/(\d+))?$/))) { const no = ownerOnly(); if (no) return no; if (x[1] && body.archive) { await db.run('UPDATE partners SET archived = 1, updated_at = ? WHERE id = ?', [H.now(), Number(x[1])]); return json(200, { ok: true }); } const r = await G.savePartner(db, me, x[1], body); return json(r.ok ? 200 : 400, r); }
   if (is('GET', /^\/office\/square\/customers$/)) { const no = ownerOnly(); if (no) return no; const r = await H.squareCustomers(db, c, req.query.q); return json(r.ok ? 200 : 400, r); }
   if (is('POST', /^\/office\/clients$/)) {
     const phone = H.phoneE164(body.phone); const email = H.emailNorm(body.email);

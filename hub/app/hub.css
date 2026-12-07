@@ -669,3 +669,12 @@ fieldset.vault legend svg{width:18px;height:18px}
 .sqpick{margin:6px 0 10px;text-align:center}
 button.row.sq{width:100%;background:transparent;border:0;border-top:1px solid rgba(255,255,255,.12);color:inherit;font:inherit;text-align:left;cursor:pointer}
 button.row.sq:hover{background:rgba(255,255,255,.06)}
+/* Job 2: More From Piets, Refer a Friend */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:18px}
+.device.more{text-align:center;display:flex;flex-direction:column;align-items:center}
+.device.more h3{margin:12px 0 4px;font-size:19px}
+.device.more p{margin:0;color:var(--muted)}
+.device.more .actions{margin-top:auto;padding-top:14px}
+.device.more textarea{margin-top:12px}
+.reflink{font-size:15px;word-break:break-all;margin:6px auto 0;max-width:520px;padding:12px;border-radius:12px;background:rgba(3,10,46,.5)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}

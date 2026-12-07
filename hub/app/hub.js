@@ -12,6 +12,8 @@ const CLIENT_TABS = [['/', 'Home', 'home'], ['/cameras', 'Cameras', 'camera'], [
 export function shell(inner, active, tabs = CLIENT_TABS, tag = 'CLIENT HUB', quiet = false) {
   const me = S.me; const initials = (me.user.first_name[0] || '') + (me.user.last_name[0] || '');
   const on = (href) => (href === active ? ' class="on" aria-current="page"' : '');
+  // a client sees only what they bought: no Cameras tab without devices, no Website tab without a website; More From Piets is always there
+  if (tabs === CLIENT_TABS && me.has) tabs = [...CLIENT_TABS.filter(([h]) => (h === '/cameras' ? me.has.devices > 0 : h === '/website' ? me.has.websites > 0 : true)).map((t) => (t[0] === '/cameras' && !me.has.cameras ? ['/cameras', 'Devices', 'network'] : t)), ['/more', 'More', 'plus']];
   const links = tabs.map(([href, label, ic]) => `<a href="${BASE}${href === '/' ? '' : href}"${on(href)}>${icon(ic)}<span>${label}</span>${label === 'Support' && me.tickets_open && !me.office ? `<b class="count">${me.tickets_open}</b>` : ''}${label === 'Tickets' && me.tickets_open ? `<b class="count">${me.tickets_open}</b>` : ''}</a>`).join('');
   const a = me.account;
   const banner = !a || quiet ? '' : a.locked
@@ -94,6 +96,7 @@ function signInScreen(error = '') {
     ${PREVIEW && s.step === 'login' ? '<p class="fine center reveal">Preview sign-ins to try: 631-555-0100 (a client), 631-555-0103 (late on a bill), 631-555-0104 (paused), office@example.com (the office). Or pick one under See it as, at the top.</p>' : ''}`);
 }
 function signUpScreen(error = '', v = {}) {
+  const ref = v.ref || query().get('ref') || ''; v = { ...v, ref };
   const needs = (S.pub?.needs || []).map((n) => `<option ${v.need === n ? 'selected' : ''}>${esc(n)}</option>`).join('');
   return signedOut(`<div class="hero reveal"><h1>Create Your Account</h1><p>One account for your cameras, your website, your bills and your support tickets.</p></div>
     <form data-do="signup" class="panel reveal" autocomplete="on">
@@ -106,7 +109,7 @@ function signUpScreen(error = '', v = {}) {
       ${pwBox('npw', 'new-password', 'Pick a Password', 'aria-describedby="su-pw"')}<p class="hint" id="su-pw">8 or more characters. A few words together is easy to remember, like BlueTruck9am.</p>
       <label for="need">What do you have with us, or want help with?</label><select id="need" name="need"><option value="">Pick one</option>${needs}</select>
       <label for="note">Anything we should know? <i>(optional)</i></label><textarea id="note" name="note" rows="3">${esc(v.note)}</textarea>
-      <div class="trap" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+      <div class="trap" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div><input type="hidden" name="ref" value="${esc(v.ref)}">
       <label class="tick"><input type="checkbox" name="agree" ${v.agree ? 'checked' : ''}> It is OK to text or email me my sign-in codes and account notices.</label>
       ${errBox(error)}<button class="btn wide">Create Account</button>
       <p class="hint center">A mobile number or an email is enough. We send one code to check it is yours. Message and data rates may apply. Reply STOP to stop texts.</p></form>
@@ -134,13 +137,14 @@ async function homeScreen() {
   return shell(`<section class="status ${state.tone} reveal"><span class="pulse">${icon(state.ic)}</span><h1>${state.title}</h1><p>${esc(state.sub)}</p><div class="actions">${state.btn}</div></section>
     ${demoRows}
     <div class="tiles">
-      ${tile('/cameras', 'camera', a.paused && r.devices.length ? 'Paused' : r.devices.length ? String(cams || r.devices.length) : 'None', cams ? (cams === 1 ? 'Camera' : 'Cameras') : r.devices.length === 1 ? 'Device' : 'Devices', !r.devices.length ? 'none set up yet' : a.paused ? 'pay to turn back on' : (cams ? plural(r.devices.length, 'device') + ' · ' : '') + (trouble.length ? plural(trouble.length, 'needs', 'need') + ' a look' : 'all working'))}
-      ${tile('/website', 'globe', site ? site.status_name : 'None', 'Website', site ? site.domain || site.name : 'no website with us yet')}
+      ${!r.devices.length && !a.paused ? '' : tile('/cameras', 'camera', a.paused && r.devices.length ? 'Paused' : r.devices.length ? String(cams || r.devices.length) : 'None', cams ? (cams === 1 ? 'Camera' : 'Cameras') : r.devices.length === 1 ? 'Device' : 'Devices', !r.devices.length ? 'none set up yet' : a.paused ? 'pay to turn back on' : (cams ? plural(r.devices.length, 'device') + ' · ' : '') + (trouble.length ? plural(trouble.length, 'needs', 'need') + ' a look' : 'all working'))}
+      ${site ? tile('/website', 'globe', site.status_name, 'Website', site.domain || site.name) : ''}
       ${tile('/billing', 'card', money(a.owes_cents), 'Balance Due', a.open_invoices ? plural(a.open_invoices, 'open invoice') : 'paid in full')}
       ${tile('/help', 'help', String(r.tickets.length), r.tickets.length === 1 ? 'Open Ticket' : 'Open Tickets', r.tickets.length ? 'in progress' : 'open one any time')}
     </div>
     ${bills ? `<section class="panel reveal"><h2>Open Invoices</h2>${bills}</section>` : ''}
-    ${tix ? `<section class="panel reveal"><h2>Open Tickets</h2>${tix}<div class="actions"><a class="btn small ghost" href="${BASE}/help/new">New Ticket</a></div></section>` : ''}`, '/', CLIENT_TABS, 'CLIENT HUB', true);
+    ${tix ? `<section class="panel reveal"><h2>Open Tickets</h2>${tix}<div class="actions"><a class="btn small ghost" href="${BASE}/help/new">New Ticket</a></div></section>` : ''}
+    <div class="actions reveal"><a class="btn ghost" href="${BASE}/more">${icon('plus')} More From Piets</a><a class="btn ghost" href="${BASE}/refer">${icon('people')} Refer a Friend</a></div>`, '/', CLIENT_TABS, 'CLIENT HUB', true);
 }
 
 /** The saved login for a device: QR code number and user name in plain view, the password only after one more code. */
@@ -278,6 +282,25 @@ async function ticketScreen(id) {
         <div class="actions"><button class="btn">Send</button>${t.status !== 'solved' ? '<button class="btn ghost" name="solved" value="1" data-solved="1">Mark as Resolved</button>' : ''}</div></form></section>
     <p class="fine center reveal">Opened ${dateTime(t.created_at)}${t.closed_at ? ' · solved ' + dateTime(t.closed_at) : ''}</p>`, '/help');
 }
+// ---------- More From Piets and Refer a Friend ----------
+async function moreScreen() {
+  const r = await api('/more'); if (!r.ok) return fail(r);
+  const card = (s) => `<article class="device reveal more"><span class="ico">${icon(s.ic)}</span><h3>${esc(s.name)}</h3><p>${esc(s.line)}</p>
+      <div class="actions"><button class="btn" data-act="ask" data-service="${esc(s.key)}" data-name="${esc(s.name)}">Ask About This</button><a class="btn ghost" href="https://pietstechsolutions.com${esc(s.page)}" target="_blank" rel="noopener">Learn More &nearr;</a></div></article>`;
+  const partners = r.partners.map((p) => `<div class="row flat"><span><strong>${esc(p.name)}</strong><small>${esc([p.trade, p.line].filter(Boolean).join(' · '))}</small></span><span class="end"><a class="btn small ghost" href="${PREVIEW ? '#' : '/api/hub?__p=go/' + p.id}" target="_blank" rel="noopener">Visit &nearr;</a></span></div>`).join('');
+  return shell(head('More From Piets', 'What Else We Do', r.owned.length ? `You already have ${r.owned.join(', ')} with us. Here is the rest. Tap Ask About This and Piets gets back to you.` : 'Tap Ask About This and Piets gets back to you. No prices here: every job is quoted for your place.') +
+    `<div class="cards">${r.services.map(card).join('')}</div>
+    ${partners ? `<section class="panel reveal"><h2>Trusted Partners</h2><p>Other trades Piets sends clients to.</p>${partners}</section>` : ''}
+    <section class="panel reveal center"><h2>Know Someone Who Needs Us?</h2><p>Share your own link and get a thank-you when they become a client.</p><div class="actions"><a class="btn" href="${BASE}/refer">Refer a Friend</a></div></section>`, '/more');
+}
+async function referScreen() {
+  const r = await api('/refer'); if (!r.ok) return fail(r);
+  const rows = r.friends.map((f) => `<div class="row flat"><span><strong>${esc(f.name)}</strong><small>joined ${date(f.joined)}</small></span><span class="end">${f.rewarded ? chip('Thank-you given', 'good') : f.paying ? chip('Thank-you on the way', 'info') : chip('Signed up', '')}</span></div>`).join('');
+  return shell(head('Refer a Friend', 'Share Your Link', `Send this to a friend or another business. When they sign up with it and become a client, ${r.reward ? 'you get ' + r.reward : 'Piets thanks you with a credit on your next bill'}.`) +
+    `<section class="panel reveal center"><p class="mono reflink">${esc(r.link)}</p><div class="actions"><button class="btn" data-act="copy" data-value="${esc(r.link)}">Copy My Link</button><a class="btn ghost" href="sms:?&body=${encodeURIComponent('I use Piets Technology Solutions for my tech. Here is my link: ' + r.link)}">Text It</a></div>
+      <p class="fine">Piets checks every thank-you by hand. Nothing is paid out by itself.</p></section>
+    <section class="panel reveal"><h2>Friends Who Signed Up</h2>${rows || '<p class="fine">Nobody yet. Your link is ready when you are.</p>'}</section>`, '/more');
+}
 /** One more person on the account, like a manager or a spouse. They get their own sign-in; the account holder can remove them. */
 async function peoplePanel() {
   const r = await api('/account/people'); if (!r.ok) return '';
@@ -332,6 +355,8 @@ async function route() {
   if ((m = /^\/help\/(\d+)$/.exec(p))) return mount(await ticketScreen(m[1]));
   if ((m = /^\/demo\/(\d+)$/.exec(p))) { const RV = await import('./review.js'); return mount(await RV.clientScreen(m[1])); }
   if (p === '/account') return mount(await accountScreen());
+  if (p === '/more') return mount(await moreScreen());
+  if (p === '/refer') return mount(await referScreen());
   return go('/', true);
 }
 
@@ -381,6 +406,12 @@ const ACT = {
     setTimeout(() => { spot.textContent = '••••••••'; spot.classList.remove('shown'); el.hidden = false; if (copy) { copy.hidden = true; copy.dataset.value = ''; } }, 60000);
   },
   async copy(el) { try { await navigator.clipboard.writeText(el.dataset.value || ''); toast('Copied. It clears from the screen in a minute.'); } catch { toast('Press and hold the password to copy it.', 'info'); } },
+  async ask(el) {
+    const note = el.closest('.more')?.querySelector('textarea');
+    if (!note) { el.insertAdjacentHTML('beforebegin', `<label class="vh" for="ask-${el.dataset.service}">Anything we should know?</label><textarea id="ask-${el.dataset.service}" rows="2" placeholder="Anything we should know? (optional)"></textarea>`); el.textContent = 'Send to Piets'; el.closest('.more').querySelector('textarea').focus(); return; }
+    el.disabled = true; const r = await api('/asks', { service: el.dataset.service, note: note.value }); el.disabled = false; if (!r.ok) return nope(r);
+    note.remove(); el.textContent = 'Sent. Piets will reach out.'; el.disabled = true; toast(`Got it. Piets will reach out about ${el.dataset.name}.`);
+  },
   async 'remove-person'(el) { const r = await api(`/account/people/${el.dataset.id}/remove`, {}); if (!r.ok) return nope(r); toast('Removed. They are signed out.'); route(); },
   async 'forget-device'(el) { const r = await api('/account/forget', { id: el.dataset.id }); if (!r.ok) return nope(r); toast('That device will ask for a code next time.'); route(); },
   async 'signout-all'() { const r = await api('/account/signout-all', {}); if (!r.ok) return nope(r); S.me = null; toast('Signed out everywhere.'); go('/', true); },
