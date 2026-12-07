@@ -15,7 +15,7 @@
     },
     "api/not-found.js": {
       "maxDuration": 10,
-      "includeFiles": "public/404.html"
+      "includeFiles": "{public/404.html,public/hub/index.html}"
     },
     "api/hub.js": {
       "maxDuration": 30,

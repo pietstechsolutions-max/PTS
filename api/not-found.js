@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 let page;
+let hub = '';
+try { hub = readFileSync(join(process.cwd(), 'public', 'hub', 'index.html'), 'utf8'); } catch { hub = ''; }
 try {
   page = readFileSync(join(process.cwd(), 'public', '404.html'), 'utf8');
 } catch {
@@ -16,6 +18,14 @@ try {
 }
 
 export default function handler(req, res) {
+  // Client Hub links (/hub/review/<link>, /hub/demo/1, /hub/office...) are one app page: answer with the hub, not a 404 (Dec 7 2026)
+  if (hub && /^\/hub(\/|$|\?)/.test(String(req.url || ''))) {
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Robots-Tag', 'noindex');
+    return res.end(hub);
+  }
   res.statusCode = 404;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
