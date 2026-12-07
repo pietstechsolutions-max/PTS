@@ -17,7 +17,7 @@ async def main():
         async def top(pg, sel, off=84): await pg.evaluate(f"({TOP})('{sel}', {off})"); await pg.wait_for_timeout(500)
         ctx = await mk(); pg = await ctx.new_page(); await sign_in(pg, '631-555-0100', shot)
         await pg.evaluate("scrollTo({top:0,behavior:'instant'})"); await shot(pg, '1_home_your_demo_first')
-        await pg.click('a:has-text("Look At My Demo")'); await pg.wait_for_selector('.rv-frame.main'); await pg.wait_for_timeout(1800); await pg.evaluate("scrollTo({top:0,behavior:'instant'})"); await shot(pg, '2_client_top')
+        await pg.click('a:has-text("Review My Demo")'); await pg.wait_for_selector('.rv-frame.main'); await pg.wait_for_timeout(1800); await pg.evaluate("scrollTo({top:0,behavior:'instant'})"); await shot(pg, '2_client_top')
         await top(pg, '.rv-bar'); await shot(pg, '3_client_page_with_pins')
         await top(pg, '#rv-side' if W <= 980 else '.rv-bar'); await shot(pg, '4_client_notes_list')
         await top(pg, '.rv-bar'); await pg.click('[data-act="rv-pick"]'); await pg.wait_for_timeout(300); await pg.frame_locator('.rv-frame.main').locator('.card h3').first.click(); await pg.wait_for_selector('#rv-form form'); await pg.wait_for_timeout(1200); await shot(pg, '5_client_pointed_part_outlined_and_form')

@@ -518,3 +518,69 @@ main.narrow .hero h1{font-size:clamp(30px,4.4vw,46px)}main.narrow .pulse{width:8
   #app:has(.tabs)::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(98px + env(safe-area-inset-bottom));z-index:25;pointer-events:none;background:linear-gradient(180deg,rgba(4,8,44,0),rgba(4,8,44,.95) 58%)}
   .tabs a:hover{background:transparent}
 }
+
+/* =====================================================================================================================
+   LOOK v3 (Dec 7 2026): the website's own pictures. The owner rejected the dot-field world too ("use things that are
+   closer to my website"). Every screen now sits on one of the site's photo-real pictures in 2.5D (field.js), with giant
+   centered words on the picture and the tools in glass cards, the way the website's sections work.
+   ===================================================================================================================== */
+body::before{background:linear-gradient(180deg,#011F5D,#1B0B55)}
+.fx-off body::before{background:var(--pic,linear-gradient(180deg,#011F5D,#1B0B55)) center/cover no-repeat}
+body::after{inset:0;animation:none;background:radial-gradient(120% 70% at 50% 24%,rgba(3,8,44,0),rgba(3,8,44,.30) 72%),linear-gradient(180deg,rgba(3,8,44,.34) 0%,rgba(3,8,44,.12) 20%,rgba(4,8,48,.30) 56%,rgba(4,6,40,.64) 100%)}
+.strip{order:99}
+.top{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02)),rgba(4,12,54,.80)}
+
+/* giant centered words on the picture */
+.head h1,.hero h1,.status h1{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#fff;font-size:clamp(38px,6.8vw,92px);line-height:.98;text-shadow:0 2px 34px rgba(2,6,36,.7),0 1px 3px rgba(2,6,36,.6)}
+main.narrow .hero h1{font-size:clamp(34px,5.4vw,60px)}
+.head p,.hero p,.status p{font-size:clamp(16px,1.5vw,20px);color:#f1f5ff;text-shadow:0 1px 18px rgba(2,6,36,.95),0 0 4px rgba(2,6,36,.9)}
+.kicker{color:#bff3ff;text-shadow:0 1px 10px rgba(2,6,36,.9)}
+main:not(.narrow)>.head{min-height:clamp(230px,38vh,420px);display:flex;flex-direction:column;align-items:center;justify-content:center}
+main:not(.narrow)>.status{min-height:clamp(320px,54vh,580px);display:flex;flex-direction:column;align-items:center;justify-content:center}
+
+/* frosted glass over the picture */
+.panel,.empty,.device{background:linear-gradient(160deg,rgba(30,44,128,.62),rgba(12,18,84,.70) 50%,rgba(34,20,112,.66));-webkit-backdrop-filter:blur(24px) saturate(150%);backdrop-filter:blur(24px) saturate(150%);border:1px solid rgba(255,255,255,.2)}
+.panel .empty,.panel .panel,.panel .device{background:rgba(255,255,255,.06);-webkit-backdrop-filter:none;backdrop-filter:none}
+.doc{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;border:0}
+
+/* the four big tiles are pictures too */
+.tiles{gap:16px}
+.tile{min-height:clamp(220px,25vw,330px);justify-content:flex-end;padding:16px 14px 20px;background:linear-gradient(180deg,rgba(4,8,44,.10) 22%,rgba(4,8,44,.90) 80%),var(--tpic,linear-gradient(160deg,#1c2b80,#1d1470)) center/cover no-repeat;border:1px solid rgba(255,255,255,.24);-webkit-backdrop-filter:none;backdrop-filter:none;overflow:hidden}
+.tile .ico{position:absolute;top:14px;left:14px;width:46px;height:46px;border-radius:14px;background:rgba(4,10,52,.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#c9f5ff}
+.tile b{font-size:clamp(34px,4.4vw,58px);background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#fff;text-shadow:0 2px 20px rgba(2,6,36,.8)}
+.tile .lbl{font-size:16px}.tile .sub{color:#dbe6ff}
+.tiles a[href$="/cameras"]{--tpic:url(/assets/cine/sc/turret-m.webp)}
+.tiles a[href$="/website"]{--tpic:url(/assets/cine/sc/lbiz-m.webp)}
+.tiles a[href$="/billing"]{--tpic:url(/assets/cine/sc/fin_desk-m.webp)}
+.tiles a[href$="/help"]{--tpic:url(/assets/cine/sc/sup_van-m.webp)}
+.tiles a[href$="/office/tickets"]{--tpic:url(/assets/cine/sc/fhq_van-m.webp)}
+.tiles a[href$="/office/clients"]{--tpic:url(/assets/cine/sc/turret-m.webp)}
+.tiles a[href$="/office/clients"]:nth-child(4){--tpic:url(/assets/cine/sc/apt-m.webp)}
+.rv-home{border:1px solid rgba(255,255,255,.24);background:linear-gradient(180deg,rgba(5,9,50,.66),rgba(5,9,50,.9)),url(/assets/cine/sc/ds_laptop-m.webp) center 40%/cover no-repeat;box-shadow:0 26px 70px rgba(2,6,40,.55)}
+.inside span{background:rgba(6,12,56,.72);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.closing{background:linear-gradient(180deg,rgba(3,6,36,0),rgba(3,6,36,.88) 36%,#04072a)}
+@media (max-width:899px){
+  .panel,.empty,.device{-webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(160deg,rgba(26,38,118,.93),rgba(14,18,84,.95) 55%,rgba(30,18,104,.94))}
+  .panel .empty,.panel .panel,.panel .device{background:rgba(255,255,255,.06)}
+  .doc{background:#fff}
+  .tile{min-height:200px}
+}
+.fx-lite .panel,.fx-lite .empty,.fx-lite .device{-webkit-backdrop-filter:none;backdrop-filter:none}
+@media (max-width:640px){
+  .strip{padding-bottom:calc(96px + env(safe-area-inset-bottom))}.tabs~.closing{padding-bottom:0}
+  main:not(.narrow)>.status{min-height:clamp(300px,50vh,460px)}
+}
+/* a soft shade right behind the giant words, so they read on any picture */
+main:not(.narrow)>.head,main:not(.narrow)>.status,main.narrow>.hero{position:relative;isolation:isolate}
+main:not(.narrow)>.head::before,main:not(.narrow)>.status::before,main.narrow>.hero::before{content:"";position:absolute;inset:4% 0;z-index:-1;pointer-events:none;background:radial-gradient(closest-side,rgba(3,8,44,.38),rgba(3,8,44,.20) 60%,rgba(3,8,44,0))}
+/* after the blind review of look v3, and the owner's ask: the sign-in is real glass */
+.tabs .in{background:rgba(6,12,56,.84)}
+main:not(.narrow)>.head:has(+.rv),main:not(.narrow)>.head:has(+.rv-hint){min-height:0;padding-top:26px}
+main:not(.narrow)>.status{min-height:clamp(260px,40vh,440px)}
+.kicker,.rv-hint,.rv-under,main>.fine,main>p.center,main>a.back,.head a,.head .fine{color:#fff;text-shadow:0 1px 10px #020624,0 0 3px #020624,0 0 1px #020624}
+.tile::before{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--sig);z-index:1}
+main.narrow .panel{background:linear-gradient(160deg,rgba(255,255,255,.24),rgba(170,190,255,.10) 55%,rgba(122,61,255,.14));-webkit-backdrop-filter:blur(28px) saturate(175%);backdrop-filter:blur(28px) saturate(175%);border:1px solid rgba(255,255,255,.46);box-shadow:0 30px 80px rgba(2,6,40,.45),inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(255,255,255,.12)}
+main.narrow .panel input,main.narrow .panel select{background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.55);color:#fff}
+main.narrow .panel input::placeholder{color:rgba(255,255,255,.72)}
+main.narrow .panel .fine,main.narrow .panel label,main.narrow .panel .f>span{color:#fff;text-shadow:0 1px 8px rgba(2,6,36,.7)}
+main.narrow .inside span{background:linear-gradient(160deg,rgba(255,255,255,.26),rgba(255,255,255,.08));-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);border:1px solid rgba(255,255,255,.45);color:#fff}

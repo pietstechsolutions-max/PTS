@@ -112,3 +112,17 @@ ALSO BE A LOGIN FOR CLIENTS ON THE TOP OF THE SITE...")
                 - Three directions on paper: A Control Room (built), B glass over a real job photo, C light studio with a 3D device hero.
                 - Blind review (old against new): "better: yes", verdict "fix" (8 items). All 8 worked on and looked at; not re-reviewed.
                 - Tests on the new look: hub 10 pass; t_review21 at 1440, 768, 390; t_reviewprev21 at 1440, 390. Captures: cap_hub22.py.
+
+ Client Hub LOOK v3 "the website's own pictures" (Dec 7 2026, after midnight). The owner rejected look v2 too ("use things that are closer
+                to my website or completely redesign it"), then said of v3: "that is way better i can work this".
+                - Every screen sits on one of the website's own scene pictures (/assets/cine/sc) in 2.5D: the picture's depth copy moves
+                  near things more than far things with the pointer or the scroll (hub/app/field.js, drawn only when something changes,
+                  pictures cross-fade between screens, plain picture when 3D is off). Giant white centered words on the picture.
+                - The four home tiles are pictures. Frosted glass cards. The sign-in card is real see-through glass (his ask).
+                - The "See it as" / practice note moved from the top of the page to the bottom (his ask).
+                - New wording on every screen (his ask): Client Login, 1 Item Needs Attention, Today's Priorities, Support Tickets,
+                  Pin a Note, Submit Feedback, Draft / Submitted, Publish New Version, and so on. Server labels and tests follow.
+                - Blind review of v3 (old looks against new): "better: yes", verdict "fix" (8 items: words on top of pictured screen text,
+                  faint menu and small text, dark sign-in, grey rooms, picture mismatches). Worked on: pictures with plain middles
+                  (track, lbiz, sup_van, door, ds_laptop, apt, fhq_van, office), solid menu back, lighter dimming. Not re-reviewed.
+                - A rectangle seen over the demo frame in test-browser captures does not show in the owner's real Chrome.

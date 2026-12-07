@@ -344,7 +344,7 @@ test('demo review: 24 hours, point-and-note, send, the owner decides, block shut
   const mid = await owner.get('/office/demos/' + id);
   assert.equal(mid.j.notes.find((n) => n.id === draft.j.id).sent, false);
   assert.equal((await owner.get('/office/demos-waiting')).j.demos.find((d) => d.id === id).notes_new, 2, 'a draft does not count as waiting');
-  assert.equal((await late.get('/demos/' + id)).j.notes.find((n) => n.id === draft.j.id).status, 'Not Sent Yet');
+  assert.equal((await late.get('/demos/' + id)).j.notes.find((n) => n.id === draft.j.id).status, 'Draft');
   assert.equal((await late.post(`/demos/${id}/notes/${draft.j.id}/remove`)).status, 200);
 
   // the owner decides each note; a tech can look but not decide

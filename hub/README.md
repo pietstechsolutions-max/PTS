@@ -58,12 +58,12 @@ billing and help stay open. The moment the bill is paid (card, or a check the ow
 The office adds a demo page to a client (one `.html` file, 3 MB at most) and opens it for 24 hours. The client is told, signs in,
 and sees the demo with a notes panel beside it.
 
-- Point At Something: the client presses the button, taps any part of the page, picks what is wrong (Text, Picture, Color Or Background, Layout, Something Else) and says what should change. A numbered pin stays on that spot.
+- Pin a Note: the client presses the button, taps any part of the page, picks what is wrong (Text, Picture, Color Or Background, Layout, Something Else) and says what should change. A numbered pin stays on that spot.
 - Anything Else: notes that are not about one spot. Add This, Change This, This Is Missing.
-- Send My Notes To Piets: the office is told. Until then a note is a draft the client can still take back. After that it is the owner's call.
+- Submit Feedback: the office is told. Until then a note is a draft the client can still take back. After that it is the owner's call.
 - The owner decides every note: Approve, Decline, later Mark Done. A tech can look and cannot decide. Nothing on the demo changes by itself.
-- Before and after: a fixed page is added as After and waits beside Before. The client keeps seeing Before until the owner presses Use The New Version. Keep The Old One files the new page away. The page that loses is kept in `demo_old`, never deleted.
-- Time and blocking: 24 hours by default, Add 24 Hours stretches it, Block Access Now shuts it at once. When the time is up or the demo is blocked, the page pass stops working the same second and the client sees a closed screen with the phone number.
+- Before and after: a fixed page is added as After and waits beside Before. The client keeps seeing Before until the owner presses Publish New Version. Keep Current Version files the new page away. The page that loses is kept in `demo_old`, never deleted.
+- Time and blocking: 24 hours by default, Add 24 Hours stretches it, Block Access shuts it at once. When the time is up or the demo is blocked, the page pass stops working the same second and the client sees a closed screen with the phone number.
 - Safety: the demo runs in a boxed-in frame with its own empty origin (`sandbox allow-scripts`, no network except pictures and fonts, no forms, no pop-ups). It cannot read the hub's sign-in. The page is served by `/api/hub?__p=demo-page&t=<pass>`; a pass is good for 30 minutes and only for that one page.
 - One file per demo for now. A demo made of many files needs its pictures and styles folded into the one file first.
 

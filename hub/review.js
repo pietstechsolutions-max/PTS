@@ -6,8 +6,8 @@
 import crypto from 'node:crypto';
 import { now, log, tell, tellOffice } from './core.js';
 
-export const NOTE_KINDS = { spot: 'On The Page', add: 'Add This', change: 'Change This', missing: 'This Is Missing' };
-export const WHATS = ['Text', 'Picture', 'Color Or Background', 'Layout', 'Something Else'];
+export const NOTE_KINDS = { spot: 'Page Note', add: 'Add', change: 'Change', missing: 'Missing' };
+export const WHATS = ['Text', 'Picture', 'Color or Background', 'Layout', 'Something Else'];
 export const NOTE_STATES = { new: 'New', approved: 'Approved', declined: 'Declined', done: 'Done' };
 export const STATE_NAME = { open: 'Open', closed: 'Not Open Yet', ended: 'Time Is Up', blocked: 'Blocked' };
 export const MAX_HTML = 3000000;
@@ -150,7 +150,7 @@ export async function officeView(db, c, d) {
 const CLOSED = 'This review is closed. Call or text 631-871-5957.';
 export async function clientView(db, c, d) {
   const open = demoState(d) === 'open';
-  const notes = open ? (await demoNotes(db, d.id)).map((n) => ({ id: n.id, kind: n.kind, kind_name: n.kind_name, what: n.what, spot: n.spot, excerpt: n.excerpt, body: n.body, created_at: n.created_at, status: n.state === 'done' ? 'Done' : d.sent_at && n.created_at <= d.sent_at ? 'With Piets' : 'Not Sent Yet', mine: n.state === 'new' && !(d.sent_at && n.created_at <= d.sent_at) })) : [];
+  const notes = open ? (await demoNotes(db, d.id)).map((n) => ({ id: n.id, kind: n.kind, kind_name: n.kind_name, what: n.what, spot: n.spot, excerpt: n.excerpt, body: n.body, created_at: n.created_at, status: n.state === 'done' ? 'Done' : d.sent_at && n.created_at <= d.sent_at ? 'Submitted' : 'Draft', mine: n.state === 'new' && !(d.sent_at && n.created_at <= d.sent_at) })) : [];
   return { ok: true, demo: forClient(meta(d)), closed: !open, notes, page: open ? pagePass(c, d, 'c', 'now') : '', kinds: NOTE_KINDS, whats: WHATS };
 }
 export async function addNote(db, user, d, b) {

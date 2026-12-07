@@ -54,22 +54,22 @@ const inside = () => `<div class="inside" aria-hidden="true">${[['camera', 'Came
 function signInScreen(error = '') {
   const s = S.signin;
   const form = s.step === 'id'
-    ? `<form data-do="start" class="panel reveal"><label for="identifier">Your mobile number or email</label>
+    ? `<form data-do="start" class="panel reveal"><label for="identifier">Mobile Number or Email</label>
         <input id="identifier" name="identifier" type="text" inputmode="email" autocomplete="username" placeholder="631-555-0100 or you@example.com" value="${esc(s.id)}" required autofocus>
-        <p class="hint">We text or email you a 6-digit code to sign in to the hub. No password to remember.</p>
-        ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}<button class="btn wide">Send My Code</button></form>`
+        <p class="hint">We send a 6-digit code by text or email. No password needed.</p>
+        ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}<button class="btn wide">Send My Sign-In Code</button></form>`
     : `<form data-do="verify" class="panel reveal"><p class="center">Enter the 6-digit code we sent to <strong>${esc(s.sent_to || s.id)}</strong>.</p>
         ${s.practice_code ? `<p class="practice-code">Practice mode: your code is <strong>${esc(s.practice_code)}</strong></p>` : ''}
         <label for="code">Code</label><input id="code" name="code" class="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" required autofocus>
         ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}<button class="btn wide">Sign In</button>
         <p class="hint center">No text? Check your email too. Still nothing? <a href="#" data-act="restart">Try again</a> or call <a href="tel:${TEL}">631-871-5957</a>.</p></form>`;
-  return signedOut(`<div class="hero reveal"><span class="pulse">${icon('lock')}</span><h1>One Place For Everything.</h1><p>Your cameras, your website, your bills and your support tickets.</p>${inside()}</div>${form}
-    ${S.pub?.signup_open ? `<p class="center reveal">New here? <a href="${BASE}/signup">Create your account</a>. It takes one minute.</p>` : ''}
+  return signedOut(`<div class="hero reveal"><span class="pulse">${icon('lock')}</span><h1>Client Login</h1><p>Cameras, website, billing and support in one secure account.</p>${inside()}</div>${form}
+    ${S.pub?.signup_open ? `<p class="center reveal">New client? <a href="${BASE}/signup">Create an account</a>. It takes about a minute.</p>` : ''}
     ${PREVIEW ? '<p class="fine center reveal">Preview sign-ins to try: 631-555-0100 (a client), 631-555-0103 (late on a bill), 631-555-0104 (paused), office@example.com (the office). Or pick one under See it as, at the top.</p>' : ''}`);
 }
 function signUpScreen(error = '', v = {}) {
   const needs = (S.pub?.needs || []).map((n) => `<option ${v.need === n ? 'selected' : ''}>${esc(n)}</option>`).join('');
-  return signedOut(`<div class="hero reveal"><h1>Create Your Account.</h1><p>One account for your cameras, your website, your bills and your support tickets.</p></div>
+  return signedOut(`<div class="hero reveal"><h1>Create Your Account</h1><p>One account for your cameras, your website, your bills and your support tickets.</p></div>
     <form data-do="signup" class="panel reveal" autocomplete="on">
       <div class="two"><div><label for="first_name">First name</label><input id="first_name" name="first_name" autocomplete="given-name" value="${esc(v.first_name)}" required autofocus></div>
         <div><label for="last_name">Last name</label><input id="last_name" name="last_name" autocomplete="family-name" value="${esc(v.last_name)}"></div>
@@ -81,7 +81,7 @@ function signUpScreen(error = '', v = {}) {
       <label for="note">Anything we should know? <i>(optional)</i></label><textarea id="note" name="note" rows="3">${esc(v.note)}</textarea>
       <div class="trap" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
       <label class="tick"><input type="checkbox" name="agree" ${v.agree ? 'checked' : ''}> It is OK to text or email me my sign-in codes and account notices.</label>
-      ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}<button class="btn wide">Create My Account</button>
+      ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}<button class="btn wide">Create Account</button>
       <p class="hint center">A mobile number or an email is enough. You sign in to the hub with a code we send you. Message and data rates may apply. Reply STOP to stop texts.</p></form>
     <p class="center reveal">Already have an account? <a href="${BASE}">Sign in</a>.</p>`);
 }
@@ -93,11 +93,11 @@ async function homeScreen() {
   const cams = r.devices.filter((d) => d.is_camera).reduce((n, d) => n + (d.kind === 'recorder' ? d.cameras || 1 : 1), 0);
   const trouble = r.devices.filter((d) => d.status === 'look' || d.status === 'down');
   const site = r.websites[0];
-  let state = { tone: 'good', ic: 'check', title: 'Everything Is Working.', sub: `Hi ${me.first_name}. Here is where things stand.`, btn: `<a class="btn ghost" href="${BASE}/help/new">Need Something? Open A Ticket</a>` };
-  if (!r.devices.length && !r.websites.length && !a.open_invoices && !r.tickets.length) state = { tone: 'good', ic: 'check', title: 'You Are In.', sub: `Hi ${me.first_name}. When we set up your cameras, your website or a bill, it shows up right here.`, btn: `<a class="btn" href="${BASE}/help/new">Tell Us What You Need</a>` };
-  if (trouble.length) state = { tone: 'warn', ic: 'alert', title: `${trouble.length === 1 ? 'One Thing Needs' : trouble.length + ' Things Need'} A Look.`, sub: `Hi ${me.first_name}. ${trouble[0].label}: ${trouble[0].status_note || trouble[0].status_name}`, btn: `<a class="btn" href="${BASE}/cameras">See What</a>` };
-  if (a.late_days > 0) state = { tone: 'warn', ic: 'card', title: `A Payment Is ${plural(a.late_days, 'Day')} Late.`, sub: `Hi ${me.first_name}. ${money(a.owes_cents)} is due.`, btn: `<a class="btn" href="${BASE}/billing">Pay Now</a>` };
-  if (a.paused) state = { tone: 'bad', ic: 'lock', title: 'Your Account Is Paused.', sub: `Hi ${me.first_name}. Pay ${money(a.owes_cents)} and everything turns back on as soon as your payment is in.`, btn: `<a class="btn" href="${BASE}/billing">Pay Now</a>` };
+  let state = { tone: 'good', ic: 'check', title: 'All Systems Normal', sub: `Welcome back, ${me.first_name}. Here is your account at a glance.`, btn: `<a class="btn ghost" href="${BASE}/help/new">Open a Support Ticket</a>` };
+  if (!r.devices.length && !r.websites.length && !a.open_invoices && !r.tickets.length) state = { tone: 'good', ic: 'check', title: 'Welcome to Your Account', sub: `Welcome back, ${me.first_name}. When we set up your cameras, your website or a bill, it shows up right here.`, btn: `<a class="btn" href="${BASE}/help/new">Tell Us What You Need</a>` };
+  if (trouble.length) state = { tone: 'warn', ic: 'alert', title: `${trouble.length === 1 ? '1 Item Needs' : trouble.length + ' Items Need'} Attention`, sub: `Welcome back, ${me.first_name}. ${trouble[0].label}: ${trouble[0].status_note || trouble[0].status_name}`, btn: `<a class="btn" href="${BASE}/cameras">View Details</a>` };
+  if (a.late_days > 0) state = { tone: 'warn', ic: 'card', title: `A Payment Is ${plural(a.late_days, 'Day')} Late.`, sub: `Welcome back, ${me.first_name}. ${money(a.owes_cents)} is due.`, btn: `<a class="btn" href="${BASE}/billing">Pay Now</a>` };
+  if (a.paused) state = { tone: 'bad', ic: 'lock', title: 'Your Account Is Paused', sub: `Welcome back, ${me.first_name}. Pay ${money(a.owes_cents)} and everything turns back on as soon as your payment is in.`, btn: `<a class="btn" href="${BASE}/billing">Pay Now</a>` };
   const demoRows = r.demos && r.demos.length ? (await import('./review.js')).homePanel(r.demos) : '';
   const tile = (href, ic, big, label, sub) => `<a class="tile reveal" href="${BASE}${href}"><span class="ico">${icon(ic)}</span><b>${esc(big)}</b><span class="lbl">${label}</span><span class="sub">${esc(sub)}</span></a>`;
   const bills = r.invoices.map((i) => `<a class="row" href="${BASE}/billing/${i.id}"><span><strong>${esc(i.title)}</strong><small>${i.number} &middot; due ${date(i.due_date)}</small></span><span class="end">${i.state === 'late' ? chip(plural(i.late_days, 'day') + ' late', 'bad') : chip('Open', 'info')}<b>${money(i.left_cents)}</b></span></a>`).join('');
@@ -106,17 +106,17 @@ async function homeScreen() {
     ${demoRows}
     <div class="tiles">
       ${tile('/cameras', 'camera', a.paused && r.devices.length ? 'Paused' : r.devices.length ? String(cams || r.devices.length) : 'None', cams ? (cams === 1 ? 'Camera' : 'Cameras') : r.devices.length === 1 ? 'Device' : 'Devices', !r.devices.length ? 'none set up yet' : a.paused ? 'pay to turn back on' : (cams ? plural(r.devices.length, 'device') + ' · ' : '') + (trouble.length ? plural(trouble.length, 'needs', 'need') + ' a look' : 'all working'))}
-      ${tile('/website', 'globe', site ? site.status_name : 'None', 'My website', site ? site.domain || site.name : 'no website with us yet')}
-      ${tile('/billing', 'card', money(a.owes_cents), 'Balance due', a.open_invoices ? plural(a.open_invoices, 'open invoice') : 'nothing to pay')}
-      ${tile('/help', 'help', String(r.tickets.length), r.tickets.length === 1 ? 'Open ticket' : 'Open tickets', r.tickets.length ? 'we are on it' : 'need help? open one')}
+      ${tile('/website', 'globe', site ? site.status_name : 'None', 'Website', site ? site.domain || site.name : 'no website with us yet')}
+      ${tile('/billing', 'card', money(a.owes_cents), 'Balance Due', a.open_invoices ? plural(a.open_invoices, 'open invoice') : 'paid in full')}
+      ${tile('/help', 'help', String(r.tickets.length), r.tickets.length === 1 ? 'Open Ticket' : 'Open Tickets', r.tickets.length ? 'in progress' : 'open one any time')}
     </div>
-    ${bills ? `<section class="panel reveal"><h2>To Pay</h2>${bills}</section>` : ''}
-    ${tix ? `<section class="panel reveal"><h2>Your Open Tickets</h2>${tix}<div class="actions"><a class="btn small ghost" href="${BASE}/help/new">New Ticket</a></div></section>` : ''}`, '/', CLIENT_TABS, 'CLIENT HUB', true);
+    ${bills ? `<section class="panel reveal"><h2>Open Invoices</h2>${bills}</section>` : ''}
+    ${tix ? `<section class="panel reveal"><h2>Open Tickets</h2>${tix}<div class="actions"><a class="btn small ghost" href="${BASE}/help/new">New Ticket</a></div></section>` : ''}`, '/', CLIENT_TABS, 'CLIENT HUB', true);
 }
 
 async function camerasScreen() {
   const r = await api('/devices'); if (!r.ok) return fail(r);
-  if (!r.devices.length) return shell(head('Cameras and devices', 'Your Equipment.') + empty('camera', 'Nothing Here Yet', 'Once we install or take over your cameras, Wi-Fi or door system, it shows up here.', `<a class="btn" href="${BASE}/help/new">Ask Us About It</a>`), '/cameras');
+  if (!r.devices.length) return shell(head('Cameras and Devices', 'Your Systems') + empty('camera', 'Nothing Here Yet', 'Once we install or take over your cameras, Wi-Fi or door system, it shows up here.', `<a class="btn" href="${BASE}/help/new">Ask Us About It</a>`), '/cameras');
   const sites = {}; for (const d of r.devices) (sites[d.site] ||= []).push(d);
   const stateLine = (d, tag = 'p') => `<${tag} class="state"><i class="dot ${r.locked ? 'off' : d.status}"></i>${r.locked ? 'Paused' : esc(d.status_name)}${d.status_note && !r.locked ? ` <span>&middot; ${esc(d.status_note)}</span>` : ''}</${tag}>`;
   // a camera system: the big card. One button, then the steps, always open.
@@ -132,12 +132,12 @@ async function camerasScreen() {
     return `<article class="device reveal ${r.locked ? 'locked' : ''}"><div class="dtop"><span class="ico">${icon(d.kind)}</span><div><h3>${esc(d.label)}</h3>
         <p>${esc([d.maker, d.model].filter(Boolean).join(' · '))}${count ? ' · ' + plural(d.cameras, 'camera') : ''}</p>${d.serial_end ? `<p class="mono">Serial &bull;&bull;&bull;&bull; ${esc(d.serial_end)}</p>` : ''}</div></div>
       ${dots}${stateLine(d)}${d.checked_at && !r.locked ? `<p class="fine">Last checked by Piets ${date(d.checked_at)}</p>` : ''}
-      <div class="actions">${open}<a class="btn ${open ? 'ghost' : ''}" href="${BASE}/help/new?device=${d.id}">Report A Problem</a></div>${how}</article>`;
+      <div class="actions">${open}<a class="btn ${open ? 'ghost' : ''}" href="${BASE}/help/new?device=${d.id}">Report a Problem</a></div>${how}</article>`;
   };
   // everything else at that place: one tidy list
   const line = (d) => `<div class="row flat"><span class="ico">${icon(d.kind)}</span><span><strong>${esc(d.label)}</strong><small>${esc(d.kind_name)}${d.checked_at && !r.locked ? ' &middot; last checked ' + date(d.checked_at) : ''}</small></span>
-      <span class="end">${stateLine(d, 'span')}<a class="btn small ghost" href="${BASE}/help/new?device=${d.id}">Report A Problem</a></span></div>`;
-  return shell(head('Cameras and devices', 'Your Equipment.') + Object.entries(sites).map(([s, list]) => {
+      <span class="end">${stateLine(d, 'span')}<a class="btn small ghost" href="${BASE}/help/new?device=${d.id}">Report a Problem</a></span></div>`;
+  return shell(head('Cameras and Devices', 'Your Systems') + Object.entries(sites).map(([s, list]) => {
     const cams = list.filter((d) => d.is_camera); const rest = list.filter((d) => !d.is_camera);
     return `<h2 class="site reveal">${esc(s)}</h2>${cams.length ? `<div class="devices">${cams.map(card).join('')}</div>` : ''}${rest.length ? `<section class="panel reveal also">${rest.map(line).join('')}</section>` : ''}`;
   }).join('') + (r.locked ? '' : `<p class="fine center reveal">Your cameras keep their own user name and password. We never store them. Want live view right here? <a href="${BASE}/help/new?about=Cameras">Ask us about a Piet Box streamer</a>.</p>`)
@@ -146,13 +146,13 @@ async function camerasScreen() {
 
 async function websiteScreen() {
   const r = await api('/websites'); if (!r.ok) return fail(r);
-  if (!r.websites.length) return shell(head('My website', 'Your Website.') + empty('globe', 'No Website With Us Yet', 'Want one? Tell us about your business and we show you a free demo first.', `<a class="btn" href="${BASE}/help/new?about=Website">Ask About A Website</a>`), '/website');
+  if (!r.websites.length) return shell(head('Website', 'Your Website') + empty('globe', 'No Website With Us Yet', 'Want one? Tell us about your business and we show you a free demo first.', `<a class="btn" href="${BASE}/help/new?about=Website">Ask About a Website</a>`), '/website');
   const tone = { live: 'good', building: 'info', paused: 'bad', off: 'warn' };
-  return shell(head('My website', 'Your Website.') + r.websites.map((w) => `<section class="panel reveal web"><span class="ico big">${icon('globe')}</span><h2>${esc(w.name)}</h2>${w.domain ? `<p class="mono">${esc(w.domain)}</p>` : ''}<p>${chip(w.status_name, tone[w.status] || '')}</p>
+  return shell(head('Website', 'Your Website') + r.websites.map((w) => `<section class="panel reveal web"><span class="ico big">${icon('globe')}</span><h2>${esc(w.name)}</h2>${w.domain ? `<p class="mono">${esc(w.domain)}</p>` : ''}<p>${chip(w.status_name, tone[w.status] || '')}</p>
       ${w.status === 'building' ? `<p class="note">We are building it. ${w.preview ? 'You can look at the preview any time.' : 'Your preview link will show up here.'}</p>` : ''}
       <dl><div><dt>Plan</dt><dd>${esc(w.plan || 'Set with your quote')}</dd></div><div><dt>Who owns it</dt><dd>${w.owner === 'client' ? 'You do. It is in your name. We manage it for you.' : 'Hosted by Piets for you.'}</dd></div>${w.launched_at ? `<div><dt>Went live</dt><dd>${date(w.launched_at)}</dd></div>` : ''}</dl>
-      <div class="actions">${w.url ? `<a class="btn" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">Open My Website &nearr;</a>` : ''}${w.preview ? `<a class="btn ghost" href="${esc(w.preview)}" target="_blank" rel="noopener noreferrer">See The Preview &nearr;</a>` : ''}<a class="btn ghost" href="${BASE}/help/new?website=${w.id}">Ask For A Change</a></div></section>`).join('')
-    + `<p class="fine center reveal">New words, photos, hours or a new page? Tap Ask For A Change and tell us in plain words. We do the rest.</p>`, '/website');
+      <div class="actions">${w.url ? `<a class="btn" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">Open My Website &nearr;</a>` : ''}${w.preview ? `<a class="btn ghost" href="${esc(w.preview)}" target="_blank" rel="noopener noreferrer">View the Preview &nearr;</a>` : ''}<a class="btn ghost" href="${BASE}/help/new?website=${w.id}">Request a Change</a></div></section>`).join('')
+    + `<p class="fine center reveal">New words, photos, hours or a new page? Tap Request a Change and tell us in plain words. We do the rest.</p>`, '/website');
 }
 
 const INV_TONE = { paid: ['Paid', 'good'], open: ['Open', 'info'], late: ['Late', 'bad'] };
@@ -162,10 +162,10 @@ async function billingScreen() {
   const rows = r.invoices.map((i) => `<a class="row" href="${BASE}/billing/${i.id}"><span><strong>${esc(i.title)}</strong><small>${i.number} &middot; ${i.state === 'paid' ? 'paid' : 'due ' + date(i.due_date)}</small></span>
       <span class="end">${chip(i.state === 'late' ? plural(i.late_days, 'day') + ' late' : INV_TONE[i.state][0], INV_TONE[i.state][1])}<b>${money(i.state === 'paid' ? i.total_cents : i.left_cents)}</b></span></a>`).join('');
   const first = r.invoices.find((i) => i.state === 'late' || i.state === 'open');
-  return shell(head('Billing', 'Your Bills.') + `<section class="status ${a.paused ? 'bad' : a.late_days ? 'warn' : 'good'} reveal slim"><p class="kicker">Balance due</p><h2 class="bignum">${money(a.owes_cents)}</h2>
+  return shell(head('Billing', 'Billing and Payments') + `<section class="status ${a.paused ? 'bad' : a.late_days ? 'warn' : 'good'} reveal slim"><p class="kicker">Balance due</p><h2 class="bignum">${money(a.owes_cents)}</h2>
       <p>${a.paused ? 'Your account is paused. Pay this and everything turns back on as soon as your payment is in.' : a.late_days > 0 ? `${plural(a.late_days, 'day')} late. ${a.hold ? 'Thanks for staying in touch. Please pay when you can.' : `Your account pauses in ${plural(a.days_left, 'day')} if it stays unpaid.`}` : a.owes_cents ? plural(a.open_invoices, 'open invoice') : 'Nothing to pay. Thank you.'}</p>${first ? `<div class="actions"><a class="btn" href="${BASE}/billing/${first.id}">Pay Now</a></div>` : ''}</section>
     <section class="panel reveal"><h2>Invoices</h2>${rows || '<p class="fine">No invoices yet.</p>'}</section>
-    <section class="panel reveal"><h2>If A Bill Is Late</h2><ol class="how"><li>We send a friendly reminder${r.rules.reminders.length ? ` on day ${r.rules.reminders.join(', ')}` : ''}.</li><li>On day ${r.rules.pauseDay} the account pauses. You can still pay and reach us.</li><li>As soon as your payment is in, everything is back on. A card is right away. A bank transfer takes a few business days.</li></ol>
+    <section class="panel reveal"><h2>Late Payment Policy</h2><ol class="how"><li>We send a friendly reminder${r.rules.reminders.length ? ` on day ${r.rules.reminders.join(', ')}` : ''}.</li><li>On day ${r.rules.pauseDay} the account pauses. You can still pay and reach us.</li><li>As soon as your payment is in, everything is back on. A card is right away. A bank transfer takes a few business days.</li></ol>
       <p class="fine">Tight month? <a href="${BASE}/help/new?about=Billing">Tell us</a> before it is late and we work it out.</p></section>`, '/billing', CLIENT_TABS, 'CLIENT HUB', true);
 }
 /** Dual pricing: every way to pay with its FULL price in dollars, shown before anyone pays. The card price is the regular price and the
@@ -173,7 +173,7 @@ async function billingScreen() {
 function waysBlock(i, ways) {
   const card = (w) => {
     const save = w.save_cents ? ` You save ${money(w.save_cents)}.` : '';
-    if (w.method === 'offline') return `<div class="way"><strong>${esc(w.name)}</strong><b>${money(w.total_cents)}</b><small>${save ? `Cash discount price.${save}` : ''} Venmo and Cash App count too. Make checks payable to Piets Technology Solutions Inc.</small><a class="btn ghost" href="tel:${TEL}">Call Or Text 631-871-5957</a></div>`;
+    if (w.method === 'offline') return `<div class="way"><strong>${esc(w.name)}</strong><b>${money(w.total_cents)}</b><small>${save ? `Cash discount price.${save}` : ''} Venmo and Cash App count too. Make checks payable to Piets Technology Solutions Inc.</small><a class="btn ghost" href="tel:${TEL}">Call or Text 631-871-5957</a></div>`;
     const bank = w.method === 'ach';
     return `<div class="way"><strong>${esc(w.name)}</strong><b>${money(w.total_cents)}</b><small>${bank ? `Bank transfer price.${save} Counts as paid when your bank confirms it, in a few business days.` : 'Card price. Any debit or credit card.'}</small>${w.online
       ? `<button class="btn" data-act="pay" data-id="${i.id}" data-method="${w.method}">Pay ${money(w.total_cents)} ${bank ? 'From My Bank' : 'By Card'}</button>`
@@ -207,8 +207,8 @@ async function practicePayScreen(ref) {
 async function helpScreen() {
   const r = await api('/tickets'); if (!r.ok) return fail(r);
   const add = `<div class="actions"><a class="btn" href="${BASE}/help/new">New Ticket</a></div>`;
-  if (!r.tickets.length) return shell(head('Help', 'Your Tickets.') + empty('help', 'No Tickets Yet', 'Camera offline? Wi-Fi slow? Want a change on your website? Open a ticket and we get to work.', `<a class="btn" href="${BASE}/help/new">Open A Ticket</a>`), '/help');
-  return shell(head('Help', 'Your Tickets.', '', add) + `<section class="panel reveal">${r.tickets.map((t) => `<a class="row" href="${BASE}/help/${t.id}"><span><strong>${esc(t.subject)}</strong>
+  if (!r.tickets.length) return shell(head('Support', 'Support Tickets') + empty('help', 'No Tickets Yet', 'Camera offline? Wi-Fi slow? Want a change on your website? Open a ticket and we get to work.', `<a class="btn" href="${BASE}/help/new">Open a Ticket</a>`), '/help');
+  return shell(head('Support', 'Support Tickets', '', add) + `<section class="panel reveal">${r.tickets.map((t) => `<a class="row" href="${BASE}/help/${t.id}"><span><strong>${esc(t.subject)}</strong>
       <small>${t.number} &middot; ${esc(t.about)} &middot; opened ${date(t.created_at)} &middot; ${plural(t.msgs, 'message')}</small></span><span class="end">${t.urgent ? chip('Urgent', 'bad') : ''}${chip(t.status_name, t.status === 'solved' ? 'good' : t.status === 'waiting' ? 'warn' : 'info')}</span></a>`).join('')}</section>
     <p class="fine center reveal">An emergency? Do not wait on a ticket. Call <a href="tel:${TEL}">631-871-5957</a>, 24/7.</p>`, '/help');
 }
@@ -217,7 +217,7 @@ async function newTicketScreen() {
   const q = query(); const [d, w] = await Promise.all([api('/devices'), api('/websites')]);
   const dev = (d.devices || []).find((x) => String(x.id) === q.get('device')); const site = (w.websites || []).find((x) => String(x.id) === q.get('website'));
   const about = q.get('about') || (site ? 'Website' : dev ? ({ recorder: 'Cameras', camera: 'Cameras', network: 'Wi-Fi and network', door: 'Door access' }[dev.kind] || 'Other') : '');
-  return shell(head('Help', 'Tell Us What Is Wrong.') + `<form data-do="ticket" class="panel reveal">
+  return shell(head('Support', 'Open a Support Ticket') + `<form data-do="ticket" class="panel reveal">
       <div class="quick">${QUICK.map(([a, s, label]) => `<button type="button" class="pill" data-act="quick" data-about="${esc(a)}" data-subject="${esc(s)}">${esc(label)}</button>`).join('')}</div>
       <div class="two"><div><label for="about">What is it about?</label><select id="about" name="about" required><option value="">Pick one</option>${(S.pub?.about || []).map((a) => `<option ${a === about ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></div>
         ${(d.devices || []).length ? `<div><label for="device_id">Which device? <i>(optional)</i></label><select id="device_id" name="device_id"><option value="">Not sure</option>${d.devices.map((x) => `<option value="${x.id}" ${dev && dev.id === x.id ? 'selected' : ''}>${esc(x.site + ': ' + x.label)}</option>`).join('')}</select></div>` : ''}
@@ -225,7 +225,7 @@ async function newTicketScreen() {
       <label for="subject">In a few words</label><input id="subject" name="subject" maxlength="140" placeholder="Camera 3 is black" required>
       <label for="body">What is happening?</label><textarea id="body" name="body" rows="5" placeholder="When did it start? What do you see? Anything you already tried?" required></textarea>
       <label class="tick"><input type="checkbox" name="urgent"> This is urgent. Something important is down right now.</label>
-      <div class="actions"><button class="btn">Send Ticket</button><a class="btn ghost" href="${BASE}/help">Cancel</a></div>
+      <div class="actions"><button class="btn">Submit Ticket</button><a class="btn ghost" href="${BASE}/help">Cancel</a></div>
       <p class="fine center">We are alerted the moment you send this. An emergency? Call <a href="tel:${TEL}">631-871-5957</a>.</p></form>`, '/help');
 }
 export const thread = (msgs, mine) => `<div class="thread">${msgs.length ? msgs.map((m) => `<div class="msg ${m.private ? 'private' : m.who === mine ? 'mine' : 'theirs'}"><p>${esc(m.body)}</p><small>${m.private ? 'Private note' : m.who === mine ? 'You' : esc(m.name)} &middot; ${dateTime(m.created_at)}</small></div>`).join('') : '<p class="fine">No messages yet.</p>'}</div>`;
@@ -237,12 +237,12 @@ async function ticketScreen(id) {
     <section class="panel reveal">${thread(t.messages, 'client')}
       ${t.status === 'solved' ? '<p class="note">This ticket is solved. Still a problem? Write back and it opens again.</p>' : ''}${t.status === 'waiting' ? '<p class="note warn">We are waiting on your answer to keep going.</p>' : ''}
       <form data-do="reply" data-id="${t.id}"><label for="body">Write back</label><textarea id="body" name="body" rows="3" placeholder="Type your message"></textarea>
-        <div class="actions"><button class="btn">Send</button>${t.status !== 'solved' ? '<button class="btn ghost" name="solved" value="1" data-solved="1">It Is Fixed. Close Ticket</button>' : ''}</div></form></section>
+        <div class="actions"><button class="btn">Send</button>${t.status !== 'solved' ? '<button class="btn ghost" name="solved" value="1" data-solved="1">Mark as Resolved</button>' : ''}</div></form></section>
     <p class="fine center reveal">Opened ${dateTime(t.created_at)}${t.closed_at ? ' · solved ' + dateTime(t.closed_at) : ''}</p>`, '/help');
 }
 async function accountScreen() {
   const u = S.me.user;
-  return shell(head('Account', 'Your Details.') + `<form data-do="account" class="panel reveal"><div class="two">
+  return shell(head('Account', 'Account Details') + `<form data-do="account" class="panel reveal"><div class="two">
       <div><label for="first_name">First name</label><input id="first_name" name="first_name" value="${esc(u.first_name)}" required></div><div><label for="last_name">Last name</label><input id="last_name" name="last_name" value="${esc(u.last_name)}"></div>
       <div><label for="company">Business name</label><input id="company" name="company" value="${esc(u.company)}"></div><div><label for="town">Town</label><input id="town" name="town" value="${esc(u.town)}"></div>
       <div><label for="email">Email</label><input id="email" name="email" type="email" value="${esc(u.email)}"></div><div><label>Mobile number</label><input value="${esc(u.phone)}" disabled><p class="hint">To change your number, call or text us.</p></div></div>
@@ -323,7 +323,7 @@ document.addEventListener('change', async (e) => {
   S.pub = await api('/public');
   if (!S.pub.ok) { // the hub is not switched on (or the internet is down): say so plainly, with the phone number
     S.pub = null;
-    return mount(signedOut(`<div class="hero reveal"><span class="pulse">${icon('lock')}</span><h1>The Hub Is Not Open Yet.</h1><p>We are still setting it up. Need something now? Call or text us, 24/7.</p><div class="actions"><a class="btn" href="tel:${TEL}">Call 631-871-5957</a></div></div>`));
+    return mount(signedOut(`<div class="hero reveal"><span class="pulse">${icon('lock')}</span><h1>Client Login Opens Soon</h1><p>We are still setting it up. Need something now? Call or text us, 24/7.</p><div class="actions"><a class="btn" href="tel:${TEL}">Call 631-871-5957</a></div></div>`));
   }
   await refresh(); await route(); document.documentElement.classList.add('ready');
 })();

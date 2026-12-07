@@ -33,7 +33,7 @@
     var open = rvState(m.d) === 'open';
     return good({ demo: rvMeta(m, true), closed: !open, page: '', page_html: open ? m.html : '', kinds: RV.kinds, whats: RV.whats, notes: !open ? [] : rvLive(m).map(function (n) {
       var sent = rvSent(m, n);
-      return { id: n.id, kind: n.kind, kind_name: RV.kinds[n.kind] || n.kind, what: n.what, spot: n.spot, excerpt: n.excerpt, body: n.body, created_at: n.created_at, status: n.state === 'done' ? 'Done' : sent ? 'With Piets' : 'Not Sent Yet', mine: n.state === 'new' && !sent };
+      return { id: n.id, kind: n.kind, kind_name: RV.kinds[n.kind] || n.kind, what: n.what, spot: n.spot, excerpt: n.excerpt, body: n.body, created_at: n.created_at, status: n.state === 'done' ? 'Done' : sent ? 'Submitted' : 'Draft', mine: n.state === 'new' && !sent };
     }) });
   }
   function rvOfficeView(m) {

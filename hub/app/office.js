@@ -36,20 +36,20 @@ async function today(waiting = []) {
   const late = r.late.map((c) => `<a class="row" href="${BASE}/office/clients/${c.id}"><span><strong>${esc(c.name)}</strong><small>${esc(c.company || c.town)} &middot; ${plural(c.account.late_days, 'day')} late &middot; ${c.account.hold ? 'on hold until ' + date(c.account.hold_until) : 'pauses in ' + plural(c.account.days_left, 'day')}</small></span><span class="end"><b>${money(c.account.owes_cents)}</b></span></a>`).join('');
   const paused = r.paused.map((c) => `<a class="row" href="${BASE}/office/clients/${c.id}"><span><strong>${esc(c.name)}</strong><small>${esc(c.company || c.town)}</small></span><span class="end">${chip('Paused', 'bad')}${r.money && c.account.owes_cents ? `<b>${money(c.account.owes_cents)}</b>` : ''}</span></a>`).join('');
   const dev = r.devices_bad.map((d) => `<a class="row" href="${BASE}/office/clients/${d.user_id}"><span><strong>${esc(d.label)}</strong><small>${esc(d.client)} &middot; ${esc(d.site || 'Main location')}${d.status_note ? ' &middot; ' + esc(d.status_note) : ''}</small></span><span class="end">${chip(d.status_name, d.status_name === 'Offline' ? 'bad' : 'warn')}</span></a>`).join('');
-  return frame(`<section class="status ${needs ? tone : 'good'} reveal"><span class="pulse">${icon(needs ? 'alert' : 'check')}</span><h1>${needs ? 'What Needs You Now.' : 'All Clear.'}</h1>
-      <p>${needs ? `${plural(r.tickets.length, 'open ticket')}${r.urgent ? ` (${r.urgent} urgent)` : ''}, ${plural(r.devices_bad.length, 'device')} to check${r.money ? `, ${plural(r.late.length, 'late account')}` : ''}, ${r.paused.length} paused${demoNotes ? `, ${plural(demoNotes, 'demo note')} waiting for your call` : ''}.` : 'No open tickets, nothing to check, nobody late.'}</p></section>
+  return frame(`<section class="status ${needs ? tone : 'good'} reveal"><span class="pulse">${icon(needs ? 'alert' : 'check')}</span><h1>${needs ? 'Today&rsquo;s Priorities' : 'All Clear'}</h1>
+      <p>${needs ? `${plural(r.tickets.length, 'open ticket')}${r.urgent ? ` (${r.urgent} urgent)` : ''}, ${plural(r.devices_bad.length, 'device')} to check${r.money ? `, ${plural(r.late.length, 'late account')}` : ''}, ${r.paused.length} paused${demoNotes ? `, ${plural(demoNotes, 'demo note')} awaiting your decision` : ''}.` : 'No open tickets, nothing to check, nobody late.'}</p></section>
     ${waiting.length ? RV.waitingPanel(waiting) : ''}
     <div class="tiles">
-      ${tile('/office/tickets', 'help', String(r.tickets.length), r.tickets.length === 1 ? 'Open ticket' : 'Open tickets', r.urgent ? plural(r.urgent, 'urgent one') : 'none urgent')}
-      ${tile('/office/clients', 'camera', String(r.devices_bad.length), r.devices_bad.length === 1 ? 'Device to check' : 'Devices to check', r.devices_bad.length ? 'tap a row below' : 'all working')}
-      ${r.money ? tile('/office/billing', 'card', money(r.owed_cents), 'Owed to you', `${r.late.length} late, ${r.paused.length} paused`) : tile('/office/clients', 'lock', String(r.paused.length), 'Paused accounts', 'the owner handles billing')}
-      ${tile('/office/clients', 'people', String(r.clients), r.clients === 1 ? 'Client' : 'Clients', 'everyone in the hub')}
+      ${tile('/office/tickets', 'help', String(r.tickets.length), r.tickets.length === 1 ? 'Open Ticket' : 'Open Tickets', r.urgent ? plural(r.urgent, 'urgent one') : 'none urgent')}
+      ${tile('/office/clients', 'camera', String(r.devices_bad.length), r.devices_bad.length === 1 ? 'Device to Check' : 'Devices to Check', r.devices_bad.length ? 'listed below' : 'all working')}
+      ${r.money ? tile('/office/billing', 'card', money(r.owed_cents), 'Outstanding', `${r.late.length} late, ${r.paused.length} paused`) : tile('/office/clients', 'lock', String(r.paused.length), 'Paused Accounts', 'the owner handles billing')}
+      ${tile('/office/clients', 'people', String(r.clients), r.clients === 1 ? 'Client' : 'Clients', 'active accounts')}
     </div>
-    ${r.tickets.length ? `<section class="panel reveal"><h2>Tickets</h2>${r.tickets.slice(0, 6).map((t) => trow(t)).join('')}<div class="actions"><a class="btn small ghost" href="${BASE}/office/tickets">See All</a></div></section>` : ''}
-    ${dev ? `<section class="panel reveal"><h2>Devices To Check</h2>${dev}</section>` : ''}
-    ${late ? `<section class="panel reveal"><h2>Late On A Payment</h2>${late}</section>` : ''}
+    ${r.tickets.length ? `<section class="panel reveal"><h2>Tickets</h2>${r.tickets.slice(0, 6).map((t) => trow(t)).join('')}<div class="actions"><a class="btn small ghost" href="${BASE}/office/tickets">View All</a></div></section>` : ''}
+    ${dev ? `<section class="panel reveal"><h2>Devices to Check</h2>${dev}</section>` : ''}
+    ${late ? `<section class="panel reveal"><h2>Past Due</h2>${late}</section>` : ''}
     ${paused ? `<section class="panel reveal"><h2>Paused Accounts</h2>${paused}</section>` : ''}
-    <section class="panel reveal"><h2>What Just Happened</h2>${r.activity.length ? r.activity.map((a) => `<div class="row flat"><span>${esc(a.text)}</span><small>${dateTime(a.at)}</small></div>`).join('') : '<p class="fine">Nothing yet.</p>'}</section>`, '/office');
+    <section class="panel reveal"><h2>Recent Activity</h2>${r.activity.length ? r.activity.map((a) => `<div class="row flat"><span>${esc(a.text)}</span><small>${dateTime(a.at)}</small></div>`).join('') : '<p class="fine">Nothing yet.</p>'}</section>`, '/office');
 }
 
 // ---------- Clients ----------
@@ -57,7 +57,7 @@ async function clients() {
   const r = await api('/office/clients'); if (!r.ok) return oops(r, '/office/clients');
   const rows = r.clients.map((c) => `<a class="row" data-find="${esc([c.name, c.company, c.town, c.phone, c.email].join(' ').toLowerCase())}" href="${BASE}/office/clients/${c.id}"><span><strong>${esc(c.name)}</strong><small>${esc([c.company, c.town, c.phone || c.email].filter(Boolean).join(' · '))}</small></span>
       <span class="end">${acctChips(c, r.money)}${r.money && c.account.owes_cents ? `<b>${money(c.account.owes_cents)}</b>` : ''}</span></a>`).join('');
-  return frame(head('Office', 'Your Clients.', plural(r.clients.length, 'client') + ' in the hub.') + `
+  return frame(head('Office', 'Clients', plural(r.clients.length, 'client') + ' in the hub.') + `
     <section class="panel reveal"><input type="search" data-filter placeholder="Find a client" aria-label="Find a client by name, business, town or number">${rows || '<p class="fine">No clients yet. Add the first one below.</p>'}<p class="fine" data-none hidden>No client matches that.</p></section>
     <details class="panel add reveal"><summary>${icon('plus')} Add A Client</summary><form data-do="o-client-new"><div class="two">
       ${f('First name', inp('first_name', '', 'required'))}${f('Last name', inp('last_name'))}${f('Mobile number', inp('phone', '', 'type="tel" inputmode="tel" placeholder="631-555-0100"'))}${f('Email', inp('email', '', 'type="email"'))}${f('Business name', inp('company'))}${f('Town', inp('town'))}</div>
@@ -73,13 +73,13 @@ const deviceForm = (cid, d = {}) => `<form data-do="o-device" data-client="${cid
     ${f('Short note the client sees', inp('status_note', d.status_note, 'placeholder="Camera 3 went offline. Visit booked."'))}
     ${f('Live view address', inp('live_url', d.live_url, 'type="url" placeholder="https://"'), 'Only if a Piet Box streamer is set up at this site. Never open a port on the client\'s router for this. Leave empty and the client opens the maker page or app instead.')}
     ${f('Private notes', `<textarea name="notes_private" rows="2">${esc(d.notes_private)}</textarea>`, 'The client never sees these. Do not type camera passwords here. The hub never stores them.')}
-    <div class="actions"><button class="btn">${d.id ? 'Save Device' : 'Add Device'}</button>${d.id ? `<button type="button" class="btn ghost" data-act="o-archive" data-table="devices" data-id="${d.id}">Put Away</button>` : ''}</div></form>`;
+    <div class="actions"><button class="btn">${d.id ? 'Save Device' : 'Add Device'}</button>${d.id ? `<button type="button" class="btn ghost" data-act="o-archive" data-table="devices" data-id="${d.id}">Archive</button>` : ''}</div></form>`;
 const siteForm = (cid, w = {}) => `<form data-do="o-website" data-client="${cid}" data-id="${w.id || ''}"><div class="two">
     ${f('Name', inp('name', w.name, 'required placeholder="Example Deli website"'))}${f('Web address', inp('domain', w.domain, 'placeholder="example.com"'))}
     ${f('Where it stands', sel('status', SITE_STATES, w.raw_status || 'building'))}${f('Plan', inp('plan', w.plan, 'placeholder="Managed website"'))}
     ${f('Who owns it', sel('owner', [['client', 'The client. It is in their name.'], ['piets', 'Hosted by Piets']], w.owner || 'client'))}${f('Preview link', inp('preview_url', w.preview_url, 'type="url" placeholder="https://"'))}</div>
     ${f('Private notes', `<textarea name="notes_private" rows="2">${esc(w.notes_private)}</textarea>`, 'The client never sees these.')}
-    <div class="actions"><button class="btn">${w.id ? 'Save Website' : 'Add Website'}</button>${w.id ? `<button type="button" class="btn ghost" data-act="o-archive" data-table="websites" data-id="${w.id}">Put Away</button>` : ''}</div></form>`;
+    <div class="actions"><button class="btn">${w.id ? 'Save Website' : 'Add Website'}</button>${w.id ? `<button type="button" class="btn ghost" data-act="o-archive" data-table="websites" data-id="${w.id}">Archive</button>` : ''}</div></form>`;
 
 async function client(id) {
   const r = await api('/office/clients/' + id); if (!r.ok) return oops(r, '/office/clients');
@@ -94,7 +94,7 @@ async function client(id) {
   const invoices = r.invoices.map((i) => `<details class="item"><summary><span><strong>${esc(i.title)}</strong><small>${i.number} &middot; ${i.state === 'draft' ? 'not sent yet' : 'due ' + date(i.due_date)}${i.monthly ? ' &middot; monthly plan' : ''}</small></span>
       <span class="end">${chip(i.state === 'late' ? plural(i.late_days, 'day') + ' late' : INV[i.state][0], INV[i.state][1])}<b>${money(i.state === 'paid' ? i.total_cents : i.left_cents)}</b></span></summary>
       <table class="lines"><tbody>${i.items.map((x) => `<tr><td>${esc(x.what)}</td><td class="num">${money(x.cents)}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td><td class="num">${money(i.total_cents)}</td></tr>${i.paid_cents ? `<tr><td>Paid</td><td class="num">-${money(i.paid_cents)}</td></tr>` : ''}</tfoot></table>
-      ${i.state === 'draft' ? `<div class="actions"><button class="btn" data-act="o-send" data-id="${i.id}">Send To Client</button><button class="btn ghost" data-act="o-void" data-id="${i.id}">Cancel Invoice</button></div>` : ''}
+      ${i.state === 'draft' ? `<div class="actions"><button class="btn" data-act="o-send" data-id="${i.id}">Send to Client</button><button class="btn ghost" data-act="o-void" data-id="${i.id}">Cancel Invoice</button></div>` : ''}
       ${i.state === 'open' || i.state === 'late' ? `<form data-do="o-payment" data-id="${i.id}"><div class="two">${f('They paid', inp('amount', (i.left_cents / 100).toFixed(2), 'inputmode="decimal" required'))}${f('How', sel('method', ['Check', 'Cash', 'Wire transfer', 'Zelle', 'Venmo', 'Cash App', 'Bank transfer (ACH)', 'Card (taken outside the hub)', 'Other'].map((x) => [x, x]), 'Check'))}</div>
         ${f('Check number or note', inp('reference'))}<div class="actions"><button class="btn">Record Payment</button><button type="button" class="btn ghost" data-act="o-void" data-id="${i.id}">Cancel Invoice</button></div><p class="fine">Card and bank payments made in the hub record themselves, at their own price. A payment you type in here counts at the cash price. A cancelled invoice is kept on file, not deleted.</p></form>` : ''}</details>`).join('');
   const plans = r.plans.map((p) => `<div class="row flat"><span><strong>${esc(p.name)}</strong><small>${money(p.amount_cents)} a month &middot; billed on day ${p.bill_day}</small></span><span class="end">${chip(p.active ? 'On' : 'Off', p.active ? 'good' : '')}<button class="btn small ghost" data-act="o-plan-toggle" data-id="${p.id}" data-active="${p.active ? '' : '1'}">${p.active ? 'Turn Off' : 'Turn On'}</button></span></div>`).join('');
@@ -102,19 +102,19 @@ async function client(id) {
     ${head(c.company || 'Client', c.name, '', `<p>${acctChips({ account: a, devices_bad: r.devices.filter((d) => d.status === 'look' || d.status === 'down').length, tickets_open: r.tickets.filter((t) => t.status !== 'solved').length }, own)}</p>
       <div class="actions">${c.phone ? `<a class="btn" href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}">Call ${esc(c.phone)}</a>` : ''}${c.email ? `<a class="btn ghost" href="mailto:${esc(c.email)}">Email</a>` : ''}</div>`)}
     <section class="panel reveal"><h2>Account</h2><p class="note ${a.paused ? 'bad' : own && a.late_days ? 'warn' : ''}">${state}</p>
-      ${own ? `<div class="actions">${a.paused ? `<button class="btn" data-act="o-unpause" data-id="${c.id}">Turn Back On</button>` : `<button class="btn ghost" data-act="o-pause" data-id="${c.id}">Pause Account</button>`}</div>
+      ${own ? `<div class="actions">${a.paused ? `<button class="btn" data-act="o-unpause" data-id="${c.id}">Restore Access</button>` : `<button class="btn ghost" data-act="o-pause" data-id="${c.id}">Pause Account</button>`}</div>
       <form data-do="o-hold" data-client="${c.id}" class="inline">${f('Give more time to pay', sel('days', [['3', '3 more days'], ['7', '1 more week'], ['14', '2 more weeks'], ['30', '30 more days'], ['0', 'Remove the extra time']], '7'))}<button class="btn ghost">Save</button></form>
       <p class="fine">Pausing locks their cameras and website pages. Billing and help stay open, so they can always pay or reach you. Paying turns everything back on by itself.</p>` : '<p class="fine">The owner handles billing and pausing.</p>'}</section>
-    <section class="panel reveal"><h2>Cameras And Devices</h2>${devices || '<p class="fine">No devices yet.</p>'}<details class="item add"><summary>${icon('plus')} Add A Device</summary>${deviceForm(c.id)}</details></section>
+    <section class="panel reveal"><h2>Cameras and Devices</h2>${devices || '<p class="fine">No devices yet.</p>'}<details class="item add"><summary>${icon('plus')} Add A Device</summary>${deviceForm(c.id)}</details></section>
     <section class="panel reveal"><h2>Websites</h2>${sites || '<p class="fine">No website yet.</p>'}<details class="item add"><summary>${icon('plus')} Add A Website</summary>${siteForm(c.id)}</details></section>
     ${own ? `<section class="panel reveal"><h2>Invoices</h2>${invoices || '<p class="fine">No invoices yet.</p>'}
       <details class="item add"><summary>${icon('plus')} New Invoice</summary><form data-do="o-invoice" data-client="${c.id}"><div class="two">${f('What it is for', inp('title', '', 'placeholder="Service call"'))}${f('Due date', inp('due_date', '', 'type="date"'), 'Empty means the usual rule.')}</div>
         ${[1, 2, 3].map((n) => `<div class="two line">${f('Line ' + n, inp('what' + n, '', n === 1 ? 'required' : ''))}${f('Amount', inp('amount' + n, '', 'inputmode="decimal" placeholder="0.00"' + (n === 1 ? ' required' : '')))}</div>`).join('')}
-        <label class="tick"><input type="checkbox" name="send" checked> Send it to the client now</label><div class="actions"><button class="btn">Make Invoice</button></div></form></details></section>
+        <label class="tick"><input type="checkbox" name="send" checked> Send it to the client now</label><div class="actions"><button class="btn">Create Invoice</button></div></form></details></section>
     <section class="panel reveal"><h2>Monthly Plans</h2>${plans || '<p class="fine">No monthly plan. Add one and the hub makes the invoice by itself every month.</p>'}
       <details class="item add"><summary>${icon('plus')} Add A Monthly Plan</summary><form data-do="o-plan" data-client="${c.id}"><div class="two">${f('Plan name', inp('name', '', 'required placeholder="Managed website"'))}${f('Amount each month', inp('amount', '', 'inputmode="decimal" required'))}${f('Bill on day of the month', inp('bill_day', '1', 'inputmode="numeric"'), '1 to 28.')}</div><div class="actions"><button class="btn">Add Plan</button></div></form></details></section>` : ''}
     <section class="panel reveal"><h2>Tickets</h2>${r.tickets.map((t) => trow(t, false)).join('') || '<p class="fine">No tickets.</p>'}
-      <details class="item add"><summary>${icon('plus')} Open A Ticket For Them</summary><form data-do="o-ticket-new" data-client="${c.id}"><div class="two">${f('What it is about', sel('about', (S.pub?.about || ['Other']).map((x) => [x, x]), 'Cameras'))}${f('In a few words', inp('subject', '', 'required'))}</div>
+      <details class="item add"><summary>${icon('plus')} Open a Ticket For Them</summary><form data-do="o-ticket-new" data-client="${c.id}"><div class="two">${f('What it is about', sel('about', (S.pub?.about || ['Other']).map((x) => [x, x]), 'Cameras'))}${f('In a few words', inp('subject', '', 'required'))}</div>
         ${f('What is happening', '<textarea name="body" rows="3"></textarea>')}<label class="tick"><input type="checkbox" name="urgent"> Urgent</label><div class="actions"><button class="btn">Open Ticket</button></div></form></details></section>
     <section class="panel reveal"><h2>Details</h2><form data-do="o-client-save" data-id="${c.id}"><div class="two">
       ${f('First name', inp('first_name', c.first_name, 'required'))}${f('Last name', inp('last_name', c.last_name))}${f('Business name', inp('company', c.company))}${f('Town', inp('town', c.town))}${f('Mobile number', inp('phone', c.phone, 'type="tel"'))}${f('Email', inp('email', c.email, 'type="email"'))}</div>
@@ -141,7 +141,7 @@ async function ticket(id) {
         <label class="tick"><input type="checkbox" name="private"> Private note. The client does not see it and gets no message.</label>
         <div class="two">${f('Set it to', sel('status', [['', 'Leave as it is'], ['working', 'Being worked on'], ['waiting', 'Waiting on client'], ['solved', 'Solved'], ['open', 'New']], ''))}${f('Who is on it', inp('owner_name', t.owner_name, 'placeholder="Field Tech"'))}</div>
         <label class="tick"><input type="checkbox" name="urgent" ${t.urgent ? 'checked' : ''}> Urgent</label>
-        <div class="actions"><button class="btn">Send</button><button type="button" class="btn ghost" data-act="o-ticket-archive" data-id="${t.id}">Put Away</button></div>
+        <div class="actions"><button class="btn">Send</button><button type="button" class="btn ghost" data-act="o-ticket-archive" data-id="${t.id}">Archive</button></div>
         <p class="fine">The client gets a text or email when you write. Put Away hides the ticket. Nothing is deleted.</p></form></section>
     <p class="fine center reveal">Opened ${dateTime(t.created_at)}${t.closed_at ? ' · solved ' + dateTime(t.closed_at) : ''}</p>`, '/office/tickets');
 }
@@ -152,8 +152,8 @@ async function billing() {
   const r = await api('/office/billing'); if (!r.ok) return oops(r, '/office/billing');
   const rows = r.rows.map((c) => `<a class="row" href="${BASE}/office/clients/${c.id}"><span><strong>${esc(c.name)}</strong><small>${esc(c.company || c.town)}${c.account.late_days ? ' &middot; ' + plural(c.account.late_days, 'day') + ' late' : ' &middot; not late'}</small></span>
       <span class="end">${c.account.paused ? chip('Paused', 'bad') : c.account.hold ? chip('On hold until ' + date(c.account.hold_until), 'info') : c.account.late_days ? chip('Pauses in ' + plural(c.account.days_left, 'day'), 'warn') : chip('Open', 'info')}<b>${money(c.account.owes_cents)}</b></span></a>`).join('');
-  return frame(head('Office', 'Who Owes What.') + `<section class="panel reveal"><h2>The Rule</h2><p>${esc(ruleLine(r.rules))}</p>
-      <div class="actions"><button class="btn" data-act="o-run">Run Today's Check Now</button><a class="btn ghost" href="${BASE}/office/settings">Change The Rule</a></div><p class="fine">The check also runs by itself once a day.</p></section>
+  return frame(head('Office', 'Outstanding Balances') + `<section class="panel reveal"><h2>Late Payment Policy</h2><p>${esc(ruleLine(r.rules))}</p>
+      <div class="actions"><button class="btn" data-act="o-run">Run Today's Check</button><a class="btn ghost" href="${BASE}/office/settings">Edit Policy</a></div><p class="fine">The check also runs by itself once a day.</p></section>
     ${rows ? `<section class="panel reveal"><h2>Open Balances</h2>${rows}</section>` : empty('check', 'Nobody Owes Anything', 'When an invoice is open or late, it shows up here.')}`, '/office/billing');
 }
 
@@ -162,9 +162,9 @@ async function settings() {
   const r = await api('/office/settings'); if (!r.ok) return oops(r, '/office/settings');
   const s = r.settings; const k = r.connected;
   const link = (on, name, yes, no) => `<div class="row flat"><span><strong>${name}</strong><small>${on ? yes : no}</small></span><span class="end">${chip(on ? 'Connected' : 'Not connected yet', on ? 'good' : 'warn')}</span></div>`;
-  return frame(head('Office', 'Settings.') + `
+  return frame(head('Office', 'Settings') + `
     ${k.practice ? '<p class="note reveal">Practice mode is on. The hub uses example data and nothing is really sent or charged.</p>' : ''}
-    <section class="panel reveal"><h2>What Is Connected</h2>
+    <section class="panel reveal"><h2>Connections</h2>
       ${link(k.cards, 'Card payments', 'Clients can pay by card. The money goes straight to your own account.', 'Nothing can be charged yet. Invoices still work, and you can record checks and cash.')}
       ${link(k.texts, 'Text messages', 'Sign-in codes and alerts go out by text.', 'No texts go out yet.')}
       ${link(k.email, 'Email', 'Sign-in codes and alerts can go out by email.', 'No emails go out yet.')}</section>
@@ -181,14 +181,14 @@ async function settings() {
       ${f('ENS app name', inp('ens_app', s.ens_app), 'Starting value from the app listing, read Dec 6 2026. ENS also lists an app called ENS Vision.')}${f('ENS web page', inp('ens_web', s.ens_web, 'placeholder="https://"'), 'No ENS web sign-in page has been found. ENS Titanium is the same family as InVid Paramont, so the InVid page may work. Try it on one ENS recorder first. Empty means clients get the app steps.')}</div>
       <p class="note warn">NOT CONFIRMED on your own recorders. Sign in to one InVid and one ENS recorder with these before a client uses them, and fix anything that is off.</p>
       <div class="actions"><button class="btn">Save Settings</button></div></form>
-    <section class="panel reveal"><h2>Your Team</h2>${r.team.map((t) => `<div class="row flat"><span><strong>${esc((t.first_name + ' ' + t.last_name).trim())}</strong><small>${esc(t.phone || t.email)}</small></span><span class="end">${chip(t.role === 'owner' ? 'Owner' : 'Tech', t.role === 'owner' ? 'good' : 'info')}</span></div>`).join('')}
+    <section class="panel reveal"><h2>Team</h2>${r.team.map((t) => `<div class="row flat"><span><strong>${esc((t.first_name + ' ' + t.last_name).trim())}</strong><small>${esc(t.phone || t.email)}</small></span><span class="end">${chip(t.role === 'owner' ? 'Owner' : 'Tech', t.role === 'owner' ? 'good' : 'info')}</span></div>`).join('')}
       <details class="item add"><summary>${icon('plus')} Add A Tech</summary><form data-do="o-team"><div class="two">${f('First name', inp('first_name', '', 'required'))}${f('Last name', inp('last_name'))}${f('Mobile number', inp('phone', '', 'type="tel"'))}${f('Email', inp('email', '', 'type="email"'))}</div>
         <p class="fine">A tech sees clients, devices and tickets. Never money, billing or settings.</p><div class="actions"><button class="btn">Add Tech</button></div></form></details></section>
-    <div class="actions reveal"><a class="btn ghost" href="${BASE}/office/outbox">Messages The Hub Sent</a><button class="btn ghost" data-act="signout">Sign Out</button></div>`, '/office/settings');
+    <div class="actions reveal"><a class="btn ghost" href="${BASE}/office/outbox">Sent Messages</a><button class="btn ghost" data-act="signout">Sign Out</button></div>`, '/office/settings');
 }
 async function outbox() {
   const r = await api('/office/outbox'); if (!r.ok) return oops(r, '/office/settings');
-  return frame(`<p class="back reveal"><a href="${BASE}/office/settings">&larr; Settings</a></p>${head('Office', 'Messages The Hub Sent.', r.practice ? 'Practice mode: these were written down, not really sent.' : 'The newest 60.')}
+  return frame(`<p class="back reveal"><a href="${BASE}/office/settings">&larr; Settings</a></p>${head('Office', 'Sent Messages', r.practice ? 'Practice mode: these were written down, not really sent.' : 'The newest 60.')}
     <section class="panel reveal">${r.rows.map((m) => `<div class="row flat"><span><strong>${esc(SENT[m.kind] || 'Message')} to ${esc(((m.first_name || '') + ' ' + (m.last_name || '')).trim() || m.dest || 'nobody')}</strong><small>${dateTime(m.created_at)} &middot; ${m.channel === 'sms' ? 'text' : esc(m.channel)} &middot; ${esc(m.body)}</small></span>
       <span class="end">${chip(m.sent ? 'Sent' : r.practice ? 'Practice' : 'Not sent', m.sent ? 'good' : r.practice ? 'info' : 'bad')}</span></div>`).join('') || '<p class="fine">Nothing yet.</p>'}</section>`, '/office/settings');
 }
