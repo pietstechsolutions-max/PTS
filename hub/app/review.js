@@ -14,6 +14,9 @@ const frame = () => document.querySelector('.rv-frame.main');
 const tell = (msg) => { const f = frame(); if (f && f.contentWindow) f.contentWindow.postMessage(msg, '*'); };
 const spots = () => RV.notes.filter((n) => n.kind === 'spot' && n.spot);
 const pins = () => tell({ piets: 'pins', pins: spots().map((n, i) => ({ n: i + 1, sel: n.spot.sel, x: n.spot.x, y: n.spot.y })) });
+const cueHtml = (notes) => { const n = notes.filter((x) => x.mine).length; return n && !RV.picked ? `<button type="button" class="btn rv-sendnow" data-act="rv-send">Send ${n} Note${n === 1 ? '' : 's'}<span class="lg">&nbsp;To Piets</span></button>` : ''; };
+const cue = () => { const el = document.getElementById('rv-cue'); if (el) el.innerHTML = cueHtml(RV.notes); };
+const unsheet = () => { const f = frame(); if (f) f.style.height = ''; };
 const quote = (n) => (n.excerpt ? `<q>${esc(n.excerpt.length > 90 ? n.excerpt.slice(0, 90) + '...' : n.excerpt)}</q>` : '');
 
 // ---------- client ----------
@@ -42,14 +45,16 @@ export async function clientScreen(id) {
   Object.assign(RV, { id: Number(id), picking: false, picked: null, notes: r.notes, office: false, last: r });
   if (r.closed) return shell(`${head('Demo Review', r.demo.title)}${empty('lock', r.demo.state === 'blocked' ? 'This Review Is Closed.' : r.demo.state === 'ended' ? 'The Time For This Review Is Up.' : 'This Demo Is Not Open Yet.', 'Call or text 631-871-5957 and we will open it for you.', `<a class="btn" href="tel:+16318715957">Call Us</a><a class="btn ghost" href="sms:+16318715957">Text Us</a>`)}`, '/');
   return shell(`${head('Demo Review', r.demo.title, `Open until ${dateTime(r.demo.open_until)}.`)}
-    <section class="rv"><div class="rv-main"><div class="rv-bar"><button type="button" class="btn" data-act="rv-pick">${icon('plus')}<span>Point At Something</span></button><span class="rv-hint" role="status">Press Point At Something, then tap the part you mean.</span></div>${frameTag('main', 'Your demo page', r.page, r.page_html)}<p class="rv-under">The page scrolls inside this box.</p></div>
+    <section class="rv"><p class="rv-hint" role="status">Press Point At Something, then pick the part you mean.</p>
+    <div class="rv-bar"><button type="button" class="btn" data-act="rv-pick">${icon('plus')}<span>Point At Something</span></button><span id="rv-cue">${cueHtml(r.notes)}</span></div>
+    <div class="rv-main">${frameTag('main', 'Your demo page', r.page, r.page_html)}<p class="rv-under">The page scrolls inside this box.</p></div>
     <aside class="rv-side" id="rv-side">${side(r)}</aside></section>`, '/');
 }
 async function refreshSide(keepPick = false) {
   const r = await api('/demos/' + RV.id); if (!r.ok) return rerender();
   if (r.closed) return rerender();
-  if (!keepPick) { RV.picked = null; tell({ piets: 'unpick' }); }
-  RV.notes = r.notes; RV.last = r;
+  if (!keepPick) { RV.picked = null; tell({ piets: 'unpick' }); unsheet(); }
+  RV.notes = r.notes; RV.last = r; cue();
   const el = document.getElementById('rv-side'); if (el) el.innerHTML = side(r);
   pins();
 }
@@ -57,7 +62,7 @@ function setPicking(on) {
   RV.picking = on; tell({ piets: 'pick', on });
   const b = document.querySelector('[data-act="rv-pick"]'); const h = document.querySelector('.rv-hint');
   if (b) { b.classList.toggle('on', on); b.querySelector('span').textContent = on ? 'Stop Pointing' : 'Point At Something'; }
-  if (h) h.textContent = on ? 'Now tap the part you mean.' : 'Press Point At Something, then tap the part you mean.';
+  if (h) h.textContent = on ? 'Now pick the part you mean.' : 'Press Point At Something, then pick the part you mean.';
 }
 window.addEventListener('message', (e) => {
   const m = e.data || {}; if (typeof m.piets !== 'string') return;
@@ -69,8 +74,14 @@ window.addEventListener('message', (e) => {
     const guess = /^(img|picture|svg|video|canvas)$/.test(m.tag) ? 'Picture' : /^(h\d|p|span|a|li|button|small|b|strong|label)$/.test(m.tag) ? 'Text' : 'Layout';
     RV.picked = { sel: String(m.sel || '').slice(0, 300), excerpt: String(m.excerpt || '').slice(0, 160), tag: String(m.tag || '').slice(0, 12), x: Number(m.x) || 0, y: Number(m.y) || 0, guess };
     setPicking(false);
-    const el = document.getElementById('rv-form'); const small = window.matchMedia('(max-width:980px)').matches; // on a phone the form is a sheet at the bottom, so the picked part stays in view above it
-    if (el) { el.innerHTML = pickForm(RV.last); if (small) tell({ piets: 'lift' }); else { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); const t = el.querySelector('textarea'); if (t) t.focus({ preventScroll: true }); } }
+    const el = document.getElementById('rv-form'); const f = frame(); const small = window.matchMedia('(max-width:980px)').matches; // on a phone the form is a sheet at the bottom, so the picked part stays in view above it
+    cue();
+    if (el) { el.innerHTML = pickForm(RV.last);
+      if (small) { // the page box shrinks to end above the sheet, so the picked part is always in view and never under it
+        const low = window.matchMedia('(max-width:640px)').matches ? 72 : 8; const topAt = 136;
+        f.style.height = Math.max(170, window.innerHeight - el.getBoundingClientRect().height - low - topAt - 10) + 'px';
+        window.scrollTo({ top: f.getBoundingClientRect().top + window.scrollY - topAt, behavior: 'instant' }); setTimeout(() => tell({ piets: 'lift' }), 80);
+      } else { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); const t = el.querySelector('textarea'); if (t) t.focus({ preventScroll: true }); } }
   }
 });
 
@@ -83,7 +94,7 @@ export async function clientPanel(clientId) {
     ${S.me.owner ? `<form data-do="rv-add" data-client="${clientId}" class="rv-f"><div class="two"><label class="f"><span>Demo Name</span><input name="title" maxlength="80" placeholder="Example: New Website, First Look"></label><label class="f"><span>Demo Page (One .html File)</span><input type="file" name="file" accept=".html,.htm,text/html" required></label></div><div class="actions"><button class="btn small">Add The Demo</button></div></form>` : ''}</section>`;
 }
 /** On the office's Today page: demos whose notes wait for the owner's call. */
-export const waitingPanel = (demos) => `<section class="panel reveal"><h2>Demo Notes Waiting For Your Call</h2>${demos.map((d) => `<a class="row" href="${BASE}/office/demos/${d.id}"><span><strong>${esc(d.title)}</strong><small>${esc(`${d.first_name} ${d.last_name}`.trim())}</small></span><span class="end">${chip(`${d.notes_new} new`, 'warn')}</span></a>`).join('')}</section>`;
+export const waitingPanel = (demos) => `<section class="panel reveal rv-wait"><h2>Demo Notes Waiting For Your Call</h2>${demos.map((d) => `<a class="row" href="${BASE}/office/demos/${d.id}"><span><strong>${esc(d.title)}</strong><small>${esc(`${d.first_name} ${d.last_name}`.trim())}</small></span><span class="end">${chip(`${d.notes_new} new`, 'warn')}</span></a>`).join('')}</section>`;
 export async function officeScreen(id, wrap) {
   const r = await api('/office/demos/' + id);
   if (!r.ok) return wrap(empty('alert', 'That Did Not Work', r.error || 'Please try again.'), '/office/clients');
@@ -91,7 +102,7 @@ export async function officeScreen(id, wrap) {
   Object.assign(RV, { id: Number(id), picking: false, picked: null, notes: r.notes, office: true });
   const by = (st) => r.notes.filter((n) => n.state === st); let pinNo = 0; const num = new Map(r.notes.filter((n) => n.kind === 'spot').map((n) => [n.id, ++pinNo]));
   const row = (n, btns) => `<div class="rv-note"><b class="rv-n">${n.kind === 'spot' ? num.get(n.id) : n.kind === 'add' ? '+' : n.kind === 'missing' ? '?' : '~'}</b><div><strong>${esc(n.kind_name)}${n.what ? ': ' + esc(n.what) : ''}</strong>${quote(n)}<p>${esc(n.body)}</p><small>${dateTime(n.created_at)}${n.state === 'new' && !n.sent ? ' &middot; Not Sent Yet (Still A Draft)' : ''}</small></div><span class="rv-do">${n.kind === 'spot' && n.spot ? `<button type="button" class="link" data-act="rv-show" data-sel="${esc(n.spot.sel)}">Show</button>` : ''}${own ? btns.map(([st, label]) => `<button type="button" class="btn small ${st === 'declined' || st === 'new' ? 'ghost' : ''}" data-act="rv-decide" data-id="${n.id}" data-state="${st}">${label}</button>`).join('') : ''}</span></div>`;
-  const group = (title, list, btns, none = '') => (list.length || none ? `<section class="panel reveal"><h2>${title}${list.length ? ` (${list.length})` : ''}</h2>${list.map((n) => row(n, btns)).join('') || `<p class="fine">${none}</p>`}</section>` : '');
+  const group = (title, list, btns, none = '') => (list.length || none ? `<section class="panel reveal rv-wide"><h2>${title}${list.length ? ` (${list.length})` : ''}</h2>${list.map((n) => row(n, btns)).join('') || `<p class="fine">${none}</p>`}</section>` : '');
   const approved = by('approved');
   const forFix = approved.map((n, i) => `${i + 1}. ${n.kind_name}${n.what ? ' (' + n.what + ')' : ''}${n.excerpt ? ` at "${n.excerpt}"` : ''}: ${n.body}`).join('\n');
   const timeLeft = d.open_until && new Date(d.open_until).getTime() > Date.now();
@@ -103,10 +114,10 @@ export async function officeScreen(id, wrap) {
         ${own ? `<div class="actions"><button type="button" class="btn" data-act="rv-use" data-id="${d.id}" data-use="1">Use The New Version</button><button type="button" class="btn ghost" data-act="rv-use" data-id="${d.id}" data-use="0">Keep The Old One</button></div>` : ''}</section>`
     : `<section class="panel reveal"><h2>What The Client Sees</h2>${frameTag('main', 'The demo page', r.page, r.page_html)}
         ${own ? `<form data-do="rv-next" data-id="${d.id}" class="rv-f"><h3>Add The Fixed Page</h3><p class="fine">It waits here as After, next to Before. The client sees nothing new until you press Use The New Version.</p><div class="two"><label class="f"><span>Fixed Page (One .html File)</span><input type="file" name="file" accept=".html,.htm,text/html" required></label><label class="f"><span>What Changed</span><input name="note" maxlength="800" placeholder="Example: new headline, hours added"></label></div><div class="actions"><button class="btn small">Hold It As After</button></div></form>` : ''}</section>`;
-  return wrap(`${head('Demo Review', d.title, who)}<section class="panel reveal rv-status"><p class="rv-state"><strong>${d.state === 'open' ? 'The client can look at it now.' : d.state === 'blocked' ? 'Blocked. The client cannot open it.' : d.state === 'ended' ? 'The 24 hours are up. The client cannot open it.' : 'Not opened for the client yet.'}</strong></p><p>${stateChip(d)}</p><p class="fine">Version ${d.version}${d.sent_at ? ` &middot; notes sent ${dateTime(d.sent_at)}` : ''}</p>${acts}</section>
+  return wrap(`${head('Demo Review', d.title, who)}<section class="panel reveal rv-status"><p class="rv-state"><strong>${d.state === 'open' ? 'The Client Can Look At It Now.' : d.state === 'blocked' ? 'Blocked. The Client Cannot Open It.' : d.state === 'ended' ? 'The 24 Hours Are Up. The Client Cannot Open It.' : 'Not Opened For The Client Yet.'}</strong></p><p>${stateChip(d)}</p><p class="fine">Version ${d.version}${d.sent_at ? ` &middot; notes sent ${dateTime(d.sent_at)}` : ''}</p>${acts}</section>
     ${group('Notes Waiting For Your Call', by('new'), [['approved', 'Approve'], ['declined', 'Decline']], 'No new notes.')}
     ${group('Approved, To Be Fixed', approved, [['done', 'Mark Done'], ['new', 'Undo']])}
-    ${approved.length ? `<section class="panel reveal"><h2>Approved Notes As Text</h2><p class="fine">Copy this to whoever makes the fix. Then add the fixed page below as After.</p><div class="rv-copy" id="rv-copy" tabindex="0">${esc(forFix)}</div><div class="actions"><button type="button" class="btn small" data-act="rv-copy">Copy The Notes</button></div></section>` : ''}
+    ${approved.length ? `<section class="panel reveal"><h2>Approved Notes As Text</h2><p class="fine">Copy this to whoever makes the fix. ${d.has_next ? 'The fixed page is below, as After.' : 'Then add the fixed page below.'}</p><div class="rv-copy" id="rv-copy" tabindex="0">${esc(forFix)}</div><div class="actions"><button type="button" class="btn small" data-act="rv-copy">Copy The Notes</button></div></section>` : ''}
     ${compare}
     ${group('Declined', by('declined'), [['new', 'Undo']])}${group('Done', by('done'), [])}`, '/office/clients');
 }
@@ -115,13 +126,13 @@ export async function officeScreen(id, wrap) {
 const fileText = async (form) => { const f = form.querySelector('input[type="file"]').files[0]; if (!f) return ''; if (f.size > 3000000) { toast('That page is too big (3 MB at most).', 'bad'); return null; } return f.text(); };
 const post = async (path, body, ok) => { const r = await api(path, body); if (!r.ok) return nope(r); if (ok) toast(ok); return r; };
 register({
-  async 'rv-spot'(f, d) { if (!RV.picked) return; const r = await post(`/demos/${RV.id}/notes`, { kind: 'spot', what: d.what || 'Something Else', spot: RV.picked, excerpt: RV.picked.excerpt, body: d.body }, 'Note saved.'); if (r) await refreshSide(); },
-  async 'rv-note'(f, d) { const r = await post(`/demos/${RV.id}/notes`, { kind: d.kind, body: d.body }, 'Note saved.'); if (r) await refreshSide(true); },
+  async 'rv-spot'(f, d) { if (!RV.picked) return; const r = await post(`/demos/${RV.id}/notes`, { kind: 'spot', what: d.what || 'Something Else', spot: RV.picked, excerpt: RV.picked.excerpt, body: d.body }, 'Note saved. It is not sent yet.'); if (r) await refreshSide(); },
+  async 'rv-note'(f, d) { const r = await post(`/demos/${RV.id}/notes`, { kind: d.kind, body: d.body }, 'Note saved. It is not sent yet.'); if (r) await refreshSide(true); },
   async 'rv-add'(f, d) { const html = await fileText(f); if (html === null) return; const r = await post(`/office/clients/${f.dataset.client}/demos`, { title: d.title, html }, 'Demo added. Open it for 24 hours when you are ready.'); if (r) rerender(); },
   async 'rv-next'(f, d) { const html = await fileText(f); if (html === null) return; const r = await post(`/office/demos/${f.dataset.id}/next`, { html, note: d.note }, 'Held as After. The client still sees Before.'); if (r) rerender(); }
 }, {
   'rv-pick'() { setPicking(!RV.picking); },
-  'rv-cancel'() { RV.picked = null; tell({ piets: 'unpick' }); const el = document.getElementById('rv-form'); if (el) el.innerHTML = ''; },
+  'rv-cancel'() { RV.picked = null; tell({ piets: 'unpick' }); unsheet(); cue(); const el = document.getElementById('rv-form'); if (el) el.innerHTML = ''; },
   'rv-flip'(el) { const two = document.querySelector('.rv-two'); if (!two) return; two.dataset.show = el.dataset.to; for (const b of document.querySelectorAll('[data-act="rv-flip"]')) { b.classList.toggle('on', b === el); b.setAttribute('aria-pressed', b === el ? 'true' : 'false'); } },
   async 'rv-copy'() {
     const el = document.getElementById('rv-copy'); if (!el) return;

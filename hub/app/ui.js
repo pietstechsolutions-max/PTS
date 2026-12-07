@@ -47,12 +47,15 @@ if (PREVIEW) {
   window.addEventListener('popstate', fire);
 }
 
-let toastTimer;
+let toastTimer; let toastPlace = () => {};
 export function toast(text, kind = 'ok') {
   let t = document.querySelector('.toast');
   if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
   t.textContent = text; t.dataset.kind = kind; t.classList.add('on');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), kind === 'info' ? 6000 : 4200);
+  // the notice lies exactly over the top bar (wherever the bar is right now), so it never sits on a button or half over two things
+  const place = () => { const bar = document.querySelector('.top'); if (!bar) return; const r = bar.getBoundingClientRect(); t.style.top = Math.max(0, r.top) + 'px'; t.style.minHeight = r.height + 'px'; };
+  place(); window.removeEventListener('scroll', toastPlace); toastPlace = place; window.addEventListener('scroll', toastPlace, { passive: true });
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.classList.remove('on'); window.removeEventListener('scroll', toastPlace); }, kind === 'info' ? 6000 : 4200);
 }
 /** Puts the little notice away. Called when the person moves to another page, so it never sits on top of a button there. */
 export const hush = () => { clearTimeout(toastTimer); document.querySelector('.toast')?.classList.remove('on'); };

@@ -1,7 +1,7 @@
 # cap_review21.py BASE W -> window-size pictures of every demo review screen for the blind review (round 2 set).
 import asyncio, sys, os
 from playwright.async_api import async_playwright
-BASE = sys.argv[1]; W = int(sys.argv[2]); OUT = '/home/claude/work/v21/hubrv2'
+BASE = sys.argv[1]; W = int(sys.argv[2]); OUT = '/home/claude/work/v21/hubrv3'
 TOP = "(sel, off) => { const e = document.querySelector(sel); scrollTo({ top: e.getBoundingClientRect().top + scrollY - off, behavior: 'instant' }); }"
 async def sign_in(pg, who, shot=None):
     await pg.goto(BASE + '/hub', wait_until='load'); await pg.wait_for_selector('#identifier'); await pg.wait_for_timeout(700)

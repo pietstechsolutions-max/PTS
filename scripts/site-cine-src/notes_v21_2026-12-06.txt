@@ -93,3 +93,11 @@ ALSO BE A LOGIN FOR CLIENTS ON THE TOP OF THE SITE...")
                 - Your Demo is first on the client home; Today counts the demo notes and shows them first.
                 - Cause worth remembering: a parent with an entrance move (transform) pins a fixed sheet to itself, not to the screen.
                   A frame that is off screen does not report its scrolling (the test scrolls it into view first).
+ Demo Review, blind review round 2 (verdict "fix": 6 of the 8 round 1 items resolved, 2 partial) and what changed after it
+                - A tool bar (Point At Something, and Send N Notes while notes are unsent) stays in view under the top bar.
+                - On phone and tablet the page box shrinks to end above the form sheet, so the picked part is never under it.
+                - Top bar and phone bar hold their navy over white cards. The little message lies exactly over the top bar.
+                - Status headlines in Title Case, "pick" in place of "tap", Approve and Decline at the right on wide screens,
+                  demo cards as wide as the tiles on tablet, purple rule on the sign-in page.
+                - These last changes were tested (three sizes) and looked at, but not seen by a third reviewer (two rounds is the limit).
+                - Cause worth remembering: scrollIntoView inside a frame also scrolls the page around the frame.
