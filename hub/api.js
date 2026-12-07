@@ -38,7 +38,7 @@ export async function handle(req, env = process.env) {
   if (live.length) return bad('Client sign-in is not open yet. Call or text 631-871-5957 and we will help you right now.', 503);
   const db = await boot(env);
   c = await H.withKeys(db, c, env); // live: the host's keys, or the hub's own random ones kept in the database
-  if (!c.practice && !seeded) { seeded = true; await R.seedSiteDemos(db, c).catch((e) => console.error('hub demo seed', e)); }
+  if (!c.practice && env.VERCEL && !seeded) { seeded = true; await R.seedSiteDemos(db, c).catch((e) => console.error('hub demo seed', e)); }
   const m = req.method.toUpperCase();
   const is = (method, re) => (m === method ? re.exec(path) : null);
   let x;
