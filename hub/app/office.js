@@ -27,23 +27,24 @@ const acctChips = (c, moneyOk) => [c.account.paused ? chip('Paused', 'bad') : ''
   c.devices_bad ? chip(plural(c.devices_bad, 'device') + ' to check', 'warn') : '', c.tickets_open ? chip(plural(c.tickets_open, 'open ticket'), 'info') : ''].join('');
 
 // ---------- Today ----------
-async function today() {
+async function today(waiting = []) {
   const r = await api('/office/summary'); if (!r.ok) return oops(r, '/office');
-  const needs = r.tickets.length + r.devices_bad.length + r.late.length + r.paused.length;
+  const demoNotes = waiting.reduce((n, d) => n + (d.notes_new || 0), 0); // client notes on a demo that wait for the owner's call
+  const needs = r.tickets.length + r.devices_bad.length + r.late.length + r.paused.length + demoNotes;
   const tone = r.urgent || r.devices_bad.length ? 'warn' : 'good';
   const tile = (href, ic, big, label, sub) => `<a class="tile reveal" href="${BASE}${href}"><span class="ico">${icon(ic)}</span><b>${esc(big)}</b><span class="lbl">${label}</span><span class="sub">${esc(sub)}</span></a>`;
   const late = r.late.map((c) => `<a class="row" href="${BASE}/office/clients/${c.id}"><span><strong>${esc(c.name)}</strong><small>${esc(c.company || c.town)} &middot; ${plural(c.account.late_days, 'day')} late &middot; ${c.account.hold ? 'on hold until ' + date(c.account.hold_until) : 'pauses in ' + plural(c.account.days_left, 'day')}</small></span><span class="end"><b>${money(c.account.owes_cents)}</b></span></a>`).join('');
   const paused = r.paused.map((c) => `<a class="row" href="${BASE}/office/clients/${c.id}"><span><strong>${esc(c.name)}</strong><small>${esc(c.company || c.town)}</small></span><span class="end">${chip('Paused', 'bad')}${r.money && c.account.owes_cents ? `<b>${money(c.account.owes_cents)}</b>` : ''}</span></a>`).join('');
   const dev = r.devices_bad.map((d) => `<a class="row" href="${BASE}/office/clients/${d.user_id}"><span><strong>${esc(d.label)}</strong><small>${esc(d.client)} &middot; ${esc(d.site || 'Main location')}${d.status_note ? ' &middot; ' + esc(d.status_note) : ''}</small></span><span class="end">${chip(d.status_name, d.status_name === 'Offline' ? 'bad' : 'warn')}</span></a>`).join('');
   return frame(`<section class="status ${needs ? tone : 'good'} reveal"><span class="pulse">${icon(needs ? 'alert' : 'check')}</span><h1>${needs ? 'What Needs You Now.' : 'All Clear.'}</h1>
-      <p>${needs ? `${plural(r.tickets.length, 'open ticket')}${r.urgent ? ` (${r.urgent} urgent)` : ''}, ${plural(r.devices_bad.length, 'device')} to check${r.money ? `, ${plural(r.late.length, 'late account')}` : ''}, ${r.paused.length} paused.` : 'No open tickets, nothing to check, nobody late.'}</p></section>
+      <p>${needs ? `${plural(r.tickets.length, 'open ticket')}${r.urgent ? ` (${r.urgent} urgent)` : ''}, ${plural(r.devices_bad.length, 'device')} to check${r.money ? `, ${plural(r.late.length, 'late account')}` : ''}, ${r.paused.length} paused${demoNotes ? `, ${plural(demoNotes, 'demo note')} waiting for your call` : ''}.` : 'No open tickets, nothing to check, nobody late.'}</p></section>
+    ${waiting.length ? RV.waitingPanel(waiting) : ''}
     <div class="tiles">
       ${tile('/office/tickets', 'help', String(r.tickets.length), r.tickets.length === 1 ? 'Open ticket' : 'Open tickets', r.urgent ? plural(r.urgent, 'urgent one') : 'none urgent')}
       ${tile('/office/clients', 'camera', String(r.devices_bad.length), r.devices_bad.length === 1 ? 'Device to check' : 'Devices to check', r.devices_bad.length ? 'tap a row below' : 'all working')}
       ${r.money ? tile('/office/billing', 'card', money(r.owed_cents), 'Owed to you', `${r.late.length} late, ${r.paused.length} paused`) : tile('/office/clients', 'lock', String(r.paused.length), 'Paused accounts', 'the owner handles billing')}
       ${tile('/office/clients', 'people', String(r.clients), r.clients === 1 ? 'Client' : 'Clients', 'everyone in the hub')}
     </div>
-    <!--demo-notes-->
     ${r.tickets.length ? `<section class="panel reveal"><h2>Tickets</h2>${r.tickets.slice(0, 6).map((t) => trow(t)).join('')}<div class="actions"><a class="btn small ghost" href="${BASE}/office/tickets">See All</a></div></section>` : ''}
     ${dev ? `<section class="panel reveal"><h2>Devices To Check</h2>${dev}</section>` : ''}
     ${late ? `<section class="panel reveal"><h2>Late On A Payment</h2>${late}</section>` : ''}
@@ -199,7 +200,7 @@ function meScreen() {
 export async function screen(p) {
   let m;
   if ((m = /^\/office\/demos\/(\d+)$/.exec(p))) return RV.officeScreen(m[1], frame);
-  if (p === '/office') { let h = await today(); const w = await api('/office/demos-waiting'); if (w.ok && w.demos.length) h = h.includes('<!--demo-notes-->') ? h.replace('<!--demo-notes-->', RV.waitingPanel(w.demos)) : h.replace('</main>', RV.waitingPanel(w.demos) + '</main>'); return h; }
+  if (p === '/office') { const w = await api('/office/demos-waiting'); return today(w.ok ? w.demos : []); }
   if (p === '/office/clients') return clients();
   if ((m = /^\/office\/clients\/(\d+)$/.exec(p))) return client(m[1]);
   if (p === '/office/tickets') return tickets();

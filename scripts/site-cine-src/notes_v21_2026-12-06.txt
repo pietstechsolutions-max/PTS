@@ -81,3 +81,15 @@ ALSO BE A LOGIN FOR CLIENTS ON THE TOP OF THE SITE...")
                   inputs made the page 2,516 px wide at 1440; Send did not say it went; a sent note could still be taken back.
                 - Tests: scripts/site-cine-src/v21/t_review21.py (practice hub) and t_reviewprev21.py (click-through preview),
                   1440, 768 and 390. Never run on the website host: the hub is shut there until its database is connected.
+ Demo Review, blind review round 1 (verdict "fix", 8 items) and what changed
+                - Phone and tablet: the pointed-at form is a sheet at the bottom of the screen, the picked part is scrolled into view
+                  above it and outlined; the frame is as tall as the screen allows and says it scrolls.
+                - Pins sit beside their part (never on words) in the brand purple; the picked part is outlined until the note is saved.
+                - Before and After scroll together; on phone and tablet a Before / After switch flips them in place, the two
+                  decision buttons stay in view. Approved notes box grows with its text and has Copy The Notes.
+                - Little messages show in the top bar (they sat on Send and Approve). Top bar is a deeper navy glass (it went grey
+                  over white cards); the phone bottom bar is glass; a cyan-to-purple bar under every small label and status headline.
+                - One instruction on the client screen; blocked shows one clear way back in; See The Client's Page; status card centered.
+                - Your Demo is first on the client home; Today counts the demo notes and shows them first.
+                - Cause worth remembering: a parent with an entrance move (transform) pins a fixed sheet to itself, not to the screen.
+                  A frame that is off screen does not report its scrolling (the test scrolls it into view first).

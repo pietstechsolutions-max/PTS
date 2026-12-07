@@ -8,7 +8,7 @@ import { S, shell, register, rerender } from './hub.js';
 const head = (kicker, title, sub = '') => `<div class="head reveal"><span class="kicker">${esc(kicker)}</span><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>`;
 const frameTag = (cls, title, pass, html) => `<iframe class="rv-frame ${cls}" title="${esc(title)}" sandbox="allow-scripts" ${PREVIEW ? `srcdoc="${esc(html || '')}"` : `src="/api/hub?__p=demo-page&amp;t=${encodeURIComponent(pass || '')}"`}></iframe>`;
 const tone = { open: 'good', closed: 'info', ended: 'warn', blocked: 'bad' };
-const stateChip = (d) => chip(d.state === 'open' ? `Open until ${dateTime(d.open_until)}` : d.state_name, tone[d.state] || 'info');
+const stateChip = (d) => chip(d.state === 'open' ? `Open Until ${dateTime(d.open_until)}` : d.state_name, tone[d.state] || 'info');
 const RV = { id: 0, picking: false, picked: null, notes: [], office: false };
 const frame = () => document.querySelector('.rv-frame.main');
 const tell = (msg) => { const f = frame(); if (f && f.contentWindow) f.contentWindow.postMessage(msg, '*'); };
@@ -18,7 +18,7 @@ const quote = (n) => (n.excerpt ? `<q>${esc(n.excerpt.length > 90 ? n.excerpt.sl
 
 // ---------- client ----------
 /** The rows on the home page: one per demo, with a way in while the review is open. */
-export const homePanel = (demos) => (demos && demos.length ? `<section class="panel reveal"><h2>Your Demo</h2>${demos.map((d) => `<div class="row flat"><span><strong>${esc(d.title)}</strong><small>${d.state === 'open' ? 'Tap anything on it and tell us what to change.' : d.state === 'blocked' || d.state === 'ended' ? 'The review is closed. Call or text 631-871-5957 to open it again.' : 'We will tell you when it is ready to look at.'}</small></span><span class="end">${stateChip(d)}${d.state === 'open' ? `<a class="btn small" href="${BASE}/demo/${d.id}">Look At My Demo</a>` : ''}</span></div>`).join('')}</section>` : '');
+export const homePanel = (demos) => (demos && demos.length ? `<section class="panel reveal rv-home"><h2>Your Demo</h2>${demos.map((d) => `<div class="row flat"><span><strong>${esc(d.title)}</strong><small>${d.state === 'open' ? 'Open it, point at any part and tell us what to change.' : d.state === 'blocked' || d.state === 'ended' ? 'The review is closed. Call or text 631-871-5957 to open it again.' : 'We will tell you when it is ready to look at.'}</small></span><span class="end">${stateChip(d)}${d.state === 'open' ? `<a class="btn small" href="${BASE}/demo/${d.id}">Look At My Demo</a>` : ''}</span></div>`).join('')}</section>` : '');
 
 function side(r) {
   const sp = r.notes.filter((n) => n.kind === 'spot'); const rest = r.notes.filter((n) => n.kind !== 'spot'); const fresh = r.notes.filter((n) => n.mine).length; // notes not sent yet
@@ -33,7 +33,7 @@ function side(r) {
 }
 const pickForm = (r) => `<section class="panel rv-picked"><h2>You Pointed At</h2>${RV.picked.excerpt ? `<q>${esc(RV.picked.excerpt.slice(0, 120))}</q>` : '<p class="fine">That part of the page.</p>'}
     <form data-do="rv-spot" class="rv-f"><span class="rv-l">What Is Wrong?</span><div class="rv-picks">${r.whats.map((w) => `<label><input type="radio" name="what" value="${esc(w)}" ${w === RV.picked.guess ? 'checked' : ''}><span>${esc(w)}</span></label>`).join('')}</div>
-      <label class="rv-l" for="rv-spot-body">What Should Change?</label><textarea id="rv-spot-body" name="body" rows="3" maxlength="1000" required autofocus placeholder="Example: make this text bigger."></textarea>
+      <label class="rv-l" for="rv-spot-body">What Should Change?</label><textarea id="rv-spot-body" name="body" rows="3" maxlength="1000" required placeholder="Example: make this text bigger."></textarea>
       <div class="actions"><button class="btn small">Save Note</button><button type="button" class="btn small ghost" data-act="rv-cancel">Cancel</button></div></form></section>`;
 
 export async function clientScreen(id) {
@@ -41,14 +41,14 @@ export async function clientScreen(id) {
   if (!r.ok) return shell(empty('alert', 'That Did Not Work', r.error || 'Please try again, or call 631-871-5957.'), '/');
   Object.assign(RV, { id: Number(id), picking: false, picked: null, notes: r.notes, office: false, last: r });
   if (r.closed) return shell(`${head('Demo Review', r.demo.title)}${empty('lock', r.demo.state === 'blocked' ? 'This Review Is Closed.' : r.demo.state === 'ended' ? 'The Time For This Review Is Up.' : 'This Demo Is Not Open Yet.', 'Call or text 631-871-5957 and we will open it for you.', `<a class="btn" href="tel:+16318715957">Call Us</a><a class="btn ghost" href="sms:+16318715957">Text Us</a>`)}`, '/');
-  return shell(`${head('Demo Review', r.demo.title, `Open until ${dateTime(r.demo.open_until)}. Tap anything on the page and tell us what to change.`)}
-    <section class="rv reveal"><div class="rv-main"><div class="rv-bar"><button type="button" class="btn" data-act="rv-pick">${icon('plus')}<span>Point At Something</span></button><span class="rv-hint" role="status">Press the button, then tap the part of the page you mean.</span></div>${frameTag('main', 'Your demo page', r.page, r.page_html)}</div>
+  return shell(`${head('Demo Review', r.demo.title, `Open until ${dateTime(r.demo.open_until)}.`)}
+    <section class="rv"><div class="rv-main"><div class="rv-bar"><button type="button" class="btn" data-act="rv-pick">${icon('plus')}<span>Point At Something</span></button><span class="rv-hint" role="status">Press Point At Something, then tap the part you mean.</span></div>${frameTag('main', 'Your demo page', r.page, r.page_html)}<p class="rv-under">The page scrolls inside this box.</p></div>
     <aside class="rv-side" id="rv-side">${side(r)}</aside></section>`, '/');
 }
 async function refreshSide(keepPick = false) {
   const r = await api('/demos/' + RV.id); if (!r.ok) return rerender();
   if (r.closed) return rerender();
-  if (!keepPick) RV.picked = null;
+  if (!keepPick) { RV.picked = null; tell({ piets: 'unpick' }); }
   RV.notes = r.notes; RV.last = r;
   const el = document.getElementById('rv-side'); if (el) el.innerHTML = side(r);
   pins();
@@ -57,17 +57,20 @@ function setPicking(on) {
   RV.picking = on; tell({ piets: 'pick', on });
   const b = document.querySelector('[data-act="rv-pick"]'); const h = document.querySelector('.rv-hint');
   if (b) { b.classList.toggle('on', on); b.querySelector('span').textContent = on ? 'Stop Pointing' : 'Point At Something'; }
-  if (h) h.textContent = on ? 'Now tap the part of the page you mean.' : 'Press the button, then tap the part of the page you mean.';
+  if (h) h.textContent = on ? 'Now tap the part you mean.' : 'Press Point At Something, then tap the part you mean.';
 }
 window.addEventListener('message', (e) => {
-  const f = frame(); const m = e.data || {};
-  if (!f || e.source !== f.contentWindow || typeof m.piets !== 'string') return;
+  const m = e.data || {}; if (typeof m.piets !== 'string') return;
+  const frames = [...document.querySelectorAll('.rv-frame')]; const from = frames.find((x) => x.contentWindow === e.source); if (!from) return;
+  if (m.piets === 'scroll') { for (const x of frames) if (x !== from && x.contentWindow) x.contentWindow.postMessage({ piets: 'scrollto', r: Number(m.r) || 0 }, '*'); return; } // Before and After move together
+  if (from !== frame()) return;
   if (m.piets === 'ready') return pins();
   if (m.piets === 'picked' && !RV.office && RV.picking) {
     const guess = /^(img|picture|svg|video|canvas)$/.test(m.tag) ? 'Picture' : /^(h\d|p|span|a|li|button|small|b|strong|label)$/.test(m.tag) ? 'Text' : 'Layout';
     RV.picked = { sel: String(m.sel || '').slice(0, 300), excerpt: String(m.excerpt || '').slice(0, 160), tag: String(m.tag || '').slice(0, 12), x: Number(m.x) || 0, y: Number(m.y) || 0, guess };
     setPicking(false);
-    const el = document.getElementById('rv-form'); if (el) { el.innerHTML = pickForm(RV.last); el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); const t = el.querySelector('textarea'); if (t) t.focus({ preventScroll: true }); }
+    const el = document.getElementById('rv-form'); const small = window.matchMedia('(max-width:980px)').matches; // on a phone the form is a sheet at the bottom, so the picked part stays in view above it
+    if (el) { el.innerHTML = pickForm(RV.last); if (small) tell({ piets: 'lift' }); else { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); const t = el.querySelector('textarea'); if (t) t.focus({ preventScroll: true }); } }
   }
 });
 
@@ -91,17 +94,19 @@ export async function officeScreen(id, wrap) {
   const group = (title, list, btns, none = '') => (list.length || none ? `<section class="panel reveal"><h2>${title}${list.length ? ` (${list.length})` : ''}</h2>${list.map((n) => row(n, btns)).join('') || `<p class="fine">${none}</p>`}</section>` : '');
   const approved = by('approved');
   const forFix = approved.map((n, i) => `${i + 1}. ${n.kind_name}${n.what ? ' (' + n.what + ')' : ''}${n.excerpt ? ` at "${n.excerpt}"` : ''}: ${n.body}`).join('\n');
-  const acts = own ? `<div class="actions"><button type="button" class="btn" data-act="rv-open" data-id="${d.id}">${d.state === 'open' ? 'Add 24 Hours' : 'Open For 24 Hours'}</button>${d.blocked ? `<button type="button" class="btn ghost" data-act="rv-block" data-id="${d.id}" data-on="0">Allow Again</button>` : `<button type="button" class="btn ghost" data-act="rv-block" data-id="${d.id}" data-on="1">Block Access Now</button>`}<a class="btn ghost" href="${BASE}/office/clients/${r.client.id}">Back To The Client</a></div>` : '';
+  const timeLeft = d.open_until && new Date(d.open_until).getTime() > Date.now();
+  const acts = `${d.blocked ? `<p class="fine">${timeLeft ? `Allow Again gives back the time that was left, until ${dateTime(d.open_until)}.` : 'The time is up too. Open For 24 Hours lets the client back in.'}</p>` : ''}<div class="actions">${own ? (d.blocked ? (timeLeft ? `<button type="button" class="btn" data-act="rv-block" data-id="${d.id}" data-on="0">Allow Again</button>` : `<button type="button" class="btn" data-act="rv-open" data-id="${d.id}">Open For 24 Hours</button>`) : `<button type="button" class="btn" data-act="rv-open" data-id="${d.id}">${d.state === 'open' ? 'Add 24 Hours' : 'Open For 24 Hours'}</button><button type="button" class="btn ghost" data-act="rv-block" data-id="${d.id}" data-on="1">Block Access Now</button>`) : ''}<a class="btn ghost" href="${BASE}/office/clients/${r.client.id}">See The Client's Page</a></div>`;
   const compare = d.has_next
     ? `<section class="panel reveal"><h2>Before And After</h2><p>${esc(d.next_note || 'A fixed page is waiting.')} The client still sees Before. Nothing changes until you decide.</p>
-        <div class="rv-two"><figure><figcaption>Before (What The Client Sees Now)</figcaption>${frameTag('main', 'Before', r.page, r.page_html)}</figure><figure><figcaption>After (Waiting For Your Call)</figcaption>${frameTag('next', 'After', r.next_page, r.next_html)}</figure></div>
+        <div class="rv-switch" role="group" aria-label="Which page to show"><button type="button" class="on" aria-pressed="true" data-act="rv-flip" data-to="before">Before</button><button type="button" aria-pressed="false" data-act="rv-flip" data-to="after">After</button></div>
+        <div class="rv-two" data-show="before"><figure><figcaption>Before (What The Client Sees Now)</figcaption>${frameTag('main', 'Before', r.page, r.page_html)}</figure><figure><figcaption>After (Waiting For Your Call)</figcaption>${frameTag('next', 'After', r.next_page, r.next_html)}</figure></div><p class="rv-under">Scroll one page and the other follows.</p>
         ${own ? `<div class="actions"><button type="button" class="btn" data-act="rv-use" data-id="${d.id}" data-use="1">Use The New Version</button><button type="button" class="btn ghost" data-act="rv-use" data-id="${d.id}" data-use="0">Keep The Old One</button></div>` : ''}</section>`
     : `<section class="panel reveal"><h2>What The Client Sees</h2>${frameTag('main', 'The demo page', r.page, r.page_html)}
         ${own ? `<form data-do="rv-next" data-id="${d.id}" class="rv-f"><h3>Add The Fixed Page</h3><p class="fine">It waits here as After, next to Before. The client sees nothing new until you press Use The New Version.</p><div class="two"><label class="f"><span>Fixed Page (One .html File)</span><input type="file" name="file" accept=".html,.htm,text/html" required></label><label class="f"><span>What Changed</span><input name="note" maxlength="800" placeholder="Example: new headline, hours added"></label></div><div class="actions"><button class="btn small">Hold It As After</button></div></form>` : ''}</section>`;
-  return wrap(`${head('Demo Review', d.title, who)}<section class="panel reveal"><div class="row flat"><span><strong>${d.state === 'open' ? 'The client can look at it now.' : d.state === 'blocked' ? 'Blocked. The client cannot open it.' : d.state === 'ended' ? 'The 24 hours are up. The client cannot open it.' : 'Not opened for the client yet.'}</strong><small>Version ${d.version}${d.sent_at ? ` &middot; notes sent ${dateTime(d.sent_at)}` : ''}</small></span><span class="end">${stateChip(d)}</span></div>${acts}</section>
+  return wrap(`${head('Demo Review', d.title, who)}<section class="panel reveal rv-status"><p class="rv-state"><strong>${d.state === 'open' ? 'The client can look at it now.' : d.state === 'blocked' ? 'Blocked. The client cannot open it.' : d.state === 'ended' ? 'The 24 hours are up. The client cannot open it.' : 'Not opened for the client yet.'}</strong></p><p>${stateChip(d)}</p><p class="fine">Version ${d.version}${d.sent_at ? ` &middot; notes sent ${dateTime(d.sent_at)}` : ''}</p>${acts}</section>
     ${group('Notes Waiting For Your Call', by('new'), [['approved', 'Approve'], ['declined', 'Decline']], 'No new notes.')}
     ${group('Approved, To Be Fixed', approved, [['done', 'Mark Done'], ['new', 'Undo']])}
-    ${approved.length ? `<section class="panel reveal"><h2>Approved Notes As Text</h2><p class="fine">Copy this to whoever makes the fix. Then add the fixed page below as After.</p><textarea class="rv-copy" rows="${Math.min(10, approved.length + 2)}" readonly>${esc(forFix)}</textarea></section>` : ''}
+    ${approved.length ? `<section class="panel reveal"><h2>Approved Notes As Text</h2><p class="fine">Copy this to whoever makes the fix. Then add the fixed page below as After.</p><div class="rv-copy" id="rv-copy" tabindex="0">${esc(forFix)}</div><div class="actions"><button type="button" class="btn small" data-act="rv-copy">Copy The Notes</button></div></section>` : ''}
     ${compare}
     ${group('Declined', by('declined'), [['new', 'Undo']])}${group('Done', by('done'), [])}`, '/office/clients');
 }
@@ -116,7 +121,12 @@ register({
   async 'rv-next'(f, d) { const html = await fileText(f); if (html === null) return; const r = await post(`/office/demos/${f.dataset.id}/next`, { html, note: d.note }, 'Held as After. The client still sees Before.'); if (r) rerender(); }
 }, {
   'rv-pick'() { setPicking(!RV.picking); },
-  'rv-cancel'() { RV.picked = null; const el = document.getElementById('rv-form'); if (el) el.innerHTML = ''; },
+  'rv-cancel'() { RV.picked = null; tell({ piets: 'unpick' }); const el = document.getElementById('rv-form'); if (el) el.innerHTML = ''; },
+  'rv-flip'(el) { const two = document.querySelector('.rv-two'); if (!two) return; two.dataset.show = el.dataset.to; for (const b of document.querySelectorAll('[data-act="rv-flip"]')) { b.classList.toggle('on', b === el); b.setAttribute('aria-pressed', b === el ? 'true' : 'false'); } },
+  async 'rv-copy'() {
+    const el = document.getElementById('rv-copy'); if (!el) return;
+    try { await navigator.clipboard.writeText(el.textContent); toast('Copied.'); } catch { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Selected. Now press copy.', 'info'); }
+  },
   'rv-show'(el) { tell({ piets: 'show', sel: el.dataset.sel }); const f = frame(); if (f) f.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
   async 'rv-remove'(el) { const r = await post(`/demos/${RV.id}/notes/${el.dataset.id}/remove`, {}, 'Note removed.'); if (r) await refreshSide(true); },
   async 'rv-send'() { const r = await post(`/demos/${RV.id}/send`, {}, 'Sent. Piets has your notes.'); if (r) await refreshSide(true); },
