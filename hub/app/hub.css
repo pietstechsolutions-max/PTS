@@ -781,3 +781,20 @@ main.legal>.head p{max-width:62ch;margin-left:auto;margin-right:auto}
 #saved-card .row.flat>span{align-items:center}
 .ticketnew [data-ours] label{text-align:center}
 .hint.bad{color:#ffb3b3;font-weight:600}
+/* Design review round 2 (Dec 7 2026) */
+.top::before{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.03)),rgba(7,18,54,.78)}
+@media (max-width:900px){.devices>.device{flex-basis:100%}}
+.sheet-card{position:relative}
+.x-close{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font-size:24px;line-height:1;cursor:pointer;display:grid;place-items:center;z-index:2}
+.x-close:hover{background:rgba(255,255,255,.16)}
+.choose.things{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.choose.things .pickone{flex:0 1 262px;justify-content:center}
+.pickone .inner{display:flex;align-items:center;gap:12px;width:100%;max-width:230px;margin:0 auto;text-align:left}
+.pickone .words{display:flex;flex-direction:column;font-weight:650;line-height:1.25}
+@media (max-width:600px){.choose.things .pickone{flex:1 1 100%}}
+.wifi-print .by{display:block;text-align:center}
+.wifi-print .by img{display:block;margin:0 auto 6px}
+.wifi-print .by span{display:inline-block;margin:0 8px}
+@media print and (max-width:600px){.wifi-print dl{grid-template-columns:1fr}.wifi-print dt,.wifi-print dd{text-align:center}.wifi-print .by span{display:block}}
+.pickone .inner{flex-direction:row}
+.pickone>span.inner{display:flex;flex-direction:row;align-items:center;text-align:left}.pickone .words{text-align:left;align-items:flex-start}

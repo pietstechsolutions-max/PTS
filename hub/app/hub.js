@@ -309,7 +309,7 @@ function paySheet({ title, sub, total, kind, box, saved, consent, canSave, holde
   return new Promise((done) => {
     const el = document.createElement('div'); el.className = 'sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', title);
     const dollars = (total / 100).toFixed(2);
-    el.innerHTML = `<div class="sheet-card panel paybox"><span class="pulse">${icon(kind === 'ach' ? 'lock' : 'card')}</span><h2>${esc(title)}</h2>${sub ? `<p class="fine">${sub}</p>` : ''}
+    el.innerHTML = `<div class="sheet-card panel paybox"><button type="button" class="x-close" data-cancel aria-label="Close">&times;</button><span class="pulse">${icon(kind === 'ach' ? 'lock' : 'card')}</span><h2>${esc(title)}</h2>${sub ? `<p class="fine">${sub}</p>` : ''}
       ${saved && !saveOnly ? `<button type="button" class="btn wide" data-saved>${icon('card')} Pay ${money(total)} With ${esc(saved.brand)} Ending ${esc(saved.last4)}</button><p class="or"><span>or use another card</span></p>` : ''}
       <form data-box>${kind === 'ach' ? `<label for="ach-name">Name on the bank account</label><input id="ach-name" value="${esc(holder)}" autocomplete="name" required>` : ''}
         <div class="sq-box" data-spot></div>
@@ -388,11 +388,11 @@ async function newTicketScreen() {
   const q = query(); const [d, w] = await Promise.all([api('/devices'), api('/websites')]);
   const devs = d.devices || []; const sites = w.websites || [];
   const pre = q.get('device') ? 'd' + q.get('device') : q.get('website') ? 'w' + q.get('website') : q.get('about') === 'Billing' ? 'billing' : '';
-  const opt = (v, ic, name, small, about) => `<label class="tick big pickone"><input type="radio" name="pick" value="${v}" data-about="${esc(about)}" ${pre === v ? 'checked' : ''} required><span class="ico">${icon(ic)}</span><span>${esc(name)}<small>${esc(small)}</small></span></label>`;
+  const opt = (v, ic, name, small, about) => `<label class="tick big pickone"><input type="radio" name="pick" value="${v}" data-about="${esc(about)}" ${pre === v ? 'checked' : ''} required><span class="inner"><span class="ico">${icon(ic)}</span><span class="words">${esc(name)}<small>${esc(small)}</small></span></span></label>`;
   const things = [...devs.map((x) => opt('d' + x.id, x.kind, x.label, [x.site, x.kind_name].filter(Boolean).join(' · '), KIND_ABOUT[x.kind] || 'Other')),
     ...sites.map((x) => opt('w' + x.id, 'globe', x.name, x.domain || 'Website', 'Website')),
     opt('billing', 'card', 'A Bill or Payment', 'Billing', 'Billing'), opt('account', 'user', 'My Hub Sign-In', 'Account and people', 'Sign-in and account'),
-    `<label class="tick big pickone other"><input type="radio" name="pick" value="other" required><span class="ico">${icon('plus')}</span><span>Something Piets Did Not Set Up<small>Ask us about it instead</small></span></label>`].join('');
+    `<label class="tick big pickone other"><input type="radio" name="pick" value="other" required><span class="inner"><span class="ico">${icon('plus')}</span><span class="words">Something Piets Did Not Set Up<small>Ask us about it instead</small></span></span></label>`].join('');
   return shell(head('Support', 'Open a Support Ticket') + `<form data-do="ticket" class="panel reveal ticketnew">
       <h3><b class="stepno">1</b><span>What needs help?</span></h3><fieldset class="choose things"><legend class="vh">Pick one of your systems</legend>${things}</fieldset>
       <div data-notours hidden><p class="note">Piets opens tickets for what we installed or run. For anything else, ask us and we reach out.</p>
@@ -606,7 +606,7 @@ const ACT = {
     const d = el.dataset; document.querySelector('.wifi-print')?.remove();
     const sheet = document.createElement('div'); sheet.className = 'wifi-print';
     sheet.innerHTML = `<h1>Free Wi-Fi</h1>${qrSvg(wifiText(d.ssid, d.pass, d.sec), 320)}<p>Point your phone camera at the code, then tap <strong>Join</strong>.</p>
-      <dl><dt>Network</dt><dd>${esc(d.ssid)}</dd>${d.pass ? `<dt>Password</dt><dd>${esc(d.pass)}</dd>` : ''}</dl><p class="by"><img src="${LOGO}" alt=""> Wi-Fi by Piets Technology Solutions &middot; <span class="nb">631-871-5957</span> &middot; pietstechsolutions.com</p>`;
+      <dl><dt>Network</dt><dd>${esc(d.ssid)}</dd>${d.pass ? `<dt>Password</dt><dd>${esc(d.pass)}</dd>` : ''}</dl><p class="by"><img src="${LOGO}" alt=""><span>Wi-Fi by Piets Technology Solutions</span><span class="nb">631-871-5957</span><span>pietstechsolutions.com</span></p>`;
     document.body.appendChild(sheet); document.body.classList.add('printing');
     const done = () => { sheet.remove(); document.body.classList.remove('printing'); window.removeEventListener('afterprint', done); };
     window.addEventListener('afterprint', done);
@@ -617,7 +617,7 @@ const ACT = {
     const id = el.dataset.id; const guest = el.dataset.guest;
     const box = document.createElement('div'); box.className = 'sheet'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Change Wi-Fi');
     const opt = (v, label, small) => `<label class="tick big"><input type="radio" name="what" value="${v}" required> <span>${label}<small>${small}</small></span></label>`;
-    box.innerHTML = `<div class="sheet-card panel"><span class="pulse">${icon('network')}</span><h2>Change Wi-Fi</h2>
+    box.innerHTML = `<div class="sheet-card panel"><button type="button" class="x-close" data-cancel aria-label="Close">&times;</button><span class="pulse">${icon('network')}</span><h2>Change Wi-Fi</h2>
       <form data-wifi novalidate><fieldset class="choose"><legend class="vh">What to change</legend>
         ${opt('name', 'New Wi-Fi Name', 'Now: ' + esc(el.dataset.name))}${opt('password', 'New Wi-Fi Password', '8 or more characters')}
         ${guest ? opt('guest', guest === 'on' ? 'Turn Guest Wi-Fi Off' : 'Turn Guest Wi-Fi On', 'Visitors get the internet, not your cameras or computers') : ''}${opt('restart', 'Restart the Network', 'Fixes most slow or stuck Wi-Fi')}</fieldset>
