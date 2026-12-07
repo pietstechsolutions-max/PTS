@@ -27,20 +27,20 @@ if 'id="ds21"' not in h:
         '<div class="t21" id="ds21" data-mode="cameras">' + NOJS + '</div>'), h, count=1); assert k == 1, 'design-studio demo band'
     h, k = re.subn(r'href="(?:https://pietstechsolutions\.com)?/?design-studio-demo(?:\.html)?(#[\w-]*)?"', 'href="#studio"', h); assert k >= 1
     old = 'Download the picture you just made and text or email it with the address. That is enough to start.'
-    assert old in h; h = h.replace(old, 'Press Send It To Piets. Your picture and your number come straight to our office. That is enough to start.')
+    assert old in h; h = h.replace(old, 'Press Send It to Piets. Your picture and your number come straight to our office. That is enough to start.')
     wr('design-studio.html', wire(h, 'studio21.js')); done.append('design-studio')
 # ---- Lighting page: the same studio, opened on lighting, right before the quote form
 h = rd('lighting.html')
 if 'id="ds21"' not in h:
     i = h.index('<section class="band qband" id="quote"')
-    h = h[:i] + band('studio', 'Try It On Your Own House', 'Draw The Lights Before You Buy Them.',
+    h = h[:i] + band('studio', 'Try It on Your Own House', 'Draw the Lights Before You Buy Them.',
         'Use a photo of your own home or business. Tap along the roofline, pick the look, then send it to us for a real quote.',
         '<div class="t21" id="ds21" data-mode="lighting">' + NOJS + '</div>') + '\n' + h[i:]
     wr('lighting.html', wire(h, 'studio21.js')); done.append('lighting')
 # ---- Websites page: the builder replaces the "open the demo" band
 h = rd('websites.html')
 if 'id="wb21"' not in h:
-    h, k = DEMO.subn(lambda m: band('build', 'The Website Builder', 'Build Your Demo In About A Minute.',
+    h, k = DEMO.subn(lambda m: band('build', 'The Website Builder', 'Build Your Demo in About a Minute.',
         'Four short steps and your real photos. Your demo opens right here, and a copy goes to Piets so a real person follows up.',
         '<div class="t21" id="wb21">' + NOJS + '</div>'), h, count=1); assert k == 1, 'websites demo band'
     h, k = re.subn(r'href="(?:https://pietstechsolutions\.com)?/?websites-demo(?:\.html)?(#[\w-]*)?"', 'href="#build"', h); assert k >= 1

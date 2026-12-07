@@ -31,3 +31,24 @@ NOT TESTED
  Whether the page-change fade still keeps the bar still in real Chrome was checked by script only (name comes back at pageswap), not by eye.
 
 Sources for this round: scripts/site-cine-src/v21/.
+
+AFTER THE FIRST BLIND REVIEW (verdict "fix", 8 items)
+ builder21.js   - the demo shows only what the owner typed or uploaded: the engine's sample overlays (live camera badge, job card, counters,
+                  claim chips) are hidden by a style block added to the demo page; its header fits a phone. Error lines clear the moment
+                  the field is right. Business-type chips in Title Case.
+ studio21.js    - after Send the "Sent. We Have Your Design." box is brought into view (on a phone the screen was left on an empty stretch).
+ tools21.css    - plan cards centered; the page stops below the menu when it jumps to a tool.
+ Wording        - one Title Case style (small words lower: "Save the Picture", "Send It to Piets").
+ build-blog.js  - noDashes(): one pass at the end of the build takes em and en dashes out of the wording of every page (styles and page
+                  scripts left alone, search data blocks included). Checked: 0 left on 69 pages, 212 search data blocks still parse.
+ one.css        - open menu and scrolled band a little lighter so the page's shapes show through; a soft dark backing keeps the moving
+                  dots off the words of the closing block.
+ Not changed    - form labels stay left-aligned above their boxes, the same as the quote form on the live site. The look of the generated
+                  demo site itself (the Site Studio engine's own layout) is not rebuilt in this round.
+
+AFTER THE SECOND BLIND REVIEW (verdict "fix": 4 of 8 resolved, 4 partial; the loop stops at two rounds)
+ one.css        - the top band stays frosted glass while the menu is open (blur on the band's own layer, never on the bar itself, so the
+                  open menu can still blur the page); stronger shadow under the menu words. NOT re-reviewed.
+ Still open     - form labels left-aligned (same as the live quote form; owner's call); the moving dots still touch the small label of
+                  the closing block at 1440; the generated demo keeps the engine's own layout and sentence-case buttons ("Free quote");
+                  phone numbers can wrap in the Sent box on a phone; small cyan labels over light parts of a photo.

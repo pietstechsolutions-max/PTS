@@ -98,3 +98,12 @@
 @media (max-width:980px){.ds21-grid{grid-template-columns:1fr}.ds21-side{flex-direction:column}}
 @media (max-width:640px){.t21{padding:12px;border-radius:20px;margin-inline:-8px}.t21-form .fgrid{grid-template-columns:1fr}.t21-seg button{padding:0 16px}.wb21-steps li span{display:none}.wb21-nav .btn{min-width:0;flex:1}.ds21-stage canvas{max-height:64svh;object-fit:contain}}
 @media (prefers-reduced-motion:reduce){.t21 *{transition:none!important}}
+
+/* v21 review round: plan cards centered, the tool stops below the menu when the page jumps to it */
+.t21{scroll-margin-top:104px}
+@media (max-width:760px){.t21{scroll-margin-top:156px}}
+.wb21-tiers{text-align:center}
+.wb21-tier{align-items:center}
+.wb21-tier ul{list-style:none;padding:0;text-align:center}
+.wb21-tier ul li+li{margin-top:6px}
+.t21-done{scroll-margin-top:140px}

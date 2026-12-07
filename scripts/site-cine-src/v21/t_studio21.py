@@ -54,7 +54,7 @@ async def main():
         await press('#ds21 [data-mode=cameras]'); box = await pg.locator('#ds21 canvas').bounding_box(); await tap(.3, .35); await tap(.7, .4)
         await press('#ds21 [data-mode=lighting]'); await tap(.15, .2); await tap(.5, .12); await tap(.85, .2)
         await press('#ds21 [data-act=save]'); await pg.wait_for_selector('#ds21 [data-shot] img'); dims = await pg.evaluate("(() => { const i = document.querySelector('#ds21 [data-shot] img'); return [i.naturalWidth, i.naturalHeight]; })()")
-        ok(dims[0] >= 900 and dims[1] > dims[0] * .5, 'Save The Picture makes a real picture', dims)
+        ok(dims[0] >= 900 and dims[1] > dims[0] * .5, 'Save the Picture makes a real picture', dims)
         await press('#ds21 [data-act=send]'); await pg.wait_for_selector('#ds21 form.t21-form')
         await press('#ds21 form.t21-form button[type=submit]'); ok('name and a phone' in await pg.inner_text('#ds21 .t21-msg'), 'empty form is stopped with a plain message')
         await pg.fill('#ds21n', 'Test Visitor'); await pg.fill('#ds21p', '631-555-0177'); await pg.fill('#ds21t', '12 Example Rd, Riverhead'); await pg.fill('#ds21m', 'Front and driveway please.')

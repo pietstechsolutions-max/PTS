@@ -72,16 +72,16 @@
     var h = stepsBar() + '<form class="t21-form" novalidate style="max-width:820px">';
     if (S.step === 1) {
       h += '<h3>Tell Us About Your Business</h3><p class="note">Four short steps. About a minute.</p><div class="fgrid">' + field('biz', 'Business Name *', 'autocomplete="organization" required') + field('phone', 'Business Phone *', 'type="tel" inputmode="tel" autocomplete="tel" required') +
-        field('town', 'Main City Or Town *', 'autocomplete="address-level2" required') + field('owner', 'Owner First Name (Optional)', 'autocomplete="given-name"') + '</div>' +
-        '<span class="t21-k" style="margin-top:18px;text-align:center">What Kind Of Business? *</span><div class="wb21-chips">' + Object.keys(TR).map(function (k) { return '<button type="button" class="t21-chip" data-trade="' + k + '" aria-pressed="' + (S.trade === k) + '">' + esc(TR[k].label) + '</button>'; }).join('') + '</div>';
+        field('town', 'Main City or Town *', 'autocomplete="address-level2" required') + field('owner', 'Owner First Name (Optional)', 'autocomplete="given-name"') + '</div>' +
+        '<span class="t21-k" style="margin-top:18px;text-align:center">What Kind of Business? *</span><div class="wb21-chips">' + Object.keys(TR).map(function (k) { return '<button type="button" class="t21-chip" data-trade="' + k + '" aria-pressed="' + (S.trade === k) + '">' + esc(tc(TR[k].label)) + '</button>'; }).join('') + '</div>';
     } else if (S.step === 2) {
       var list = (TR[S.trade].services || []).map(function (x) { return x[0]; });
       h += '<h3>What Do You Do?</h3><p class="note">Tap what you offer. Add anything we missed.</p><div class="wb21-chips">' + list.concat(S.own).map(function (n) { var on = S.services.indexOf(n) >= 0 || S.own.indexOf(n) >= 0; return '<button type="button" class="t21-chip" data-svc="' + esc(n) + '" aria-pressed="' + on + '">' + esc(n) + '</button>'; }).join('') + '</div>' +
         '<div class="fgrid" style="margin-top:16px"><div class="field"><label for="wb21-add">Add Your Own Service</label><input id="wb21-add" data-add maxlength="40" placeholder="Type it, then press Add"></div><div class="field" style="display:flex;align-items:flex-end"><button type="button" class="t21-chip" data-act="add" style="width:100%;min-height:52px">Add</button></div>' +
-        field('years', 'Years In Business (Optional)', 'inputmode="numeric" maxlength="3"') + field('site', 'Your Website Or Facebook Page Now (Optional)', 'inputmode="url" placeholder="example.com"') +
+        field('years', 'Years in Business (Optional)', 'inputmode="numeric" maxlength="3"') + field('site', 'Your Website or Facebook Page Now (Optional)', 'inputmode="url" placeholder="example.com"') +
         '<div class="field full"><label for="wb21-diff">What Makes You Different? (Optional)</label><textarea id="wb21-diff" data-f="diff" rows="3" maxlength="400">' + esc(val('diff')) + '</textarea></div></div>';
     } else if (S.step === 3) {
-      h += '<h3>Add Your Logo And Photos</h3><p class="note">Real photos of your work make the demo look like you. Three or more is best. They are shrunk on this device first.</p><div class="fgrid">' +
+      h += '<h3>Add Your Logo and Photos</h3><p class="note">Real photos of your work make the demo look like you. Three or more is best. They are shrunk on this device first.</p><div class="fgrid">' +
         '<div class="field"><label class="wb21-drop"><strong>Add Your Logo</strong><small>Optional. We take your color from it.</small><input type="file" accept="image/*" data-logo></label><div class="wb21-thumbs" data-logothumb>' + (S.logo ? '<figure><img alt="Your logo" src="' + S.logo + '"><button type="button" data-act="nologo" aria-label="Remove the logo">&times;</button></figure>' : '') + '</div></div>' +
         '<div class="field"><label class="wb21-drop"><strong>Add Your Photos</strong><small>Up to 8. Jobs, your shop, your crew, your trucks.</small><input type="file" accept="image/*" multiple data-photos></label><div class="wb21-thumbs">' + S.photos.map(function (p, i) { return '<figure><img alt="Photo ' + (i + 1) + '" src="' + p + '"><button type="button" data-nophoto="' + i + '" aria-label="Remove photo ' + (i + 1) + '">&times;</button></figure>'; }).join('') + '</div></div>' +
         '<div class="field full"><label for="wb21-lang">Website Language</label><select id="wb21-lang" data-f="lang">' + (E.LANGS || [['en', 'English']]).map(function (l) { return '<option value="' + l[0] + '"' + ((val('lang') || 'en') === l[0] ? ' selected' : '') + '>' + l[1] + '</option>'; }).join('') + '</select></div></div>' +
@@ -94,6 +94,10 @@
     h += '<p class="t21-msg" role="status" aria-live="polite"></p><div class="wb21-nav">' + (S.step > 1 ? '<button type="button" class="btn ghost" data-act="back">Back</button>' : '') + '<button type="submit" class="btn pri">' + (S.step === 4 ? 'Build My Demo' : 'Next') + ' <span class="arr">&rarr;</span></button></div></form>';
     root.innerHTML = h;
   }
+  /* v21 review: the demo shows only what the owner typed or uploaded. The engine's sample overlays (live camera badge, job card, counters, claim chips) are hidden, and its header fits a phone. */
+  var HONEST = '<style id="piets-honest">.htop,.pv-hud,.pv-job,.pv-ts,.pv-br,.hgauge,.checks,.hmsg p{display:none!important}@media (max-width:520px){.hdr .btn.gh.sm{display:none!important}.hdr .wrap{gap:8px}.logo b{max-width:none;font-size:.9rem}.logo small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}.hdr .btn.go.sm{white-space:nowrap;flex:none}}</style>';
+  function honest(h) { return h && h.indexOf('</head>') > 0 ? h.replace('</head>', HONEST + '</head>') : h; }
+  function tc(s) { return String(s || '').replace(/(^|[\s(\/&-])([a-z])([a-z']*)/g, function (m, pre, a, r, i) { return i && /^(a|an|the|to|of|or|and|in|on|for|at|by|with)$/.test(a + r) ? m : pre + a.toUpperCase() + r; }); }
   function msg(t, ok) { var m = $('.t21-msg'); if (m) { m.className = 't21-msg ' + (ok ? 'ok' : 'bad'); m.textContent = t; } }
   function check() {
     var need = { 1: ['biz', 'phone', 'town'], 4: ['cname', 'cmobile'] }[S.step] || [], bad = need.filter(function (n) { var ok = /phone|mobile/.test(n) ? val(n).replace(/\D/g, '').length >= 7 : !!val(n); var el = $('#wb21-' + n); if (el) el.setAttribute('aria-invalid', ok ? 'false' : 'true'); return !ok; });
@@ -118,7 +122,7 @@
     var on = function (i) { $$('.wb21-busy li').forEach(function (li, n) { li.classList.toggle('on', n <= i); }); };
     loadLang(it.lang).then(function () { base = E.defaultCopy(it); on(1); return post('/api/site-demo', { intake: it }, 30000); })
       .then(function (j) { S.ai = !!(j && j.ok && j.copy); return S.ai ? E.mergeCopy(base, j.copy) : base; }, function () { S.ai = false; return base || E.defaultCopy(it); })
-      .then(function (copy) { on(2); S.copy = copy; S.html = E.buildSite(intake(true), copy, { demo: true }); on(3); return send('demo'); })
+      .then(function (copy) { on(2); S.copy = copy; S.html = honest(E.buildSite(intake(true), copy, { demo: true })); on(3); return send('demo'); })
       .then(function (ok) { S.sent = ok; S.busy = false; preview(); root.scrollIntoView({ block: 'start', behavior: 'smooth' }); })
       .catch(function () { S.busy = false; S.html = ''; render(); msg('The demo did not build. Try again, or call or text ' + PHONE + '.'); });
   }
@@ -127,7 +131,7 @@
     if (S.logo) files.push({ name: 'logo.png', data: S.logo });
     S.photos.forEach(function (p, i) { files.push({ name: 'photo-' + (i + 1) + '.jpg', data: p }); });
     var lite = Object.assign({}, it, { logo: S.logo ? 'logo.png' : '', photos: S.photos.map(function (p, i) { return 'photo-' + (i + 1) + '.jpg'; }) });
-    var body = { action: action, tier: tier || '', intake: it, copy: S.copy, aiUsed: S.ai, demoHtml: S.copy ? E.buildSite(lite, S.copy, { demo: true }) : '', files: files, page: location.pathname, referrer: (document.referrer || '').slice(0, 200), website: val('website') };
+    var body = { action: action, tier: tier || '', intake: it, copy: S.copy, aiUsed: S.ai, demoHtml: S.copy ? honest(E.buildSite(lite, S.copy, { demo: true })) : '', files: files, page: location.pathname, referrer: (document.referrer || '').slice(0, 200), website: val('website') };
     while (JSON.stringify(body).length > 4000000 && body.files.length > 1) body.files.pop();
     body.droppedFiles = files.length - body.files.length;
     return post('/api/site-intake', body, 15000).then(function (j) { return !!(j && j.ok); }, function () { return false; });
@@ -146,7 +150,7 @@
       '<button type="button" class="t21-chip" data-act="full">Open Full Screen</button><button type="button" class="t21-chip" data-act="edit">Change My Answers</button></div>' +
       '<div class="wb21-frame' + (S.view === 'phone' ? ' phone' : '') + '"><iframe title="Your website demo" data-lenis-prevent></iframe></div>' +
       '<p class="t21-fine">This is a demo, not a live website yet. Nothing in it is published. Reviews, licenses and prices are never invented: they go in when you give them to us.</p>' +
-      (tiers ? '<h3 class="t21-h" style="margin-top:34px">Want It Built For Real?</h3><p class="t21-hint">Pick what fits. We text you the price for it. Nothing is due today.</p><div class="wb21-tiers">' + tiers + '</div>' : '');
+      (tiers ? '<h3 class="t21-h" style="margin-top:34px">Want It Built for Real?</h3><p class="t21-hint">Pick what fits. We text you the price for it. Nothing is due today.</p><div class="wb21-tiers">' + tiers + '</div>' : '');
     $('iframe').srcdoc = S.html; fit();
   }
   /* "Computer" shows the demo at a real computer width (1280), scaled to fit the panel, so the visitor sees the real layout and not a squeezed one */
@@ -167,6 +171,10 @@
   }
 
   /* ---------- events ---------- */
+  ['input', 'change', 'click'].forEach(function (ev) { root.addEventListener(ev, function (e) {
+    var m = $('.t21-msg'); if (m && /\bbad\b/.test(m.className)) { m.className = 't21-msg'; m.textContent = ''; }
+    var t = e.target; if (t && t.getAttribute && t.getAttribute('aria-invalid') === 'true' && t.value) t.setAttribute('aria-invalid', 'false');
+  }, true); });
   root.addEventListener('input', function (e) { var t = e.target, n = t.getAttribute('data-f'); if (n) { S.f[n] = t.value; keep(); } else if (t.hasAttribute('data-ok')) { S.f.ok = t.checked; keep(); } });
   root.addEventListener('change', function (e) {
     var t = e.target;
@@ -193,7 +201,7 @@
   root.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.hasAttribute && e.target.hasAttribute('data-add')) { e.preventDefault(); var b = $('[data-act=add]'); if (b) b.click(); } });
 
   /* ---------- start: the engine loads when the builder comes near the screen ---------- */
-  root.innerHTML = '<div class="wb21-busy"><h3 class="t21-h">Getting The Builder Ready</h3></div>';
+  root.innerHTML = '<div class="wb21-busy"><h3 class="t21-h">Getting the Builder Ready</h3></div>';
   var go = function () { back(); loadEngine().then(function () { if (!TR[S.trade]) { S.trade = ''; if (S.step > 1) S.step = 1; } render(); }, function () { root.innerHTML = '<p class="t21-msg bad">The builder did not load. Refresh the page, or call or text ' + PHONE + '.</p>'; }); };
   if ('IntersectionObserver' in window) { var io = new IntersectionObserver(function (en) { if (en[0].isIntersecting) { io.disconnect(); go(); } }, { rootMargin: '900px 0px' }); io.observe(root); } else go();
   window.__wb21 = { state: function () { return { step: S.step, trade: S.trade, sent: S.sent, ai: S.ai, photos: S.photos.length, built: !!S.html }; } };

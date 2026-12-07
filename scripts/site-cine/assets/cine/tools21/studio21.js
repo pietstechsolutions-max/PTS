@@ -32,7 +32,7 @@
     '<div class="ds21-grid"><div><div class="ds21-stage"><canvas tabindex="0" role="img" aria-label="Your photo with the cameras and lights you placed"></canvas><span class="ds21-tag" data-tag></span></div>' +
     '<p class="t21-fine">Your photo stays on this device until you press Send. The cones and lights are a sketch, not a measurement.</p></div>' +
     '<div class="ds21-side" data-side></div></div>' +
-    '<div class="t21-row ds21-actions"><button type="button" class="btn pri" data-act="send">Send It To Piets <span class="arr">&rarr;</span></button><button type="button" class="btn ghost" data-act="save">Save The Picture</button><button type="button" class="btn ghost" data-act="clear">Start Over</button></div>' +
+    '<div class="t21-row ds21-actions"><button type="button" class="btn pri" data-act="send">Send It to Piets <span class="arr">&rarr;</span></button><button type="button" class="btn ghost" data-act="save">Save the Picture</button><button type="button" class="btn ghost" data-act="clear">Start Over</button></div>' +
     '<div class="ds21-shot" data-shot hidden></div><div data-form hidden></div>';
   cv = root.querySelector('canvas'); cx = cv.getContext('2d');
   var $ = function (q) { return root.querySelector(q); }, $$ = function (q) { return [].slice.call(root.querySelectorAll(q)); };
@@ -180,15 +180,15 @@
     if (S.mode === 'cameras') {
       h += '<div class="ds21-card"><span class="t21-k">Cameras Placed</span><div class="ds21-count">' + S.cams.length + '</div>' +
         '<div class="ds21-list">' + S.cams.map(function (c, i) { return '<div class="ds21-item" data-pick="' + i + '"' + (i === S.sel ? ' aria-current="true"' : '') + '><span>C' + (i + 1) + ' · ' + TYPES[c.t] + '</span><button type="button" data-del="' + i + '" aria-label="Remove camera ' + (i + 1) + '">Remove</button></div>'; }).join('') + '</div>' +
-        '<div class="t21-row" style="margin-top:12px"><button type="button" class="t21-chip" data-act="add">Add A Camera</button></div></div>';
+        '<div class="t21-row" style="margin-top:12px"><button type="button" class="t21-chip" data-act="add">Add a Camera</button></div></div>';
       h += '<div class="ds21-card"><span class="t21-k">' + (k ? 'Camera C' + (S.sel + 1) : 'Next Camera') + '</span><div class="t21-row">' +
         Object.keys(TYPES).map(function (t) { return '<button type="button" class="t21-chip" data-type="' + t + '" aria-pressed="' + ((k ? k.t : S.type) === t) + '">' + TYPES[t] + '</button>'; }).join('') + '</div>' +
         (k ? '<label class="t21-k" style="margin-top:14px" for="ds21w">How Wide It Sees</label><input class="ds21-range" id="ds21w" type="range" min="28" max="124" value="' + k.w + '" data-wide><div class="ds21-ends"><span>Narrow</span><span>Wide</span></div>' : '<p style="margin-top:10px">Pick a camera on the picture to change it.</p>') + '</div>';
     } else {
       var runs = S.runs.filter(function (r) { return r.length > 1; }).length;
       h += '<div class="ds21-card"><span class="t21-k">The Look</span><div class="t21-row">' + LOOKS.map(function (l, i) { return '<button type="button" class="t21-chip" data-look="' + i + '" aria-pressed="' + (i === S.look) + '">' + l[0] + '</button>'; }).join('') + '</div>' +
-        (LOOKS[S.look][1] ? '' : '<div class="t21-row" style="margin-top:10px"><label class="ds21-color">Pick The Color<input type="color" value="' + S.custom + '" data-custom></label></div>') + '</div>';
-      h += '<div class="ds21-card"><label class="t21-k" for="ds21d">Time Of Evening</label><input class="ds21-range" id="ds21d" type="range" min="0" max="100" value="' + Math.round(S.dusk * 100) + '" data-dusk><div class="ds21-ends"><span>Daylight</span><span>Night</span></div></div>';
+        (LOOKS[S.look][1] ? '' : '<div class="t21-row" style="margin-top:10px"><label class="ds21-color">Pick the Color<input type="color" value="' + S.custom + '" data-custom></label></div>') + '</div>';
+      h += '<div class="ds21-card"><label class="t21-k" for="ds21d">Time of Evening</label><input class="ds21-range" id="ds21d" type="range" min="0" max="100" value="' + Math.round(S.dusk * 100) + '" data-dusk><div class="ds21-ends"><span>Daylight</span><span>Night</span></div></div>';
       h += '<div class="ds21-card"><span class="t21-k">Light Runs</span><div class="ds21-count">' + runs + '</div><div class="t21-row" style="margin-top:12px"><button type="button" class="t21-chip" data-act="run">New Run</button><button type="button" class="t21-chip" data-act="undo">Undo</button><button type="button" class="t21-chip" data-act="nolights">Clear Lights</button></div></div>';
     }
     $('[data-side]').innerHTML = h;
@@ -252,11 +252,11 @@
     var box = $('[data-form]'); box.hidden = false;
     if (sent) return box.scrollIntoView({ block: 'center', behavior: 'smooth' });
     if (!S.cams.length && !hasLights()) { box.hidden = true; return say('Place at least one camera or draw one light run first. Then send it.'); }
-    box.innerHTML = '<form class="t21-form" novalidate><h3>Send This Design To Piets</h3><p class="note">We look at it, study the property and come back with a real layout and quote. Free.</p><div class="fgrid">' +
+    box.innerHTML = '<form class="t21-form" novalidate><h3>Send This Design to Piets</h3><p class="note">We look at it, study the property and come back with a real layout and quote. Free.</p><div class="fgrid">' +
       '<div class="field"><label for="ds21n">Name *</label><input id="ds21n" name="name" autocomplete="name" required></div>' +
       '<div class="field"><label for="ds21p">Phone *</label><input id="ds21p" name="phone" type="tel" autocomplete="tel" inputmode="tel" required></div>' +
       '<div class="field"><label for="ds21e">Email</label><input id="ds21e" name="email" type="email" autocomplete="email"></div>' +
-      '<div class="field"><label for="ds21t">Property Address Or Town</label><input id="ds21t" name="town" autocomplete="street-address"></div>' +
+      '<div class="field"><label for="ds21t">Property Address or Town</label><input id="ds21t" name="town" autocomplete="street-address"></div>' +
       '<div class="field full"><label for="ds21m">Anything We Should Know (Optional)</label><textarea id="ds21m" name="message" rows="3"></textarea></div></div>' +
       '<div class="hp" aria-hidden="true"><label for="ds21w2">Leave This Empty</label><input id="ds21w2" name="website" tabindex="-1" autocomplete="off"></div>' +
       '<p class="consent">By sending this you agree we can call or text you about your project. Msg &amp; data rates may apply. Reply STOP to opt out. Your picture is sent with it.</p>' +
@@ -271,14 +271,14 @@
     var img = picture(1280, .8); if (img.length > 1500000) img = picture(960, .72);
     var body = { name: v('name'), phone: v('phone'), email: v('email'), town: v('town'), service: hasLights() && !S.cams.length ? 'lighting' : 'security-cameras',
       message: summary() + (v('message') ? '\n\nNote from the visitor: ' + v('message') : ''), source: 'design-studio', page: location.pathname, referrer: (document.referrer || '').slice(0, 200), website: v('website'), image: img };
-    var fail = function (t) { btn.disabled = false; msg.className = 't21-msg bad'; msg.textContent = t || ('It did not send. Press Save The Picture and text it to ' + PHONE + '.'); };
-    if (!LIVE) return fail('This is a preview of the new website, so nothing was sent. Press Save The Picture and text it to ' + PHONE + '.');
+    var fail = function (t) { btn.disabled = false; msg.className = 't21-msg bad'; msg.textContent = t || ('It did not send. Press Save the Picture and text it to ' + PHONE + '.'); };
+    if (!LIVE) return fail('This is a preview of the new website, so nothing was sent. Press Save the Picture and text it to ' + PHONE + '.');
     btn.disabled = true; msg.className = 't21-msg'; msg.textContent = 'Sending your design...';
     fetch('/api/leads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { s: r.status, j: j }; }); })
       .then(function (r) {
-        if (r.s === 200 && r.j && r.j.ok) { sent = true; $('[data-form]').innerHTML = '<div class="t21-done"><h3>Sent. We Have Your Design.</h3><p>We look at it and call or text you at ' + esc(body.phone) + '. Need us sooner? Call or text ' + PHONE + ', 24/7.</p><div class="t21-row" style="margin-top:12px"><button type="button" class="t21-chip" data-act="again">Change The Design</button></div></div>'; }
-        else fail(r.j && r.j.error ? r.j.error + ' You can also press Save The Picture and text it to us.' : '');
+        if (r.s === 200 && r.j && r.j.ok) { sent = true; $('[data-form]').innerHTML = '<div class="t21-done"><h3>Sent. We Have Your Design.</h3><p>We look at it and call or text you at ' + esc(body.phone) + '. Need us sooner? Call or text ' + PHONE + ', 24/7.</p><div class="t21-row" style="margin-top:12px"><button type="button" class="t21-chip" data-act="again">Change the Design</button></div></div>'; var dn = $('.t21-done'); if (dn) setTimeout(function () { dn.scrollIntoView({ block: 'center' }); }, 80); }
+        else fail(r.j && r.j.error ? r.j.error + ' You can also press Save the Picture and text it to us.' : '');
       }).catch(function () { fail(); });
   });
 

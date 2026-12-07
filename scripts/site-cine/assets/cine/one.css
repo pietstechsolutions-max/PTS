@@ -623,3 +623,22 @@ html body footer.foot{background:linear-gradient(180deg,#12347e 0%,#0d2868 50%,#
   .mm-in.mm-in{background:rgba(7,16,50,.95)}.top.solid:not(.air16):not(.mm-open)::before{background:rgba(7,18,54,.92)!important}}
 .film-lite .top .nav.nav,.film-lite .navwrap .nav.nav,.film-lite .top .aud.aud,.film-lite .mbar.mbar,.film-lite .mm-in.mm-in,.film-lite .top.solid::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background-color:rgba(7,16,50,.82)}
 @media (prefers-reduced-transparency:reduce){.top .nav.nav,.navwrap .nav.nav,.top .aud.aud,.mbar.mbar,.mm-in.mm-in,.top.solid::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background-color:rgba(7,16,50,.9)}}
+
+/* v21 review round (Dec 6 2026, 9 PM): the open menu and the scrolled band let more of the page through (shapes stay visible), with words kept readable over a bright photo */
+.mm-in.mm-in{background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.04)),rgba(8,20,60,.42);-webkit-backdrop-filter:blur(22px) saturate(190%) brightness(.88);backdrop-filter:blur(22px) saturate(190%) brightness(.88)}
+.mm-in.mm-in a,.mm-in.mm-in p,.mm-in.mm-in small{text-shadow:0 1px 3px rgba(0,6,28,.6)}
+.top.solid:not(.air16):not(.mm-open)::before{background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.03)),rgba(7,18,54,.34)!important}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){.mm-in.mm-in{background:rgba(7,16,50,.95)}.top.solid:not(.air16):not(.mm-open)::before{background:rgba(7,18,54,.92)!important}}
+.film-lite .mm-in.mm-in{background:rgba(7,16,50,.9)}.film-lite .top.solid:not(.air16):not(.mm-open)::before{background:rgba(7,16,50,.9)!important}
+@media (prefers-reduced-transparency:reduce){.mm-in.mm-in{background:rgba(7,16,50,.94)}.top.solid:not(.air16):not(.mm-open)::before{background:rgba(7,16,50,.94)!important}}
+/* the closing block's words keep the moving dots off them */
+.qband .wrap.quote>div:first-child{position:relative}
+.qband .wrap.quote>div:first-child::before{content:"";position:absolute;inset:-26px -34px;z-index:-1;border-radius:36px;background:radial-gradient(closest-side,rgba(5,14,44,.92),rgba(5,14,44,.78) 62%,rgba(5,14,44,0))}
+
+/* v21 after review round 2 (Dec 6 2026): the band stays glass while the menu is open (the blur sits on the band's own layer, never on the bar itself, so the menu can still blur the page), and the menu words carry a stronger shadow over bright photos */
+.top.mm-open,.top.air16.mm-open{background:transparent!important;border-color:rgba(255,255,255,.14)!important}
+.top.mm-open::before,.top.air16.mm-open::before{content:"";position:absolute;z-index:-1;pointer-events:none;opacity:1!important;inset:0!important;background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.03)),rgba(7,18,54,.4)!important;-webkit-backdrop-filter:blur(18px) saturate(175%);backdrop-filter:blur(18px) saturate(175%);box-shadow:inset 0 -1px 0 rgba(255,255,255,.16)}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){.top.mm-open::before,.top.air16.mm-open::before{background:rgba(5,10,31,.97)!important}}
+.film-lite .top.mm-open::before,.film-lite .top.air16.mm-open::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(5,10,31,.95)!important}
+@media (prefers-reduced-transparency:reduce){.top.mm-open::before,.top.air16.mm-open::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(5,10,31,.97)!important}}
+.top .nav.nav a,.top .nav.nav button{text-shadow:0 1px 3px rgba(0,8,30,.7)}
