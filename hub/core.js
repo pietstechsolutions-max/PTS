@@ -22,7 +22,10 @@ export function config(env = process.env) {
   return {
     practice, stripe: practice ? null : stripe, twilio: practice ? null : twilio, verify: practice ? null : verify, smtp: practice ? null : smtp,
     vault: practice ? 'practice-only-vault-key-never-used-live' : env.HUB_VAULT_KEY || '',
-    square: practice || !env.SQUARE_ACCESS_TOKEN ? null : { token: env.SQUARE_ACCESS_TOKEN, base: env.SQUARE_ENV === 'sandbox' ? 'https://connect.squareupsandbox.com' : 'https://connect.squareup.com', location: env.SQUARE_LOCATION_ID || '', app: env.SQUARE_APP_ID || '' },
+    square: practice || !env.SQUARE_ACCESS_TOKEN ? null : { token: env.SQUARE_ACCESS_TOKEN, base: env.SQUARE_ENV === 'sandbox' ? 'https://connect.squareupsandbox.com' : 'https://connect.squareup.com', location: env.SQUARE_LOCATION_ID || '', app: env.SQUARE_APP_ID || '',
+      // job 6: Square's own card box (Web Payments SDK) and its signed notices
+      sdk: env.SQUARE_ENV === 'sandbox' ? 'https://sandbox.web.squarecdn.com/v1/square.js' : 'https://web.squarecdn.com/v1/square.js', sandbox: env.SQUARE_ENV === 'sandbox',
+      hook: env.SQUARE_WEBHOOK_SIGNATURE_KEY || '', hookUrl: env.SQUARE_WEBHOOK_URL || (env.HUB_BASE_URL || 'https://pietstechsolutions.com').replace(/\/+$/, '') + '/api/hub?__p=square/webhook' },
     base: (env.HUB_BASE_URL || 'https://pietstechsolutions.com').replace(/\/+$/, ''),
     pepper: env.HUB_SECRET || 'practice-only-secret', cron: env.CRON_SECRET || '',
     ownerEmail: (env.HUB_OWNER_EMAIL || env.OWNER_EMAIL || '').toLowerCase(), ownerPhone: phoneE164(env.HUB_OWNER_PHONE || ''),
@@ -47,7 +50,7 @@ export function liveProblems(env = process.env) {
 }
 
 export const DEFAULTS = {
-  remind_days: '3,7,12', pause_day: '14', lock_day: '30', due_days: '0', signup_open: '1', remember_days: '90', referral_reward: '', network_live: '0',
+  remind_days: '3,7,12', pause_day: '14', lock_day: '30', due_days: '0', signup_open: '1', remember_days: '90', referral_reward: '', network_live: '0', square_pay: '0',
   card_fee_percent: '4', ach_fee_percent: '2', ach_open: '1', // dual pricing, the owner's rule (Dec 6 2026): any card pays the cash price + 4%, a bank transfer + 2%
   invid_app: 'Paramont CMS', invid_web: 'https://www.autonat.com', ens_app: 'ENS Ti', ens_web: ''
 };
@@ -66,7 +69,7 @@ export async function saveSettings(db, body) {
     if (k === 'remember_days') v = String(Math.max(1, Math.min(365, parseInt(v, 10) || 90)));
     if (k === 'due_days') v = String(Math.max(0, Math.min(90, parseInt(v, 10) || 0)));
     if (k === 'card_fee_percent' || k === 'ach_fee_percent') v = String(Math.max(0, Math.min(10, Number(v) || 0)));
-    if (k === 'signup_open' || k === 'ach_open' || k === 'network_live') v = v === '1' || v === 'true' ? '1' : '0';
+    if (k === 'signup_open' || k === 'ach_open' || k === 'network_live' || k === 'square_pay') v = v === '1' || v === 'true' ? '1' : '0';
     if (k.endsWith('_web')) v = safeUrl(v);
     await db.run('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', [k, v]);
   }
@@ -363,7 +366,7 @@ export function cardPrices(inv, pct) {
 }
 export async function dualPriced(db, inv) { return cardPrices(inv, (await settings(db)).card_fee_percent); }
 export async function waysToPay(db, c, inv) {
-  const s = await settings(db); const left = inv.left_cents; const online = !!(c.practice || c.stripe);
+  const s = await settings(db); const left = inv.left_cents; const online = !!payWay(c, s);
   const card = above(left, s.card_fee_percent); const ach = above(left, s.ach_fee_percent);
   const way = (method, name, total, on) => ({ method, name, fee_cents: total - left, total_cents: total, save_cents: Math.max(0, card - total), online: on });
   return [
@@ -376,7 +379,10 @@ const PAID_WITH = { card: 'Card', ach: 'Bank transfer (ACH)' };
 export async function payLink(db, c, inv, user, method = 'card') {
   const way = (await waysToPay(db, c, inv)).find((w) => w.method === method && w.method !== 'offline');
   if (!way) return { ok: false, error: 'Pick card or bank transfer.' };
-  if (c.practice) return { url: `${c.base}/hub/practice-pay/${inv.pay_ref}?method=${way.method}`, practice: true, method: way.method, fee_cents: way.fee_cents, total_cents: way.total_cents };
+  const pw = payWay(c, await settings(db)); const saved = way.method === 'card' ? savedCard(user) : null;
+  if (c.practice) return { url: `${c.base}/hub/practice-pay/${inv.pay_ref}?method=${way.method}`, practice: true, box: 'practice', method: way.method, fee_cents: way.fee_cents, total_cents: way.total_cents, saved, consent: CARD_CONSENT, holder: fullName(user) };
+  // Square first (the owner's rule): the client pays in Square's own card box on the bill. Card numbers never touch the hub.
+  if (pw === 'square') return { box: 'square', sdk: c.square.sdk, app_id: c.square.app, location_id: c.square.location, method: way.method, fee_cents: way.fee_cents, total_cents: way.total_cents, saved, consent: CARD_CONSENT, holder: fullName(user), redirect: `${c.base}/hub/billing/${inv.id}` };
   if (!c.stripe) return { ok: false, error: `Paying online is not switched on yet. Please call or text ${c.phone} to pay this bill.` };
   const Stripe = (await import('stripe')).default; const stripe = new Stripe(c.stripe.key);
   // ONE line at this way's own price. Never a second "fee" line: a line added at checkout is what turns a cash discount into a surcharge.
@@ -385,6 +391,147 @@ export async function payLink(db, c, inv, user, method = 'card') {
   const session = await stripe.checkout.sessions.create({ mode: 'payment', payment_method_types: [way.method === 'ach' ? 'us_bank_account' : 'card'], line_items: lines, customer_email: user.email || undefined, client_reference_id: String(inv.id),
     metadata: { invoice_id: String(inv.id), fee_cents: String(way.fee_cents), method: way.method }, success_url: `${c.base}/hub/billing/${inv.id}?paid=1`, cancel_url: `${c.base}/hub/billing/${inv.id}` });
   return { url: session.url, practice: false, method: way.method, fee_cents: way.fee_cents, total_cents: way.total_cents };
+}
+// ---------- Square: bills paid in Square's own card box, and the saved card (job 6, Dec 7 2026) ----------
+// The owner's rule: Square first. Card and bank numbers are typed only into Square's box; the hub gets a one-time token.
+// Saving a card needs the client's tick on these exact words (Square: "You must have written authorization from your customer").
+export const CARD_CONSENT = 'I agree that Piets Technology Solutions Inc may save this card with Square and charge it when I pay a bill with it. I can remove it any time in my account or by calling 631-871-5957.';
+/** Which way bills are paid online: practice, Square (only once the owner switches it on in Settings), the old Stripe code, or none yet. */
+export function payWay(c, s) {
+  if (c.practice) return 'practice';
+  if (c.square && c.square.app && c.square.location && s.square_pay === '1') return 'square';
+  return c.stripe ? 'stripe' : '';
+}
+export const savedCard = (u) => (u && u.card_last4 ? { brand: cardName(u.card_brand), last4: u.card_last4, exp: u.card_exp, since: u.card_consent_at } : null);
+const cardName = (b) => ({ VISA: 'Visa', MASTERCARD: 'Mastercard', AMERICAN_EXPRESS: 'American Express', DISCOVER: 'Discover', DISCOVER_DINERS: 'Diners Club', JCB: 'JCB', CHINA_UNIONPAY: 'UnionPay', SQUARE_GIFT_CARD: 'Square gift card' }[b] || 'Card');
+async function sq(c, method, path, body) {
+  try {
+    const r = await fetch(c.square.base + path, { method, headers: { authorization: 'Bearer ' + c.square.token, 'content-type': 'application/json', accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    const j = await r.json().catch(() => ({})); if (r.ok) return { ok: true, ...j };
+    const e = (j.errors || [])[0] || {}; return { ok: false, status: r.status, code: e.code || '', detail: String(e.detail || '').slice(0, 200) };
+  } catch (e) { return { ok: false, status: 0, code: 'NETWORK', detail: String(e.message || e).slice(0, 120) }; }
+}
+// Square's answer, in plain words. Nothing was charged when any of these comes back.
+const DECLINE = { CARD_DECLINED: 'Your bank said no to this card.', GENERIC_DECLINE: 'Your bank said no to this card.', INSUFFICIENT_FUNDS: 'Your bank said there is not enough money on this card.',
+  CVV_FAILURE: 'The 3-digit security code did not match.', ADDRESS_VERIFICATION_FAILURE: 'The ZIP code did not match the card.', INVALID_EXPIRATION: 'The expiry date did not match.',
+  EXPIRATION_FAILURE: 'This card has expired.', CARD_EXPIRED: 'This card has expired.', INVALID_CARD: 'This card number is not valid.', CARD_NOT_SUPPORTED: 'This kind of card cannot be used here.',
+  VERIFY_CVV_FAILURE: 'The 3-digit security code did not match.', VERIFY_AVS_FAILURE: 'The ZIP code did not match the card.', CARD_DECLINED_VERIFICATION_REQUIRED: 'Your bank wants to check it is you. Try again and follow your bank\'s steps.' };
+const said = (r) => `${DECLINE[r.code] || 'Square did not take that payment.'} Nothing was charged. Try again, or use another way to pay.`;
+const tokenOk = (t) => typeof t === 'string' && /^[\w:.\-]{8,512}$/.test(t);
+/** A Square customer for this account: the one picked from the owner's Square list, or a new one made the first time a card is saved. */
+async function squareCustomer(db, c, acc) {
+  if (acc.square_id) return acc.square_id;
+  const r = await sq(c, 'POST', '/v2/customers', { idempotency_key: 'hub-customer-' + acc.id, given_name: acc.first_name || undefined, family_name: acc.last_name || undefined, company_name: acc.company || undefined,
+    email_address: acc.email || undefined, phone_number: acc.phone || undefined, reference_id: 'hub-' + acc.id, note: 'Added by the Piets Client Hub when they saved a card.' });
+  if (!r.ok || !r.customer?.id) return '';
+  await db.run('UPDATE users SET square_id = ?, updated_at = ? WHERE id = ?', [r.customer.id, now(), acc.id]); acc.square_id = r.customer.id;
+  return r.customer.id;
+}
+async function keepCard(db, c, me, acc, card, words) {
+  await db.run('UPDATE users SET card_id = ?, card_brand = ?, card_last4 = ?, card_exp = ?, card_consent_at = ?, card_consent_words = ?, updated_at = ? WHERE id = ?',
+    [card.id, card.card_brand || '', String(card.last_4 || '').slice(-4), card.exp_month ? `${String(card.exp_month).padStart(2, '0')}/${card.exp_year}` : '', now(), words, now(), acc.id]);
+  const shown = `${cardName(card.card_brand)} ending ${String(card.last_4 || '').slice(-4)}`;
+  await log(db, me.id, acc.id, 'saved a card', shown);
+  await tell(db, c, acc, 'A card was saved', `${c.name}: ${shown} was saved to your account by ${fullName(me)}. Not you? Call ${c.phone}.`, 'security', true);
+  await tellOffice(db, c, `${fullName(acc)}${acc.company ? ' (' + acc.company + ')' : ''} saved a card in their hub: ${shown}. They agreed to the card-on-file words.`);
+  return shown;
+}
+/** Pay a bill: with the one-time token from Square's box, or with the saved card. A bank transfer waits for Square's notice. */
+export async function payNow(db, c, me, acc, inv, b = {}) {
+  const method = b.method === 'ach' ? 'ach' : 'card';
+  const way = (await waysToPay(db, c, inv)).find((w) => w.method === method && w.online);
+  if (!way) return { ok: false, error: 'That way to pay is not open. Call or text 631-871-5957 to pay this bill.' };
+  if (inv.left_cents <= 0) return { ok: false, error: 'This invoice is already paid.' };
+  const useSaved = method === 'card' && !!b.use_saved; const save = method === 'card' && !useSaved && !!b.save_card;
+  if (useSaved && !acc.card_id) return { ok: false, error: 'There is no saved card. Type the card in the box instead.' };
+  if (save && b.consent !== true) return { ok: false, error: 'Tick the box to agree before we save the card.' };
+  if (!useSaved && !tokenOk(b.token)) return { ok: false, error: 'The card box did not finish. Try again.' };
+  const pw = payWay(c, await settings(db));
+  if (pw === 'practice') {
+    const pid = 'practice_' + inv.pay_ref + '_' + inv.paid_cents;
+    if (save) await keepCard(db, c, me, acc, { id: 'practice-card', card_brand: 'VISA', last_4: '1111', exp_month: 12, exp_year: 2030 }, CARD_CONSENT);
+    await recordPayment(db, c, null, inv.id, { amount_cents: inv.left_cents, fee_cents: way.fee_cents, method: method === 'ach' ? 'Bank transfer (practice)' : 'Card (practice)', reference: useSaved ? 'saved card (practice)' : 'practice card box', provider_id: pid });
+    return { ok: true, paid: true, practice: true, saved: save ? savedCard(await db.get('SELECT * FROM users WHERE id = ?', [acc.id])) : null };
+  }
+  if (pw !== 'square') return { ok: false, error: 'Paying in the hub is not switched on yet. Call or text 631-871-5957 to pay this bill.' };
+  const source = useSaved ? acc.card_id : b.token;
+  const key = 'h' + inv.id + '-' + inv.paid_cents + '-' + method[0] + '-' + crypto.createHash('sha256').update(source).digest('hex').slice(0, 20);
+  const r = await sq(c, 'POST', '/v2/payments', { source_id: source, idempotency_key: key, amount_money: { amount: way.total_cents, currency: 'USD' }, location_id: c.square.location,
+    customer_id: acc.square_id || undefined, reference_id: 'hub-invoice-' + inv.id, autocomplete: true,
+    // ONE amount at this way's own price, the same one the bill showed. Never a second line added at checkout.
+    note: `${inv.number}: ${inv.title}`.slice(0, 450) + (method === 'ach' ? ' (bank transfer price)' : ' (card price)'), verification_token: tokenOk(b.verification) ? b.verification : undefined, buyer_email_address: acc.email || undefined });
+  if (!r.ok || !r.payment) { await log(db, me.id, acc.id, 'payment refused', `${inv.number}: ${r.code || r.status}`); return { ok: false, error: said(r) }; }
+  const p = r.payment;
+  if (p.status === 'COMPLETED' || p.status === 'APPROVED') {
+    await recordPayment(db, c, null, inv.id, { amount_cents: inv.left_cents, fee_cents: way.fee_cents, method: method === 'ach' ? 'Bank transfer (ACH)' : useSaved ? 'Card (saved)' : 'Card', reference: 'paid in the hub (Square)', provider_id: p.id });
+    let saved = null;
+    if (save) { // the payment itself becomes the saved card (Square takes a payment ID as the source for a saved card)
+      const cust = await squareCustomer(db, c, acc);
+      const cr = cust ? await sq(c, 'POST', '/v2/cards', { idempotency_key: 'card-' + p.id.slice(0, 40), source_id: p.id, card: { customer_id: cust, reference_id: 'hub-' + acc.id } }) : { ok: false };
+      if (cr.ok && cr.card) { if (acc.card_id && acc.card_id !== cr.card.id) await sq(c, 'POST', `/v2/cards/${encodeURIComponent(acc.card_id)}/disable`); await keepCard(db, c, me, acc, cr.card, CARD_CONSENT); saved = savedCard(await db.get('SELECT * FROM users WHERE id = ?', [acc.id])); }
+      else await log(db, me.id, acc.id, 'card not saved', cr.code || 'no customer');
+    }
+    return { ok: true, paid: true, saved, card_saved_failed: save && !saved };
+  }
+  if (p.status === 'PENDING') { // a bank transfer: counts as paid when Square says the bank confirmed it
+    await db.run('INSERT INTO pay_pending (provider_id, invoice_id, user_id, method, total_cents, fee_cents, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(provider_id) DO NOTHING',
+      [p.id, inv.id, acc.id, method, way.total_cents, way.fee_cents, 'pending', now(), now()]);
+    await log(db, me.id, acc.id, 'bank payment started', inv.number);
+    await tellOffice(db, c, `${fullName(acc)} started a bank transfer for ${inv.number} (${money(way.total_cents)}). It counts as paid when Square confirms it, in a few business days.`);
+    return { ok: true, pending: true };
+  }
+  await log(db, me.id, acc.id, 'payment refused', `${inv.number}: ${p.status}`);
+  return { ok: false, error: said({ code: (p.card_details?.errors || [])[0]?.code || '' }) };
+}
+/** Save or change the card on file. Asked for a code first (the route checks); typed only into Square's box; the exact consent words are kept. */
+export async function saveCard(db, c, me, acc, b = {}) {
+  if (b.consent !== true) return { ok: false, error: 'Tick the box to agree before we save the card.' };
+  if (!tokenOk(b.token)) return { ok: false, error: 'The card box did not finish. Try again.' };
+  const pw = payWay(c, await settings(db));
+  if (pw === 'practice') { await keepCard(db, c, me, acc, { id: 'practice-card', card_brand: 'VISA', last_4: '1111', exp_month: 12, exp_year: 2030 }, CARD_CONSENT); return { ok: true, practice: true, saved: savedCard(await db.get('SELECT * FROM users WHERE id = ?', [acc.id])) }; }
+  if (pw !== 'square') return { ok: false, error: 'Saving a card is not switched on yet. Call or text 631-871-5957.' };
+  const cust = await squareCustomer(db, c, acc); if (!cust) return { ok: false, error: 'Square did not take that. Nothing was saved. Try again.' };
+  const r = await sq(c, 'POST', '/v2/cards', { idempotency_key: 'card-' + crypto.createHash('sha256').update(b.token).digest('hex').slice(0, 38), source_id: b.token, verification_token: tokenOk(b.verification) ? b.verification : undefined,
+    card: { customer_id: cust, reference_id: 'hub-' + acc.id, cardholder_name: String(b.name || fullName(acc)).slice(0, 80) } });
+  if (!r.ok || !r.card) return { ok: false, error: `${DECLINE[r.code] || 'Square did not take that card.'} Nothing was saved. Try again.` };
+  if (acc.card_id && acc.card_id !== r.card.id) await sq(c, 'POST', `/v2/cards/${encodeURIComponent(acc.card_id)}/disable`); // the old card stops working in Square
+  await keepCard(db, c, me, acc, r.card, CARD_CONSENT);
+  return { ok: true, saved: savedCard(await db.get('SELECT * FROM users WHERE id = ?', [acc.id])) };
+}
+export async function removeCard(db, c, me, acc) {
+  if (!acc.card_id) return { ok: true };
+  if (payWay(c, await settings(db)) === 'square' && acc.card_id !== 'practice-card') { const r = await sq(c, 'POST', `/v2/cards/${encodeURIComponent(acc.card_id)}/disable`); if (!r.ok && r.status !== 404) return { ok: false, error: 'Square did not answer. The card is still saved. Try again, or call 631-871-5957.' }; }
+  const shown = `${cardName(acc.card_brand)} ending ${acc.card_last4}`;
+  await db.run("UPDATE users SET card_id = '', card_brand = '', card_last4 = '', card_exp = '', updated_at = ? WHERE id = ?", [now(), acc.id]); // the consent date and words stay on file as the record
+  await log(db, me.id, acc.id, 'removed the saved card', shown);
+  await tell(db, c, acc, 'Your saved card was removed', `${c.name}: ${shown} was removed from your account by ${fullName(me)}. Not you? Call ${c.phone}.`, 'security', true);
+  return { ok: true };
+}
+/** Square's signed notice. Checked the way Square's own SDK checks it: HMAC-SHA256 of the notice address plus the raw body, base64. */
+export function squareSigned(c, rawBody, signature) {
+  if (!c.square?.hook || !signature) return false;
+  const want = crypto.createHmac('sha256', c.square.hook).update(c.square.hookUrl + (Buffer.isBuffer(rawBody) ? rawBody.toString('utf8') : String(rawBody ?? ''))).digest('base64');
+  const a = Buffer.from(want); const b = Buffer.from(String(signature));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+export async function squareEvent(db, c, rawBody, signature) {
+  if (!squareSigned(c, rawBody, signature)) throw new Error('not signed by Square');
+  const ev = JSON.parse(Buffer.isBuffer(rawBody) ? rawBody.toString('utf8') : String(rawBody)); const p = ev?.data?.object?.payment;
+  if (!/^payment\./.test(ev.type || '') || !p?.id) return ev.type || 'other';
+  const row = await db.get('SELECT * FROM pay_pending WHERE provider_id = ?', [p.id]); if (!row || row.status !== 'pending') return ev.type;
+  if (p.status === 'COMPLETED') {
+    const inv = await getInvoice(db, row.invoice_id);
+    await recordPayment(db, c, null, row.invoice_id, { amount_cents: row.total_cents - row.fee_cents, fee_cents: row.fee_cents, method: 'Bank transfer (ACH)', reference: 'paid in the hub (Square)', provider_id: p.id });
+    await db.run("UPDATE pay_pending SET status = 'paid', updated_at = ? WHERE id = ?", [now(), row.id]);
+    if (inv) await tellOffice(db, c, `Bank transfer went through for ${inv.number} (${money(row.total_cents)}).`);
+  } else if (p.status === 'FAILED' || p.status === 'CANCELED') {
+    await db.run('UPDATE pay_pending SET status = ?, updated_at = ? WHERE id = ?', [p.status.toLowerCase(), now(), row.id]);
+    const inv = await getInvoice(db, row.invoice_id); const u = await db.get('SELECT * FROM users WHERE id = ?', [row.user_id]);
+    await log(db, null, row.user_id, 'bank payment failed', inv?.number || '');
+    await tellOffice(db, c, `Bank transfer did NOT go through for ${inv?.number || 'an invoice'}. Nothing was paid. ${c.base}/hub/office/clients/${row.user_id}`);
+    if (u) await tell(db, c, u, 'Your bank transfer did not go through', `${c.name}: your bank transfer for ${inv?.number || 'your bill'} did not go through. Nothing was taken. Pay another way in your hub: ${c.base}/hub/billing`, 'billing', true);
+  }
+  return ev.type;
 }
 export async function stripeEvent(db, c, rawBody, signature) {
   const Stripe = (await import('stripe')).default; const stripe = new Stripe(c.stripe.key);
@@ -601,7 +748,7 @@ export async function officeSummary(db, today = day()) {
   return { clients: clients.length, late: clients.filter((c) => c.account.late_days > 0 && !c.account.paused), paused: clients.filter((c) => c.account.paused), owed_cents: clients.reduce((s, c) => s + c.account.owes_cents, 0),
     tickets, urgent: tickets.filter((t) => t.urgent).length, devices_bad: dev.map((d) => ({ id: d.id, label: d.label || KINDS[d.kind], status_name: DEVICE_STATES[d.status], status_note: d.status_note, site: d.site, user_id: d.user_id, client: fullName(d) })) };
 }
-const WORDS = { 'saw the wifi password': 'looked at the Wi-Fi password', 'wifi changed': 'changed the Wi-Fi from the hub', 'wifi details saved': 'had Wi-Fi details saved', 'agreed to saved logins': 'agreed that Piets may keep device logins', 'asked about a service': 'asked about a service', 'referred a friend': 'referred a friend', 'referral reward given': 'was given a referral reward', 'account locked': 'account was locked', 'added a person': 'added a person to their account', 'removed a person': 'removed a person from their account', 'saw a device password': 'looked at a saved device password', 'device password saved': 'had a device password saved', 'device password removed': 'had a device password removed', 'set a new password': 'set a new password', 'changed their password': 'changed their password', 'locked after wrong passwords': 'was locked for 15 minutes after 5 wrong passwords', 'signed in on a new device': 'signed in on a new device', 'invite sent': 'was sent a sign-up invite', 'unlocked by the office': 'was unlocked by the office', 'devices forgotten': 'had their remembered devices forgotten', 'changed their contact details': 'changed their mobile or email', 'made an account': 'made an account', 'ticket opened': 'opened a ticket', 'wrote on ticket': 'wrote on a ticket', 'payment received': 'payment received', 'account paused': 'account was paused', 'account back on': 'account is back on', 'payment reminder': 'was sent a payment reminder', 'invoice sent': 'was sent an invoice', 'updated their details': 'updated their details', 'device added': 'got a new device', 'website added': 'got a website', 'given more time': 'was given more time to pay' };
+const WORDS = { 'saved a card': 'saved a card in Square', 'removed the saved card': 'removed the saved card', 'payment refused': 'had a payment turned down (nothing charged)', 'bank payment started': 'started a bank transfer', 'saw the wifi password': 'looked at the Wi-Fi password', 'wifi changed': 'changed the Wi-Fi from the hub', 'wifi details saved': 'had Wi-Fi details saved', 'agreed to saved logins': 'agreed that Piets may keep device logins', 'asked about a service': 'asked about a service', 'referred a friend': 'referred a friend', 'referral reward given': 'was given a referral reward', 'account locked': 'account was locked', 'added a person': 'added a person to their account', 'removed a person': 'removed a person from their account', 'saw a device password': 'looked at a saved device password', 'device password saved': 'had a device password saved', 'device password removed': 'had a device password removed', 'set a new password': 'set a new password', 'changed their password': 'changed their password', 'locked after wrong passwords': 'was locked for 15 minutes after 5 wrong passwords', 'signed in on a new device': 'signed in on a new device', 'invite sent': 'was sent a sign-up invite', 'unlocked by the office': 'was unlocked by the office', 'devices forgotten': 'had their remembered devices forgotten', 'changed their contact details': 'changed their mobile or email', 'made an account': 'made an account', 'ticket opened': 'opened a ticket', 'wrote on ticket': 'wrote on a ticket', 'payment received': 'payment received', 'account paused': 'account was paused', 'account back on': 'account is back on', 'payment reminder': 'was sent a payment reminder', 'invoice sent': 'was sent an invoice', 'updated their details': 'updated their details', 'device added': 'got a new device', 'website added': 'got a website', 'given more time': 'was given more time to pay' };
 /** Recent activity in plain words, with names. Sign-in codes and system noise never show. */
 export async function activity(db, { userId = null, limit = 12 } = {}) {
   const rows = await db.all(`SELECT l.*, u.first_name, u.last_name FROM log l LEFT JOIN users u ON u.id = l.user_id WHERE l.what IN (${Object.keys(WORDS).map(() => '?').join(',')}) ${userId ? 'AND l.user_id = ?' : ''} ORDER BY l.created_at DESC, l.id DESC LIMIT ?`, [...Object.keys(WORDS), ...(userId ? [userId] : []), limit]);

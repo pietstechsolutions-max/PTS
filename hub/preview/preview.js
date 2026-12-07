@@ -1,7 +1,7 @@
 // Piets Client Hub - click-through preview. There is no server here: the answers below were recorded from the real hub
 // running on example data. Looking around works; saving is switched off on purpose and says so.
 (function () {
-  var DATA = window.HUB_PREVIEW_DATA, who = '', pending = 'client', CODE = '246810', paidWith = null, remembered = {}, stepUntil = 0, remember = false;
+  var DATA = window.HUB_PREVIEW_DATA, who = '', pending = 'client', CODE = '246810', paidWith = null, remembered = {}, stepUntil = 0, remember = false, cards = {};
   var STUCK = ' Stuck? Call or text 631-871-5957.';
   // the new sign-in (Dec 7 2026): password, then one code on a device the hub does not know yet. The preview keeps it all in this tab.
   var mask = function (u) {
@@ -13,6 +13,7 @@
   var waysOf = function (k) { var p = DATA.people[k]; return mask(p && p['/me'] && p['/me'].user); };
   var isOffice = function (k) { return k === 'owner' || k === 'tech'; };
   var stepped = function () { return Date.now() < stepUntil; };
+  var savedOf = function () { var b = who.replace('-paid', ''); if (b in cards) return cards[b] || null; var d = DATA.people[b] && DATA.people[b]['/account/card']; return d ? d.saved : null; };
   var needCode = function (k) { return { ok: false, status: 428, need_code: true, error: 'For your safety, enter a quick code first.', ways: waysOf(k) }; };
   var EASY = ['password', 'password1', 'password123', '12345678', '123456789', 'qwerty123', 'iloveyou', '11111111', 'abc12345'];
   var pwProblem = function (v) { v = String(v || ''); return v.length < 8 ? 'Use 8 or more characters.' : EASY.indexOf(v.toLowerCase()) >= 0 ? 'That one is too easy to guess. Try a few words together, like BlueTruck9am.' : ''; };
@@ -163,9 +164,29 @@
     if (post && (m = /^\/invoices\/(\d+)\/pay$/.exec(path))) {
       var bill = mine['/invoices/' + m[1]], chosen = bill && pick(bill, body.method);
       if (!chosen) return bad(400, 'Pick card or bank transfer.');
-      return good({ practice: true, method: chosen.method, fee_cents: chosen.fee_cents, total_cents: chosen.total_cents, url: 'https://preview.invalid/hub/practice-pay/preview-' + m[1] + '?method=' + chosen.method });
+      var cardInfo = mine['/account/card'] || {};
+      return good({ practice: true, box: 'practice', method: chosen.method, fee_cents: chosen.fee_cents, total_cents: chosen.total_cents, url: 'https://preview.invalid/hub/practice-pay/preview-' + m[1] + '?method=' + chosen.method,
+        saved: chosen.method === 'card' ? savedOf() : null, consent: cardInfo.consent || '', can_save: true, holder: (mine['/me'] && mine['/me'].user && mine['/me'].user.name) || '' });
     }
     var base0 = who.replace('-paid', '');
+    // job 6: Square's box is a stand-in here; paying marks the bill paid the same way the practice checkout does
+    if (post && (m = /^\/invoices\/(\d+)\/pay\/now$/.exec(path))) {
+      var bill2 = mine['/invoices/' + m[1]], way2 = bill2 && pick(bill2, body.method);
+      if (!way2) return bad(400, 'That way to pay is not open.');
+      if (body.save_card && !body.consent) return bad(400, 'Tick the box to agree before we save the card.');
+      if (body.use_saved && !savedOf()) return bad(400, 'There is no saved card.');
+      var keep = body.save_card ? (cards[base0] = { brand: 'Visa', last4: '1111', exp: '12/2030', since: new Date().toISOString() }) : null;
+      if (DATA.people[who + '-paid']) { paidWith = { id: m[1], way: way2 }; who = who + '-paid'; }
+      return good({ paid: true, practice: true, saved: keep });
+    }
+    if (post && path === '/step/ready') return stepped() ? good() : needCode(base0);
+    if (!post && path === '/account/card' && mine[path]) { var ci = JSON.parse(JSON.stringify(mine[path])); ci.saved = savedOf(); return good(ci); }
+    if (post && (path === '/account/card' || path === '/account/card/remove')) {
+      if (!stepped()) return needCode(base0);
+      if (path === '/account/card/remove') { cards[base0] = false; return good(); }
+      if (!body.consent) return bad(400, 'Tick the box to agree before we save the card.');
+      cards[base0] = { brand: 'Visa', last4: '1111', exp: '12/2030', since: new Date().toISOString() }; return good({ saved: cards[base0] });
+    }
     // the few risky things ask for one more code first, the same as the real hub
     if (post && (m = /^\/(office\/)?devices\/(\d+)\/reveal$/.exec(path))) {
       if (!stepped()) return needCode(base0);

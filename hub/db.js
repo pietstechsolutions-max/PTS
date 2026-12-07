@@ -96,6 +96,10 @@ export const SCHEMA = [
   // jobs 3 and 5 (Dec 7 2026): the client's own edits to a demo (a suggested version), and the one link that opens one demo with a code
   `CREATE TABLE IF NOT EXISTS demo_suggestions (
     id INTEGER PRIMARY KEY AUTOINCREMENT, demo_id INTEGER NOT NULL, by_id INTEGER, html TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL, decided_at TEXT)`,
+  // job 6 (Dec 7 2026): a bank transfer started in Square, waiting for Square's notice that it went through
+  `CREATE TABLE IF NOT EXISTS pay_pending (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, provider_id TEXT NOT NULL UNIQUE, invoice_id INTEGER NOT NULL, user_id INTEGER NOT NULL, method TEXT NOT NULL,
+    total_cents INTEGER NOT NULL, fee_cents INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS demo_links (
     id INTEGER PRIMARY KEY AUTOINCREMENT, demo_id INTEGER NOT NULL, user_id INTEGER NOT NULL, token_hash TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS invites (
@@ -117,7 +121,10 @@ export const UPGRADES = [
   ['devices', 'wifi_ssid', "TEXT NOT NULL DEFAULT ''"], ['devices', 'wifi_secret', "TEXT NOT NULL DEFAULT ''"], ['devices', 'wifi_security', "TEXT NOT NULL DEFAULT 'WPA'"],
   ['devices', 'guest_ssid', "TEXT NOT NULL DEFAULT ''"], ['devices', 'guest_secret', "TEXT NOT NULL DEFAULT ''"], ['devices', 'guest_on', 'INTEGER NOT NULL DEFAULT 0'],
   ['devices', 'net_brand', "TEXT NOT NULL DEFAULT 'other'"], ['devices', 'net_conn', "TEXT NOT NULL DEFAULT ''"], ['devices', 'net_allow', 'INTEGER NOT NULL DEFAULT 0'], ['devices', 'portal_url', "TEXT NOT NULL DEFAULT ''"],
-  ['users', 'vault_consent_at', 'TEXT']
+  ['users', 'vault_consent_at', 'TEXT'],
+  // job 6: the client's saved card lives in Square; the hub keeps only what to show (brand, last 4, expiry) and the consent
+  ['users', 'card_id', "TEXT NOT NULL DEFAULT ''"], ['users', 'card_brand', "TEXT NOT NULL DEFAULT ''"], ['users', 'card_last4', "TEXT NOT NULL DEFAULT ''"],
+  ['users', 'card_exp', "TEXT NOT NULL DEFAULT ''"], ['users', 'card_consent_at', 'TEXT'], ['users', 'card_consent_words', "TEXT NOT NULL DEFAULT ''"]
 ];
 
 const clean = (v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v);

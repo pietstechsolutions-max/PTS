@@ -40,6 +40,11 @@ export async function handle(req, env = process.env) {
   const is = (method, re) => (m === method ? re.exec(path) : null);
   let x;
 
+  // Square's notices (a bank transfer went through or failed): signed by Square, never a browser
+  if (is('POST', /^\/square\/webhook$/)) {
+    if (!c.square || !c.square.hook) return bad('Square notices are not connected.', 404);
+    try { return json(200, { received: true, type: await H.squareEvent(db, c, req.raw, req.headers['x-square-hmacsha256-signature']) }); } catch (e) { return bad('Not a valid Square notice.', 400); }
+  }
   // Card payment notices come straight from Stripe: signed, not a browser.
   if (is('POST', /^\/stripe\/webhook$/)) {
     if (!c.stripe) return bad('Cards are not connected.', 404);
@@ -148,6 +153,7 @@ export async function handle(req, env = process.env) {
     await db.run('UPDATE sessions SET stepup_until = ? WHERE token_hash = ?', [new Date(Date.now() + 5 * 60000).toISOString(), me.session.token_hash]);
     return json(200, { ok: true });
   }
+  if (is('POST', /^\/step\/ready$/)) { const no = await needCode(); return no || json(200, { ok: true }); } // ask the code before a box opens
   if (is('GET', /^\/account\/security$/)) return json(200, { ok: true, devices: await A.remembered(db, c, me, jar.hub_d), remember_days: Number((await H.settings(db)).remember_days), has_password: !!me.pw_hash, pw_at: me.pw_at, last_signin: me.last_signin, ways: A.waysFor(c, me), vault_consent_at: me.vault_consent_at || null, holder: !me.account_of });
   if (is('POST', /^\/account\/password$/)) { const no = await needCode(); if (no) return no; const r = await A.changePassword(db, c, me, body.password); return json(r.status || (r.ok ? 200 : 400), r); }
   if (is('POST', /^\/account\/contact$/)) { const no = await needCode(); if (no) return no; const r = await A.changeContact(db, c, me, body); return json(r.status || (r.ok ? 200 : 400), r); }
@@ -213,11 +219,30 @@ export async function handle(req, env = process.env) {
     }
     if (is('GET', /^\/websites$/)) return acct.locked ? lockedOut() : json(200, { ok: true, locked: acct.paused, websites: await H.listWebsites(db, acc.id, { paused: acct.paused }) });
     if (is('GET', /^\/invoices$/)) return json(200, { ok: true, account: acct, invoices: await H.listInvoices(db, acc.id), rules: await H.rules(db) });
+    if ((x = is('POST', /^\/invoices\/(\d+)\/pay\/now$/))) { // the token from Square's own box, or the saved card
+      const inv = await H.getInvoice(db, Number(x[1]));
+      if (!inv || inv.user_id !== acc.id || inv.state === 'draft' || inv.state === 'void') return bad('Not found.', 404);
+      if (body.save_card && me.id !== acc.id) return bad(`Only the account holder can save a card. You can still pay. ${A.STUCK}`, 403);
+      if (!(await H.allow(db, 'pay:' + acc.id, c.practice ? 100 : 8, 60))) return bad(`That is a lot of tries. Wait an hour, or call 631-871-5957.`, 429);
+      const r = await H.payNow(db, c, me, acc, inv, body); if (!r.ok) return bad(`${r.error} ${A.STUCK}`); return json(200, r);
+    }
+    // the saved card: seeing it is plain; saving, changing or removing it takes one more code (the owner's rule), and only the account holder
+    if (is('GET', /^\/account\/card$/)) {
+      const s = await H.settings(db); const pw = H.payWay(c, s);
+      return json(200, { ok: true, saved: H.savedCard(acc), holder: me.id === acc.id, consent: H.CARD_CONSENT, open: pw === 'practice' || pw === 'square',
+        box: pw === 'square' ? { kind: 'square', sdk: c.square.sdk, app_id: c.square.app, location_id: c.square.location } : pw === 'practice' ? { kind: 'practice' } : null });
+    }
+    if ((x = is('POST', /^\/account\/card(\/remove)?$/))) {
+      if (me.id !== acc.id) return bad(`Only the account holder can change the saved card. ${A.STUCK}`, 403);
+      const no = await needCode(); if (no) return no;
+      const r = x[1] ? await H.removeCard(db, c, me, acc) : await H.saveCard(db, c, me, acc, body);
+      return r.ok ? json(200, r) : bad(`${r.error} ${A.STUCK}`);
+    }
     if ((x = /^\/invoices\/(\d+)(\/pay)?$/.exec(path))) {
       const inv = await H.getInvoice(db, Number(x[1]));
       if (!inv || inv.user_id !== acc.id || inv.state === 'draft' || inv.state === 'void') return bad('Not found.', 404);
       if (m === 'GET' && !x[2]) { const { pay_ref, ...safe } = inv; return json(200, { ok: true, invoice: await H.dualPriced(db, safe), ways: await H.waysToPay(db, c, inv) }); }
-      if (m === 'POST' && x[2]) { if (inv.left_cents <= 0) return bad('This invoice is already paid.'); const link = await H.payLink(db, c, inv, acc, body.method === 'ach' ? 'ach' : 'card'); if (link.ok === false) return bad(link.error, 400); await H.log(db, me.id, acc.id, 'started paying online', inv.number); return json(200, { ok: true, ...link }); }
+      if (m === 'POST' && x[2]) { if (inv.left_cents <= 0) return bad('This invoice is already paid.'); const link = await H.payLink(db, c, inv, acc, body.method === 'ach' ? 'ach' : 'card'); if (link.ok === false) return bad(link.error, 400); await H.log(db, me.id, acc.id, 'started paying online', inv.number); return json(200, { ok: true, ...link, can_save: me.id === acc.id }); }
     }
     if (is('GET', /^\/tickets$/)) return json(200, { ok: true, tickets: await H.listTickets(db, { userId: acc.id }) });
     if (is('POST', /^\/tickets$/)) { const r = await H.openTicket(db, c, me, acc, body); return json(r.status || (r.ok ? 200 : 400), r); }
@@ -358,7 +383,7 @@ export async function handle(req, env = process.env) {
     const part = x[2];
     if (m === 'GET' && !part) {
       return json(200, { ok: true, client: { ...H.publicUser(u), notes_private: u.notes_private, need: u.need, created_at: u.created_at, pause_reason: u.pause_reason }, account: noMoney({ account: await H.accountState(db, u) }).account,
-        devices: await Promise.all((await H.listDevices(db, u.id, { forClient: false })).map(async (d) => (d.kind !== 'network' ? d : { ...d, conn: Object.fromEntries(Object.entries(H.connOf(c, await db.get('SELECT * FROM devices WHERE id = ?', [d.id]))).filter(([k]) => !['clientSecret', 'apiKey'].includes(k))) }))), vault_consent_at: u.vault_consent_at, websites: await H.listWebsites(db, u.id, { forClient: false }), invoices: isOwner ? await H.listInvoices(db, u.id, { drafts: true }) : [],
+        devices: await Promise.all((await H.listDevices(db, u.id, { forClient: false })).map(async (d) => (d.kind !== 'network' ? d : { ...d, conn: Object.fromEntries(Object.entries(H.connOf(c, await db.get('SELECT * FROM devices WHERE id = ?', [d.id]))).filter(([k]) => !['clientSecret', 'apiKey'].includes(k))) }))), vault_consent_at: u.vault_consent_at, saved_card: H.savedCard(u), card_consent_at: u.card_consent_at, card_consent_words: u.card_consent_words, websites: await H.listWebsites(db, u.id, { forClient: false }), invoices: isOwner ? await H.listInvoices(db, u.id, { drafts: true }) : [],
         plans: isOwner ? await db.all('SELECT id, name, amount_cents, bill_day, active FROM plans WHERE user_id = ? ORDER BY id', [u.id]) : [], tickets: await H.listTickets(db, { userId: u.id }), activity: await H.activity(db, { userId: u.id, limit: 15 }), money: isOwner,
         people: (await db.all('SELECT * FROM users WHERE account_of = ? AND archived = 0 ORDER BY id', [u.id])).map((p) => ({ id: p.id, name: H.fullName(p), phone: H.prettyPhone(p.phone), email: p.email, has_password: !!p.pw_hash })), square_id: u.square_id });
     }
@@ -434,7 +459,7 @@ export async function handle(req, env = process.env) {
     const no = ownerOnly(); if (no) return no;
     if (m === 'POST') await H.saveSettings(db, body);
     const team = await db.all("SELECT id, role, first_name, last_name, phone, email FROM users WHERE role IN ('owner', 'tech') AND archived = 0 ORDER BY role, first_name");
-    return json(200, { ok: true, settings: await H.settings(db), connected: { cards: !!c.stripe, codes: !!c.verify, texts: !!c.twilio, email: !!c.smtp, practice: c.practice }, team: team.map((t) => ({ ...t, phone: H.prettyPhone(t.phone) })) });
+    return json(200, { ok: true, settings: await H.settings(db), connected: { cards: !!c.stripe, square: !!(c.square && c.square.app && c.square.location), square_notices: !!c.square?.hook, codes: !!c.verify, texts: !!c.twilio, email: !!c.smtp, practice: c.practice }, team: team.map((t) => ({ ...t, phone: H.prettyPhone(t.phone) })) });
   }
   if (is('POST', /^\/office\/team$/)) {
     const no = ownerOnly(); if (no) return no;

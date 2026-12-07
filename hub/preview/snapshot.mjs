@@ -30,7 +30,7 @@ async function record(p, paths) {
   return out;
 }
 async function client(p) {
-  const out = await record(p, ['/me', '/home', '/devices', '/websites', '/invoices', '/tickets', '/account/security', '/account/people', '/more', '/refer']);
+  const out = await record(p, ['/me', '/home', '/devices', '/websites', '/invoices', '/tickets', '/account/security', '/account/people', '/more', '/refer', '/account/card']);
   Object.assign(out, await record(p, [...out['/invoices'].invoices.map((i) => '/invoices/' + i.id), ...out['/tickets'].tickets.map((t) => '/tickets/' + t.id)]));
   // a saved device password, as it shows after the quick security check (the preview asks for the code first, the same way)
   for (const d of out['/devices'].devices.filter((x) => x.has_login)) { const r = await p.post(`/devices/${d.id}/reveal`); if (r.status !== 200) throw new Error('snapshot: reveal gave ' + r.status); delete r.j.ok; out[`/devices/${d.id}/reveal`] = r.j; }

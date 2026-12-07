@@ -89,6 +89,15 @@ and sees the demo with a notes panel beside it.
 - Simple changes from the client's hub: Wi-Fi name, Wi-Fi password, guest Wi-Fi on or off, restart. Only for TP-Link Omada (Open API) and Ubiquiti UniFi (Network API key), only on a device the owner ticked, and only once the owner switches on "Wi-Fi changes from the hub" in Settings. Each change takes a code, shows the drop-off warning, is logged, and is sent to the owner and the client. Other makers get the saved details and a button to the maker's own app.
 - The account holder can say yes to saved device logins on their Account page. That yes counts as written consent for the office; the date is kept.
 
+## Bills and the saved card, through Square (job 6, Dec 7 2026)
+
+- Square first, as the owner asked. A client taps Pay on a bill and types the card into Square's own secure box (Web Payments SDK) on that page. The hub gets a one-time token, never a card number.
+- One amount at that way's own price (card price or bank transfer price), the same number the bill showed. Nothing is added at checkout.
+- A bank transfer starts in Square's box (Square shows the bank's own approval words) and counts as paid when Square's signed notice says it went through.
+- Save a card: tick the box with the exact consent words (kept on file with the date), after one quick code, account holder only. The first saved card makes the client a Square customer. Change and Remove also take a code. Removing switches the card off in Square; the consent record stays.
+- The owner turns paying in the hub on in Settings ("Paying in the Hub"). Off by default.
+- The old Stripe code is kept as a record. It only runs when Square is not set up and Stripe keys are.
+
 ## Switching it on for real clients (settings on the website host, typed by the owner, never stored in this repo)
 
 | Setting | What it is |
@@ -101,6 +110,8 @@ and sees the demo with a notes panel beside it.
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SID` | Sign-in codes by text and call (Twilio Verify: no sending number or carrier sign-up needed) |
 | `SMTP_USER`, `SMTP_PASS` | Codes and notices by email (Gmail with an app password works) |
 | `TWILIO_PHONE_NUMBER` | Optional. Notices by text need a registered number; without it notices go by email |
+| `SQUARE_ACCESS_TOKEN`, `SQUARE_LOCATION_ID`, `SQUARE_APP_ID` | Square: bills paid in Square's own box, saved cards, the customer list. `SQUARE_ENV=sandbox` for a test run |
+| `SQUARE_WEBHOOK_SIGNATURE_KEY` | Square's notices (bank transfer went through or failed). Notice address: `https://pietstechsolutions.com/api/hub?__p=square/webhook`, or set `SQUARE_WEBHOOK_URL` to the exact address saved in Square |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Card payments, straight to the owner's own account. Webhook address: `/api/hub?__p=stripe/webhook` |
 | `CRON_SECRET` | Lets the daily check run |
 
@@ -114,4 +125,7 @@ Without the card settings, clients still see their bills and the owner records c
 - The new sign-in has never sent a real text, call or email, and has never run on the website host. Twilio Verify and Gmail sending are written to their published formats only.
 - Wi-Fi changes have never run against a real Omada or UniFi controller. `net.js` is written to the published API formats only, and practice mode touches nothing. Try one change on the owner's own site before switching it on.
 - The printed Wi-Fi sign was checked in a headless browser's print view only, not on a real printer.
+- Square payments have never run against a real or sandbox Square account. The calls are written to the shapes Square's own API lists (read through the Square connector, Dec 7 2026) and tested against a stand-in Square on this computer. The notice check is written the way Square's own SDK does it (HMAC-SHA256 of the notice address plus the body, base64); NOT CONFIRMED on a real notice.
+- Whether Square allows dual pricing (card price posted, cash price as a discount): NOT CONFIRMED. Ask Square support in writing before the first real card bill.
+- The extra page rules (CSP) for Plaid (bank sign-in) and Cardinal (bank card checks) are not in Square's list; added so the box does not break. Check them in a sandbox run.
 - ENS has no confirmed web sign-in page, so ENS clients get app steps. Live view inside the hub needs a Piet Box streamer at the site. That part is not built.

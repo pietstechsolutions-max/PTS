@@ -716,3 +716,14 @@ details.vault.net>summary svg{width:18px;height:18px}
 }
 .sheet .tick.big input{margin:0}
 .sheet .tick.big span{flex:1}
+/* Job 6: Square's own secure box, the saved card */
+.paybox{text-align:center}
+.paybox form{text-align:left;margin-top:12px}
+.sq-box{min-height:96px;margin:12px 0 4px;border-radius:14px;padding:6px 4px;background:#fff}
+.practice-box{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:12px;border:2px dashed #9fb3d9;color:#0b2a6b;text-align:left}
+.practice-box svg{width:26px;height:26px;flex:none;color:#0f5be0}
+.practice-box p{margin:0;font-size:14.5px;line-height:1.4}
+.paybox .or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin:14px 0 2px}
+.paybox .or::before,.paybox .or::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.18)}
+.paybox .tick span{font-size:14px;line-height:1.45}
+.paybox .btn svg{width:18px;height:18px}

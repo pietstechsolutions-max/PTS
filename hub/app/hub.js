@@ -229,8 +229,71 @@ async function billingScreen() {
   return shell(head('Billing', 'Billing and Payments') + `<section class="status ${a.paused ? 'bad' : a.late_days ? 'warn' : 'good'} reveal slim"><p class="kicker">Balance due</p><h2 class="bignum">${money(a.owes_cents)}</h2>
       <p>${a.paused ? 'Your account is paused. Pay this and everything turns back on as soon as your payment is in.' : a.late_days > 0 ? `${plural(a.late_days, 'day')} late. ${a.hold ? 'Thanks for staying in touch. Please pay when you can.' : `Your account pauses in ${plural(a.days_left, 'day')} if it stays unpaid.`}` : a.owes_cents ? plural(a.open_invoices, 'open invoice') : 'Nothing to pay. Thank you.'}</p>${first ? `<div class="actions"><a class="btn" href="${BASE}/billing/${first.id}">Pay Now</a></div>` : ''}</section>
     <section class="panel reveal"><h2>Invoices</h2>${rows || '<p class="fine">No invoices yet.</p>'}</section>
+    ${await cardPanel()}
     <section class="panel reveal"><h2>Late Payment Policy</h2><ol class="how"><li>We send a friendly reminder${r.rules.reminders.length ? ` on day ${r.rules.reminders.join(', ')}` : ''}.</li><li>On day ${r.rules.pauseDay} the account pauses. You can still pay and reach us.</li><li>As soon as your payment is in, everything is back on. A card is right away. A bank transfer takes a few business days.</li></ol>
       <p class="fine">Tight month? <a href="${BASE}/help/new?about=Billing">Tell us</a> before it is late and we work it out.</p></section>`, '/billing', CLIENT_TABS, 'CLIENT HUB', true);
+}
+/** The saved card (job 6): Square keeps it; the hub shows the brand and last 4. Saving, changing or removing it takes one more code. */
+async function cardPanel() {
+  const r = await api('/account/card'); if (!r.ok || (!r.saved && !r.open)) return '';
+  const has = r.saved;
+  return `<section class="panel reveal" id="saved-card"><h2>Saved Card</h2>
+    ${has ? `<div class="row flat"><span><strong>${esc(has.brand)} ending ${esc(has.last4)}</strong><small>${has.exp ? 'Expires ' + esc(has.exp) + ' &middot; ' : ''}saved ${date(has.since)}. Kept by Square, not by Piets.</small></span></div>`
+      : '<p>No card saved. Save one and paying a bill takes one tap.</p>'}
+    ${r.holder && r.open ? `<div class="actions"><button class="btn ${has ? 'ghost' : ''}" data-act="card-save">${has ? 'Change Card' : 'Save a Card'}</button>${has ? '<button class="btn ghost" data-act="card-remove">Remove Card</button>' : ''}</div>
+      <p class="fine">Saving or changing a card asks for one quick code first. You type the card into Square's own secure box.</p>` : r.holder ? '' : '<p class="fine">Only the account holder can change the saved card.</p>'}</section>`;
+}
+/** Square's own secure box (job 6). Card and bank numbers are typed only into Square's frame; the hub gets a one-time token.
+ *  In practice mode and the preview, a plain stand-in box sits where Square's box goes, with no fields to type into. */
+let squareJs = null;
+const loadSquare = (src) => (squareJs ||= new Promise((ok, no) => { const t = document.createElement('script'); t.src = src; t.onload = () => (window.Square ? ok(window.Square) : no(new Error('no Square'))); t.onerror = () => { squareJs = null; no(new Error('Square did not load')); }; document.head.appendChild(t); }));
+async function mountBox(box, kind, spot, money2, holder, redirect) {
+  if (!box || box.kind === 'practice' || box === 'practice') {
+    spot.innerHTML = `<div class="practice-box">${icon('shield')}<p><strong>${kind === 'ach' ? 'Square opens your bank\'s own sign-in here.' : 'Square\'s secure card box goes here.'}</strong><br>${PREVIEW ? 'Preview' : 'Practice mode'}: nothing to type, nothing is charged.</p></div>`;
+    return { tokenize: async () => ({ token: 'practice-token-' + kind }), destroy() {} };
+  }
+  const Sq = await loadSquare(box.sdk); const payments = Sq.payments(box.app_id, box.location_id);
+  if (kind === 'ach') {
+    const ach = await payments.ach({ redirectURI: redirect, transactionId: 'hub' + Date.now() });
+    return { tokenize: async () => { const t = await ach.tokenize({ accountHolderName: holder(), intent: 'CHARGE', amount: money2, currency: 'USD' }); if (t.status !== 'OK') throw new Error('bank'); return { token: t.token }; }, destroy() { try { ach.destroy(); } catch { /* gone */ } } };
+  }
+  const card = await payments.card(); await card.attach(spot);
+  return {
+    tokenize: async (intent) => {
+      const t = await card.tokenize(); if (t.status !== 'OK') throw new Error((t.errors || [])[0]?.message || 'card');
+      let verification; // the bank's own check (3-D Secure) when it asks for one
+      try { const v = await payments.verifyBuyer(t.token, { amount: money2, currencyCode: 'USD', intent, customerInitiated: true, sellerKeyedIn: false, billingContact: { givenName: holder() } }); verification = v && v.token; } catch { /* not asked */ }
+      return { token: t.token, verification };
+    },
+    destroy() { try { card.destroy(); } catch { /* gone */ } }
+  };
+}
+function paySheet({ title, sub, total, kind, box, saved, consent, canSave, holder, redirect, saveOnly }) {
+  return new Promise((done) => {
+    const el = document.createElement('div'); el.className = 'sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', title);
+    const dollars = (total / 100).toFixed(2);
+    el.innerHTML = `<div class="sheet-card panel paybox"><span class="pulse">${icon(kind === 'ach' ? 'lock' : 'card')}</span><h2>${esc(title)}</h2>${sub ? `<p class="fine">${sub}</p>` : ''}
+      ${saved && !saveOnly ? `<button type="button" class="btn wide" data-saved>${icon('card')} Pay ${money(total)} With ${esc(saved.brand)} Ending ${esc(saved.last4)}</button><p class="or"><span>or use another card</span></p>` : ''}
+      <form data-box>${kind === 'ach' ? `<label for="ach-name">Name on the bank account</label><input id="ach-name" value="${esc(holder)}" autocomplete="name" required>` : ''}
+        <div class="sq-box" data-spot></div>
+        ${kind === 'card' && (canSave || saveOnly) ? `<label class="tick"><input type="checkbox" name="save" ${saveOnly ? 'required' : ''}> <span>${saveOnly ? '' : '<strong>Save this card for next time.</strong> '}${esc(consent)}</span></label>` : ''}
+        <p class="error" role="alert" hidden></p>
+        <button class="btn wide">${saveOnly ? 'Save Card' : 'Pay ' + money(total)}</button></form>
+      <p class="fine">${kind === 'ach' ? 'Square shows your bank\'s own approval words. ' : ''}Card and bank numbers go straight to Square. Piets never sees them.</p>
+      <div class="actions"><button type="button" class="btn ghost small" data-cancel>Cancel</button></div></div>`;
+    let ctl = null;
+    const close = (v) => { ctl?.destroy(); el.remove(); document.body.classList.remove('sheet-open'); done(v); };
+    const err = (m) => { const e = el.querySelector('.error'); e.textContent = stuck(m); e.hidden = false; };
+    el.addEventListener('click', (e) => { if (e.target.closest('[data-cancel]') || e.target === el) close(null); else if (e.target.closest('[data-saved]')) close({ use_saved: true }); });
+    el.addEventListener('submit', async (e) => {
+      e.preventDefault(); const f = e.target; const b = f.querySelector('button.btn'); b.disabled = true; el.querySelector('.error').hidden = true;
+      try { const t = await ctl.tokenize(saveOnly ? 'STORE' : 'CHARGE'); close({ ...t, save_card: !!f.save?.checked, consent: !!f.save?.checked }); }
+      catch (x) { b.disabled = false; err(x.message === 'bank' ? 'The bank step did not finish. Nothing was charged. Try again.' : 'Check the card details in the box. Nothing was charged.'); }
+    });
+    document.body.appendChild(el); document.body.classList.add('sheet-open');
+    mountBox(box, kind, el.querySelector('[data-spot]'), dollars, () => el.querySelector('#ach-name')?.value || holder, redirect).then((x) => { ctl = x; })
+      .catch(() => err('Square\'s secure box did not load. Check your internet and try again.'));
+  });
 }
 /** Dual pricing: every way to pay with its FULL price in dollars, shown before anyone pays. The card price is the regular price and the
  *  other two are discounts off it. Nothing is added at checkout, and the prices show only here, on the bill, when someone goes to pay. */
@@ -503,7 +566,26 @@ const ACT = {
   async 'forget-device'(el) { const r = await api('/account/forget', { id: el.dataset.id }); if (!r.ok) return nope(r); toast('That device will ask for a code next time.'); route(); },
   async 'signout-all'() { const r = await api('/account/signout-all', {}); if (!r.ok) return nope(r); S.me = null; toast('Signed out everywhere.'); go('/', true); },
   async signout() { await api('/auth/signout', {}); S.me = null; go('/', true); },
-  async pay(el) { el.disabled = true; const r = await api(`/invoices/${el.dataset.id}/pay`, { method: el.dataset.method }); if (!r.ok) { el.disabled = false; return nope(r); } if (r.practice) { const u = new URL(r.url); go(u.pathname.replace(/^\/hub/, '') + u.search); } else location.href = r.url; },
+  async pay(el) {
+    el.disabled = true; const id = el.dataset.id; const r = await api(`/invoices/${id}/pay`, { method: el.dataset.method }); el.disabled = false; if (!r.ok) return nope(r);
+    if (!r.box) { location.href = r.url; return; } // the old card page (only when Square is not set up)
+    const ach = r.method === 'ach';
+    const got = await paySheet({ title: `Pay ${money(r.total_cents)}`, sub: ach ? 'Bank transfer price. Counts as paid when your bank confirms it, in a few business days.' : 'Card price. Any debit or credit card.', total: r.total_cents, kind: r.method,
+      box: r.box === 'square' ? { kind: 'square', sdk: r.sdk, app_id: r.app_id, location_id: r.location_id } : 'practice', saved: r.saved, consent: r.consent, canSave: r.can_save, holder: r.holder, redirect: r.redirect });
+    if (!got) return;
+    const p = await api(`/invoices/${id}/pay/now`, { method: r.method, ...got }); if (!p.ok) return nope(p);
+    await refresh(); toast(p.pending ? 'Bank transfer started. It counts as paid when your bank confirms it.' : `Paid. Thank you!${p.saved ? ` ${p.saved.brand} ending ${p.saved.last4} is saved for next time.` : ''}${p.card_saved_failed ? ' The card could not be saved, but the bill is paid.' : ''}`);
+    go(`/billing/${id}${p.paid ? '?paid=1' : ''}`, true);
+  },
+  async 'card-save'() {
+    const ok = await guarded('/step/ready'); if (ok.cancelled) return; if (!ok.ok) return nope(ok);
+    const r = await api('/account/card'); if (!r.ok) return nope(r);
+    const got = await paySheet({ title: r.saved ? 'Change Saved Card' : 'Save a Card', sub: 'Type it into Square\'s secure box. Nothing is charged now.', total: 0, kind: 'card', box: r.box, consent: r.consent, saveOnly: true, holder: S.me.user.name });
+    if (!got) return;
+    const s = await guarded('/account/card', { token: got.token, verification: got.verification, consent: got.consent }); if (s.cancelled) return; if (!s.ok) return nope(s);
+    toast(`${s.saved.brand} ending ${s.saved.last4} is saved.`); route();
+  },
+  async 'card-remove'() { const r = await guarded('/account/card/remove'); if (r.cancelled) return; if (!r.ok) return nope(r); toast('Card removed. Square no longer keeps it for Piets.'); route(); },
   async 'practice-pay'(el) { el.disabled = true; const r = await api('/practice/pay/' + el.dataset.ref, { method: el.dataset.method }); if (!r.ok) return nope(r); if (S.me) { await refresh(); go(`/billing/${r.invoice_id}?paid=1`, true); } else { toast('Paid (practice).'); route(); } },
   quick(el) { const f = el.closest('form'); f.about.value = el.dataset.about; f.subject.value = el.dataset.subject; f.body.focus(); },
   live(el) { // live view from the on-site streamer, played inside the hub

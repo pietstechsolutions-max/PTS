@@ -452,7 +452,7 @@ test('monthly plans make one invoice a month; settings hold the rules; roles kee
   assert.deepEqual([s.j.settings.pause_day, s.j.settings.remind_days, s.j.settings.ens_web, s.j.settings.card_fee_percent, s.j.settings.ach_fee_percent], ['10', '2,5,30', 'https://ens.example.com/login', '10', '0']);
   assert.deepEqual(await H.rules(db), { pauseDay: 10, lockDay: 30, reminders: [2, 5] });
   await office.post('/office/settings', { pause_day: '14', remind_days: '3,7,12', ens_web: '', card_fee_percent: '4', ach_fee_percent: '2' });
-  assert.deepEqual(s.j.connected, { cards: false, codes: false, texts: false, email: false, practice: true });
+  assert.deepEqual(s.j.connected, { cards: false, square: false, square_notices: false, codes: false, texts: false, email: false, practice: true });
   // a tech: sees clients, devices and tickets; never money, billing or settings
   const tech = person(); const me = await tech.signIn('tech@example.com'); assert.equal(me.office, true);
   const list = (await tech.get('/office/clients')).j;
@@ -680,4 +680,94 @@ test('job 4: Wi-Fi names show, passwords and join codes only after a code; chang
   assert.match(Q.qrSvg('WIFI:T:WPA;S:x;P:12345678;;'), /^<svg class="qr"/);
   const N = await import('../net.js'); assert.equal(N.ssidProblem(''), 'Type a Wi-Fi name.'); assert.equal(N.passProblem('ok-pass-1'), '');
   assert.equal((await N.change('netgear', {}, 'restart')).ok, false, 'no official way: nothing is tried');
+});
+
+test('job 6: pay in the card box, save a card only with the exact consent words and a code, holder only; Square path against a stand-in Square', async () => {
+  await db.run("UPDATE users SET status = 'active', paused_at = NULL, locked_at = NULL, pause_reason = '', hold_until = '2099-12-31' WHERE phone = '+16315550100'");
+  const a = person(); await a.signIn('631-555-0100', { remember: true });
+  const quiet = person(); quiet.jar.hub_d = a.jar.hub_d; await quiet.signIn('631-555-0100');
+  const card0 = (await quiet.get('/account/card')).j;
+  assert.deepEqual([card0.open, card0.holder, card0.box.kind, card0.saved], [true, true, 'practice', null]);
+  assert.match(card0.consent, /may save this card with Square/);
+  // a fresh bill to pay
+  const owner = person(); await owner.signIn('office@example.com');
+  const me = (await quiet.get('/me')).j.user.id;
+  const made = await owner.post(`/office/clients/${me}/invoices`, { title: 'Router swap', items: [{ what: 'Router swap', amount: 200 }], send: true });
+  const id = made.j.id;
+  const start = (await quiet.post(`/invoices/${id}/pay`, { method: 'card' })).j;
+  assert.deepEqual([start.box, start.total_cents, start.fee_cents, start.can_save, start.saved], ['practice', 20800, 800, true, null]);
+  assert.match((await quiet.post(`/invoices/${id}/pay/now`, { method: 'card', token: 'practice-token-card', save_card: true })).j.error, /Tick the box/);
+  assert.match((await quiet.post(`/invoices/${id}/pay/now`, { method: 'card' })).j.error, /card box did not finish/);
+  const paid = await quiet.post(`/invoices/${id}/pay/now`, { method: 'card', token: 'practice-token-card', save_card: true, consent: true });
+  assert.equal(paid.status, 200); assert.equal(paid.j.paid, true); assert.equal(paid.j.saved.last4, '1111');
+  assert.deepEqual(await db.get('SELECT amount_cents, fee_cents FROM payments WHERE invoice_id = ?', [id]), { amount_cents: 20000, fee_cents: 800 });
+  const u = await db.get('SELECT * FROM users WHERE id = ?', [me]); assert.equal(u.card_consent_words, H.CARD_CONSENT); assert.ok(u.card_consent_at);
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'security' ORDER BY id DESC LIMIT 1")).body, /Visa ending 1111 was saved/);
+  // the saved card pays the next bill in one tap
+  const id2 = (await owner.post(`/office/clients/${me}/invoices`, { title: 'Cable run', items: [{ what: 'Cable run', amount: 50 }], send: true })).j.id;
+  assert.equal((await quiet.post(`/invoices/${id2}/pay`, { method: 'card' })).j.saved.last4, '1111');
+  assert.equal((await quiet.post(`/invoices/${id2}/pay/now`, { method: 'card', use_saved: true })).j.paid, true);
+  // changing or removing it takes a code; the consent stays on file after removal; the office sees it
+  assert.equal((await quiet.post('/account/card/remove')).status, 428);
+  const sc = await quiet.post('/step/send', { channel: 'sms' }); await quiet.post('/step/check', { code: sc.j.practice_code });
+  assert.equal((await quiet.post('/step/ready')).status, 200);
+  assert.match((await quiet.post('/account/card', { token: 'practice-token-card' })).j.error, /Tick the box/);
+  assert.equal((await quiet.post('/account/card', { token: 'practice-token-card', consent: true })).j.saved.brand, 'Visa');
+  assert.equal((await owner.get(`/office/clients/${me}`)).j.saved_card.last4, '1111');
+  assert.equal((await quiet.post('/account/card/remove')).status, 200);
+  assert.equal((await quiet.get('/account/card')).j.saved, null); assert.ok((await db.get('SELECT card_consent_at FROM users WHERE id = ?', [me])).card_consent_at);
+  // a second person on the account can pay but never saves or changes the card
+  const sam = person(); await sam.signIn('631-555-0103');
+  assert.equal((await sam.get('/account/card')).j.holder, true, 'Sam holds his own account');
+  // ---- the Square path, against a stand-in Square on this computer (no real account is touched) ----
+  const http = await import('node:http'); const seen = [];
+  const fake = http.createServer(async (req, res) => {
+    const ch = []; for await (const x of req) ch.push(x); const b = ch.length ? JSON.parse(Buffer.concat(ch).toString()) : {}; seen.push({ path: req.url, auth: req.headers.authorization, b });
+    const send = (code, j) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(j)); };
+    if (req.url === '/v2/payments') return b.source_id === 'cnon:decline' ? send(402, { errors: [{ code: 'CARD_DECLINED', detail: 'no' }] })
+      : send(200, { payment: { id: 'pay_' + seen.length, status: b.source_id.startsWith('bauth:') ? 'PENDING' : 'COMPLETED', amount_money: b.amount_money } });
+    if (req.url === '/v2/customers') return send(200, { customer: { id: 'CUST_1' } });
+    if (req.url === '/v2/cards') return send(200, { card: { id: 'ccof:new', card_brand: 'MASTERCARD', last_4: '4444', exp_month: 3, exp_year: 2031 } });
+    if (/^\/v2\/cards\/.+\/disable$/.test(req.url)) return send(200, { card: { enabled: false } });
+    send(404, { errors: [{ code: 'NOT_FOUND' }] });
+  });
+  await new Promise((r) => fake.listen(0, '127.0.0.1', r));
+  const c = { ...H.config(process.env), practice: false, square: { token: 'sq-test', base: `http://127.0.0.1:${fake.address().port}`, location: 'LOC1', app: 'sq0idp-test', sdk: 'x', hook: 'hook-key', hookUrl: 'https://hub.example/api/hub?__p=square/webhook' } };
+  try {
+    await H.saveSettings(db, { square_pay: '0', ach_open: '1' });
+    const acc = await db.get('SELECT * FROM users WHERE id = ?', [me]);
+    const inv3 = await H.getInvoice(db, (await owner.post(`/office/clients/${me}/invoices`, { title: 'Camera fix', items: [{ what: 'Camera fix', amount: 100 }], send: true })).j.id);
+    assert.equal(H.payWay(c, await H.settings(db)), '', 'Square stays off until the owner switches it on');
+    assert.match((await H.payNow(db, c, acc, acc, inv3, { method: 'card', token: 'cnon:card-ok' })).error, /not open/);
+    await H.saveSettings(db, { square_pay: '1' });
+    assert.equal(H.payWay(c, await H.settings(db)), 'square');
+    const link = await H.payLink(db, c, inv3, acc, 'card'); assert.deepEqual([link.box, link.app_id, link.location_id, link.total_cents], ['square', 'sq0idp-test', 'LOC1', 10400]);
+    const no = await H.payNow(db, c, acc, acc, inv3, { method: 'card', token: 'cnon:decline' });
+    assert.match(no.error, /bank said no.*Nothing was charged/); assert.equal((await db.get('SELECT COUNT(*) AS n FROM payments WHERE invoice_id = ?', [inv3.id])).n, 0);
+    const ok = await H.payNow(db, c, acc, acc, inv3, { method: 'card', token: 'cnon:card-ok', save_card: true, consent: true });
+    assert.equal(ok.paid, true, JSON.stringify(ok)); assert.equal(ok.saved.last4, '4444');
+    const pay = seen.find((x) => x.path === '/v2/payments' && x.b.source_id === 'cnon:card-ok').b;
+    assert.deepEqual([pay.amount_money, pay.location_id, pay.autocomplete], [{ amount: 10400, currency: 'USD' }, 'LOC1', true], 'one amount at the card price, nothing added');
+    assert.match(pay.note, /\(card price\)$/); assert.ok(pay.idempotency_key.length <= 45);
+    assert.equal(seen.every((x) => x.auth === 'Bearer sq-test'), true);
+    assert.match(seen.find((x) => x.path === '/v2/cards').b.source_id, /^pay_\d+$/, 'the paid payment becomes the saved card');
+    assert.equal((await db.get('SELECT square_id FROM users WHERE id = ?', [me])).square_id, 'CUST_1', 'a Square customer is made the first time a card is saved');
+    // a bank transfer waits for Square's signed notice
+    const inv4 = await H.getInvoice(db, (await owner.post(`/office/clients/${me}/invoices`, { title: 'Wi-Fi visit', items: [{ what: 'Wi-Fi visit', amount: 100 }], send: true })).j.id);
+    const acc2 = await db.get('SELECT * FROM users WHERE id = ?', [me]);
+    const bank = await H.payNow(db, c, acc2, acc2, inv4, { method: 'ach', token: 'bauth:ok' });
+    assert.equal(bank.ok, true, JSON.stringify(bank)); {
+      assert.equal(bank.pending, true); assert.equal((await H.getInvoice(db, inv4.id)).left_cents, 10000, 'not paid until the bank confirms');
+      const pid = (await db.get('SELECT provider_id FROM pay_pending WHERE invoice_id = ?', [inv4.id])).provider_id;
+      const raw = JSON.stringify({ type: 'payment.updated', data: { object: { payment: { id: pid, status: 'COMPLETED' } } } });
+      const sig = (await import('node:crypto')).createHmac('sha256', 'hook-key').update(c.square.hookUrl + raw).digest('base64');
+      await assert.rejects(H.squareEvent(db, c, raw, 'bad' + sig.slice(3)));
+      assert.equal(await H.squareEvent(db, c, Buffer.from(raw), sig), 'payment.updated');
+      assert.equal((await H.getInvoice(db, inv4.id)).left_cents, 0); assert.equal((await db.get('SELECT fee_cents FROM payments WHERE provider_id = ?', [pid])).fee_cents, 200);
+      await H.squareEvent(db, c, raw, sig); assert.equal((await db.get('SELECT COUNT(*) AS n FROM payments WHERE provider_id = ?', [pid])).n, 1, 'a repeated notice counts once');
+    }
+    // removing the saved card switches it off in Square too
+    const acc3 = await db.get('SELECT * FROM users WHERE id = ?', [me]);
+    assert.equal((await H.removeCard(db, c, acc3, acc3)).ok, true); assert.ok(seen.some((x) => x.path === '/v2/cards/ccof%3Anew/disable'));
+  } finally { fake.close(); await H.saveSettings(db, { square_pay: '0' }); }
 });
