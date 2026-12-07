@@ -10,10 +10,11 @@ export function mount(html) { app.innerHTML = html; window.scrollTo(0, 0); const
 // ---------- the frame every signed-in screen sits in ----------
 const CLIENT_TABS = [['/', 'Home', 'home'], ['/cameras', 'Cameras', 'camera'], ['/website', 'Website', 'globe'], ['/billing', 'Billing', 'card'], ['/help', 'Support', 'help']];
 export function shell(inner, active, tabs = CLIENT_TABS, tag = 'CLIENT HUB', quiet = false) {
-  const me = S.me; const initials = (me.user.first_name[0] || '') + (me.user.last_name[0] || '');
+  const me = S.me; const initials = (me.user.first_name?.[0] || '') + (me.user.last_name?.[0] || '');
   const on = (href) => (href === active ? ' class="on" aria-current="page"' : '');
   // a client sees only what they bought: no Cameras tab without devices, no Website tab without a website; More From Piets is always there
-  if (tabs === CLIENT_TABS && me.has) tabs = [...CLIENT_TABS.filter(([h]) => (h === '/cameras' ? me.has.devices > 0 : h === '/website' ? me.has.websites > 0 : true)).map((t) => (t[0] === '/cameras' && !me.has.cameras ? ['/cameras', 'Devices', 'network'] : t)), ['/more', 'More', 'plus']];
+  if (me.review_demo) tabs = [];
+  else if (tabs === CLIENT_TABS && me.has) tabs = [...CLIENT_TABS.filter(([h]) => (h === '/cameras' ? me.has.devices > 0 : h === '/website' ? me.has.websites > 0 : true)).map((t) => (t[0] === '/cameras' && !me.has.cameras ? ['/cameras', 'Devices', 'network'] : t)), ['/more', 'More', 'plus']];
   const links = tabs.map(([href, label, ic]) => `<a href="${BASE}${href === '/' ? '' : href}"${on(href)}>${icon(ic)}<span>${label}</span>${label === 'Support' && me.tickets_open && !me.office ? `<b class="count">${me.tickets_open}</b>` : ''}${label === 'Tickets' && me.tickets_open ? `<b class="count">${me.tickets_open}</b>` : ''}</a>`).join('');
   const a = me.account;
   const banner = !a || quiet ? '' : a.locked
@@ -25,9 +26,9 @@ export function shell(inner, active, tabs = CLIENT_TABS, tag = 'CLIENT HUB', qui
       <a class="brand" href="${BASE}${me.office ? '/office' : '/'}" aria-label="Piets hub home"><img src="${LOGO}" alt=""><span>PIETS<small>${tag}</small></span></a>
       <span class="grow"></span>
       <a class="tel" href="tel:${TEL}"><span>24/7 </span>631-871-5957</a>
-      <a class="me" href="${BASE}${me.owner ? '/office/settings' : me.office ? '/office/me' : '/account'}" aria-label="${me.owner ? 'Settings' : 'My account'}">${esc(initials.toUpperCase() || 'ME')}</a>
+      ${me.review_demo ? `<button class="btn small ghost" data-act="signout">Done</button>` : `<a class="me" href="${BASE}${me.owner ? '/office/settings' : me.office ? '/office/me' : '/account'}" aria-label="${me.owner ? 'Settings' : 'My account'}">${esc(initials.toUpperCase() || 'ME')}</a>`}
     </div></header>
-    <nav class="tabs" aria-label="Hub sections"><div class="in">${links}</div></nav>
+    ${links ? `<nav class="tabs" aria-label="Hub sections"><div class="in">${links}</div></nav>` : ''}
     <main id="view">${banner}${inner}</main>
     ${closing()}`;
 }
@@ -81,6 +82,11 @@ function signInScreen(error = '') {
         ${pwBox('npw', 'new-password', 'New Password', 'aria-describedby="npw-hint"')}<p class="hint" id="npw-hint">8 or more characters. A few words together is easy to remember, like BlueTruck9am.</p>
         ${rememberBox()}${errBox(error)}<button class="btn wide">Save and Sign In</button>
         <p class="hint center">No code? <a href="#" data-act="${s.welcome ? 'welcome-again' : 'forgot'}">Send it again</a>.</p></form>`;
+  } else if (s.step === 'review') {
+    form = !s.sent_to
+      ? `<div class="panel reveal"><h2>Hi ${esc(s.welcome)}. Your Demo Is Ready.</h2><p>${esc(s.title)}. ${s.open ? 'We send one code to open it. No password needed.' : 'It is not open right now. Call or text us and we open it for you.'}</p>${s.open ? waysButtons(s.ways || [], 'review-send') : ''}${errBox(error)}</div>`
+      : `<form data-do="review" class="panel reveal"><h2>Enter Your Code</h2><p class="center">We sent it to <strong>${esc(s.sent_to)}</strong>.</p>${codeBox(s)}${errBox(error)}<button class="btn wide">Open My Demo</button>
+          <p class="hint center">No code? <a href="#" data-act="review-again">Send it another way</a>.</p></form>`;
   } else if (s.step === 'welcome') {
     form = `<div class="panel reveal"><h2>Hi ${esc(s.welcome)}. Your Account Is Ready.</h2><p>Two quick steps: we send a code, then you pick your password. About a minute.</p>${waysButtons(s.ways || [], 'welcome-send')}${errBox(error)}</div>`;
   } else {
@@ -337,6 +343,12 @@ async function route() {
   const p = here(); let m;
   document.body.classList.remove('viewing');
   if (p.startsWith('/practice-pay/')) return mount(await practicePayScreen(p.split('/')[2]));
+  if ((m = /^\/review\/([\w-]{20,40})$/.exec(p))) { // a demo shared by link: one code, then that demo
+    if (S.me && S.me.review_demo) return go('/demo/' + S.me.review_demo, true);
+    if (S.signin.review !== m[1]) { const r = await api('/auth/review?t=' + m[1]); S.signin = r.ok ? { id: '', step: 'review', review: m[1], welcome: r.first_name, title: r.title, open: r.open, ways: r.ways } : { id: '', step: 'login' }; if (!r.ok) return mount(signInScreen(r.error)); }
+    return mount(signInScreen());
+  }
+  if (S.me && S.me.review_demo) { const want = '/demo/' + S.me.review_demo; if (p !== want) return go(want, true); }
   if ((m = /^\/welcome\/([\w-]{20,40})$/.exec(p)) && S.signin.invite !== m[1]) { // an invite link from the office: say hi, send a code, pick a password
     if (S.me) return go('/', true);
     const r = await api('/auth/invite?t=' + m[1]);
@@ -378,6 +390,7 @@ const DO = {
     if (!r.ok) return mount(signInScreen(r.error));
     Object.assign(S.signin, { step: 'newpw', sent_to: r.sent_to, practice_code: r.practice_code || '', channel: d.channel, welcome: '' }); mount(signInScreen());
   },
+  async review(f, d) { const r = await api('/auth/review/check', { code: d.code }); if (!r.ok) return mount(signInScreen(r.error)); S.signin = { id: '', step: 'login' }; await refresh(); go('/demo/' + r.demo_id, true); },
   async newpw(f, d) { const r = await api('/auth/reset/finish', { code: d.code, password: d.password, remember: d.remember }); if (!r.ok) return mount(signInScreen(r.error)); toast('Password saved. You are signed in.'); return signedInNow(); },
   async signup(f, d) {
     const r = await api('/auth/signup', d); if (!r.ok) return mount(signUpScreen(r.error, d));
@@ -396,6 +409,8 @@ const ACT = {
   'other-way'() { Object.assign(S.signin, { sent_to: '', practice_code: '' }); mount(signInScreen()); },
   async 'send-code'(el) { el.disabled = true; const r = await api('/auth/code/send', { channel: el.dataset.channel }); el.disabled = false; if (!r.ok) return mount(signInScreen(r.error)); Object.assign(S.signin, { sent_to: r.sent_to, practice_code: r.practice_code || '' }); mount(signInScreen()); },
   async 'welcome-send'(el) { el.disabled = true; const r = await api('/auth/invite', { t: S.signin.invite, channel: el.dataset.channel }); el.disabled = false; if (!r.ok) return mount(signInScreen(r.error)); Object.assign(S.signin, { step: 'newpw', sent_to: r.sent_to, practice_code: r.practice_code || '' }); mount(signInScreen()); },
+  async 'review-send'(el) { el.disabled = true; const r = await api('/auth/review', { t: S.signin.review, channel: el.dataset.channel }); el.disabled = false; if (!r.ok) return mount(signInScreen(r.error)); Object.assign(S.signin, { sent_to: r.sent_to, practice_code: r.practice_code || '' }); mount(signInScreen()); },
+  'review-again'() { Object.assign(S.signin, { sent_to: '', practice_code: '' }); mount(signInScreen()); },
   'welcome-again'() { S.signin.step = 'welcome'; mount(signInScreen()); },
   async 'reveal'(el) { // a saved device password: one more code first, then shown for one minute
     el.disabled = true; const r = await guarded(`/devices/${el.dataset.id}/reveal`); el.disabled = false;

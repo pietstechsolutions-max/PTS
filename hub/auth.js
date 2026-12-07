@@ -6,6 +6,7 @@
 import crypto from 'node:crypto';
 import { now, log, tell, tellOffice, allow, findUser, isEmail, emailNorm, phoneE164, prettyPhone, settings, fullName, NEEDS } from './core.js';
 import { referredBy } from './grow.js';
+import { linkDemo, demoState } from './review.js';
 
 const MIN = 60000;
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
@@ -58,7 +59,7 @@ async function verifyApi(c, part, form) { // Twilio Verify: texts and calls the 
   if (!r.ok) throw Object.assign(new Error('Code service answered ' + r.status + (j.code ? ' (' + j.code + ')' : '')), { status: r.status });
   return j;
 }
-const PURPOSE = { signin: 'sign-in', setpw: 'password', step: 'security' };
+const PURPOSE = { signin: 'sign-in', setpw: 'password', step: 'security', review: 'demo review' };
 /** Sends one 6-digit code for one purpose. Older unused codes for that purpose stop working. */
 export async function sendCode(db, c, u, channel, purpose) {
   const ways = waysFor(c, u); const way = ways.find((w) => w.channel === channel) || ways[0];
@@ -131,10 +132,11 @@ export async function forgetDevices(db, c, actor, u, id = null) {
 
 // ---------- sessions ----------
 /** Starts a signed-in session. The owner's master key lasts 12 hours; everyone else 30 days. A code just typed counts as the risky-step code for 5 minutes. */
-export async function startSession(db, c, u, { device = '', ua = '', trust = false, viaCode = false, notice = true } = {}) {
+export async function startSession(db, c, u, { device = '', ua = '', trust = false, viaCode = false, notice = true, scope = '' } = {}) {
   const token = rand(); const label = deviceName(ua); const knownBefore = await trustedRow(db, c, u, device);
-  await db.run('INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_seen, stepup_until, label) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    [sha(token + c.pepper), u.id, now(), later((u.role === 'owner' ? 12 * 60 : 30 * 1440) * MIN), now(), viaCode ? later(5 * MIN) : null, label]);
+  await db.run('INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_seen, stepup_until, label, scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    [sha(token + c.pepper), u.id, now(), later((scope ? 24 * 60 : u.role === 'owner' ? 12 * 60 : 30 * 1440) * MIN), now(), viaCode && !scope ? later(5 * MIN) : null, label, scope]);
+  if (scope) { await log(db, u.id, u.id, 'opened a demo with a code', scope); return { token, device: '' }; } // a review pass: one demo, nothing else, no remembered device
   await db.run('UPDATE users SET last_signin = ?, verified_at = COALESCE(verified_at, ?), updated_at = ? WHERE id = ?', [now(), viaCode ? now() : null, now(), u.id]);
   let keep = '';
   if (knownBefore) await db.run('UPDATE trusted_devices SET last_seen = ? WHERE id = ?', [now(), knownBefore.id]);
@@ -280,6 +282,26 @@ export async function inviteSend(db, c, t, channel) {
   const pending = await makePending(db, c, i.user.id, 'setpw', String(i.row.id));
   const r = await sendCode(db, c, i.user, channel, 'setpw');
   return { ...r, pending };
+}
+
+// ---------- a demo shared by link: one code, then that demo and nothing else. No password. ----------
+const REVIEW_GONE = `This demo link is closed or used up. ${STUCK}`;
+export async function reviewInfo(db, c, t) {
+  const L = await linkDemo(db, c, t); if (!L) return no(REVIEW_GONE, 404);
+  return { ok: true, title: L.d.title, first_name: L.u.first_name, open: demoState(L.d) === 'open', ways: waysFor(c, L.u) };
+}
+export async function reviewSend(db, c, t, channel) {
+  const L = await linkDemo(db, c, t); if (!L) return no(REVIEW_GONE, 404);
+  if (demoState(L.d) !== 'open') return no(`This demo is not open right now. ${STUCK}`, 403);
+  const pending = await makePending(db, c, L.u.id, 'review', String(L.d.id));
+  return { ...(await sendCode(db, c, L.u, channel, 'review')), pending };
+}
+export async function reviewCheck(db, c, { pending, code, ua }) {
+  const p = await readPending(db, c, pending, ['review']);
+  if (!p || !p.user) return no(`That took too long. Open the link again. ${STUCK}`, 401);
+  if (!(await checkCode(db, c, p.user, 'review', code))) return no(`That code is not right, or it ran out. Ask for a new one. ${STUCK}`, 401);
+  await dropPending(db, c, pending);
+  return { ok: true, ...(await startSession(db, c, p.user, { ua, viaCode: true, scope: 'demo:' + p.row.extra })), user: p.user, demo_id: Number(p.row.extra) };
 }
 
 // ---------- the office helps a client who is stuck ----------

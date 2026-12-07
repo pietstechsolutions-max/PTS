@@ -507,7 +507,7 @@ test('demo review: 24 hours, point-and-note, send, the owner decides, block shut
   // the office adds a demo: owner only, one page, not a stray file
   assert.equal((await tech.post(`/office/clients/${nina}/demos`, { title: 'First Look', html: page })).status, 403);
   assert.equal((await owner.post(`/office/clients/${nina}/demos`, { title: 'First Look', html: 'just words' })).status, 400);
-  const made = await owner.post(`/office/clients/${nina}/demos`, { title: 'First Look', html: page });
+  const made = await owner.post(`/office/clients/${nina}/demos`, { title: 'First Look', html: page, share: false }); // added, not shared yet
   assert.equal(made.status, 200); const id = made.j.id;
 
   // not opened yet: the client sees it listed but closed, and cannot add notes
@@ -587,4 +587,41 @@ test('demo review: 24 hours, point-and-note, send, the owner decides, block shut
   await db.run('UPDATE demos SET open_until = ? WHERE id = ?', [new Date(Date.now() - 60000).toISOString(), id]);
   view = await late.get('/demos/' + id); assert.equal(view.j.closed, true); assert.equal(view.j.demo.state, 'ended');
   assert.equal((await fetch(`${base}/api/hub/demo-page?t=${encodeURIComponent(pass)}`)).status, 404);
+});
+
+test('jobs 3 and 5: one step to add and share a demo; the link opens that demo with one code and nothing else; Edit It Myself waits for the owner', async () => {
+  const owner = person(); await owner.signIn('office@example.com');
+  const pat = (await db.get("SELECT id FROM users WHERE email = 'demo@example.com'")).id; // a client in good standing
+  const page = '<!doctype html><html><head><title>Shop</title></head><body><h1 id="h">Corner Market</h1><img id="logo" src="data:image/png;base64,iVBORw0KGgo=" alt="logo"><p>Open daily</p></body></html>';
+  const made = await owner.post(`/office/clients/${pat}/demos`, { title: 'Market Site', html: page, hours: 24 });
+  assert.equal(made.status, 200); assert.match(made.j.link, /\/hub\/review\/[\w-]{20,}$/, 'one step: added and shared');
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'demo' ORDER BY id DESC LIMIT 1")).body, /change the words yourself: http/);
+  // the reviewer: link, one code, no password, then only that demo
+  const t = made.j.link.split('/').pop(); const v = person();
+  const info = await v.get('/auth/review?t=' + t); assert.deepEqual([info.j.title, info.j.first_name, info.j.open], ['Market Site', 'Demo', true]);
+  const sent = await v.post('/auth/review', { t, channel: 'sms' }); assert.ok(sent.j.practice_code);
+  const ok = await v.post('/auth/review/check', { code: sent.j.practice_code }); assert.equal(ok.status, 200); assert.equal(ok.j.demo_id, made.j.id);
+  assert.equal((await v.get('/me')).j.review_demo, made.j.id);
+  assert.equal((await v.get('/demos/' + made.j.id)).status, 200);
+  for (const p of ['/home', '/devices', '/invoices', '/tickets', '/account/security', '/demos']) assert.equal((await v.get(p)).status, 403, p + ' is out of reach on a review pass');
+  assert.equal((await v.post('/devices/1/reveal')).status, 403);
+  assert.equal((await person().get('/auth/review?t=' + 'x'.repeat(24))).status, 404, 'a made-up link opens nothing');
+  // Edit It Myself: the client's own version is kept as a suggestion; the demo does not change
+  const edited = page.replace('Corner Market', 'Demo\'s Corner Market').replace('Open daily', 'Open 7 days, 6am to 10pm');
+  const sug = await v.post(`/demos/${made.j.id}/suggest`, { html: edited }); assert.equal(sug.status, 200);
+  assert.equal((await db.get('SELECT html FROM demos WHERE id = ?', [made.j.id])).html, page, 'nothing changes until the owner approves');
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'demo' ORDER BY id DESC LIMIT 1")).body, /made their own changes/);
+  assert.equal((await v.post(`/demos/${made.j.id}/suggest`, { html: 'not a page' })).status, 400);
+  const ov = (await owner.get('/office/demos/' + made.j.id)).j; assert.equal(ov.suggestions.length, 1);
+  const shown = await (await fetch(base + '/api/hub/demo-page?t=' + encodeURIComponent(ov.suggestions[0].page))).text(); assert.match(shown, /Open 7 days/);
+  // the owner uses it: it becomes the waiting After version; the client still sees Before until Publish
+  assert.equal((await owner.post(`/office/demos/${made.j.id}/suggestions/${ov.suggestions[0].id}`, { use: true })).status, 200);
+  const d = await db.get('SELECT * FROM demos WHERE id = ?', [made.j.id]); assert.match(d.next_html, /Open 7 days/); assert.equal(d.html, page);
+  // the framed page carries our helpers marked, so an edited page comes back clean
+  const R = await import('../review.js'); const f = R.framed(page);
+  assert.equal((f.match(/<script data-piets>/g) || []).length, 3); assert.match(f, /piets-ed/);
+  // a reminder goes out once when 3 hours or less are left
+  await db.run('UPDATE demos SET open_until = ?, reminded_at = NULL WHERE id = ?', [new Date(Date.now() + 2 * 3600000).toISOString(), made.j.id]);
+  const c = H.config(process.env); assert.equal(await R.remindDemos(db, c), 1); assert.equal(await R.remindDemos(db, c), 0, 'only once');
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'demo' ORDER BY id DESC LIMIT 1")).body, /closes in about 2 hours/);
 });

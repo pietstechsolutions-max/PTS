@@ -56,30 +56,50 @@ const AGENT = '<style id="piets-rv">.piets-hot{outline:3px solid #02D7F5!importa
   + 'function draw(){Array.prototype.forEach.call(D.querySelectorAll(".piets-pin"),function(p){p.remove()});pins.forEach(function(p){var el=find(p.sel),b=D.createElement("span"),d=D.documentElement,x,y;b.className="piets-pin";b.textContent=p.n;if(el){var r=el.getBoundingClientRect();x=r.left+scrollX-34;y=r.top+scrollY+Math.min(r.height,46)/2-13;if(x<2){x=2;y=r.top+scrollY-30;if(y<2)y=2}}else{x=p.x/1000*d.scrollWidth-13;y=p.y/1000*d.scrollHeight-13}b.style.left=Math.max(2,x)+"px";b.style.top=Math.max(2,y)+"px";D.body.appendChild(b)})}'
   + 'addEventListener("message",function(e){var m=e.data||{};if(m.piets==="pick"){on=!!m.on;D.documentElement.classList.toggle("piets-picking",on);if(!on&&hot){hot.classList.remove("piets-hot");hot=null}}if(m.piets==="pins"){pins=m.pins||[];draw()}if(m.piets==="unpick"&&sel0){sel0.classList.remove("piets-sel");sel0=null}if(m.piets==="lift"&&sel0){var q=sel0.getBoundingClientRect();scrollTo({top:Math.max(0,q.top+scrollY-Math.max(8,(innerHeight-q.height)/2)),behavior:"smooth"})}if(m.piets==="scrollto"){mute=Date.now()+250;scrollTo(0,(Number(m.r)||0)*Math.max(0,D.documentElement.scrollHeight-innerHeight))}if(m.piets==="show"){var el=find(m.sel);if(el){var w=el.getBoundingClientRect();scrollTo({top:Math.max(0,w.top+scrollY-Math.max(8,(innerHeight-w.height)/2)),behavior:"smooth"});el.classList.add("piets-hot");setTimeout(function(){el.classList.remove("piets-hot")},1800)}}});'
   + 'D.addEventListener("mouseover",over,true);D.addEventListener("click",click,true);D.addEventListener("submit",function(e){e.preventDefault()},true);addEventListener("resize",draw);addEventListener("scroll",function(){if(Date.now()<mute)return;var max=D.documentElement.scrollHeight-innerHeight;say({piets:"scroll",r:max>0?scrollY/max:0})},{passive:true});addEventListener("load",function(){draw();say({piets:"ready"})});say({piets:"ready"})})();</script>';
-/** The page as the reviewer's frame gets it: a small storage stand-in first (the frame is boxed in), the pointing helper last. */
+/**
+ * Edit It Myself (Dec 7 2026): the client clicks any words and types, or clicks a photo and picks a new one. Their page is sent
+ * back as a suggested version. Nothing on the demo changes until the owner approves it.
+ */
+const EDITOR = '<style id="piets-ed">html.piets-editing [contenteditable]:focus{outline:3px dashed #7A3DFF!important;outline-offset:3px}html.piets-editing img{cursor:pointer!important}html.piets-editing img:hover{outline:3px solid #02D7F5!important;outline-offset:2px}</style>'
+  + '<script>(function(){var D=document,ed=false,dirty=false;'
+  + 'function say(m){try{parent.postMessage(m,"*")}catch(x){}}'
+  + 'function sel(e){var p=[];while(e&&e.nodeType===1&&e!==D.body&&p.length<10){if(e.id){p.unshift("#"+CSS.escape(e.id));break}var i=1,s=e;while((s=s.previousElementSibling))if(s.tagName===e.tagName)i++;p.unshift(e.tagName.toLowerCase()+":nth-of-type("+i+")");e=e.parentElement}return p.join(">")}'
+  + 'function find(s){try{return s?D.querySelector(s):null}catch(x){return null}}'
+  + 'D.addEventListener("click",function(e){if(!ed)return;var t=e.target;if(t&&t.tagName==="IMG"){e.preventDefault();e.stopPropagation();say({piets:"img",sel:sel(t)});return}var a=t&&t.closest&&t.closest("a[href]");if(a){e.preventDefault()}},true);'
+  + 'D.addEventListener("input",function(){if(ed&&!dirty){dirty=true;say({piets:"dirty"})}},true);'
+  + 'addEventListener("message",function(e){var m=e.data||{};'
+  + 'if(m.piets==="edit"){ed=!!m.on;D.documentElement.classList.toggle("piets-editing",ed);if(ed)D.body.setAttribute("contenteditable","true");else D.body.removeAttribute("contenteditable")}'
+  + 'if(m.piets==="img-set"){var i=find(m.sel);if(i&&i.tagName==="IMG"&&/^data:image\\/(jpeg|png|webp);base64,/.test(m.src||"")){i.removeAttribute("srcset");var pic=i.parentElement;if(pic&&pic.tagName==="PICTURE")Array.prototype.forEach.call(pic.querySelectorAll("source"),function(x){x.remove()});i.src=m.src;if(!dirty){dirty=true;say({piets:"dirty"})}}}'
+  + 'if(m.piets==="grab"){var c=D.documentElement.cloneNode(true);Array.prototype.forEach.call(c.querySelectorAll("script[data-piets],#piets-rv,#piets-ed,.piets-pin"),function(x){x.remove()});'
+  + 'Array.prototype.forEach.call(c.querySelectorAll("[contenteditable]"),function(x){x.removeAttribute("contenteditable")});Array.prototype.forEach.call(c.querySelectorAll("[class*=piets-]"),function(x){x.className=String(x.className).split(/\\s+/).filter(function(k){return k.indexOf("piets-")!==0}).join(" ");if(!x.className)x.removeAttribute("class")});'
+  + 'c.classList.remove("piets-editing","piets-picking");if(!c.className)c.removeAttribute("class");say({piets:"html",html:"<!DOCTYPE html>\\n"+c.outerHTML})}'
+  + '});})();</script>';
+/** The page as the reviewer's frame gets it: a small storage stand-in first (the frame is boxed in), the pointing and editing helpers last. Our own scripts are marked, so a client's edited page comes back without them. */
 export function framed(html) {
-  let h = String(html || '');
-  h = /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, (m) => m + SHIM) : SHIM + h;
-  const at = h.toLowerCase().lastIndexOf('</body>');
-  return at >= 0 ? h.slice(0, at) + AGENT + h.slice(at) : h + AGENT;
+  let h = String(html || ''); const mark = (x) => x.replaceAll('<script>', '<script data-piets>');
+  h = /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, (m) => m + mark(SHIM)) : mark(SHIM) + h;
+  const at = h.toLowerCase().lastIndexOf('</body>'); const tail = mark(AGENT + EDITOR);
+  return at >= 0 ? h.slice(0, at) + tail + h.slice(at) : h + tail;
 }
 export const PAGE_HEADERS = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex',
   // boxed in: its own empty origin (it can never read the hub's sign-in), no network except pictures and fonts, no forms, no pop-ups
   'content-security-policy': "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https:; font-src data: https:; media-src data: https:" };
 const sign = (c, text) => crypto.createHmac('sha256', c.pepper).update(text).digest('hex').slice(0, 40);
 /** A pass for one page, good for 30 minutes. who: c (the client; only while the review is open) or o (the office). which: now or next. */
-export function pagePass(c, d, who, which = 'now') {
+export function pagePass(c, d, who, which = 'now') { // which: now, next, or s<id> (a client's suggested version, office only)
   const exp = Date.now() + 30 * 60000; const text = `${d.id}.${who}.${which}.${exp}`;
   return `${text}.${sign(c, text)}`;
 }
 export async function pageFor(db, c, pass) {
-  const m = /^(\d+)\.(c|o)\.(now|next)\.(\d+)\.([0-9a-f]{40})$/.exec(String(pass || ''));
+  const m = /^(\d+)\.(c|o)\.(now|next|s\d+)\.(\d+)\.([0-9a-f]{40})$/.exec(String(pass || ''));
   if (!m || Number(m[4]) < Date.now()) return null;
   const want = sign(c, `${m[1]}.${m[2]}.${m[3]}.${m[4]}`);
   if (!crypto.timingSafeEqual(Buffer.from(want), Buffer.from(m[5]))) return null;
   const d = await getDemo(db, m[1]); if (!d) return null;
   if (m[2] === 'c' && (m[3] !== 'now' || demoState(d) !== 'open')) return null; // a block or the end of the time shuts the page at once
-  const html = m[3] === 'next' ? d.next_html : d.html;
+  const sug = m[3][0] === 's' ? await db.get('SELECT html FROM demo_suggestions WHERE id = ? AND demo_id = ?', [Number(m[3].slice(1)), d.id]) : null;
+  if (m[3][0] === 's' && m[2] !== 'o') return null;
+  const html = m[3] === 'next' ? d.next_html : sug ? sug.html : m[3] === 'now' ? d.html : '';
   return html ? framed(html) : null;
 }
 
@@ -100,8 +120,10 @@ export async function openDemo(db, c, actor, d, hours = 24) {
   await db.run('UPDATE demos SET open_until = ?, blocked = 0, updated_at = ? WHERE id = ?', [until, now(), d.id]);
   await log(db, actor.id, d.user_id, 'demo review opened', `${d.title}: ${hours} hours`);
   const u = await db.get('SELECT * FROM users WHERE id = ?', [d.user_id]);
-  if (u) await tell(db, c, u, 'Your demo is ready', `${c.name}: your demo "${d.title}" is ready to look at for the next ${hours} hours. Sign in, tap anything on it and tell us what to change: ${c.base}/hub/demo/${d.id}`, 'demo');
-  return { ok: true, open_until: until };
+  await db.run('UPDATE demos SET reminded_at = NULL WHERE id = ?', [d.id]); // a new window gets its own reminder
+  const link = await shareLink(db, c, d);
+  if (u) await tell(db, c, u, 'Your demo is ready', `${c.name}: your demo "${d.title}" is ready for the next ${hours} hours. Open it, tap anything and tell us what to change, or change the words yourself: ${link}`, 'demo');
+  return { ok: true, open_until: until, link };
 }
 export async function blockDemo(db, actor, d, on) {
   await db.run('UPDATE demos SET blocked = ?, updated_at = ? WHERE id = ?', [on ? 1 : 0, now(), d.id]);
@@ -143,7 +165,9 @@ export async function decideNext(db, actor, d, use) {
 }
 export async function officeView(db, c, d) {
   const u = await db.get('SELECT id, first_name, last_name, company, phone, email FROM users WHERE id = ?', [d.user_id]);
-  return { ok: true, demo: meta(d), client: u, notes: (await demoNotes(db, d.id)).map((n) => ({ ...n, sent: !!(d.sent_at && n.created_at <= d.sent_at) })), page: pagePass(c, d, 'o', 'now'), next_page: d.next_html ? pagePass(c, d, 'o', 'next') : '', kinds: NOTE_KINDS, whats: WHATS };
+  const sugs = (await db.all('SELECT s.id, s.state, s.note, s.created_at, u.first_name, u.last_name FROM demo_suggestions s LEFT JOIN users u ON u.id = s.by_id WHERE s.demo_id = ? ORDER BY s.id DESC LIMIT 10', [d.id]))
+    .map((x) => ({ id: x.id, state: x.state, note: x.note, created_at: x.created_at, by: `${x.first_name || ''} ${x.last_name || ''}`.trim(), page: pagePass(c, d, 'o', 's' + x.id) }));
+  return { ok: true, demo: meta(d), client: u, suggestions: sugs, notes: (await demoNotes(db, d.id)).map((n) => ({ ...n, sent: !!(d.sent_at && n.created_at <= d.sent_at) })), page: pagePass(c, d, 'o', 'now'), next_page: d.next_html ? pagePass(c, d, 'o', 'next') : '', kinds: NOTE_KINDS, whats: WHATS };
 }
 
 // ---------- the client ----------
@@ -151,7 +175,8 @@ const CLOSED = 'This review is closed. Call or text 631-871-5957.';
 export async function clientView(db, c, d) {
   const open = demoState(d) === 'open';
   const notes = open ? (await demoNotes(db, d.id)).map((n) => ({ id: n.id, kind: n.kind, kind_name: n.kind_name, what: n.what, spot: n.spot, excerpt: n.excerpt, body: n.body, created_at: n.created_at, status: n.state === 'done' ? 'Done' : d.sent_at && n.created_at <= d.sent_at ? 'Submitted' : 'Draft', mine: n.state === 'new' && !(d.sent_at && n.created_at <= d.sent_at) })) : [];
-  return { ok: true, demo: forClient(meta(d)), closed: !open, notes, page: open ? pagePass(c, d, 'c', 'now') : '', kinds: NOTE_KINDS, whats: WHATS };
+  const mine = (await db.get("SELECT COUNT(*) AS n FROM demo_suggestions WHERE demo_id = ? AND state = 'new'", [d.id])).n;
+  return { ok: true, demo: forClient(meta(d)), closed: !open, notes, page: open ? pagePass(c, d, 'c', 'now') : '', kinds: NOTE_KINDS, whats: WHATS, my_versions: mine };
 }
 export async function addNote(db, user, d, b) {
   if (demoState(d) !== 'open') return { ok: false, status: 403, error: CLOSED };
@@ -172,6 +197,51 @@ export async function removeNote(db, d, noteId) {
   // once a note is sent it is the owner's call: the client can only take back a note that was not sent yet
   const r = await db.run("UPDATE demo_notes SET state = 'removed', decided_at = ? WHERE id = ? AND demo_id = ? AND state = 'new' AND created_at > ?", [now(), Number(noteId), d.id, d.sent_at || '']);
   return r.changes ? { ok: true } : { ok: false, status: 404, error: 'That note is already with Piets.' };
+}
+/** Edit It Myself: the client's edited page is kept as a suggestion. The owner looks at it beside the demo and decides. */
+export async function suggest(db, c, user, d, b) {
+  if (demoState(d) !== 'open') return { ok: false, status: 403, error: CLOSED };
+  const html = String(b.html || '');
+  if (!looksLikePage(html)) return { ok: false, error: 'That did not save. Try again, or call 631-871-5957.' };
+  if (html.length > MAX_HTML) return { ok: false, error: 'That is too big to save. Use fewer or smaller photos, or call 631-871-5957.' };
+  if ((await db.get("SELECT COUNT(*) AS n FROM demo_suggestions WHERE demo_id = ? AND state = 'new'", [d.id])).n >= 5) return { ok: false, error: 'Piets has 5 of your versions waiting already. Give us a moment to look, or call 631-871-5957.' };
+  const r = await db.run('INSERT INTO demo_suggestions (demo_id, by_id, html, note, created_at) VALUES (?, ?, ?, ?, ?)', [d.id, user.id, html, clip(b.note, 400), now()]);
+  await log(db, user.id, d.user_id, 'demo version suggested', d.title);
+  await tellOffice(db, c, `${`${user.first_name} ${user.last_name}`.trim()} made their own changes to the demo "${d.title}" and saved them as a suggestion. Nothing changes until you decide: ${c.base}/hub/office/demos/${d.id}`, 'demo');
+  return { ok: true, id: r.id };
+}
+/** The owner's call on a client's own version: use it as the waiting new version (Before and After still applies), or turn it down. Both are kept. */
+export async function decideSuggestion(db, actor, d, sid, use) {
+  const s = await db.get("SELECT * FROM demo_suggestions WHERE id = ? AND demo_id = ? AND state = 'new'", [Number(sid), d.id]);
+  if (!s) return { ok: false, status: 404, error: 'That version is not waiting.' };
+  if (use) { const r = await proposeNext(db, actor, d, { html: s.html, note: 'The client\'s own edits' + (s.note ? ': ' + s.note : '') }); if (!r.ok) return r; }
+  await db.run('UPDATE demo_suggestions SET state = ?, decided_at = ? WHERE id = ?', [use ? 'used' : 'declined', now(), s.id]);
+  await log(db, actor.id, d.user_id, use ? 'client version moved to after' : 'client version turned down', d.title);
+  return { ok: true };
+}
+// ---------- sharing: one link per demo, one code, then that demo and nothing else ----------
+export async function shareLink(db, c, d) {
+  const t = crypto.randomBytes(18).toString('base64url');
+  await db.run('INSERT INTO demo_links (demo_id, user_id, token_hash, created_at) VALUES (?, ?, ?, ?)', [d.id, d.user_id, crypto.createHash('sha256').update(t + c.pepper).digest('hex'), now()]);
+  return `${c.base}/hub/review/${t}`;
+}
+export async function linkDemo(db, c, t) {
+  if (!/^[\w-]{20,40}$/.test(String(t || ''))) return null;
+  const row = await db.get('SELECT * FROM demo_links WHERE token_hash = ?', [crypto.createHash('sha256').update(t + c.pepper).digest('hex')]);
+  const d = row ? await getDemo(db, row.demo_id) : null; const u = row ? await db.get('SELECT * FROM users WHERE id = ? AND archived = 0', [row.user_id]) : null;
+  return d && u ? { d, u } : null;
+}
+/** Reminders before the time runs out: once, when 3 hours or less are left. Runs from the daily timer and from any hub visit. */
+export async function remindDemos(db, c) {
+  const soon = new Date(Date.now() + 3 * 3600000).toISOString(); const t = now();
+  let n = 0;
+  for (const d of await db.all('SELECT * FROM demos WHERE archived = 0 AND blocked = 0 AND reminded_at IS NULL AND open_until > ? AND open_until <= ?', [t, soon])) {
+    await db.run('UPDATE demos SET reminded_at = ? WHERE id = ?', [t, d.id]);
+    const u = await db.get('SELECT * FROM users WHERE id = ?', [d.user_id]);
+    const left = Math.max(1, Math.round((new Date(d.open_until).getTime() - Date.now()) / 3600000));
+    if (u) { await tell(db, c, u, 'Your demo closes soon', `${c.name}: your demo "${d.title}" closes in about ${left} hour${left === 1 ? '' : 's'}. Any notes or changes? Add them now: ${c.base}/hub/demo/${d.id}`, 'demo'); n++; }
+  }
+  return n;
 }
 export async function sendNotes(db, c, user, d) {
   if (demoState(d) !== 'open') return { ok: false, status: 403, error: CLOSED };

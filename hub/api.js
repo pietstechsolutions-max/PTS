@@ -47,7 +47,7 @@ export async function handle(req, env = process.env) {
   // The daily check (reminders, pauses, monthly invoices). Vercel Cron calls it with the secret.
   if (is('GET', /^\/cron\/billing$/)) {
     if (!c.practice && (!c.cron || req.headers.authorization !== 'Bearer ' + c.cron)) return bad('Not allowed.', 401);
-    return json(200, { ok: true, ...(await H.runDaily(db, c)) });
+    return json(200, { ok: true, ...(await H.runDaily(db, c)), demos_reminded: await R.remindDemos(db, c) });
   }
 
   // A demo page for the review frame. It rides on a 30-minute pass, not on the sign-in cookie, and is boxed in by its own headers.
@@ -97,6 +97,14 @@ export async function handle(req, env = process.env) {
     return r.ok ? signedIn(r) : json(r.status || 400, r);
   }
   if (is('POST', /^\/auth\/signup$/)) return halfway(await A.signUp(db, c, body, req.ip));
+  // a demo shared by link: one code, then that one demo
+  if (is('GET', /^\/auth\/review$/)) { const r = await A.reviewInfo(db, c, req.query.t); return json(r.status || 200, r); }
+  if (is('POST', /^\/auth\/review$/)) return halfway(await A.reviewSend(db, c, body.t, body.channel));
+  if (is('POST', /^\/auth\/review\/check$/)) {
+    if (!c.practice && !(await H.allow(db, 'verify-ip:' + req.ip, 40, 15))) return bad(`Too many tries. Wait 15 minutes. ${A.STUCK}`, 429);
+    const r = await A.reviewCheck(db, c, { pending: jar.hub_p, code: body.code, ua });
+    return r.ok ? json(200, { ok: true, demo_id: r.demo_id }, { 'set-cookie': [cookie('hub_s', r.token, 24 * 3600), cookie('hub_p', '', 0, 'Strict')] }) : json(r.status || 400, r);
+  }
   if (is('GET', /^\/auth\/invite$/)) { const r = await A.inviteInfo(db, c, req.query.t); return json(r.status || 200, r); }
   if (is('POST', /^\/auth\/invite$/)) return halfway(await A.inviteSend(db, c, body.t, body.channel));
   if (is('POST', /^\/auth\/signout$/)) { await H.signOut(db, c, token); return json(200, { ok: true }, setCookie('', 0)); }
@@ -123,6 +131,14 @@ export async function handle(req, env = process.env) {
   // ---- signed-in people only ----
   const me = await H.sessionUser(db, c, token);
   if (!me) return bad('Please sign in.', 401);
+  // a review pass (opened with one code from a demo link) reaches that one demo and nothing else
+  const scope = me.session.scope || '';
+  if (scope.startsWith('demo:')) {
+    const did = Number(scope.slice(5));
+    if (is('GET', /^\/me$/)) return json(200, { ok: true, user: { first_name: me.first_name, name: H.fullName(me) }, review_demo: did, account: null, tickets_open: 0, office: false, owner: false, practice: c.practice });
+    const ok = new RegExp('^/demos/' + did + '(/notes(/\\d+/remove)?|/send|/suggest)?$').test(path);
+    if (!ok) return bad(`This sign-in only opens your demo. ${A.STUCK}`, 403);
+  }
   // the few risky things (seeing a saved password, changing Wi-Fi, the card, the phone, email or password) need one more code
   const needCode = async () => (await A.stepped(me) ? null : json(428, { ok: false, need_code: true, error: 'For your safety, enter a quick code first.', ways: A.waysFor(c, me) }));
   if (is('POST', /^\/step\/send$/)) { const r = await A.sendCode(db, c, me, body.channel, 'step'); return json(r.status || (r.ok ? 200 : 400), r); }
@@ -143,6 +159,7 @@ export async function handle(req, env = process.env) {
   const isOffice = OFFICE.includes(me.role); const isOwner = me.role === 'owner';
 
   if (is('GET', /^\/me$/)) {
+    if (!c.practice) await R.remindDemos(db, c).catch((e) => console.error('hub demo reminders', e)); // one look for demos closing within 3 hours, on any visit
     if (!c.practice) await H.dailyOnce(db, c).catch((e) => console.error('hub daily check', e)); // backup for the daily timer
     const open = me.role === 'client' ? (await db.get("SELECT COUNT(*) AS n FROM tickets WHERE user_id = ? AND archived = 0 AND status != 'solved'", [acc.id])).n : (await db.get("SELECT COUNT(*) AS n FROM tickets WHERE archived = 0 AND status != 'solved'")).n;
     return json(200, { ok: true, user: H.publicUser(me), account: acct, tickets_open: open, office: isOffice, owner: isOwner, practice: c.practice, holder: acc.id !== me.id ? H.fullName(acc) : '', has: me.role === 'client' ? await G.owned(db, acc.id) : null });
@@ -214,11 +231,11 @@ export async function handle(req, env = process.env) {
     if (is('GET', /^\/refer$/)) return json(200, { ok: true, ...(await G.referral(db, c, acc)) });
     // demo review: look at the demo, point at things, leave notes, send them to the office
     if (is('GET', /^\/demos$/)) return json(200, { ok: true, demos: acct.locked ? [] : await R.listDemos(db, acc.id, true) });
-    if ((x = /^\/demos\/(\d+)(\/notes(?:\/(\d+)\/remove)?|\/send)?$/.exec(path))) {
+    if ((x = /^\/demos\/(\d+)(\/notes(?:\/(\d+)\/remove)?|\/send|\/suggest)?$/.exec(path))) {
       const d = await R.getDemo(db, x[1]); if (!d || d.user_id !== acc.id) return bad('Not found.', 404);
       if (acct.locked) return bad(`Your account is locked. Pay what is due and this opens again. ${A.STUCK}`, 403);
       if (m === 'GET' && !x[2]) return json(200, await R.clientView(db, c, d));
-      if (m === 'POST' && x[2]) { const r = x[2] === '/send' ? await R.sendNotes(db, c, me, d) : x[3] ? await R.removeNote(db, d, x[3]) : await R.addNote(db, me, d, body); return json(r.status || (r.ok ? 200 : 400), r); }
+      if (m === 'POST' && x[2]) { const r = x[2] === '/send' ? await R.sendNotes(db, c, me, d) : x[2] === '/suggest' ? await R.suggest(db, c, me, d, body) : x[3] ? await R.removeNote(db, d, x[3]) : await R.addNote(db, me, d, body); return json(r.status || (r.ok ? 200 : 400), r); }
     }
     return bad('Not found.', 404);
   }
@@ -235,7 +252,11 @@ export async function handle(req, env = process.env) {
   if ((x = /^\/office\/clients\/(\d+)\/demos$/.exec(path))) {
     const u = await client(x[1]); if (!u) return bad('Not found.', 404);
     if (m === 'GET') return json(200, { ok: true, demos: await R.listDemos(db, u.id) });
-    if (m === 'POST') { const no = ownerOnly(); if (no) return no; const r = await R.addDemo(db, me, u.id, body); return json(r.ok ? 200 : 400, r); }
+    if (m === 'POST') {
+      const no = ownerOnly(); if (no) return no; const r = await R.addDemo(db, me, u.id, body); if (!r.ok) return json(400, r);
+      if (body.share === false) return json(200, r); // one step: add it and share it (the client gets one link; a reminder goes before the time runs out)
+      const o = await R.openDemo(db, c, me, await R.getDemo(db, r.id), body.hours); return json(200, { ...r, ...o });
+    }
   }
   if ((x = /^\/office\/demos\/(\d+)(\/open|\/block|\/next|\/decide)?$/.exec(path))) {
     const d = await R.getDemo(db, x[1]); if (!d) return bad('Not found.', 404);
@@ -245,6 +266,10 @@ export async function handle(req, env = process.env) {
       const r = x[2] === '/open' ? await R.openDemo(db, c, me, d, body.hours) : x[2] === '/block' ? await R.blockDemo(db, me, d, !!body.on) : x[2] === '/next' ? await R.proposeNext(db, me, d, body) : await R.decideNext(db, me, d, !!body.use);
       return json(r.status || (r.ok ? 200 : 400), r);
     }
+  }
+  if ((x = is('POST', /^\/office\/demos\/(\d+)\/suggestions\/(\d+)$/))) {
+    const no = ownerOnly(); if (no) return no; const d = await R.getDemo(db, x[1]); if (!d) return bad('Not found.', 404);
+    const r = await R.decideSuggestion(db, me, d, x[2], !!body.use); return json(r.status || (r.ok ? 200 : 400), r);
   }
   if ((x = is('POST', /^\/office\/demo-notes\/(\d+)$/))) { const no = ownerOnly(); if (no) return no; const r = await R.decideNote(db, me, x[1], body.state); return json(r.status || (r.ok ? 200 : 400), r); }
   if (is('GET', /^\/office\/demos-waiting$/)) return json(200, { ok: true, demos: await R.demosWaiting(db) });

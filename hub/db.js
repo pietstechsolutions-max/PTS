@@ -93,6 +93,11 @@ export const SCHEMA = [
     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, trade TEXT NOT NULL DEFAULT '', line TEXT NOT NULL DEFAULT '', url TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '',
     deal TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1, archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS partner_clicks (id INTEGER PRIMARY KEY AUTOINCREMENT, partner_id INTEGER NOT NULL, user_id INTEGER, created_at TEXT NOT NULL)`,
+  // jobs 3 and 5 (Dec 7 2026): the client's own edits to a demo (a suggested version), and the one link that opens one demo with a code
+  `CREATE TABLE IF NOT EXISTS demo_suggestions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, demo_id INTEGER NOT NULL, by_id INTEGER, html TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL, decided_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS demo_links (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, demo_id INTEGER NOT NULL, user_id INTEGER NOT NULL, token_hash TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS invites (
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, token_hash TEXT NOT NULL UNIQUE, created_by INTEGER, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT)`
 ];
@@ -107,7 +112,7 @@ export const UPGRADES = [
   ['devices', 'login_consent_at', 'TEXT'], ['devices', 'login_consent_note', "TEXT NOT NULL DEFAULT ''"],
   // job 1 (Dec 7 2026): the full lock after the pause, one more person on an account, the client's Square customer record
   ['users', 'locked_at', 'TEXT'], ['users', 'account_of', 'INTEGER'], ['users', 'square_id', "TEXT NOT NULL DEFAULT ''"],
-  ['users', 'ref_code', "TEXT NOT NULL DEFAULT ''"]
+  ['users', 'ref_code', "TEXT NOT NULL DEFAULT ''"], ['sessions', 'scope', "TEXT NOT NULL DEFAULT ''"], ['demos', 'reminded_at', 'TEXT']
 ];
 
 const clean = (v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v);
