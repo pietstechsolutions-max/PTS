@@ -126,3 +126,24 @@ ALSO BE A LOGIN FOR CLIENTS ON THE TOP OF THE SITE...")
                   faint menu and small text, dark sign-in, grey rooms, picture mismatches). Worked on: pictures with plain middles
                   (track, lbiz, sup_van, door, ds_laptop, apt, fhq_van, office), solid menu back, lighter dimming. Not re-reviewed.
                 - A rectangle seen over the demo frame in test-browser captures does not show in the owner's real Chrome.
+
+Dec 7 2026, 1:15 AM  Client Hub look v3.1 (owner, 12:54 AM: the van picture has to go, "the phone was better", top bar glassy or flowing with the website)
+                - No van pictures left in the hub. Sign-in is back on the phone picture (`phone`). Support sits on `mount`
+                  (a camera going up under a lit roofline). Office tickets sits on `bench` (a repair on the bench).
+                  Tried first and dropped: `sup_night`, `fhq_office` (pictured monitor text behind the headline).
+                - Top bar, tab pill and the phone dock are clear glass with the website bar's own recipe (LOOK v3.1 at the end of
+                  hub.css), with solid fallbacks for no backdrop-filter, reduced transparency and slow devices (fx-lite).
+                - A deeper shade sits behind the sign-in words, because they lie on the pictured phone screen.
+                - Menu tab "Help" is now "Support", the same word as its page. Sign-in chips: Billing, Support.
+                - New script: v21/cap_signin25.py (sign-in screen on candidate pictures, wide and phone).
+                - Blind review round 1 of v3.1 (against v3): "better: yes", verdict "fix" (8). Worked on: the top bar is now clear
+                  at the top of a page and smoked glass once content scrolls under it (html.scrolled, set in field.js), so white
+                  bills under it keep the logo and phone readable; deeper shade behind phone headlines; list rows centered on
+                  phones; long headlines wrap in even lines; office tickets on `nf_cable` (the bench photo had a smear), demo
+                  review and the home demo card on `ds_tablet` (brighter and sharper than `ds_laptop`); sign-in words get a
+                  soft masked blur behind them; code step labels centered. The box over the demo frame is a test-browser
+                  capture fault: it is not there in the owner's real Chrome (checked 1:32 AM on the published preview).
+                - Blind review round 2: "better: yes", verdict "fix" (6 of the 8 resolved, 2 partial, 8 new notes). The loop stops at
+                  two rounds. Worked on after it, not reviewed again: demo review on `loc_cap` (a sharp main-street picture, the
+                  tablet photo hid its only sharp part behind the words); the home demo card is plain frosted glass; device rows
+                  centered on phones; phone numbers never break across lines; the sign-in picture is dimmed less.

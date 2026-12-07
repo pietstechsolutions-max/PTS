@@ -8,11 +8,11 @@ export async function refresh() { const r = await api('/me'); S.me = r.ok ? r : 
 export function mount(html) { app.innerHTML = html; window.scrollTo(0, 0); const f = app.querySelector('[autofocus]'); if (f) f.focus({ preventScroll: true }); }
 
 // ---------- the frame every signed-in screen sits in ----------
-const CLIENT_TABS = [['/', 'Home', 'home'], ['/cameras', 'Cameras', 'camera'], ['/website', 'Website', 'globe'], ['/billing', 'Billing', 'card'], ['/help', 'Help', 'help']];
+const CLIENT_TABS = [['/', 'Home', 'home'], ['/cameras', 'Cameras', 'camera'], ['/website', 'Website', 'globe'], ['/billing', 'Billing', 'card'], ['/help', 'Support', 'help']];
 export function shell(inner, active, tabs = CLIENT_TABS, tag = 'CLIENT HUB', quiet = false) {
   const me = S.me; const initials = (me.user.first_name[0] || '') + (me.user.last_name[0] || '');
   const on = (href) => (href === active ? ' class="on" aria-current="page"' : '');
-  const links = tabs.map(([href, label, ic]) => `<a href="${BASE}${href === '/' ? '' : href}"${on(href)}>${icon(ic)}<span>${label}</span>${label === 'Help' && me.tickets_open && !me.office ? `<b class="count">${me.tickets_open}</b>` : ''}${label === 'Tickets' && me.tickets_open ? `<b class="count">${me.tickets_open}</b>` : ''}</a>`).join('');
+  const links = tabs.map(([href, label, ic]) => `<a href="${BASE}${href === '/' ? '' : href}"${on(href)}>${icon(ic)}<span>${label}</span>${label === 'Support' && me.tickets_open && !me.office ? `<b class="count">${me.tickets_open}</b>` : ''}${label === 'Tickets' && me.tickets_open ? `<b class="count">${me.tickets_open}</b>` : ''}</a>`).join('');
   const a = me.account;
   const banner = !a || quiet ? '' : a.paused
     ? `<div class="banner bad reveal" role="alert"><div><strong>Your account is paused.</strong> Pay what is due and everything turns back on as soon as your payment is in.</div><a class="btn" href="${BASE}/billing">Pay Now</a></div>`
@@ -50,7 +50,7 @@ function signedOut(inner) {
   return `${strip()}<header class="top"><div class="in"><a class="brand" href="${BASE}/" aria-label="Piets hub home"><img src="${LOGO}" alt=""><span>PIETS<small>CLIENT HUB</small></span></a><span class="grow"></span><a class="tel" href="tel:${TEL}"><span>24/7 </span>631-871-5957</a></div></header><main id="view" class="narrow">${inner}</main>${closing()}`;
 }
 /** What is inside the hub, as four small moving tiles: the first screen shows it instead of only saying it. */
-const inside = () => `<div class="inside" aria-hidden="true">${[['camera', 'Cameras'], ['globe', 'Website'], ['card', 'Bills'], ['help', 'Help']].map(([ic, t], i) => `<span style="--i:${i}">${icon(ic)}<b>${t}</b></span>`).join('')}</div>`;
+const inside = () => `<div class="inside" aria-hidden="true">${[['camera', 'Cameras'], ['globe', 'Website'], ['card', 'Billing'], ['help', 'Support']].map(([ic, t], i) => `<span style="--i:${i}">${icon(ic)}<b>${t}</b></span>`).join('')}</div>`;
 function signInScreen(error = '') {
   const s = S.signin;
   const form = s.step === 'id'

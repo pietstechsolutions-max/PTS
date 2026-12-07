@@ -11,7 +11,7 @@ for (const f of ['hub.js', 'ui.js', 'office.js', 'field.js', 'review.js']) fs.co
 fs.writeFileSync(path.join(out, 'hub.css'), fs.readFileSync(path.join(app, 'hub.css'), 'utf8').replaceAll('/assets/cine/fonts/', 'fonts/').replaceAll('/assets/cine/sc/', 'sc/'));
 // the website's own scene pictures the hub sits on (small, tall and depth copies; the big copies stay on the real site only)
 fs.mkdirSync(path.join(out, 'sc'), { recursive: true });
-for (const n of ['aerial', 'track', 'turret', 'lbiz', 'fin_desk', 'sup_van', 'door', 'ds_laptop', 'apt', 'fhq_van', 'rack', 'office']) for (const v of ['-m', '-p', '-d', '-pd']) fs.copyFileSync(path.join(ROOT, 'scripts', 'site-cine', 'assets', 'cine', 'sc', n + v + '.webp'), path.join(out, 'sc', n + v + '.webp'));
+for (const n of ['aerial', 'phone', 'turret', 'lbiz', 'fin_desk', 'mount', 'door', 'loc_cap', 'apt', 'nf_cable', 'rack', 'office']) for (const v of ['-m', '-p', '-d', '-pd']) fs.copyFileSync(path.join(ROOT, 'scripts', 'site-cine', 'assets', 'cine', 'sc', n + v + '.webp'), path.join(out, 'sc', n + v + '.webp'));
 for (const f of ['bricolage-700.woff2', 'bricolage-800.woff2', 'inter-var.woff2', 'jbmono-500.woff2']) fs.copyFileSync(path.join(ROOT, 'public', 'assets', 'cine', 'fonts', f), path.join(out, 'fonts', f));
 fs.copyFileSync(path.join(ROOT, 'public', 'assets', 'cine', 'img', 'logo-mark.svg'), path.join(out, 'logo-mark.svg'));
 fs.copyFileSync(path.join(ROOT, 'hub', 'preview', 'preview.js'), path.join(out, 'preview.js'));

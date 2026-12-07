@@ -552,11 +552,11 @@ main:not(.narrow)>.status{min-height:clamp(320px,54vh,580px);display:flex;flex-d
 .tiles a[href$="/cameras"]{--tpic:url(/assets/cine/sc/turret-m.webp)}
 .tiles a[href$="/website"]{--tpic:url(/assets/cine/sc/lbiz-m.webp)}
 .tiles a[href$="/billing"]{--tpic:url(/assets/cine/sc/fin_desk-m.webp)}
-.tiles a[href$="/help"]{--tpic:url(/assets/cine/sc/sup_van-m.webp)}
-.tiles a[href$="/office/tickets"]{--tpic:url(/assets/cine/sc/fhq_van-m.webp)}
+.tiles a[href$="/help"]{--tpic:url(/assets/cine/sc/mount-m.webp)}
+.tiles a[href$="/office/tickets"]{--tpic:url(/assets/cine/sc/nf_cable-m.webp)}
 .tiles a[href$="/office/clients"]{--tpic:url(/assets/cine/sc/turret-m.webp)}
 .tiles a[href$="/office/clients"]:nth-child(4){--tpic:url(/assets/cine/sc/apt-m.webp)}
-.rv-home{border:1px solid rgba(255,255,255,.24);background:linear-gradient(180deg,rgba(5,9,50,.66),rgba(5,9,50,.9)),url(/assets/cine/sc/ds_laptop-m.webp) center 40%/cover no-repeat;box-shadow:0 26px 70px rgba(2,6,40,.55)}
+.rv-home{border:1px solid rgba(255,255,255,.24);background:linear-gradient(160deg,rgba(30,44,128,.62),rgba(12,18,84,.70) 50%,rgba(34,20,112,.66));box-shadow:0 26px 70px rgba(2,6,40,.55)}
 .inside span{background:rgba(6,12,56,.72);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .closing{background:linear-gradient(180deg,rgba(3,6,36,0),rgba(3,6,36,.88) 36%,#04072a)}
 @media (max-width:899px){
@@ -584,3 +584,47 @@ main.narrow .panel input,main.narrow .panel select{background:rgba(255,255,255,.
 main.narrow .panel input::placeholder{color:rgba(255,255,255,.72)}
 main.narrow .panel .fine,main.narrow .panel label,main.narrow .panel .f>span{color:#fff;text-shadow:0 1px 8px rgba(2,6,36,.7)}
 main.narrow .inside span{background:linear-gradient(160deg,rgba(255,255,255,.26),rgba(255,255,255,.08));-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);border:1px solid rgba(255,255,255,.45);color:#fff}
+
+/* =====================================================================================================================
+   LOOK v3.1 (Dec 7 2026): the top bar works like the website's own bar: clear at the top of a page, so the picture runs
+   to the top edge, and smoked glass once content scrolls under it. The menu pill and the phone dock are clear glass.
+   ===================================================================================================================== */
+.top{background:linear-gradient(180deg,rgba(3,8,44,.5),rgba(3,8,44,0));-webkit-backdrop-filter:none;backdrop-filter:none;border-bottom:0;box-shadow:none}
+.top::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity .28s ease;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.03)),rgba(7,18,54,.44);-webkit-backdrop-filter:blur(22px) saturate(180%) brightness(.55);backdrop-filter:blur(22px) saturate(180%) brightness(.55);border-bottom:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 12px 30px rgba(1,8,30,.22)}
+.scrolled .top::before{opacity:1}
+.top a,.top button,.top span{text-shadow:0 1px 2px rgba(0,8,30,.45)}
+.tabs .in{background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.05)) padding-box,linear-gradient(rgba(6,16,48,.34),rgba(6,16,48,.34)) padding-box,linear-gradient(120deg,rgba(255,255,255,.62),rgba(255,255,255,.1) 36%,rgba(2,215,245,.42) 70%,rgba(255,255,255,.36)) border-box;border:1px solid transparent;-webkit-backdrop-filter:blur(18px) saturate(175%) brightness(.86);backdrop-filter:blur(18px) saturate(175%) brightness(.86);box-shadow:0 10px 34px rgba(1,8,30,.3),inset 0 1px 0 rgba(255,255,255,.32),inset 0 -1px 0 rgba(255,255,255,.06)}
+.tabs a{text-shadow:0 1px 2px rgba(0,8,30,.4)}.tabs a.on{text-shadow:none}
+@media (max-width:640px){
+  .tabs{background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.05)) padding-box,linear-gradient(rgba(6,16,48,.42),rgba(6,16,48,.42)) padding-box,linear-gradient(120deg,rgba(255,255,255,.62),rgba(255,255,255,.1) 36%,rgba(2,215,245,.42) 70%,rgba(255,255,255,.36)) border-box;border:1px solid transparent;-webkit-backdrop-filter:blur(22px) saturate(175%) brightness(.8);backdrop-filter:blur(22px) saturate(175%) brightness(.8);box-shadow:0 18px 44px rgba(2,6,40,.5),inset 0 1px 0 rgba(255,255,255,.32)}
+  .tabs .in{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){.top::before{background:rgba(7,18,54,.94)}.tabs .in{background:rgba(7,16,50,.92)}@media (max-width:640px){.tabs{background:rgba(7,16,50,.95)}.tabs .in{background:none}}}
+@media (prefers-reduced-transparency:reduce){.top::before,.tabs .in{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(7,16,50,.94)}.top::before{opacity:1}}
+.fx-lite .top::before,.fx-lite .tabs .in{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(7,16,50,.92)}
+@media (max-width:640px){.fx-lite .tabs{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(7,16,50,.95)}.fx-lite .tabs .in{background:none}}
+/* sign-in: the words sit on the picture's phone screen, so the shade behind them is a little deeper there */
+main.narrow>.hero::before{inset:-4% 0;background:radial-gradient(closest-side,rgba(3,8,44,.66),rgba(3,8,44,.42) 58%,rgba(3,8,44,0));-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);-webkit-mask-image:radial-gradient(closest-side,#000 78%,transparent);mask-image:radial-gradient(closest-side,#000 78%,transparent)}
+.fx-lite main.narrow>.hero::before{-webkit-backdrop-filter:none;backdrop-filter:none}
+.rv-home h2,.rv-home strong,.rv-home small,.rv-home p{text-shadow:0 1px 10px rgba(2,6,36,.85)}
+/* long names in a headline wrap in even lines instead of running edge to edge */
+.head h1,.status h1{text-wrap:balance;overflow-wrap:break-word;padding-inline:clamp(12px,4vw,48px)}
+@media (max-width:640px){
+  /* phones: a deeper shade behind the headline (pale parts of a picture sit right under it) and list rows centered like the rest */
+  main:not(.narrow)>.head::before,main:not(.narrow)>.status::before{inset:-6% 0;background:radial-gradient(closest-side,rgba(3,8,44,.64),rgba(3,8,44,.42) 60%,rgba(3,8,44,0))}
+  .row{flex-direction:column;align-items:center;text-align:center;gap:8px}
+  .row>span,.row>span:first-child,.also .row>span:nth-child(2){flex:none;max-width:100%}
+  .row>.end{flex:none;justify-content:center}
+}
+/* sign-in and code steps: every label and field line sits on the centre line */
+main.narrow .panel label,main.narrow .panel .f>span,main.narrow .panel .f>small,main.narrow .panel .fine{text-align:center}
+main.narrow .panel input.code{text-align:center}
+/* round 2 of the blind review: phone numbers never break across lines; device rows centered on phones; the sign-in picture is dimmed less so the pictured phone and hand stay visible */
+a[href^="tel:"],.nb{white-space:nowrap}
+@media (max-width:640px){
+  .item>summary{grid-template-columns:26px minmax(0,1fr) 26px;text-align:center}
+  .item>summary>span:first-child{grid-column:2}
+  .item>summary>.end{grid-column:2;grid-row:2;justify-content:center}
+  .item>summary::after{grid-column:3;grid-row:1;justify-self:end}
+}
+body:has(main.narrow)::after{background:radial-gradient(120% 70% at 50% 24%,rgba(3,8,44,0),rgba(3,8,44,.22) 72%),linear-gradient(180deg,rgba(3,8,44,.30) 0%,rgba(3,8,44,.10) 22%,rgba(4,8,48,.16) 60%,rgba(4,6,40,.34) 100%)}

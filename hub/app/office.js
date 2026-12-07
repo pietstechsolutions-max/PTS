@@ -55,7 +55,7 @@ async function today(waiting = []) {
 // ---------- Clients ----------
 async function clients() {
   const r = await api('/office/clients'); if (!r.ok) return oops(r, '/office/clients');
-  const rows = r.clients.map((c) => `<a class="row" data-find="${esc([c.name, c.company, c.town, c.phone, c.email].join(' ').toLowerCase())}" href="${BASE}/office/clients/${c.id}"><span><strong>${esc(c.name)}</strong><small>${esc([c.company, c.town, c.phone || c.email].filter(Boolean).join(' · '))}</small></span>
+  const rows = r.clients.map((c) => `<a class="row" data-find="${esc([c.name, c.company, c.town, c.phone, c.email].join(' ').toLowerCase())}" href="${BASE}/office/clients/${c.id}"><span><strong>${esc(c.name)}</strong><small>${esc([c.company, c.town].filter(Boolean).join(' · '))}${(c.company || c.town) && (c.phone || c.email) ? ' · ' : ''}<span class="nb">${esc(c.phone || c.email || '')}</span></small></span>
       <span class="end">${acctChips(c, r.money)}${r.money && c.account.owes_cents ? `<b>${money(c.account.owes_cents)}</b>` : ''}</span></a>`).join('');
   return frame(head('Office', 'Clients', plural(r.clients.length, 'client') + ' in the hub.') + `
     <section class="panel reveal"><input type="search" data-filter placeholder="Find a client" aria-label="Find a client by name, business, town or number">${rows || '<p class="fine">No clients yet. Add the first one below.</p>'}<p class="fine" data-none hidden>No client matches that.</p></section>

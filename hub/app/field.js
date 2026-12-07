@@ -10,10 +10,10 @@ const CALM = mq('(prefers-reduced-motion: reduce)');
 const PHONE = mq('(hover: none) and (pointer: coarse)') || innerWidth < 760;
 const PIC = PREVIEW ? 'sc/' : '/assets/cine/sc/';
 // which picture goes with which screen (first match wins)
-const PICS = [[/^\/office\/demos\//, 'ds_laptop'], [/^\/office\/clients/, 'apt'], [/^\/office\/tickets/, 'fhq_van'], [/^\/office\/billing/, 'fin_desk'], [/^\/office\/settings/, 'rack'],
-  [/^\/office/, 'office'], [/^\/cameras/, 'turret'], [/^\/website/, 'lbiz'], [/^\/billing/, 'fin_desk'], [/^\/help/, 'sup_van'],
-  [/^\/account/, 'door'], [/^\/demo\//, 'ds_laptop'], [/^\/practice-pay/, 'fin_desk']];
-const pickPic = () => { if (!document.querySelector('.tabs')) return 'track'; const p = here(); const hit = PICS.find(([re]) => re.test(p)); return hit ? hit[1] : 'aerial'; };
+const PICS = [[/^\/office\/demos\//, 'loc_cap'], [/^\/office\/clients/, 'apt'], [/^\/office\/tickets/, 'nf_cable'], [/^\/office\/billing/, 'fin_desk'], [/^\/office\/settings/, 'rack'],
+  [/^\/office/, 'office'], [/^\/cameras/, 'turret'], [/^\/website/, 'lbiz'], [/^\/billing/, 'fin_desk'], [/^\/help/, 'mount'],
+  [/^\/account/, 'door'], [/^\/demo\//, 'loc_cap'], [/^\/practice-pay/, 'fin_desk']];
+const pickPic = () => { if (!document.querySelector('.tabs')) return 'phone'; const p = here(); const hit = PICS.find(([re]) => re.test(p)); return hit ? hit[1] : 'aerial'; };
 
 // ---------- 1. the picture world (2.5D) ----------
 (function world() {
@@ -109,3 +109,7 @@ if (!CALM) {
   new MutationObserver(scan).observe(document.getElementById('app') || document.body, { childList: true, subtree: true });
   scan();
 }
+
+// 4. The top bar is clear at the top of a page and turns into glass once content scrolls under it (hub.css, LOOK v3.1).
+const markScroll = () => document.documentElement.classList.toggle('scrolled', scrollY > 6);
+addEventListener('scroll', markScroll, { passive: true }); addEventListener('hub:route', () => requestAnimationFrame(markScroll)); markScroll();
