@@ -52,9 +52,15 @@ export const closing = () => `<footer class="closing">
   </footer>`;
 const head = (kicker, title, sub = '', action = '') => `<div class="head reveal"><span class="kicker">${esc(kicker)}</span><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}${action}</div>`;
 
+/** The late-bill steps, worded once and shown on both the Billing page and the Terms page (job 9 review: they must match). */
+export const lateSteps = (pauseDay, lockDay, reminders = []) => `<ol class="how"><li>We send friendly reminders${reminders.length ? ` on day ${reminders.join(', ')}` : ''}.</li>
+  <li>On day ${pauseDay} late, your camera and website pages in the hub pause.</li><li>On day ${lockDay} late, every hub page except Billing and Support locks, and websites or services Piets hosts for you may be switched off until the bill is paid.</li>
+  <li>Piets never touches, switches off or removes equipment you own.</li><li>Paying turns everything back on: a card right away, a bank transfer when your bank confirms it.</li></ol>`;
+const nbPhone = (h) => h.replaceAll('631-871-5957', '<span class="nb">631-871-5957</span>').replace(/(<a [^>]*>)<span class="nb">631-871-5957<\/span>/g, '$1631-871-5957');
 // ---------- job 9: Terms and Privacy, in plain words. The numbers come from Settings, so the page always matches the rules the hub runs. ----------
 // Written for the owner's lawyer to read before the first real client (not legal advice).
-function legalPage(which) {
+function legalPage(which) { return nbPhone(legalBody(which)); }
+function legalBody(which) {
   const t = S.pub?.terms || { pause_day: 14, lock_day: 30, card_pct: 4, ach_pct: 2, ach_open: false, consent: '' };
   const sec = (h, body) => `<section class="panel reveal legal-body"><h2>${h}</h2>${body}</section>`;
   const updated = '<p class="fine center reveal">Updated December 7, 2026. Questions? Call or text <a href="tel:' + TEL + '">631-871-5957</a>.</p>';
@@ -73,15 +79,14 @@ function legalPage(which) {
     + sec('Prices And Paying', `<ul class="how dots"><li>Every bill shows each way to pay with its full price before you pay. The card price is the regular price, the same for any debit or credit card.</li>
       <li>Cash, check, wire and Zelle get the cash discount price.${t.ach_open ? ` A bank transfer (ACH) gets the bank transfer price.` : ''} Nothing is added at checkout.</li>
       <li>Saving a card is your choice. Before a card is saved you agree to these words: <em>${esc(t.consent)}</em></li></ul>`)
-    + sec('Late Bills', `<ol class="how"><li>We send friendly reminders.</li><li>On day ${t.pause_day} late, your camera and website pages in the hub pause.</li><li>On day ${t.lock_day} late, every hub page except Billing and Support locks, and websites or services Piets hosts for you may be switched off until the bill is paid.</li>
-      <li>Piets never touches, switches off or removes equipment you own.</li><li>Paying turns everything back on: a card right away, a bank transfer when your bank confirms it.</li></ol><p class="fine">Tight month? Tell us before it is late and we work it out.</p>`)
+    + sec('Late Bills', `${lateSteps(t.pause_day, t.lock_day, t.reminders || [])}<p class="fine">Tight month? Tell us before it is late and we work it out.</p>`)
     + sec('Your Systems', '<ul class="how dots"><li>Tickets are for what Piets installed or runs. For anything else, ask us and we reach out.</li><li>Wi-Fi changes from the hub drop everyone off the Wi-Fi for a moment. Some devices need to be set up again after a name or password change.</li><li>Camera viewing happens on the maker\'s own page or app.</li><li>Demo websites are open for review for a set time. Nothing changes on your site until Piets approves it.</li></ul>')
     + sec('Messages', '<p>By signing up you agree that we may text or email your sign-in codes and account notices. Message and data rates may apply. Do not want texts? Untick it on your Account page, or tell us, and pick email when a code is sent.</p>') + updated;
 }
 
 // ---------- signed out ----------
-function signedOut(inner) {
-  return `${strip()}<header class="top"><div class="in"><a class="brand" href="${BASE}/" aria-label="Piets hub home"><img src="${LOGO}" alt=""><span>PIETS<small>CLIENT HUB</small></span></a><span class="grow"></span><a class="tel" href="tel:${TEL}"><span>24/7 </span>631-871-5957</a></div></header><main id="view" class="narrow">${inner}</main>${closing()}`;
+function signedOut(inner, wide = false) {
+  return `${strip()}<header class="top"><div class="in"><a class="brand" href="${BASE}/" aria-label="Piets hub home"><img src="${LOGO}" alt=""><span>PIETS<small>CLIENT HUB</small></span></a><span class="grow"></span><a class="tel" href="tel:${TEL}"><span>24/7 </span>631-871-5957</a></div></header><main id="view" class="${wide ? 'legal' : 'narrow'}">${inner}</main>${closing()}`;
 }
 /** What is inside the hub, as four small moving tiles: the first screen shows it instead of only saying it. */
 const inside = () => `<div class="inside" aria-hidden="true">${[['camera', 'Cameras'], ['globe', 'Website'], ['card', 'Billing'], ['help', 'Support']].map(([ic, t], i) => `<span style="--i:${i}">${icon(ic)}<b>${t}</b></span>`).join('')}</div>`;
@@ -217,10 +222,11 @@ async function camerasScreen() {
     const open = r.locked ? '' : d.live ? `<button class="btn" data-act="live" data-url="${esc(d.live_url)}" data-name="${esc(d.label)}">${icon('play')} Watch Live</button>`
       : d.web ? `<a class="btn" href="${esc(d.web)}" target="_blank" rel="noopener noreferrer">${icon('camera')} View My Cameras &nearr;</a>` : '';
     // job 8: the maker's own viewer opens in a new tab (signing in inside a frame is NOT CONFIRMED, and phones block it), with the QR code number and user name right here
+    const creds2 = d.login_qr || d.login_user;
     const how = r.locked || d.live || !(d.app || d.web) ? '' : `<ol class="how">${d.web ? `<li>Tap <strong>View My Cameras</strong>. ${esc(d.maker)}'s own page opens in a new tab.</li>` : `<li>Open the <strong>${esc(d.app)}</strong> app on your phone.</li>`}
-        ${d.web && d.account_web ? `<li>Sign in with the email or phone you use in the <strong>${esc(d.app)}</strong> app.</li>` : '<li>Type the QR code number and user name shown here, then your camera password.</li>'}</ol>
-      ${d.qr_web ? `<p class="fine">No app account? <a href="${esc(d.qr_web)}" target="_blank" rel="noopener noreferrer">Sign in with the QR code number instead &nearr;</a></p>` : ''}
-      <p class="fine">${d.web && d.app ? `On a phone, the <strong>${esc(d.app)}</strong> app works best. ` : ''}${d.has_login ? 'Your camera password is saved above. Tap Show.' : `Forgot your camera password? <a href="${BASE}/help/new?device=${d.id}">Open a ticket</a>.`}</p>`;
+        ${d.web && d.account_web ? `<li>Sign in with your <strong>${esc(d.app)}</strong> app account.</li>` : creds2 ? '<li>Type the QR code number, user name and password shown above.</li>' : '<li>Type your recorder\'s QR code number, user name and password.</li>'}</ol>
+      ${d.qr_web ? `<p class="fine">No app account? <a href="${esc(d.qr_web)}" target="_blank" rel="noopener noreferrer">Sign in with the QR code number instead &nearr;</a></p>`
+        : !creds2 && !d.has_login ? `<p class="fine">Need your QR code number or password? <a href="${BASE}/help/new?device=${d.id}">Ask Piets</a> and we send them.</p>` : ''}`;
     return `<article class="device reveal ${r.locked ? 'locked' : ''}"><div class="dtop"><span class="ico">${icon(d.kind)}</span><div><h3>${esc(d.label)}</h3>
         <p>${esc([d.maker, d.model].filter(Boolean).join(' · '))}${count ? ' · ' + plural(d.cameras, 'camera') : ''}</p>${d.serial_end ? `<p class="mono">Serial &bull;&bull;&bull;&bull; ${esc(d.serial_end)}</p>` : ''}</div></div>
       ${dots}${stateLine(d)}${d.checked_at && !r.locked ? `<p class="fine">Last checked by Piets ${date(d.checked_at)}</p>` : ''}${creds(d)}
@@ -261,7 +267,7 @@ async function billingScreen() {
       <p>${a.paused ? 'Your account is paused. Pay this and everything turns back on as soon as your payment is in.' : a.late_days > 0 ? `${plural(a.late_days, 'day')} late. ${a.hold ? 'Thanks for staying in touch. Please pay when you can.' : `Your account pauses in ${plural(a.days_left, 'day')} if it stays unpaid.`}` : a.owes_cents ? plural(a.open_invoices, 'open invoice') : 'Nothing to pay. Thank you.'}</p>${first ? `<div class="actions"><a class="btn" href="${BASE}/billing/${first.id}">Pay Now</a></div>` : ''}</section>
     <section class="panel reveal"><h2>Invoices</h2>${rows || '<p class="fine">No invoices yet.</p>'}</section>
     ${await cardPanel()}
-    <section class="panel reveal"><h2>Late Payment Policy</h2><ol class="how"><li>We send a friendly reminder${r.rules.reminders.length ? ` on day ${r.rules.reminders.join(', ')}` : ''}.</li><li>On day ${r.rules.pauseDay} the account pauses. You can still pay and reach us.</li><li>As soon as your payment is in, everything is back on. A card is right away. A bank transfer takes a few business days.</li></ol>
+    <section class="panel reveal"><h2>Late Payment Policy</h2>${lateSteps(r.rules.pauseDay, r.rules.lockDay, r.rules.reminders)}
       <p class="fine">Tight month? <a href="${BASE}/help/new?about=Billing">Tell us</a> before it is late and we work it out.</p></section>`, '/billing', CLIENT_TABS, 'CLIENT HUB', true);
 }
 /** The saved card (job 6): Square keeps it; the hub shows the brand and last 4. Saving, changing or removing it takes one more code. */
@@ -307,7 +313,7 @@ function paySheet({ title, sub, total, kind, box, saved, consent, canSave, holde
       ${saved && !saveOnly ? `<button type="button" class="btn wide" data-saved>${icon('card')} Pay ${money(total)} With ${esc(saved.brand)} Ending ${esc(saved.last4)}</button><p class="or"><span>or use another card</span></p>` : ''}
       <form data-box>${kind === 'ach' ? `<label for="ach-name">Name on the bank account</label><input id="ach-name" value="${esc(holder)}" autocomplete="name" required>` : ''}
         <div class="sq-box" data-spot></div>
-        ${kind === 'card' && (canSave || saveOnly) ? `<label class="tick"><input type="checkbox" name="save" ${saveOnly ? 'required' : ''}> <span>${saveOnly ? '' : '<strong>Save this card for next time.</strong> '}${esc(consent)}</span></label>` : ''}
+        ${kind === 'card' && (canSave || saveOnly) ? `<label class="tick"><input type="checkbox" name="save" ${saveOnly ? 'required' : ''}> <span>${saveOnly ? '' : '<strong>Save this card for next time.</strong> '}${nbPhone(esc(consent))}</span></label>` : ''}
         <p class="error" role="alert" hidden></p>
         <button class="btn wide">${saveOnly ? 'Save Card' : 'Pay ' + money(total)}</button></form>
       <p class="fine">${kind === 'ach' ? 'Square shows your bank\'s own approval words. ' : ''}Card and bank numbers go straight to Square. Piets never sees them.</p>
@@ -512,7 +518,7 @@ async function route() {
     S.signin = r.ok ? { id: '', step: 'welcome', invite: m[1], welcome: r.first_name, ways: r.ways } : { id: '', step: 'login' };
     return mount(signInScreen(r.ok ? '' : r.error));
   }
-  if (p === '/terms' || p === '/privacy') { const body = legalPage(p.slice(1)); return mount(S.me && !S.me.office ? shell(body, '', CLIENT_TABS, 'CLIENT HUB', true) : signedOut(body)); }
+  if (p === '/terms' || p === '/privacy') { const body = legalPage(p.slice(1)); return mount(S.me && !S.me.office ? shell(body, '', CLIENT_TABS, 'CLIENT HUB', true) : signedOut(body, true)); }
   if (!S.me) return mount(p === '/signup' && S.pub?.signup_open ? signUpScreen() : signInScreen());
   if (S.me.office) { const O = await import('./office.js'); return mount(await O.screen(p.startsWith('/office') ? p : '/office')); }
   if (p === '/') return mount(await homeScreen());
@@ -600,7 +606,7 @@ const ACT = {
     const d = el.dataset; document.querySelector('.wifi-print')?.remove();
     const sheet = document.createElement('div'); sheet.className = 'wifi-print';
     sheet.innerHTML = `<h1>Free Wi-Fi</h1>${qrSvg(wifiText(d.ssid, d.pass, d.sec), 320)}<p>Point your phone camera at the code, then tap <strong>Join</strong>.</p>
-      <dl><dt>Network</dt><dd>${esc(d.ssid)}</dd>${d.pass ? `<dt>Password</dt><dd>${esc(d.pass)}</dd>` : ''}</dl><p class="by"><img src="${LOGO}" alt=""> Wi-Fi by Piets Technology Solutions &middot; 631-871-5957</p>`;
+      <dl><dt>Network</dt><dd>${esc(d.ssid)}</dd>${d.pass ? `<dt>Password</dt><dd>${esc(d.pass)}</dd>` : ''}</dl><p class="by"><img src="${LOGO}" alt=""> Wi-Fi by Piets Technology Solutions &middot; <span class="nb">631-871-5957</span> &middot; pietstechsolutions.com</p>`;
     document.body.appendChild(sheet); document.body.classList.add('printing');
     const done = () => { sheet.remove(); document.body.classList.remove('printing'); window.removeEventListener('afterprint', done); };
     window.addEventListener('afterprint', done);
@@ -612,10 +618,10 @@ const ACT = {
     const box = document.createElement('div'); box.className = 'sheet'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Change Wi-Fi');
     const opt = (v, label, small) => `<label class="tick big"><input type="radio" name="what" value="${v}" required> <span>${label}<small>${small}</small></span></label>`;
     box.innerHTML = `<div class="sheet-card panel"><span class="pulse">${icon('network')}</span><h2>Change Wi-Fi</h2>
-      <form data-wifi><fieldset class="choose"><legend class="vh">What to change</legend>
+      <form data-wifi novalidate><fieldset class="choose"><legend class="vh">What to change</legend>
         ${opt('name', 'New Wi-Fi Name', 'Now: ' + esc(el.dataset.name))}${opt('password', 'New Wi-Fi Password', '8 or more characters')}
         ${guest ? opt('guest', guest === 'on' ? 'Turn Guest Wi-Fi Off' : 'Turn Guest Wi-Fi On', 'Visitors get the internet, not your cameras or computers') : ''}${opt('restart', 'Restart the Network', 'Fixes most slow or stuck Wi-Fi')}</fieldset>
-        <div data-value hidden><label for="wifi-value">New value</label><input id="wifi-value" name="value" autocomplete="off" maxlength="63"></div>
+        <div data-value hidden><label for="wifi-value">New value</label><input id="wifi-value" name="value" autocomplete="off" maxlength="63"><p class="hint" data-rule></p></div>
         <p class="note warn" role="note"><strong>Everyone on this Wi-Fi drops off for about a minute.</strong> <span data-warn>Pick a change above.</span></p>
         <button class="btn wide">Make the Change</button></form>
       <div class="actions"><button type="button" class="btn ghost small" data-cancel>Cancel</button></div></div>`;
@@ -624,10 +630,14 @@ const ACT = {
     const close = () => { box.remove(); document.body.classList.remove('sheet-open'); };
     box.addEventListener('change', () => { const w = box.querySelector('input[name=what]:checked')?.value; const v = box.querySelector('[data-value]'); const inp = v.querySelector('input');
       v.hidden = !(w === 'name' || w === 'password'); inp.required = !v.hidden; inp.minLength = w === 'password' ? 8 : 1; inp.maxLength = w === 'name' ? 32 : 63;
-      v.querySelector('label').textContent = w === 'name' ? 'New Wi-Fi name' : 'New Wi-Fi password'; box.querySelector('[data-warn]').textContent = WARN[w] || ''; });
+      v.querySelector('label').textContent = w === 'name' ? 'New Wi-Fi name' : 'New Wi-Fi password'; box.querySelector('[data-warn]').textContent = WARN[w] || '';
+      const rule = v.querySelector('[data-rule]'); rule.classList.remove('bad'); rule.textContent = w === 'password' ? 'Use 8 or more characters.' : w === 'name' ? 'Up to 32 characters.' : ''; });
     box.addEventListener('click', (e) => { if (e.target.closest('[data-cancel]') || e.target === box) close(); });
     box.addEventListener('submit', async (e) => {
       e.preventDefault(); const f = e.target; const what = f.what.value; const value = what === 'guest' ? guest !== 'on' : f.value.value;
+      if (!what) { box.querySelector('[data-warn]').textContent = 'Pick a change above.'; return; }
+      const rule = f.querySelector('[data-rule]'); const bad = what === 'password' ? value.length < 8 : what === 'name' ? !value.trim() : false;
+      if (bad) { rule.textContent = what === 'password' ? 'Use 8 or more characters.' : 'Type a Wi-Fi name.'; rule.classList.add('bad'); f.value.focus(); return; }
       const b = f.querySelector('button'); b.disabled = true; close();
       const r = await guarded(`/devices/${id}/wifi/change`, { what, value }); if (r.cancelled) return; if (!r.ok) return nope(r);
       toast(`Done: ${r.said}.${r.practice ? ' Practice mode: no device was touched.' : ''}`); route();

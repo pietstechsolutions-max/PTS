@@ -745,7 +745,6 @@ details.vault.net>summary svg{width:18px;height:18px}
 .pickone.other{border-style:dashed}
 .ticketnew .quick .pill.on{background:linear-gradient(180deg,#6fe6ff,#1ec8f4);color:#04163f}
 .ticketnew [data-ours]{text-align:center}
-.ticketnew [data-ours] label:not(.tick):not(.photo-pick){text-align:left}
 .photo-pick{display:inline-flex;align-items:center;gap:8px;cursor:pointer;margin-top:6px}
 .photo-pick svg{width:18px;height:18px}
 .thumbs{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;justify-content:center}
@@ -766,3 +765,19 @@ details.vault.net>summary svg{width:18px;height:18px}
 .how.dots li{line-height:1.5}.how.dots li::before{display:none}
 .legal-body em{font-style:normal;color:#bfeaff}
 .cutoff{font-size:15px;line-height:1.6;max-width:62ch;margin:8px auto 0;padding:14px 16px;border-radius:14px;background:rgba(3,10,46,.45);border:1px solid rgba(255,255,255,.14);text-align:left}
+/* Design review round 1 (Dec 7 2026) */
+main:not(.narrow){align-items:flex-start}
+.devices{align-items:flex-start}
+.devices>.device{max-width:none}
+.qrs[hidden]{display:none}
+.head h1,.hero h1,.status h1{overflow-wrap:break-word;word-break:normal;hyphens:manual}
+main.legal>.panel{flex-basis:100%}
+main.legal>.head p{max-width:62ch;margin-left:auto;margin-right:auto}
+.lightbox{display:grid;grid-template-rows:auto auto;justify-items:center;align-content:center;padding:16px}
+.lightbox img{max-width:calc(100vw - 32px);max-height:calc(100vh - 160px);width:auto;height:auto;object-fit:contain}
+#saved-logins .tick,.paybox .tick,.ticketnew .tick{justify-content:center}
+#saved-logins .tick span,.paybox .tick span{text-align:center}
+#saved-card .row.flat{justify-content:center;text-align:center}
+#saved-card .row.flat>span{align-items:center}
+.ticketnew [data-ours] label{text-align:center}
+.hint.bad{color:#ffb3b3;font-weight:600}

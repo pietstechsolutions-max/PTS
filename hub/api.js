@@ -85,7 +85,7 @@ export async function handle(req, env = process.env) {
 
   if (is('GET', /^\/public$/)) { const s = await H.settings(db); return json(200, { ok: true, practice: c.practice, signup_open: s.signup_open === '1' && (c.practice || s.pilot_on !== '1'), remember_days: Number(s.remember_days) || 90,
     // the numbers the Terms page quotes (job 9): always the ones in Settings
-    terms: { pause_day: (await H.rules(db)).pauseDay, lock_day: (await H.rules(db)).lockDay, card_pct: Number(s.card_fee_percent) || 0, ach_pct: Number(s.ach_fee_percent) || 0, ach_open: s.ach_open === '1', consent: H.CARD_CONSENT }, needs: H.NEEDS, about: H.ABOUT, phone: c.phone, name: c.name, email: c.email, site: c.site, ...(c.practice ? { practice_password: PRACTICE_PASSWORD } : {}) }); }
+    terms: { pause_day: (await H.rules(db)).pauseDay, lock_day: (await H.rules(db)).lockDay, reminders: (await H.rules(db)).reminders, card_pct: Number(s.card_fee_percent) || 0, ach_pct: Number(s.ach_fee_percent) || 0, ach_open: s.ach_open === '1', consent: H.CARD_CONSENT }, needs: H.NEEDS, about: H.ABOUT, phone: c.phone, name: c.name, email: c.email, site: c.site, ...(c.practice ? { practice_password: PRACTICE_PASSWORD } : {}) }); }
   // ---- signing in (bank style: password, then a code only on a device we do not know yet) ----
   if (is('POST', /^\/auth\/login$/)) {
     const r = await A.login(db, c, { identifier: body.identifier, password: body.password, device: jar.hub_d, ip: req.ip, ua });
