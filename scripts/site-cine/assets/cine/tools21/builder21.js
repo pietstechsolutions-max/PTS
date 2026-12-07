@@ -105,6 +105,7 @@
         for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && /[a-z]/.test(n.nodeValue)) n.nodeValue = tc(n.nodeValue);
         Array.prototype.forEach.call(el.querySelectorAll('span'), function (sp) { if (!sp.children.length && /[a-z]/.test(sp.textContent) && !/\d{3}/.test(sp.textContent)) sp.textContent = tc(sp.textContent); });
       });
+      Array.prototype.forEach.call(d.querySelectorAll('.tick .run span'), function (sp) { if (/free estimates?|licensed|insured|guarantee|same.day|#1/i.test(sp.textContent)) sp.remove(); });   // claims the owner never typed
       return '<!doctype html>' + d.documentElement.outerHTML;
     } catch (e) { return h; }
   }

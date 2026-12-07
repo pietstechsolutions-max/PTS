@@ -63,3 +63,9 @@ ALSO BE A LOGIN FOR CLIENTS ON THE TOP OF THE SITE...")
                   on a solid card so the moving dots never cross them; phone numbers never wrap in the Sent messages; the demo site's
                   buttons and menu in Title Case; small picture labels readable over a light photo; the studio picture stays in view
                   while the controls scroll; upload boxes have an icon.
+ Third blind review (verdict "fix"): found the glass going see-through-sharp for a moment each time the bar came back. Cause: the bar
+                  faded in (opacity), and a part-faded bar cannot blur the page. Now it slides in at full strength (one.css). Also: lighter
+                  band, Client Login is its icon between 1081 and 1240 wide, "Free estimates" and other unasked claims removed from the
+                  demo ticker, the hub sign-in has a glass bar and a centered label. Phone menu open at 390 looked at: glass, readable.
+ Still open     - the generated demo keeps the Site Studio engine's own layout; empty space under the studio picture on a wide screen;
+                  on a phone the bar plus the bottom dock take about a quarter of the screen while a tool is in use.

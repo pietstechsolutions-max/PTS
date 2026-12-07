@@ -659,3 +659,19 @@ form.form.lead input,form.form.lead select,form.form.lead textarea{text-align:le
 @media (max-width:1240px) and (min-width:1081px){.top .tel span{display:none}}
 @media (max-width:1080px){.top .login21{margin-left:auto;min-height:38px;padding:0 12px;font-size:13.5px}.top .btn.pri{margin-left:8px!important}}
 @media (max-width:360px){.top .login21 svg{display:none}.top .login21{padding:0 10px}}
+
+/* v21 pass 2, after the third blind review (Dec 6 2026, about 9:50 PM) */
+/* the bar slides in at full strength instead of fading: while a bar is part-faded nothing inside it can blur the page, so the glass showed the page sharp for a moment each time the bar came back */
+.top{transition:transform .5s var(--ease),opacity 0s,background .5s var(--ease),border-color .5s}
+.top.hide18{transition:transform .5s var(--ease),opacity 0s .5s,background .5s var(--ease),border-color .5s}
+.top .navwrap{transition:transform .3s var(--ease),visibility 0s,opacity 0s}
+.top.bar-off .navwrap{transition:transform .3s var(--ease),visibility 0s .3s,opacity 0s .3s}
+/* more frost, less paint on the band */
+.top.solid:not(.air16):not(.mm-open)::before{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04)),rgba(7,18,54,.24)!important;-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}
+.top.mm-open::before,.top.air16.mm-open::before{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04)),rgba(7,18,54,.3)!important;-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){.top.solid:not(.air16):not(.mm-open)::before{background:rgba(7,18,54,.92)!important}.top.mm-open::before,.top.air16.mm-open::before{background:rgba(5,10,31,.97)!important}}
+.film-lite .top.solid:not(.air16):not(.mm-open)::before,.film-lite .top.mm-open::before,.film-lite .top.air16.mm-open::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(7,16,50,.92)!important}
+@media (prefers-reduced-transparency:reduce){.top.solid:not(.air16):not(.mm-open)::before,.top.mm-open::before,.top.air16.mm-open::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(7,16,50,.95)!important}}
+.top .tel{text-shadow:0 1px 3px rgba(0,8,30,.7)}
+/* between 1081 and 1240 wide the Client Login link is its icon, so the menu words keep their room */
+@media (max-width:1240px) and (min-width:1081px){.top .login21>span{display:none}.top .login21{padding:0;width:40px;justify-content:center}}
