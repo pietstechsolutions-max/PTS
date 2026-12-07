@@ -1,5 +1,5 @@
 {
-  "note": "Demo websites the hub can show a client (Dec 7 2026). Each site's pages are served only through a signed pass; its other files are copied at build time to /hub-sites/<key>/. Add a site: put its files in hub/sites/<key>/ and add a row here.",
+  "note": "Demo websites the hub can show a client (Dec 7 2026). Each site's pages are served only through a signed pass; its other files are copied at build time to /hub-sites/<key>/. Add a site in one step: node hub/add-site.mjs <folder> \"<Title>\" [source link], then push.",
   "sites": [
     {
       "key": "jean-carbone-eb89ee144a4a030ecceb",
