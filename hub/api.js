@@ -6,6 +6,7 @@ import { seedPractice, PRACTICE_PASSWORD } from './seed.js';
 import * as R from './review.js';
 import * as A from './auth.js';
 import * as G from './grow.js';
+import * as NET from './net.js';
 
 const json = (status, body, headers = {}) => ({ status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers }, body: JSON.stringify(body) });
 const bad = (error, status = 400) => json(status, { ok: false, error });
@@ -147,7 +148,7 @@ export async function handle(req, env = process.env) {
     await db.run('UPDATE sessions SET stepup_until = ? WHERE token_hash = ?', [new Date(Date.now() + 5 * 60000).toISOString(), me.session.token_hash]);
     return json(200, { ok: true });
   }
-  if (is('GET', /^\/account\/security$/)) return json(200, { ok: true, devices: await A.remembered(db, c, me, jar.hub_d), remember_days: Number((await H.settings(db)).remember_days), has_password: !!me.pw_hash, pw_at: me.pw_at, last_signin: me.last_signin, ways: A.waysFor(c, me) });
+  if (is('GET', /^\/account\/security$/)) return json(200, { ok: true, devices: await A.remembered(db, c, me, jar.hub_d), remember_days: Number((await H.settings(db)).remember_days), has_password: !!me.pw_hash, pw_at: me.pw_at, last_signin: me.last_signin, ways: A.waysFor(c, me), vault_consent_at: me.vault_consent_at || null, holder: !me.account_of });
   if (is('POST', /^\/account\/password$/)) { const no = await needCode(); if (no) return no; const r = await A.changePassword(db, c, me, body.password); return json(r.status || (r.ok ? 200 : 400), r); }
   if (is('POST', /^\/account\/contact$/)) { const no = await needCode(); if (no) return no; const r = await A.changeContact(db, c, me, body); return json(r.status || (r.ok ? 200 : 400), r); }
   if (is('POST', /^\/account\/forget$/)) { await A.forgetDevices(db, c, me, me, body.id || null); return json(200, { ok: true }); }
@@ -179,6 +180,36 @@ export async function handle(req, env = process.env) {
       if (acct.paused) return bad(`Your account is paused. Pay what is due and this opens again. ${A.STUCK}`, 403);
       const no = await needCode(); if (no) return no;
       const r = await H.revealLogin(db, c, me, d); return json(r.ok ? 200 : 400, r);
+    }
+    // Wi-Fi: see the password and the join code (one more code first); change name, password, guest Wi-Fi or restart where allowed
+    if ((x = is('POST', /^\/devices\/(\d+)\/wifi(\/change)?$/))) {
+      const d = await db.get("SELECT * FROM devices WHERE id = ? AND user_id = ? AND archived = 0 AND kind = 'network'", [Number(x[1]), acc.id]);
+      if (!d) return bad('Not found.', 404);
+      if (acct.paused) return bad(`Your account is paused. Pay what is due and this opens again. ${A.STUCK}`, 403);
+      const no = await needCode(); if (no) return no;
+      if (!x[2]) { await H.log(db, me.id, acc.id, 'saw the wifi password', d.label); return json(200, { ok: true, ...H.wifiOf(c, d) }); }
+      const what = ['name', 'password', 'guest', 'restart'].includes(body.what) ? body.what : '';
+      if (!what) return bad(`Pick what to change. ${A.STUCK}`);
+      if (!d.net_allow || !NET.BRANDS[d.net_brand]?.api) return bad(`This one is changed by Piets, in the maker's own app. Call or text 631-871-5957.`, 403);
+      if (!c.practice && (await H.settings(db)).network_live !== '1') return bad(`Changes from the hub are not switched on yet. Call or text 631-871-5957 and we change it for you.`, 403);
+      const v = what === 'name' ? String(body.value || '').trim() : what === 'password' ? String(body.value || '') : what === 'guest' ? !!body.value : null;
+      const prob = what === 'name' ? NET.ssidProblem(v) : what === 'password' ? NET.passProblem(v) : ''; if (prob) return bad(`${prob} ${A.STUCK}`);
+      if (!c.practice && !(await H.allow(db, 'wifi:' + d.id, 6, 60))) return bad(`That is a lot of changes in one hour. Wait a bit, or call 631-871-5957.`, 429);
+      const r = await NET.change(d.net_brand, H.connOf(c, d), what, v, { practice: c.practice });
+      if (!r.ok) { await H.log(db, me.id, acc.id, 'wifi change failed', `${d.label}: ${what}: ${r.error}`); await H.tellOffice(db, c, `Wi-Fi change FAILED for ${H.fullName(acc)} (${d.label}, ${what}): ${r.error}`); return bad(`That did not go through. Nothing was changed. ${A.STUCK}`, 502); }
+      if (what === 'name') await db.run('UPDATE devices SET wifi_ssid = ?, updated_at = ? WHERE id = ?', [v, H.now(), d.id]);
+      if (what === 'password') await db.run('UPDATE devices SET wifi_secret = ?, updated_at = ? WHERE id = ?', [H.seal(c, v, 'wifi:' + d.id), H.now(), d.id]);
+      if (what === 'guest') await db.run('UPDATE devices SET guest_on = ?, updated_at = ? WHERE id = ?', [v ? 1 : 0, H.now(), d.id]);
+      const said = { name: `Wi-Fi name changed to "${v}"`, password: 'Wi-Fi password changed', guest: `guest Wi-Fi turned ${v ? 'on' : 'off'}`, restart: 'network restarted' }[what];
+      await H.log(db, me.id, acc.id, 'wifi changed', `${d.label}: ${said}${r.practice ? ' (practice)' : ''}`);
+      await H.tell(db, c, acc, 'Your Wi-Fi was changed', `${c.name}: ${said} at ${d.site || 'your place'}, by ${H.fullName(me)}. Devices may need to join again. Not you? Call ${c.phone}.`, 'security', true);
+      await H.tellOffice(db, c, `Wi-Fi change by ${H.fullName(me)} (${H.fullName(acc)}${acc.company ? ', ' + acc.company : ''}): ${said} on ${d.label}.${r.practice ? ' Practice mode: no device was touched.' : ''}`);
+      return json(200, { ok: true, practice: !!r.practice, said });
+    }
+    if (is('POST', /^\/account\/vault-consent$/)) {
+      if (me.id !== acc.id) return bad(`Only the account holder can agree to this. ${A.STUCK}`, 403);
+      await db.run('UPDATE users SET vault_consent_at = ? WHERE id = ?', [body.agree ? H.now() : null, me.id]);
+      if (body.agree) await H.log(db, me.id, me.id, 'agreed to saved logins'); return json(200, { ok: true });
     }
     if (is('GET', /^\/websites$/)) return acct.locked ? lockedOut() : json(200, { ok: true, locked: acct.paused, websites: await H.listWebsites(db, acc.id, { paused: acct.paused }) });
     if (is('GET', /^\/invoices$/)) return json(200, { ok: true, account: acct, invoices: await H.listInvoices(db, acc.id), rules: await H.rules(db) });
@@ -316,13 +347,18 @@ export async function handle(req, env = process.env) {
     const no = await needCode(); if (no) return no;
     const r = await H.revealLogin(db, c, me, d); return json(r.ok ? 200 : 400, r);
   }
+  if ((x = is('POST', /^\/office\/devices\/(\d+)\/wifi$/))) {
+    const d = await db.get("SELECT * FROM devices WHERE id = ? AND archived = 0 AND kind = 'network'", [Number(x[1])]); if (!d) return bad('Not found.', 404);
+    const no = await needCode(); if (no) return no;
+    await H.log(db, me.id, d.user_id, 'saw the wifi password', d.label); return json(200, { ok: true, ...H.wifiOf(c, d) });
+  }
   if ((x = /^\/office\/clients\/(\d+)(?:\/(devices|websites|invoices|plans|tickets|pause|unpause|hold))?$/.exec(path))) {
     const u = await client(x[1]);
     if (!u) return bad('Not found.', 404);
     const part = x[2];
     if (m === 'GET' && !part) {
       return json(200, { ok: true, client: { ...H.publicUser(u), notes_private: u.notes_private, need: u.need, created_at: u.created_at, pause_reason: u.pause_reason }, account: noMoney({ account: await H.accountState(db, u) }).account,
-        devices: await H.listDevices(db, u.id, { forClient: false }), websites: await H.listWebsites(db, u.id, { forClient: false }), invoices: isOwner ? await H.listInvoices(db, u.id, { drafts: true }) : [],
+        devices: await Promise.all((await H.listDevices(db, u.id, { forClient: false })).map(async (d) => (d.kind !== 'network' ? d : { ...d, conn: Object.fromEntries(Object.entries(H.connOf(c, await db.get('SELECT * FROM devices WHERE id = ?', [d.id]))).filter(([k]) => !['clientSecret', 'apiKey'].includes(k))) }))), vault_consent_at: u.vault_consent_at, websites: await H.listWebsites(db, u.id, { forClient: false }), invoices: isOwner ? await H.listInvoices(db, u.id, { drafts: true }) : [],
         plans: isOwner ? await db.all('SELECT id, name, amount_cents, bill_day, active FROM plans WHERE user_id = ? ORDER BY id', [u.id]) : [], tickets: await H.listTickets(db, { userId: u.id }), activity: await H.activity(db, { userId: u.id, limit: 15 }), money: isOwner,
         people: (await db.all('SELECT * FROM users WHERE account_of = ? AND archived = 0 ORDER BY id', [u.id])).map((p) => ({ id: p.id, name: H.fullName(p), phone: H.prettyPhone(p.phone), email: p.email, has_password: !!p.pw_hash })), square_id: u.square_id });
     }
@@ -335,7 +371,7 @@ export async function handle(req, env = process.env) {
       await H.log(db, me.id, u.id, 'client details changed by the office');
       return json(200, { ok: true });
     }
-    if (part === 'devices') { const id = await H.saveDevice(db, me, u.id, null, body); const l = await H.saveLogin(db, c, me, u.id, id, body); return json(200, { ok: true, id, login_error: l.ok ? '' : l.error }); }
+    if (part === 'devices') { const id = await H.saveDevice(db, me, u.id, null, body); const l = await H.saveLogin(db, c, me, u.id, id, { ...body, login_consent: body.login_consent || !!u.vault_consent_at }); const n = await H.saveNetwork(db, c, me, u.id, id, body, isOwner); return json(200, { ok: true, id, login_error: l.ok ? (n.ok ? '' : n.error) : l.error }); }
     if (part === 'websites') return json(200, { ok: true, id: await H.saveWebsite(db, me, u.id, null, body) });
     if (part === 'tickets') { const r = await H.openTicket(db, c, me, u, body); return json(r.status || (r.ok ? 200 : 400), r); }
     const no = ownerOnly(); if (no) return no;
@@ -363,7 +399,9 @@ export async function handle(req, env = process.env) {
     if (!row) return bad('Not found.', 404);
     if (x[3]) { await db.run(`UPDATE ${table} SET archived = ?, updated_at = ? WHERE id = ?`, [body.restore ? 0 : 1, H.now(), row.id]); await H.log(db, me.id, row.user_id, table === 'devices' ? 'device put away' : 'website put away'); return json(200, { ok: true }); }
     if (table === 'devices') {
-      const l = await H.saveLogin(db, c, me, row.user_id, row.id, body); if (!l.ok) return bad(l.error); // check the password first, so nothing half-saves
+      const holder = await db.get('SELECT vault_consent_at FROM users WHERE id = ?', [row.user_id]);
+      const l = await H.saveLogin(db, c, me, row.user_id, row.id, { ...body, login_consent: body.login_consent || !!holder?.vault_consent_at }); if (!l.ok) return bad(l.error); // check the password first, so nothing half-saves
+      const n = await H.saveNetwork(db, c, me, row.user_id, row.id, body, isOwner); if (!n.ok) return bad(n.error);
       await H.saveDevice(db, me, row.user_id, row.id, body);
     } else await H.saveWebsite(db, me, row.user_id, row.id, body);
     return json(200, { ok: true });

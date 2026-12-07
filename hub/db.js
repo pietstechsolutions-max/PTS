@@ -112,7 +112,12 @@ export const UPGRADES = [
   ['devices', 'login_consent_at', 'TEXT'], ['devices', 'login_consent_note', "TEXT NOT NULL DEFAULT ''"],
   // job 1 (Dec 7 2026): the full lock after the pause, one more person on an account, the client's Square customer record
   ['users', 'locked_at', 'TEXT'], ['users', 'account_of', 'INTEGER'], ['users', 'square_id', "TEXT NOT NULL DEFAULT ''"],
-  ['users', 'ref_code', "TEXT NOT NULL DEFAULT ''"], ['sessions', 'scope', "TEXT NOT NULL DEFAULT ''"], ['demos', 'reminded_at', 'TEXT']
+  ['users', 'ref_code', "TEXT NOT NULL DEFAULT ''"], ['sessions', 'scope', "TEXT NOT NULL DEFAULT ''"], ['demos', 'reminded_at', 'TEXT'],
+  // job 4 (Dec 7 2026): Wi-Fi details (passwords scrambled), the controller link for simple changes, and the client's own OK to keep logins
+  ['devices', 'wifi_ssid', "TEXT NOT NULL DEFAULT ''"], ['devices', 'wifi_secret', "TEXT NOT NULL DEFAULT ''"], ['devices', 'wifi_security', "TEXT NOT NULL DEFAULT 'WPA'"],
+  ['devices', 'guest_ssid', "TEXT NOT NULL DEFAULT ''"], ['devices', 'guest_secret', "TEXT NOT NULL DEFAULT ''"], ['devices', 'guest_on', 'INTEGER NOT NULL DEFAULT 0'],
+  ['devices', 'net_brand', "TEXT NOT NULL DEFAULT 'other'"], ['devices', 'net_conn', "TEXT NOT NULL DEFAULT ''"], ['devices', 'net_allow', 'INTEGER NOT NULL DEFAULT 0'], ['devices', 'portal_url', "TEXT NOT NULL DEFAULT ''"],
+  ['users', 'vault_consent_at', 'TEXT']
 ];
 
 const clean = (v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v);

@@ -172,6 +172,19 @@
       var shown = m[1] ? DATA.people.owner && DATA.people.owner['/office/devices/' + m[2] + '/reveal'] : mine['/devices/' + m[2] + '/reveal'];
       return shown ? good(shown) : bad(404, 'Not found.');
     }
+    if (post && (m = /^\/(office\/)?devices\/(\d+)\/wifi$/.exec(path))) {
+      if (!stepped()) return needCode(base0);
+      var wifi = m[1] ? DATA.people.owner && DATA.people.owner['/office/devices/' + m[2] + '/wifi'] : mine['/devices/' + m[2] + '/wifi'];
+      return wifi ? good(wifi) : bad(404, 'Not found.');
+    }
+    if (post && (m = /^\/devices\/(\d+)\/wifi\/change$/.exec(path))) { // the preview never reaches a device: it says what would happen
+      if (!stepped()) return needCode(base0);
+      var said = { name: 'Wi-Fi name changed to "' + String(body.value || '') + '"', password: 'Wi-Fi password changed', guest: 'guest Wi-Fi turned ' + (body.value ? 'on' : 'off'), restart: 'network restarted' }[body.what];
+      if (!said) return bad(400, 'Pick what to change.');
+      if (body.what === 'password' && String(body.value || '').length < 8) return bad(400, 'Wi-Fi passwords need 8 or more characters.');
+      if (body.what === 'name' && !String(body.value || '').trim()) return bad(400, 'Type a Wi-Fi name.');
+      return good({ practice: true, said: said });
+    }
     if (post && (path === '/account/password' || path === '/account/contact')) return stepped() ? SAVE : needCode(base0);
     if (!post && bare === '/office/square/customers' && DATA.people.owner) { // the owner's Square list: example people, searched in this tab
       var words = decodeURIComponent((/q=([^&]*)/.exec(q) || [])[1] || '').toLowerCase().split(/\s+/).filter(Boolean), all2 = DATA.people.owner['/office/square/customers?q='].customers;

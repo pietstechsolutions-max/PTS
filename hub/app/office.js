@@ -11,6 +11,7 @@ const oops = (r, active = '') => frame(empty('alert', 'That Did Not Work', r.err
 const head = (kicker, title, sub = '', extra = '') => `<div class="head reveal"><span class="kicker">${esc(kicker)}</span><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}${extra}</div>`;
 
 const KINDS = [['recorder', 'Camera recorder'], ['camera', 'Camera'], ['network', 'Wi-Fi and network'], ['door', 'Door access'], ['piet_box', 'Piet Box'], ['other', 'Other device']];
+const BRANDS = [['omada', 'TP-Link Omada'], ['unifi', 'Ubiquiti UniFi'], ['netgear', 'Netgear'], ['other', 'Other']];
 const MAKERS = [['invid', 'InVid Tech Paramont'], ['ens', 'ENS Titanium'], ['other', 'Other, or not a camera']];
 const DEV_STATES = [['ok', 'Working'], ['look', 'Needs a look'], ['down', 'Offline'], ['new', 'Not checked yet']];
 const SITE_STATES = [['building', 'Being built'], ['live', 'Live'], ['off', 'Turned off']];
@@ -68,7 +69,7 @@ async function clients() {
     <div class="actions reveal"><a class="btn ghost" href="${BASE}/office/signin-help">${icon('lock')} Help a Client Sign In</a></div>`, '/office/clients');
 }
 
-const deviceForm = (cid, d = {}) => `<form data-do="o-device" data-client="${cid}" data-id="${d.id || ''}"><div class="two">
+const deviceForm = (cid, d = {}, agreed = '') => `<form data-do="o-device" data-client="${cid}" data-id="${d.id || ''}"><div class="two">
     ${f('Name the client sees', inp('label', d.label, 'required placeholder="Shop cameras"'))}${f('Where it is', inp('site', d.site, 'placeholder="Main Street shop"'))}
     ${f('What it is', sel('kind', KINDS, d.kind || 'recorder'))}${f('Camera maker', sel('maker', MAKERS, d.maker || 'invid'), 'This picks which sign-in steps the client sees.')}
     ${f('Model', inp('model', d.model))}${f('Serial number', inp('serial', d.serial), 'The client only sees the last 4.')}
@@ -80,9 +81,26 @@ const deviceForm = (cid, d = {}) => `<form data-do="o-device" data-client="${cid
       ${f('QR code number', inp('login_qr', d.login_qr, 'placeholder="N00000000000" autocomplete="off"'), 'The code under the QR sticker. The client sees it.')}${f('User name', inp('login_user', d.login_user, 'autocomplete="off"'), 'The client sees it.')}</div>
       ${f(d.has_login ? 'Change the password' : 'Password', `<input name="login_pass" type="password" autocomplete="new-password" placeholder="${d.has_login ? 'Leave empty to keep the saved one' : ''}">`, 'Scrambled before it is saved. Seeing it takes a fresh code, and every look is logged. Factory passwords like admin or 123456 are refused.')}
       ${d.has_login ? `<p class="fine">Client agreed in writing ${date(d.login_consent_at)}${d.login_consent_note ? ': ' + esc(d.login_consent_note) : ''}. <button type="button" class="btn small ghost" data-act="o-reveal" data-id="${d.id}">${icon('eye')} Show Password</button> <span class="mono" data-opw="${d.id}"></span></p>
-        <label class="tick"><input type="checkbox" name="login_clear"> Remove the saved password</label>` : `<label class="tick"><input type="checkbox" name="login_consent"> The client agreed in writing to let Piets keep this password.</label>${f('Where that is on file', inp('login_consent_note', '', 'placeholder="Signed device login form, Dec 7 2026"'))}`}</fieldset>
+        <label class="tick"><input type="checkbox" name="login_clear"> Remove the saved password</label>` : agreed ? `<p class="fine">The client said yes in their hub on ${date(agreed)}. Saving a password here is covered.</p>` : `<label class="tick"><input type="checkbox" name="login_consent"> The client agreed in writing to let Piets keep this password.</label>${f('Where that is on file', inp('login_consent_note', '', 'placeholder="Signed device login form, Dec 7 2026"'))}`}</fieldset>
+    ${netFields(d)}
     ${f('Private notes', `<textarea name="notes_private" rows="2">${esc(d.notes_private)}</textarea>`, 'The client never sees these. No passwords here: use Saved Login above.')}
     <div class="actions"><button class="btn">${d.id ? 'Save Device' : 'Add Device'}</button>${d.id ? `<button type="button" class="btn ghost" data-act="o-archive" data-table="devices" data-id="${d.id}">Archive</button>` : ''}</div></form>`;
+/** Wi-Fi gear: the names and passwords the client sees after a code, and the controller link for simple changes. */
+const netFields = (d) => { const k = d.conn || {}; const owner = S.me.owner;
+  return `<details class="vault net" ${d.kind === 'network' ? 'open' : ''}><summary>${icon('network')} Wi-Fi (for Wi-Fi gear only)</summary><div class="two">
+    ${f('Wi-Fi name', inp('wifi_ssid', d.wifi_ssid, 'maxlength="32" autocomplete="off"'), 'The client sees it.')}${f('Wi-Fi password', `<input name="wifi_pass" type="password" autocomplete="new-password" placeholder="${d.has_wifi_pass ? 'Leave empty to keep the saved one' : '8 to 63 characters'}">`, 'Scrambled. The client sees it after a code, with a join code to scan or print.')}
+    ${f('Security', sel('wifi_security', [['WPA', 'WPA2 or WPA3 (almost all)'], ['WEP', 'WEP (old)'], ['nopass', 'No password']], d.wifi_security || 'WPA'))}${f('Guest Wi-Fi name', inp('guest_ssid', d.guest_ssid, 'maxlength="32" autocomplete="off"'), 'Empty if there is none.')}
+    ${f('Guest Wi-Fi password', `<input name="guest_pass" type="password" autocomplete="new-password" placeholder="${d.has_guest_pass ? 'Leave empty to keep the saved one' : ''}">`)}${f('Maker', sel('net_brand', BRANDS, d.net_brand || 'other'), 'Omada and UniFi have an official way to change Wi-Fi. Others get a button to the maker\'s own app.')}</div>
+    <label class="tick"><input type="checkbox" name="guest_on" ${d.guest_on ? 'checked' : ''}> Guest Wi-Fi is on</label>
+    ${f('Maker app or portal link', inp('portal_url', d.portal_url, 'type="url" placeholder="Empty uses the maker\'s own page"'))}
+    ${d.has_wifi_pass && d.id ? `<p class="fine"><button type="button" class="btn small ghost" data-act="o-wifi" data-id="${d.id}">${icon('eye')} Show Wi-Fi Passwords</button> <span class="mono" data-owifi="${d.id}"></span></p>` : ''}
+    <details class="item"><summary>Controller Link (for changes from the hub)</summary><p class="fine">From the maker's controller. Omada: Settings, Platform Integration, Open API. UniFi: Network, Settings, Control Plane, Integrations, API key. Secrets are scrambled and never shown again.</p><div class="two">
+      ${f('Controller address', inp('conn_base', k.base, 'type="url" placeholder="https://"'))}${f('Omada ID or UniFi site ID', inp('conn_siteId', k.siteId))}
+      ${f('Omada: controller ID', inp('conn_omadacId', k.omadacId))}${f('Omada: client ID', inp('conn_clientId', k.clientId))}${f('Omada: client secret', `<input name="conn_clientSecret" type="password" autocomplete="off" placeholder="${d.has_conn ? 'Leave empty to keep' : ''}">`)}
+      ${f('Omada: WLAN group ID', inp('conn_wlanId', k.wlanId))}${f('Omada: Wi-Fi ID', inp('conn_ssidId', k.ssidId))}${f('Omada: guest Wi-Fi ID', inp('conn_guestSsidId', k.guestSsidId))}${f('Omada: gateway or access point MAC', inp('conn_deviceMac', k.deviceMac, 'placeholder="AA-BB-CC-DD-EE-FF"'))}
+      ${f('UniFi: API key', `<input name="conn_apiKey" type="password" autocomplete="off" placeholder="${d.has_conn ? 'Leave empty to keep' : ''}">`)}${f('UniFi: Wi-Fi ID', inp('conn_wifiId', k.wifiId))}${f('UniFi: guest Wi-Fi ID', inp('conn_guestId', k.guestId))}${f('UniFi: gateway device ID', inp('conn_deviceId', k.deviceId))}</div>
+      ${owner ? `<label class="tick"><input type="checkbox" name="net_allow" ${d.net_allow ? 'checked' : ''}> Let this client change the Wi-Fi name, password, guest Wi-Fi and restart from their hub</label>` : `<p class="fine">${d.net_allow ? 'The client can change this Wi-Fi from their hub.' : 'Only Matt can let a client change Wi-Fi from the hub.'}</p>`}
+      <p class="note warn">NOT CONFIRMED on real gear. Changes from the hub stay off until you switch them on in Settings, after a test on your own network.</p></details></details>`; };
 const siteForm = (cid, w = {}) => `<form data-do="o-website" data-client="${cid}" data-id="${w.id || ''}"><div class="two">
     ${f('Name', inp('name', w.name, 'required placeholder="Example Deli website"'))}${f('Web address', inp('domain', w.domain, 'placeholder="example.com"'))}
     ${f('Where it stands', sel('status', SITE_STATES, w.raw_status || 'building'))}${f('Plan', inp('plan', w.plan, 'placeholder="Managed website"'))}
@@ -141,7 +159,7 @@ async function client(id) {
     : own && a.late_days > 0 ? `${plural(a.late_days, 'day')} late. Owes ${money(a.owes_cents)}. ${a.hold ? 'On hold until ' + date(a.hold_until) + '.' : 'Pauses in ' + plural(a.days_left, 'day') + '.'}`
       : own && a.owes_cents ? `Owes ${money(a.owes_cents)}. Not late.` : own ? 'Paid up.' : 'Active.';
   const devices = r.devices.map((d) => `<details class="item"><summary><span><strong>${esc(d.label || d.kind_name)}</strong><small>${esc([d.site || 'Main location', d.kind_name, (MAKERS.find((m) => m[0] === d.maker && d.maker !== 'other') || [])[1], d.cameras ? plural(d.cameras, 'camera') : '', d.bad_cams ? 'problem on camera ' + d.bad_cams : '', d.serial ? 'Serial ' + d.serial : ''].filter(Boolean).join(' · '))}</small></span>
-      <span class="end">${d.has_login ? chip('Login saved', 'info') : ''}${d.live_url ? chip('Live view on', 'good') : ''}${chip(d.status_name, d.status === 'ok' ? 'good' : d.status === 'down' ? 'bad' : d.status === 'look' ? 'warn' : '')}</span></summary>${deviceForm(c.id, d)}</details>`).join('');
+      <span class="end">${d.has_login ? chip('Login saved', 'info') : ''}${d.has_wifi_pass ? chip('Wi-Fi saved', 'info') : ''}${d.net_allow ? chip('Client can change Wi-Fi', 'warn') : ''}${d.live_url ? chip('Live view on', 'good') : ''}${chip(d.status_name, d.status === 'ok' ? 'good' : d.status === 'down' ? 'bad' : d.status === 'look' ? 'warn' : '')}</span></summary>${deviceForm(c.id, d, r.vault_consent_at)}</details>`).join('');
   const sites = r.websites.map((w) => `<details class="item"><summary><span><strong>${esc(w.name)}</strong><small>${esc([w.domain, w.plan].filter(Boolean).join(' · '))}</small></span><span class="end">${chip(w.status_name, w.status === 'live' ? 'good' : w.status === 'paused' ? 'bad' : 'info')}</span></summary>${siteForm(c.id, w)}</details>`).join('');
   const invoices = r.invoices.map((i) => `<details class="item"><summary><span><strong>${esc(i.title)}</strong><small>${i.number} &middot; ${i.state === 'draft' ? 'not sent yet' : 'due ' + date(i.due_date)}${i.monthly ? ' &middot; monthly plan' : ''}</small></span>
       <span class="end">${chip(i.state === 'late' ? plural(i.late_days, 'day') + ' late' : INV[i.state][0], INV[i.state][1])}<b>${money(i.state === 'paid' ? i.total_cents : i.left_cents)}</b></span></summary>
@@ -159,7 +177,7 @@ async function client(id) {
       <p class="fine">Pausing locks their cameras and website pages. Billing and help stay open, so they can always pay or reach you. Paying turns everything back on by itself.</p>` : '<p class="fine">The owner handles billing and pausing.</p>'}</section>
     ${own ? await signinPanel(c) : ''}
     ${own && r.people && r.people.length ? `<section class="panel reveal"><h2>One More Person On This Account</h2>${r.people.map((p) => `<div class="row flat"><span><strong>${esc(p.name)}</strong><small>${esc(p.phone || p.email)} &middot; ${p.has_password ? 'has a password' : 'no password yet'}</small></span><span class="end"><button class="btn small ghost" data-act="o-signin" data-do="invite" data-id="${p.id}">Send a Setup Link</button></span></div>`).join('')}<p class="fine">The client added them. They see what the client sees.</p></section>` : ''}
-    <section class="panel reveal"><h2>Cameras and Devices</h2>${devices || '<p class="fine">No devices yet.</p>'}<details class="item add"><summary>${icon('plus')} Add A Device</summary>${deviceForm(c.id)}</details></section>
+    <section class="panel reveal"><h2>Cameras and Devices</h2>${devices || '<p class="fine">No devices yet.</p>'}<details class="item add"><summary>${icon('plus')} Add A Device</summary>${deviceForm(c.id, {}, r.vault_consent_at)}</details></section>
     <section class="panel reveal"><h2>Websites</h2>${sites || '<p class="fine">No website yet.</p>'}<details class="item add"><summary>${icon('plus')} Add A Website</summary>${siteForm(c.id)}</details></section>
     ${own ? `<section class="panel reveal"><h2>Invoices</h2>${invoices || '<p class="fine">No invoices yet.</p>'}
       <details class="item add"><summary>${icon('plus')} New Invoice</summary><form data-do="o-invoice" data-client="${c.id}"><div class="two">${f('What it is for', inp('title', '', 'placeholder="Service call"'))}${f('Due date', inp('due_date', '', 'type="date"'), 'Empty means the usual rule.')}</div>
@@ -229,6 +247,8 @@ async function settings() {
       <label class="tick"><input type="checkbox" name="signup_open" ${s.signup_open === '1' ? 'checked' : ''}> Let new people create their own account from the sign-in page</label>
       <h2>Refer a Friend</h2><div class="two">${f('The thank-you for a referral', inp('referral_reward', s.referral_reward, 'placeholder="a $50 credit on your next bill"'), 'Clients see this on their Refer a Friend page. Empty shows: a credit on your next bill.')}</div>
       <h2>Sign-In</h2><div class="two">${f('Remember a device for this many days', inp('remember_days', s.remember_days, 'inputmode="numeric"'), 'When a client ticks Remember This Device, that phone or computer skips the code for this long. Your own office sign-in asks for a code every time.')}</div>
+      <h2>Wi-Fi Changes From the Hub</h2><label class="tick"><input type="checkbox" name="network_live" ${s.network_live === '1' ? 'checked' : ''}> Let allowed clients change their Wi-Fi from the hub (Omada and UniFi only)</label>
+      <p class="note warn">Leave this off until you have changed the Wi-Fi on one of your own Omada or UniFi sites from the hub and it worked. NOT CONFIRMED on real gear yet.</p>
       <h2>Dual Pricing</h2><p class="fine">One bill, three prices. Every bill lists the card price next to the cash price, in dollars, before anyone pays. Cash, check, wire, Zelle, Venmo and Cash App get the cash discount price.</p><div class="two">
       ${f('Card price: percent above the cash price', inp('card_fee_percent', s.card_fee_percent, 'inputmode="decimal"'), 'Your rule: 4. The same for any debit or credit card.')}${f('Bank transfer (ACH) price: percent above the cash price', inp('ach_fee_percent', s.ach_fee_percent, 'inputmode="decimal"'), 'Your rule: 2.')}</div>
       <label class="tick"><input type="checkbox" name="ach_open" ${s.ach_open === '1' ? 'checked' : ''}> Offer bank transfer (ACH) on bills</label>
@@ -297,6 +317,10 @@ register({
   async 'o-reveal'(el) {
     el.disabled = true; const r = await guarded(`/office/devices/${el.dataset.id}/reveal`); el.disabled = false; if (r.cancelled) return; if (!r.ok) return nope(r);
     const spot = document.querySelector(`[data-opw="${el.dataset.id}"]`); if (spot) { spot.textContent = r.password; setTimeout(() => { spot.textContent = ''; }, 60000); }
+  },
+  async 'o-wifi'(el) {
+    el.disabled = true; const r = await guarded(`/office/devices/${el.dataset.id}/wifi`); el.disabled = false; if (r.cancelled) return; if (!r.ok) return nope(r);
+    const spot = document.querySelector(`[data-owifi="${el.dataset.id}"]`); if (spot) { spot.textContent = `${r.ssid}: ${r.password}${r.guest_ssid ? ` · ${r.guest_ssid}: ${r.guest_password || '(none)'}` : ''}`; setTimeout(() => { spot.textContent = ''; }, 60000); }
   },
   async 'o-ask-done'(el) { done(await api('/office/asks/' + el.dataset.id, { status: 'done' }), 'Done. Kept on file.'); },
   async 'o-partner-archive'(el) { done(await api('/office/partners/' + el.dataset.id, { archive: true }), 'Put away. Nothing is deleted.'); },

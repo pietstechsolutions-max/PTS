@@ -7,7 +7,7 @@ const ROOT = path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.ur
 const [out, snap] = process.argv.slice(2);
 const app = path.join(ROOT, 'hub', 'app');
 fs.mkdirSync(path.join(out, 'fonts'), { recursive: true });
-for (const f of ['hub.js', 'ui.js', 'office.js', 'field.js', 'review.js']) fs.copyFileSync(path.join(app, f), path.join(out, f));
+for (const f of ['hub.js', 'ui.js', 'office.js', 'field.js', 'review.js', 'qr.js']) fs.copyFileSync(path.join(app, f), path.join(out, f));
 fs.writeFileSync(path.join(out, 'hub.css'), fs.readFileSync(path.join(app, 'hub.css'), 'utf8').replaceAll('/assets/cine/fonts/', 'fonts/').replaceAll('/assets/cine/sc/', 'sc/'));
 // the website's own scene pictures the hub sits on (small, tall and depth copies; the big copies stay on the real site only)
 fs.mkdirSync(path.join(out, 'sc'), { recursive: true });

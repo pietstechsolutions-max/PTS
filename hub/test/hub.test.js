@@ -625,3 +625,59 @@ test('jobs 3 and 5: one step to add and share a demo; the link opens that demo w
   const c = H.config(process.env); assert.equal(await R.remindDemos(db, c), 1); assert.equal(await R.remindDemos(db, c), 0, 'only once');
   assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'demo' ORDER BY id DESC LIMIT 1")).body, /closes in about 2 hours/);
 });
+
+test('job 4: Wi-Fi names show, passwords and join codes only after a code; changes are gated, warned, logged and told to both sides', async () => {
+  // earlier tests may have paused the example client; start from an account in good standing (unpaid bills set aside on hold)
+  await db.run("UPDATE users SET status = 'active', paused_at = NULL, locked_at = NULL, pause_reason = '', hold_until = '2099-12-31' WHERE phone = '+16315550100'");
+  const a = person(); await a.signIn('631-555-0100', { remember: true });
+  const quiet = person(); quiet.jar.hub_d = a.jar.hub_d; await quiet.signIn('631-555-0100');
+  const net = (await quiet.get('/devices')).j.devices.find((d) => d.kind === 'network');
+  assert.deepEqual([net.wifi_ssid, net.guest_ssid, net.guest_on, net.has_wifi, net.brand, net.can_change], ['Example Deli WiFi', 'Example Deli Guest', true, true, 'TP-Link Omada', true]);
+  assert.doesNotMatch(JSON.stringify(net), /Example-WiFi-Pass-1|Guest-Pass-2026|wifi_secret|net_conn|example\.invalid/);
+  assert.equal((await quiet.post(`/devices/${net.id}/wifi`)).status, 428, 'a code first');
+  const sc = await quiet.post('/step/send', { channel: 'sms' }); await quiet.post('/step/check', { code: sc.j.practice_code });
+  const w = await quiet.post(`/devices/${net.id}/wifi`);
+  assert.deepEqual([w.j.ssid, w.j.password, w.j.guest_password, w.j.security], ['Example Deli WiFi', 'Example-WiFi-Pass-1', 'Guest-Pass-2026', 'WPA']);
+  assert.ok(await db.get("SELECT 1 FROM log WHERE what = 'saw the wifi password' AND detail = 'Shop Wi-Fi and network'"));
+  // changes: plain errors, then practice mode touches nothing and tells both sides
+  assert.match((await quiet.post(`/devices/${net.id}/wifi/change`, { what: 'password', value: 'short' })).j.error, /8 or more/);
+  assert.match((await quiet.post(`/devices/${net.id}/wifi/change`, { what: 'name', value: 'x'.repeat(33) })).j.error, /32 characters/);
+  assert.match((await quiet.post(`/devices/${net.id}/wifi/change`, { what: 'delete-everything' })).j.error, /Pick what to change/);
+  const before = (await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'office'")).n;
+  const ch = await quiet.post(`/devices/${net.id}/wifi/change`, { what: 'password', value: 'New-Deli-WiFi-9' });
+  assert.equal(ch.status, 200); assert.equal(ch.j.practice, true); assert.equal(ch.j.said, 'Wi-Fi password changed');
+  assert.equal((await quiet.post(`/devices/${net.id}/wifi`)).j.password, 'New-Deli-WiFi-9');
+  assert.equal((await quiet.post(`/devices/${net.id}/wifi/change`, { what: 'guest', value: false })).j.said, 'guest Wi-Fi turned off');
+  assert.equal((await quiet.get('/devices')).j.devices.find((d) => d.id === net.id).guest_on, false);
+  assert.ok((await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'office'")).n >= before + 2, 'Piets hears about every change');
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'security' ORDER BY id DESC LIMIT 1")).body, /guest Wi-Fi turned off/);
+  assert.match((await db.get("SELECT detail FROM log WHERE what = 'wifi changed' ORDER BY id DESC LIMIT 1")).detail, /\(practice\)/);
+  // another client never reaches it; a device Piets has not allowed says so
+  const sam = person(); await sam.signIn('631-555-0103'); await sam.post('/step/send', { channel: 'sms' });
+  assert.equal((await sam.post(`/devices/${net.id}/wifi`)).status, 404);
+  await db.run('UPDATE devices SET net_allow = 0 WHERE id = ?', [net.id]);
+  const no = await quiet.post(`/devices/${net.id}/wifi/change`, { what: 'restart' }); assert.equal(no.status, 403); assert.match(no.j.error, /631-871-5957/);
+  assert.equal((await quiet.get('/devices')).j.devices.find((d) => d.id === net.id).can_change, false);
+  // the office: saving keeps the secrets scrambled; only the owner can allow changes; consent given in the hub covers saved logins
+  const owner = person(); await owner.signIn('office@example.com');
+  const me = (await quiet.get('/me')).j.user.id;
+  assert.equal((await owner.post(`/office/devices/${net.id}`, { label: 'Shop Wi-Fi and network', kind: 'network', wifi_ssid: 'Example Deli WiFi', wifi_pass: '', guest_ssid: 'Example Deli Guest', net_brand: 'unifi', conn_base: 'https://unifi.example.invalid/proxy/network/integration', conn_siteId: 'site-1', conn_wifiId: 'w-1', conn_apiKey: 'Example-Api-Key-123', net_allow: true })).status, 200);
+  const row = await db.get('SELECT * FROM devices WHERE id = ?', [net.id]);
+  assert.equal(row.net_allow, 1); assert.equal(row.net_brand, 'unifi'); assert.doesNotMatch(row.net_conn, /Example-Api-Key/);
+  assert.equal(H.unseal(H.config(process.env), row.wifi_secret, 'wifi:' + net.id), 'New-Deli-WiFi-9', 'an empty password box keeps the saved one');
+  const office = (await owner.get(`/office/clients/${me}`)).j; const od = office.devices.find((d) => d.id === net.id);
+  assert.equal(od.conn.siteId, 'site-1'); assert.equal('apiKey' in od.conn, false); assert.equal('wifi_secret' in od, false);
+  const tech = person(); await tech.signIn('tech@example.com');
+  await tech.post(`/office/devices/${net.id}`, { label: 'Shop Wi-Fi and network', kind: 'network', wifi_ssid: 'Example Deli WiFi', net_brand: 'unifi', conn_base: 'https://unifi.example.invalid', net_allow: false });
+  assert.equal((await db.get('SELECT net_allow FROM devices WHERE id = ?', [net.id])).net_allow, 1, 'a tech cannot switch it off or on; only the owner');
+  assert.equal((await quiet.post('/account/vault-consent', { agree: true })).status, 200);
+  const home = (await quiet.get('/devices')).j.devices.find((d) => d.label === 'Home cameras');
+  assert.equal((await owner.post(`/office/devices/${home.id}`, { label: 'Home cameras', kind: 'recorder', login_user: 'homeviewer', login_pass: 'Home-Cam-Pass-3' })).status, 200, 'the hub yes covers it');
+  // the join code the phone reads
+  const Q = await import('../app/qr.js');
+  assert.equal(Q.wifiText('Cafe; "Guest"', 'p:a,ss'), 'WIFI:T:WPA;S:Cafe\\; \\"Guest\\";P:p\\:a\\,ss;;');
+  assert.equal(Q.wifiText('Open Net', ''), 'WIFI:T:nopass;S:Open Net;;');
+  assert.match(Q.qrSvg('WIFI:T:WPA;S:x;P:12345678;;'), /^<svg class="qr"/);
+  const N = await import('../net.js'); assert.equal(N.ssidProblem(''), 'Type a Wi-Fi name.'); assert.equal(N.passProblem('ok-pass-1'), '');
+  assert.equal((await N.change('netgear', {}, 'restart')).ok, false, 'no official way: nothing is tried');
+});

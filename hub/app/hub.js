@@ -1,5 +1,6 @@
 // Piets Client Hub - the app (fresh build, Dec 2026). Client screens live here; the office loads its own file only for staff.
 import { esc, money, date, dateTime, plural, api, go, here, query, toast, nope, hush, icon, chip, empty, formData, BASE, LOGO, TEL, PREVIEW, errBox, pwBox, waysButtons, guarded, stuck } from './ui.js';
+import { qrSvg, wifiText } from './qr.js';
 
 const app = document.getElementById('app');
 export const S = { pub: null, me: null, signin: { id: PREVIEW ? '631-555-0100' : '', step: 'login' } };
@@ -158,6 +159,19 @@ const creds = (d) => (!(d.login_qr || d.login_user || d.has_login) ? '' : `<dl c
     ${d.login_qr ? `<div><dt>${icon('qr')} QR Code Number</dt><dd class="mono">${esc(d.login_qr)}</dd></div>` : ''}
     ${d.login_user ? `<div><dt>${icon('user')} User Name</dt><dd class="mono">${esc(d.login_user)}</dd></div>` : ''}
     ${d.has_login ? `<div><dt>${icon('key')} Password</dt><dd><span class="mono" data-pw="${d.id}">••••••••</span><button type="button" class="btn small ghost" data-act="reveal" data-id="${d.id}">${icon('eye')} Show</button><button type="button" class="btn small ghost" data-act="copy" hidden>Copy</button></dd></div>` : ''}</dl>`);
+/** Wi-Fi (job 4): names in plain view; the passwords and the join codes only after one more code.
+ *  Changes from the hub only where the maker has an official way and Piets switched it on for this device. */
+const wifiCard = (d, r, stateLine) => `<article class="device wifi reveal ${r.locked ? 'locked' : ''}"><div class="dtop"><span class="ico">${icon('network')}</span><div><h3>${esc(d.label)}</h3>
+      <p>${esc([d.brand !== 'Other' ? d.brand : d.maker, d.model].filter(Boolean).join(' · '))}</p>${d.serial_end ? `<p class="mono">Serial &bull;&bull;&bull;&bull; ${esc(d.serial_end)}</p>` : ''}</div></div>
+    ${stateLine(d)}${r.locked ? '' : `<dl class="creds">
+      <div><dt>${icon('network')} Wi-Fi Name</dt><dd class="mono">${esc(d.wifi_ssid)}</dd></div>
+      <div><dt>${icon('key')} Password</dt><dd><span class="mono" data-wpw="${d.id}">••••••••</span></dd></div>
+      ${d.guest_ssid ? `<div><dt>${icon('people')} Guest Wi-Fi</dt><dd><span class="mono">${esc(d.guest_ssid)}</span> ${chip(d.guest_on ? 'On' : 'Off', d.guest_on ? 'good' : '')}</dd></div>` : ''}</dl>
+    <div class="qrs" data-qrs="${d.id}" hidden></div>
+    <div class="actions">${d.has_wifi ? `<button class="btn" data-act="wifi-show" data-id="${d.id}">${icon('qr')} Show Password and Join Code</button>` : ''}
+      ${d.can_change ? `<button class="btn ghost" data-act="wifi-change" data-id="${d.id}" data-guest="${d.guest_ssid ? (d.guest_on ? 'on' : 'off') : ''}" data-name="${esc(d.wifi_ssid)}">Change Wi-Fi</button>` : d.portal ? `<a class="btn ghost" href="${esc(d.portal)}" target="_blank" rel="noopener noreferrer">Open the ${esc(d.brand)} App &nearr;</a>` : ''}
+      <a class="btn ghost" href="${BASE}/help/new?device=${d.id}">Report a Problem</a></div>
+    ${d.can_change ? '<p class="fine">Changes ask for one quick code first, and Piets gets a copy of every change.</p>' : `<p class="fine">Want a new Wi-Fi name or password? <a href="${BASE}/help/new?device=${d.id}">Ask Piets</a> and we change it for you.</p>`}`}</article>`;
 /** The full lock: hub pages wait until the bill is paid. Billing and Support never lock. */
 const lockedScreen = (title, active) => shell(head(title, 'Locked Until Paid') + empty('lock', 'This Page Is Locked', 'Your account is locked for an unpaid bill. Pay it and this turns back on as soon as your payment is in. Billing and Support stay open. Nothing at your place was touched.', `<a class="btn" href="${BASE}/billing">Pay Now</a><a class="btn ghost" href="${BASE}/help">Support</a>`), active);
 async function camerasScreen() {
@@ -185,9 +199,11 @@ async function camerasScreen() {
   const line = (d) => `<div class="row flat"><span class="ico">${icon(d.kind)}</span><span><strong>${esc(d.label)}</strong><small>${esc(d.kind_name)}${d.checked_at && !r.locked ? ' &middot; last checked ' + date(d.checked_at) : ''}</small></span>
       <span class="end">${stateLine(d, 'span')}<a class="btn small ghost" href="${BASE}/help/new?device=${d.id}">Report a Problem</a></span></div>`;
   return shell(head('Cameras and Devices', 'Your Systems') + Object.entries(sites).map(([s, list]) => {
-    const cams = list.filter((d) => d.is_camera); const rest = list.filter((d) => !d.is_camera);
-    return `<h2 class="site reveal">${esc(s)}</h2>${cams.length ? `<div class="devices">${cams.map(card).join('')}</div>` : ''}${rest.length ? `<section class="panel reveal also">${rest.map(line).join('')}</section>` : ''}`;
-  }).join('') + (r.locked ? '' : `<p class="fine center reveal">Your cameras keep their own user name and password. We never store them. Want live view right here? <a href="${BASE}/help/new?about=Cameras">Ask us about a Piet Box streamer</a>.</p>`)
+    const isWifi = (d) => d.kind === 'network' && d.wifi_ssid;
+    // cameras first, then Wi-Fi
+    const cams = [...list.filter((d) => d.is_camera), ...list.filter(isWifi)]; const rest = list.filter((d) => !d.is_camera && !isWifi(d));
+    return `<h2 class="site reveal">${esc(s)}</h2>${cams.length ? `<div class="devices">${cams.map((d) => (isWifi(d) ? wifiCard(d, r, stateLine) : card(d))).join('')}</div>` : ''}${rest.length ? `<section class="panel reveal also">${rest.map(line).join('')}</section>` : ''}`;
+  }).join('') + (r.locked ? '' : `<p class="fine center reveal">${r.devices.some((d) => d.has_login || d.has_wifi) ? 'Saved passwords are scrambled and only show after a quick code. You can ask us to remove them any time.' : 'We only keep device passwords if you say yes in your Account page.'} Want live view right here? <a href="${BASE}/help/new?about=Cameras">Ask us about a Piet Box streamer</a>.</p>`)
     + `<p class="fine center reveal">The status here is from our last check, not a live alarm.</p>`, '/cameras');
 }
 
@@ -334,6 +350,11 @@ async function accountScreen() {
         <div class="actions"><button class="btn ghost">Change Password</button></div></form>
       <h3>Remembered Devices</h3>${devices || '<p class="fine">None. Every new sign-in asks for a code.</p>'}
       <div class="actions"><button class="btn ghost small" data-act="signout-all">Sign Out Everywhere</button></div></section>
+    ${!(sec.ok && sec.holder) ? '' : `<form data-do="vault" class="panel reveal" id="saved-logins"><h2>Saved Device Logins</h2>
+      <p>Piets can keep the logins for your cameras, Wi-Fi and other systems here, so you never lose them. They are scrambled, and they only show after a quick code. Every look is logged.</p>
+      <label class="tick"><input type="checkbox" name="agree" ${sec.ok && sec.vault_consent_at ? 'checked' : ''}> Yes, Piets may keep my device logins in my hub.${sec.ok && sec.vault_consent_at ? ` <small>Agreed ${date(sec.vault_consent_at)}</small>` : ''}</label>
+      <p class="hint">Unticking stops new ones being saved. To remove ones already saved, call or text 631-871-5957.</p>
+      <div class="actions"><button class="btn ghost">Save</button></div></form>`}
     ${await peoplePanel()}`, '/account');
 }
 export const fail = (r) => (r.status === 401 ? (S.me = null, signInScreen()) : shell(empty('alert', 'That Did Not Work', r.error || 'Please try again, or call 631-871-5957.'), ''));
@@ -400,6 +421,7 @@ const DO = {
   async reply(f, d, btn) { const solved = !!(btn && btn.dataset.solved); if (!d.body.trim() && !solved) return; const r = await api(`/tickets/${f.dataset.id}/reply`, { body: d.body, solved }); if (!r.ok) return nope(r); await refresh(); toast(solved ? 'Marked as solved. Thank you!' : 'Sent.'); route(); },
   async account(f, d) { const r = await api('/account', d); if (!r.ok) return nope(r); await refresh(); toast('Saved.'); route(); },
   async contact(f, d) { const r = await guarded('/account/contact', d); if (r.cancelled) return; if (!r.ok) return nope(r); await refresh(); toast('Saved. We told your old number or email about the change.'); route(); },
+  async vault(f, d) { const r = await api('/account/vault-consent', { agree: !!d.agree }); if (!r.ok) return nope(r); toast(d.agree ? 'Thank you. Piets may now keep your device logins.' : 'Saved. No new device logins will be kept.'); route(); },
   async 'add-person'(f, d) { const r = await api('/account/people', d); if (!r.ok) return nope(r); toast('Added. Their invite is on its way.'); route(); },
   async password(f, d) { const r = await guarded('/account/password', { password: d.password }); if (r.cancelled) return; if (!r.ok) return nope(r); toast('Password changed. Your other devices are signed out.'); route(); }
 };
@@ -419,6 +441,56 @@ const ACT = {
     spot.textContent = r.password; spot.classList.add('shown'); el.hidden = true;
     const copy = el.nextElementSibling; if (copy) { copy.hidden = false; copy.dataset.value = r.password; }
     setTimeout(() => { spot.textContent = '••••••••'; spot.classList.remove('shown'); el.hidden = false; if (copy) { copy.hidden = true; copy.dataset.value = ''; } }, 60000);
+  },
+  async 'wifi-show'(el) { // one more code, then the passwords and join codes show for two minutes
+    el.disabled = true; const r = await guarded(`/devices/${el.dataset.id}/wifi`); el.disabled = false;
+    if (r.cancelled) return; if (!r.ok) return nope(r);
+    const pw = document.querySelector(`[data-wpw="${el.dataset.id}"]`); const box = document.querySelector(`[data-qrs="${el.dataset.id}"]`); if (!pw || !box) return;
+    const one = (title, ssid, pass, sec) => `<figure class="qrbox">${qrSvg(wifiText(ssid, pass, sec), 180)}<figcaption><strong>${esc(title)}</strong><span class="mono">${esc(ssid)}</span>${pass ? `<span class="mono">${esc(pass)}</span>` : ''}
+        <button type="button" class="btn small ghost" data-act="wifi-print" data-ssid="${esc(ssid)}" data-pass="${esc(pass)}" data-sec="${esc(sec)}">${icon('printer')} Print</button></figcaption></figure>`;
+    pw.textContent = r.password || '(no password)'; pw.classList.add('shown');
+    box.innerHTML = one('Wi-Fi', r.ssid, r.password, r.security) + (r.guest_ssid ? one('Guest Wi-Fi', r.guest_ssid, r.guest_password, r.guest_password ? 'WPA' : 'nopass') : '')
+      + '<p class="fine">Point a phone camera at a code to join. This hides again in two minutes.</p>';
+    box.hidden = false; el.hidden = true;
+    setTimeout(() => { pw.textContent = '••••••••'; pw.classList.remove('shown'); box.innerHTML = ''; box.hidden = true; el.hidden = false; }, 120000);
+  },
+  'wifi-print'(el) { // a sign to post: the code, the name and the password, nothing else of the hub
+    const d = el.dataset; document.querySelector('.wifi-print')?.remove();
+    const sheet = document.createElement('div'); sheet.className = 'wifi-print';
+    sheet.innerHTML = `<h1>Free Wi-Fi</h1>${qrSvg(wifiText(d.ssid, d.pass, d.sec), 320)}<p>Point your phone camera at the code, then tap <strong>Join</strong>.</p>
+      <dl><dt>Network</dt><dd>${esc(d.ssid)}</dd>${d.pass ? `<dt>Password</dt><dd>${esc(d.pass)}</dd>` : ''}</dl><p class="by"><img src="${LOGO}" alt=""> Wi-Fi by Piets Technology Solutions &middot; 631-871-5957</p>`;
+    document.body.appendChild(sheet); document.body.classList.add('printing');
+    const done = () => { sheet.remove(); document.body.classList.remove('printing'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    try { window.print(); } catch { /* some viewers block printing */ }
+    setTimeout(() => { if (sheet.isConnected && !matchMedia('print').matches) done(); }, 1500);
+  },
+  'wifi-change'(el) { // pick one change, read the warning, then one quick code
+    const id = el.dataset.id; const guest = el.dataset.guest;
+    const box = document.createElement('div'); box.className = 'sheet'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Change Wi-Fi');
+    const opt = (v, label, small) => `<label class="tick big"><input type="radio" name="what" value="${v}" required> <span>${label}<small>${small}</small></span></label>`;
+    box.innerHTML = `<div class="sheet-card panel"><span class="pulse">${icon('network')}</span><h2>Change Wi-Fi</h2>
+      <form data-wifi><fieldset class="choose"><legend class="vh">What to change</legend>
+        ${opt('name', 'New Wi-Fi Name', 'Now: ' + esc(el.dataset.name))}${opt('password', 'New Wi-Fi Password', '8 or more characters')}
+        ${guest ? opt('guest', guest === 'on' ? 'Turn Guest Wi-Fi Off' : 'Turn Guest Wi-Fi On', 'Visitors get the internet, not your cameras or computers') : ''}${opt('restart', 'Restart the Network', 'Fixes most slow or stuck Wi-Fi')}</fieldset>
+        <div data-value hidden><label for="wifi-value">New value</label><input id="wifi-value" name="value" autocomplete="off" maxlength="63"></div>
+        <p class="note warn" role="note"><strong>Everyone on this Wi-Fi drops off for about a minute.</strong> <span data-warn>Pick a change above.</span></p>
+        <button class="btn wide">Make the Change</button></form>
+      <div class="actions"><button type="button" class="btn ghost small" data-cancel>Cancel</button></div></div>`;
+    const WARN = { name: 'Phones, cameras and card readers on Wi-Fi will not join the new name by themselves. Piets sets those up again.', password: 'Phones, cameras and card readers on Wi-Fi will not join with the new password by themselves. Piets sets those up again.',
+      guest: guest === 'on' ? 'Guests lose the internet until you turn it back on.' : 'Guests can join with the guest name and password.', restart: 'Everything comes back by itself in a few minutes.' };
+    const close = () => { box.remove(); document.body.classList.remove('sheet-open'); };
+    box.addEventListener('change', () => { const w = box.querySelector('input[name=what]:checked')?.value; const v = box.querySelector('[data-value]'); const inp = v.querySelector('input');
+      v.hidden = !(w === 'name' || w === 'password'); inp.required = !v.hidden; inp.minLength = w === 'password' ? 8 : 1; inp.maxLength = w === 'name' ? 32 : 63;
+      v.querySelector('label').textContent = w === 'name' ? 'New Wi-Fi name' : 'New Wi-Fi password'; box.querySelector('[data-warn]').textContent = WARN[w] || ''; });
+    box.addEventListener('click', (e) => { if (e.target.closest('[data-cancel]') || e.target === box) close(); });
+    box.addEventListener('submit', async (e) => {
+      e.preventDefault(); const f = e.target; const what = f.what.value; const value = what === 'guest' ? guest !== 'on' : f.value.value;
+      const b = f.querySelector('button'); b.disabled = true; close();
+      const r = await guarded(`/devices/${id}/wifi/change`, { what, value }); if (r.cancelled) return; if (!r.ok) return nope(r);
+      toast(`Done: ${r.said}.${r.practice ? ' Practice mode: no device was touched.' : ''}`); route();
+    });
+    document.body.appendChild(box); document.body.classList.add('sheet-open'); box.querySelector('input')?.focus();
   },
   async copy(el) { try { await navigator.clipboard.writeText(el.dataset.value || ''); toast('Copied. It clears from the screen in a minute.'); } catch { toast('Press and hold the password to copy it.', 'info'); } },
   async ask(el) {

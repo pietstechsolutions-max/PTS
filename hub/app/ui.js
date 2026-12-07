@@ -115,6 +115,7 @@ const PATHS = {
   home: '<path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10v9h11v-9"/>',
   camera: '<path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h9A2.5 2.5 0 0 1 17 8.5v7a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 3 15.5z"/><path d="m17 10.5 4-2.3v7.6l-4-2.3"/>',
   recorder: '<rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="8" cy="12" r="1.6"/><path d="M12.5 10.5h5M12.5 13.5h3"/>',
+  printer: '<path d="M7 9V3.5h10V9M7 17.5H5a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 5 9.5h14a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-2"/><path d="M7 14h10v6.5H7z"/>',
   network: '<path d="M4.5 10.5a11 11 0 0 1 15 0M7.5 13.6a6.6 6.6 0 0 1 9 0"/><circle cx="12" cy="17.2" r="1.3"/>',
   door: '<rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="14.6" cy="12" r="1"/>',
   piet_box: '<rect x="3" y="5" width="18" height="11" rx="2"/><path d="M8 20h8M12 16v4"/>',

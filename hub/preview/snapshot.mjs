@@ -34,12 +34,15 @@ async function client(p) {
   Object.assign(out, await record(p, [...out['/invoices'].invoices.map((i) => '/invoices/' + i.id), ...out['/tickets'].tickets.map((t) => '/tickets/' + t.id)]));
   // a saved device password, as it shows after the quick security check (the preview asks for the code first, the same way)
   for (const d of out['/devices'].devices.filter((x) => x.has_login)) { const r = await p.post(`/devices/${d.id}/reveal`); if (r.status !== 200) throw new Error('snapshot: reveal gave ' + r.status); delete r.j.ok; out[`/devices/${d.id}/reveal`] = r.j; }
+  // Wi-Fi passwords and join codes, as they show after the code
+  for (const d of out['/devices'].devices.filter((x) => x.has_wifi)) { const r = await p.post(`/devices/${d.id}/wifi`); if (r.status !== 200) throw new Error('snapshot: wifi gave ' + r.status); delete r.j.ok; out[`/devices/${d.id}/wifi`] = r.j; }
   return out;
 }
 async function office(p, owner) {
   const out = await record(p, ['/me', '/office/summary', '/office/clients', '/office/tickets', '/office/tickets?all=1', ...(owner ? ['/office/billing', '/office/settings', '/office/outbox', '/office/signin-help', '/office/square/customers?q=', '/office/growth'] : [])]);
   Object.assign(out, await record(p, [...out['/office/clients'].clients.map((c) => '/office/clients/' + c.id), ...out['/office/tickets?all=1'].tickets.map((t) => '/office/tickets/' + t.id), ...(owner ? out['/office/clients'].clients.map((c) => `/office/clients/${c.id}/signin`) : [])]));
   for (const c of out['/office/clients'].clients) for (const d of out['/office/clients/' + c.id].devices.filter((x) => x.has_login)) { const r = await p.post(`/office/devices/${d.id}/reveal`); if (r.status === 200) { delete r.j.ok; out[`/office/devices/${d.id}/reveal`] = r.j; } }
+  for (const c of out['/office/clients'].clients) for (const d of out['/office/clients/' + c.id].devices.filter((x) => x.has_wifi_pass)) { const r = await p.post(`/office/devices/${d.id}/wifi`); if (r.status === 200) { delete r.j.ok; out[`/office/devices/${d.id}/wifi`] = r.j; } }
   return out;
 }
 

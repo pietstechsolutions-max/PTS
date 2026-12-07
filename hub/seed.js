@@ -39,7 +39,12 @@ export async function seedPractice(db, c = {}) {
   // a saved login, the way the office keeps one: user name and QR code number in plain view, the password scrambled, the client's written OK on file
   await db.run('UPDATE devices SET login_user = ?, login_qr = ?, login_secret = ?, login_consent_at = ?, login_consent_note = ? WHERE id = ?',
     ['shopviewer', 'N00000004417', seal(c.vault ? c : { vault: 'practice-only-vault-key-never-used-live' }, 'Example-Cam-Pass-1', 'device:' + shopCams), ago(39), 'Signed device login form (example)', shopCams]);
-  await device(demo, 'Main Street shop', 'network', 'other', 'Shop Wi-Fi and network', '', '', 0, 'ok', '', 2.3);
+  const shopNet = (await device(demo, 'Main Street shop', 'network', 'other', 'Shop Wi-Fi and network', '', '', 0, 'ok', '', 2.3)).id;
+  // Wi-Fi details the way the office keeps them (example values; practice mode never reaches a real controller)
+  const pv = c.vault ? c : { vault: 'practice-only-vault-key-never-used-live' };
+  await db.run('UPDATE devices SET wifi_ssid = ?, wifi_secret = ?, wifi_security = ?, guest_ssid = ?, guest_secret = ?, guest_on = 1, net_brand = ?, net_conn = ?, net_allow = 1 WHERE id = ?',
+    ['Example Deli WiFi', seal(pv, 'Example-WiFi-Pass-1', 'wifi:' + shopNet), 'WPA', 'Example Deli Guest', seal(pv, 'Guest-Pass-2026', 'guest:' + shopNet), 'omada',
+      seal(pv, JSON.stringify({ base: 'https://example.invalid', omadacId: 'EXAMPLE', siteId: 'EXAMPLE', wlanId: 'EXAMPLE', ssidId: 'EXAMPLE' }), 'net:' + shopNet), shopNet]);
   await device(demo, 'Main Street shop', 'door', 'other', 'Back door keypad', '', '', 0, 'ok', '', 9.1);
   const homeCams = (await device(demo, 'Home', 'recorder', 'ens', 'Home cameras', '8-channel recorder', 'EXAMPLE0000008820', 4, 'look', 'Camera 3 went offline. Visit booked.', 1.2, '3')).id;
   await device(demo, 'Home', 'piet_box', 'other', 'Living room Piet Box', '', '', 0, 'ok', '', 6.4);

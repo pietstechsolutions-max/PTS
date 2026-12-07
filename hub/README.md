@@ -81,6 +81,14 @@ and sees the demo with a notes panel beside it.
 - Safety: the demo runs in a boxed-in frame with its own empty origin (`sandbox allow-scripts`, no network except pictures and fonts, no forms, no pop-ups). It cannot read the hub's sign-in. The page is served by `/api/hub?__p=demo-page&t=<pass>`; a pass is good for 30 minutes and only for that one page.
 - One file per demo for now. A demo made of many files needs its pictures and styles folded into the one file first.
 
+## Wi-Fi and device logins (job 4, Dec 7 2026)
+
+- Clients see the Wi-Fi name and guest name. The passwords and the join codes (QR codes a phone camera reads) show only after one quick code, for two minutes. Every look is logged.
+- Print makes a plain sign: the guest or main join code, the name, the password, and a small Piets line. Nothing else from the hub prints.
+- The QR maker is written here (`app/qr.js`), no outside package. Checked by reading its codes back with OpenCV.
+- Simple changes from the client's hub: Wi-Fi name, Wi-Fi password, guest Wi-Fi on or off, restart. Only for TP-Link Omada (Open API) and Ubiquiti UniFi (Network API key), only on a device the owner ticked, and only once the owner switches on "Wi-Fi changes from the hub" in Settings. Each change takes a code, shows the drop-off warning, is logged, and is sent to the owner and the client. Other makers get the saved details and a button to the maker's own app.
+- The account holder can say yes to saved device logins on their Account page. That yes counts as written consent for the office; the date is kept.
+
 ## Switching it on for real clients (settings on the website host, typed by the owner, never stored in this repo)
 
 | Setting | What it is |
@@ -104,4 +112,6 @@ Without the card settings, clients still see their bills and the owner records c
 - Never deployed to the website host. The deep-link rule (`/hub/...` opens the app) and the daily timer in `vercel.json` are untried there.
 - Demo review was driven in a headless browser against the practice hub and in the click-through preview. It has never run on the website host; the frame rule in `vercel.json` (`frame-src 'self'`) is untried there.
 - The new sign-in has never sent a real text, call or email, and has never run on the website host. Twilio Verify and Gmail sending are written to their published formats only.
+- Wi-Fi changes have never run against a real Omada or UniFi controller. `net.js` is written to the published API formats only, and practice mode touches nothing. Try one change on the owner's own site before switching it on.
+- The printed Wi-Fi sign was checked in a headless browser's print view only, not on a real printer.
 - ENS has no confirmed web sign-in page, so ENS clients get app steps. Live view inside the hub needs a Piet Box streamer at the site. That part is not built.

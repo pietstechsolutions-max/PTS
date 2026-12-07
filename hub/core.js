@@ -1,5 +1,6 @@
 // Piets Client Hub - the rules (fresh build, Dec 2026). No web code in here: api.js calls these.
 import crypto from 'node:crypto';
+import { BRANDS } from './net.js';
 
 const DAY = 86400000;
 export const now = () => new Date().toISOString();
@@ -46,7 +47,7 @@ export function liveProblems(env = process.env) {
 }
 
 export const DEFAULTS = {
-  remind_days: '3,7,12', pause_day: '14', lock_day: '30', due_days: '0', signup_open: '1', remember_days: '90', referral_reward: '',
+  remind_days: '3,7,12', pause_day: '14', lock_day: '30', due_days: '0', signup_open: '1', remember_days: '90', referral_reward: '', network_live: '0',
   card_fee_percent: '4', ach_fee_percent: '2', ach_open: '1', // dual pricing, the owner's rule (Dec 6 2026): any card pays the cash price + 4%, a bank transfer + 2%
   invid_app: 'Paramont CMS', invid_web: 'https://www.autonat.com', ens_app: 'ENS Ti', ens_web: ''
 };
@@ -65,7 +66,7 @@ export async function saveSettings(db, body) {
     if (k === 'remember_days') v = String(Math.max(1, Math.min(365, parseInt(v, 10) || 90)));
     if (k === 'due_days') v = String(Math.max(0, Math.min(90, parseInt(v, 10) || 0)));
     if (k === 'card_fee_percent' || k === 'ach_fee_percent') v = String(Math.max(0, Math.min(10, Number(v) || 0)));
-    if (k === 'signup_open' || k === 'ach_open') v = v === '1' || v === 'true' ? '1' : '0';
+    if (k === 'signup_open' || k === 'ach_open' || k === 'network_live') v = v === '1' || v === 'true' ? '1' : '0';
     if (k.endsWith('_web')) v = safeUrl(v);
     await db.run('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', [k, v]);
   }
@@ -197,11 +198,14 @@ function clientDevice(d, s, paused) {
     serial_end: d.serial ? d.serial.slice(-4) : '', cameras: d.cameras, bad: badCams(d.bad_cams, d.cameras), status: d.status, status_name: DEVICE_STATES[d.status] || DEVICE_STATES.new, status_note: d.status_note, checked_at: d.checked_at,
     is_camera: cam, live: cam && !paused && !!safeUrl(d.live_url), live_url: cam && !paused ? safeUrl(d.live_url) : '', app: cam ? m.app : '', web: cam && !paused ? m.web : '',
     // the saved login: user name and QR code number show; the password itself only after a fresh code (api.js /devices/:id/reveal)
-    has_login: !!d.login_secret, login_user: paused ? '' : d.login_user, login_qr: paused ? '' : d.login_qr };
+    has_login: !!d.login_secret, login_user: paused ? '' : d.login_user, login_qr: paused ? '' : d.login_qr,
+    // Wi-Fi: the names show; the passwords and the join code only after one more code. Changes only where the maker has an official way and the owner allowed it.
+    ...(d.kind === 'network' ? { wifi_ssid: paused ? '' : d.wifi_ssid, guest_ssid: paused ? '' : d.guest_ssid, guest_on: !!d.guest_on, has_wifi: !!(d.wifi_ssid && d.wifi_secret), brand: (BRANDS[d.net_brand] || BRANDS.other).name,
+      portal: paused ? '' : safeUrl(d.portal_url) || (BRANDS[d.net_brand] || BRANDS.other).portal, can_change: !paused && !!d.net_allow && !!(BRANDS[d.net_brand] || {}).api } : {}) };
 }
 export async function listDevices(db, userId, { forClient = true, paused = false } = {}) {
   const rows = await db.all('SELECT * FROM devices WHERE user_id = ? AND archived = 0 ORDER BY site, kind, id', [userId]);
-  if (!forClient) return rows.map(({ login_secret, ...d }) => ({ ...d, has_login: !!login_secret, kind_name: KINDS[d.kind] || KINDS.other, status_name: DEVICE_STATES[d.status] || DEVICE_STATES.new }));
+  if (!forClient) return rows.map(({ login_secret, wifi_secret, guest_secret, net_conn, ...d }) => ({ ...d, has_login: !!login_secret, has_wifi_pass: !!wifi_secret, has_guest_pass: !!guest_secret, has_conn: !!net_conn, kind_name: KINDS[d.kind] || KINDS.other, status_name: DEVICE_STATES[d.status] || DEVICE_STATES.new }));
   const s = await settings(db);
   return rows.map((d) => clientDevice(d, s, paused));
 }
@@ -224,12 +228,36 @@ export async function saveLogin(db, c, actor, userId, id, b) {
   if (pass || b.login_clear) await log(db, actor.id, userId, b.login_clear ? 'device password removed' : 'device password saved', row.label);
   return { ok: true };
 }
+/** Wi-Fi details and the controller link the office keeps for a network device. Passwords and keys are scrambled; empty keeps the saved one. */
+const CONN_KEYS = ['base', 'omadacId', 'clientId', 'clientSecret', 'siteId', 'wlanId', 'ssidId', 'guestSsidId', 'deviceMac', 'apiKey', 'wifiId', 'guestId', 'deviceId'];
+const CONN_SECRET = ['clientSecret', 'apiKey'];
+export async function saveNetwork(db, c, actor, userId, id, b, owner) {
+  if (!['wifi_ssid', 'wifi_pass', 'guest_ssid', 'net_brand', 'conn_base'].some((k) => k in b)) return { ok: true };
+  const row = await db.get('SELECT * FROM devices WHERE id = ? AND user_id = ?', [id, userId]); if (!row) return { ok: false, error: 'Device not found.' };
+  const ssid = text(b.wifi_ssid, 32); const guest = text(b.guest_ssid, 32);
+  const wp = String(b.wifi_pass ?? ''); const gp = String(b.guest_pass ?? '');
+  for (const p of [wp, gp]) if (p && (p.length < 8 || p.length > 63)) return { ok: false, error: 'Wi-Fi passwords are 8 to 63 characters.' };
+  const brand = BRANDS[b.net_brand] ? b.net_brand : row.net_brand || 'other';
+  let conn = {}; if (row.net_conn) { try { conn = JSON.parse(unseal(c, row.net_conn, 'net:' + id) || '{}'); } catch { conn = {}; } }
+  for (const k of CONN_KEYS) { const v = text(b['conn_' + k], 300); if (v || !CONN_SECRET.includes(k)) conn[k] = CONN_SECRET.includes(k) ? v || conn[k] || '' : v; }
+  conn.base = safeUrl(conn.base).replace(/\/+$/, '');
+  const hasConn = BRANDS[brand]?.api && conn.base;
+  await db.run('UPDATE devices SET wifi_ssid = ?, wifi_secret = ?, wifi_security = ?, guest_ssid = ?, guest_secret = ?, guest_on = ?, net_brand = ?, portal_url = ?, net_conn = ?, net_allow = ?, updated_at = ? WHERE id = ?',
+    [ssid, wp ? seal(c, wp, 'wifi:' + id) : row.wifi_secret, ['WPA', 'WEP', 'nopass'].includes(b.wifi_security) ? b.wifi_security : row.wifi_security || 'WPA', guest, gp ? seal(c, gp, 'guest:' + id) : row.guest_secret,
+      b.guest_on ? 1 : 0, brand, safeUrl(b.portal_url), hasConn ? seal(c, JSON.stringify(conn), 'net:' + id) : '', owner && hasConn ? (b.net_allow ? 1 : 0) : row.net_allow && hasConn ? 1 : 0, now(), id]);
+  if (wp || gp) await log(db, actor.id, userId, 'wifi details saved', row.label);
+  return { ok: true };
+}
+export function wifiOf(c, d) {
+  return { ssid: d.wifi_ssid, password: unseal(c, d.wifi_secret, 'wifi:' + d.id) || '', security: d.wifi_security || 'WPA', guest_ssid: d.guest_ssid, guest_password: unseal(c, d.guest_secret, 'guest:' + d.id) || '', guest_on: !!d.guest_on };
+}
+export function connOf(c, d) { try { return JSON.parse(unseal(c, d.net_conn, 'net:' + d.id) || '{}'); } catch { return {}; } }
 /** The one place a saved device password is ever unscrambled. Every look is written to the log, with who looked. */
 export async function revealLogin(db, c, actor, device) {
   const pass = unseal(c, device.login_secret, 'device:' + device.id);
   if (pass === null) return { ok: false, error: 'This password cannot be opened. Ask Piets to save it again.' };
   await log(db, actor.id, device.user_id, 'saw a device password', device.label || KINDS[device.kind]);
-  return { ok: true, login_user: device.login_user, login_qr: device.login_qr, password: pass };
+  return { ok: true, login_user: device.login_user, login_qr: device.login_qr, password: pass, serial: device.serial };
 }
 export async function saveDevice(db, actor, userId, id, b) {
   const f = [text(b.site, 80), KINDS[b.kind] ? b.kind : 'other', ['invid', 'ens', 'other'].includes(b.maker) ? b.maker : 'other', text(b.label, 120), text(b.model, 80), text(b.serial, 80),
@@ -573,7 +601,7 @@ export async function officeSummary(db, today = day()) {
   return { clients: clients.length, late: clients.filter((c) => c.account.late_days > 0 && !c.account.paused), paused: clients.filter((c) => c.account.paused), owed_cents: clients.reduce((s, c) => s + c.account.owes_cents, 0),
     tickets, urgent: tickets.filter((t) => t.urgent).length, devices_bad: dev.map((d) => ({ id: d.id, label: d.label || KINDS[d.kind], status_name: DEVICE_STATES[d.status], status_note: d.status_note, site: d.site, user_id: d.user_id, client: fullName(d) })) };
 }
-const WORDS = { 'asked about a service': 'asked about a service', 'referred a friend': 'referred a friend', 'referral reward given': 'was given a referral reward', 'account locked': 'account was locked', 'added a person': 'added a person to their account', 'removed a person': 'removed a person from their account', 'saw a device password': 'looked at a saved device password', 'device password saved': 'had a device password saved', 'device password removed': 'had a device password removed', 'set a new password': 'set a new password', 'changed their password': 'changed their password', 'locked after wrong passwords': 'was locked for 15 minutes after 5 wrong passwords', 'signed in on a new device': 'signed in on a new device', 'invite sent': 'was sent a sign-up invite', 'unlocked by the office': 'was unlocked by the office', 'devices forgotten': 'had their remembered devices forgotten', 'changed their contact details': 'changed their mobile or email', 'made an account': 'made an account', 'ticket opened': 'opened a ticket', 'wrote on ticket': 'wrote on a ticket', 'payment received': 'payment received', 'account paused': 'account was paused', 'account back on': 'account is back on', 'payment reminder': 'was sent a payment reminder', 'invoice sent': 'was sent an invoice', 'updated their details': 'updated their details', 'device added': 'got a new device', 'website added': 'got a website', 'given more time': 'was given more time to pay' };
+const WORDS = { 'saw the wifi password': 'looked at the Wi-Fi password', 'wifi changed': 'changed the Wi-Fi from the hub', 'wifi details saved': 'had Wi-Fi details saved', 'agreed to saved logins': 'agreed that Piets may keep device logins', 'asked about a service': 'asked about a service', 'referred a friend': 'referred a friend', 'referral reward given': 'was given a referral reward', 'account locked': 'account was locked', 'added a person': 'added a person to their account', 'removed a person': 'removed a person from their account', 'saw a device password': 'looked at a saved device password', 'device password saved': 'had a device password saved', 'device password removed': 'had a device password removed', 'set a new password': 'set a new password', 'changed their password': 'changed their password', 'locked after wrong passwords': 'was locked for 15 minutes after 5 wrong passwords', 'signed in on a new device': 'signed in on a new device', 'invite sent': 'was sent a sign-up invite', 'unlocked by the office': 'was unlocked by the office', 'devices forgotten': 'had their remembered devices forgotten', 'changed their contact details': 'changed their mobile or email', 'made an account': 'made an account', 'ticket opened': 'opened a ticket', 'wrote on ticket': 'wrote on a ticket', 'payment received': 'payment received', 'account paused': 'account was paused', 'account back on': 'account is back on', 'payment reminder': 'was sent a payment reminder', 'invoice sent': 'was sent an invoice', 'updated their details': 'updated their details', 'device added': 'got a new device', 'website added': 'got a website', 'given more time': 'was given more time to pay' };
 /** Recent activity in plain words, with names. Sign-in codes and system noise never show. */
 export async function activity(db, { userId = null, limit = 12 } = {}) {
   const rows = await db.all(`SELECT l.*, u.first_name, u.last_name FROM log l LEFT JOIN users u ON u.id = l.user_id WHERE l.what IN (${Object.keys(WORDS).map(() => '?').join(',')}) ${userId ? 'AND l.user_id = ?' : ''} ORDER BY l.created_at DESC, l.id DESC LIMIT ?`, [...Object.keys(WORDS), ...(userId ? [userId] : []), limit]);

@@ -188,7 +188,7 @@ input,select,textarea{width:100%;min-height:48px;padding:12px 14px;border-radius
 textarea{resize:vertical}
 input:focus,select:focus,textarea:focus{outline:3px solid rgba(31,123,255,.3);border-color:var(--blue-l)}
 input[disabled]{background:#f1f4fa;color:var(--muted)}
-input[type=checkbox]{width:22px;height:22px;min-height:0;padding:0;flex:none;accent-color:var(--blue)}
+input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;padding:0;flex:none;accent-color:var(--blue)}
 input[type=search]{margin-bottom:6px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
 .tick{display:flex;align-items:flex-start;gap:10px;font-weight:500;font-size:15px;margin-top:16px}
@@ -683,3 +683,36 @@ button.row.sq:hover{background:rgba(255,255,255,.06)}
 .rv-editbar{margin:12px auto 0;max-width:760px;text-align:center;border-radius:16px;padding:12px 16px;background:rgba(122,61,255,.18);border:1px solid rgba(155,107,255,.5)}
 .rv-editbar p{margin:0;color:#fff;font-weight:600}
 .rv-frame.sug{width:100%;height:70vh;border:0;border-radius:14px;background:#fff;margin-top:12px}
+/* Job 4: Wi-Fi card, join codes, the printed sign, the change sheet */
+.qrs{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin:16px auto 0;max-width:560px}
+.qrs>.fine{flex-basis:100%;text-align:center;margin:0}
+.qrbox{margin:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px;border-radius:16px;background:rgba(3,10,46,.45);border:1px solid rgba(255,255,255,.14)}
+.qrbox svg.qr{width:180px;height:180px;border-radius:10px;display:block}
+.qrbox figcaption{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.qrbox figcaption .mono{font-size:14px;color:var(--ink);word-break:break-all}
+.qrbox .btn svg{width:16px;height:16px}
+.sheet .choose{border:0;padding:0;margin:8px 0 0;display:grid;gap:8px}
+.sheet .tick.big{margin:0;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.18);cursor:pointer;align-items:center}
+.sheet .tick.big:has(input:checked){border-color:var(--cyan);background:rgba(2,215,245,.1)}
+.sheet .tick.big span{display:flex;flex-direction:column;text-align:left;font-weight:650}
+.sheet .tick.big small{font-weight:500;font-size:13px;color:var(--muted);margin-top:2px}
+.sheet [data-value]{margin-top:12px;text-align:left}
+details.vault.net{border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:10px 16px 14px;margin:14px 0 6px}
+details.vault.net>summary{display:flex;align-items:center;gap:8px;font-weight:700;color:#fff;cursor:pointer}
+details.vault.net>summary svg{width:18px;height:18px}
+.wifi-print{display:none}
+@media print{
+  body.printing>*:not(.wifi-print){display:none!important}
+  html:has(body.printing),body.printing{background:#fff!important}
+  body.printing::before,body.printing::after{display:none!important}
+  body.printing .wifi-print{display:block;position:relative;z-index:1;background:#fff;color:#000;text-align:center;font-family:Inter,system-ui,sans-serif;padding:24px}
+  .wifi-print h1{font:800 44px 'Bricolage Grotesque',Inter,sans-serif;margin:0 0 18px;color:#000}
+  .wifi-print svg.qr{width:9cm;height:9cm}
+  .wifi-print p{font-size:18px;margin:14px 0}
+  .wifi-print dl{display:grid;grid-template-columns:auto auto;justify-content:center;gap:6px 14px;font-size:22px;margin:18px 0}
+  .wifi-print dt{font-weight:500;color:#333;text-align:right}.wifi-print dd{margin:0;font:700 22px 'JetBrains Mono',monospace;text-align:left}
+  .wifi-print .by{font-size:13px;color:#333;margin-top:28px;display:flex;align-items:center;justify-content:center;gap:8px}
+  .wifi-print .by img{width:22px;height:22px}
+}
+.sheet .tick.big input{margin:0}
+.sheet .tick.big span{flex:1}
