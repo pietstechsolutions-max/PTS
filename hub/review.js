@@ -4,6 +4,9 @@
 // at any moment. Every note goes to the office first. Nothing changes for the client until the owner decides: a fixed page is
 // held as "the new version" beside the page the client sees (before and after), and the owner picks which one stays.
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import nodePath from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { now, log, tell, tellOffice } from './core.js';
 
 export const NOTE_KINDS = { spot: 'Page Note', add: 'Add', change: 'Change', missing: 'Missing' };
@@ -21,7 +24,7 @@ export function demoState(d, at = Date.now()) {
   return new Date(d.open_until).getTime() > at ? 'open' : 'ended';
 }
 const meta = (d, more = {}) => ({ id: d.id, user_id: d.user_id, title: d.title, version: d.version, state: demoState(d), state_name: STATE_NAME[demoState(d)],
-  open_until: d.open_until, blocked: !!d.blocked, sent_at: d.sent_at, has_next: !!d.next_html, next_note: d.next_note, next_at: d.next_at, created_at: d.created_at, ...more });
+  open_until: d.open_until, blocked: !!d.blocked, sent_at: d.sent_at, has_next: !!d.next_html, next_note: d.next_note, next_at: d.next_at, site: d.site || '', created_at: d.created_at, ...more });
 const forClient = (m) => { const { has_next, next_note, next_at, user_id, ...rest } = m; return rest; }; // the client never learns that a new version is waiting
 const noteOut = (n) => ({ id: n.id, version: n.version, kind: n.kind, kind_name: NOTE_KINDS[n.kind] || n.kind, what: n.what, spot: n.spot ? JSON.parse(n.spot) : null,
   excerpt: n.excerpt, body: n.body, state: n.state, state_name: NOTE_STATES[n.state] || n.state, created_at: n.created_at });
@@ -45,17 +48,17 @@ export async function demosWaiting(db) {
 // ---------- the page itself: served on its own address, boxed in, with the pointing helper added ----------
 const SHIM = '<script>try{localStorage.getItem("x")}catch(e){(function(){var m={},s={getItem:function(k){return k in m?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}}};try{Object.defineProperty(window,"localStorage",{value:s});Object.defineProperty(window,"sessionStorage",{value:s})}catch(x){}})()}</script>';
 const AGENT = '<style id="piets-rv">.piets-hot{outline:3px solid #02D7F5!important;outline-offset:2px!important}html.piets-picking,html.piets-picking *{cursor:crosshair!important}.piets-sel{outline:3px solid #7A3DFF!important;outline-offset:3px!important;box-shadow:0 0 0 7px rgba(122,61,255,.25)!important}.piets-pin{position:absolute;z-index:2147483000;box-sizing:border-box;min-width:26px;height:26px;padding:0 6px;border-radius:13px;background:#7A3DFF;color:#fff;font:700 13px/26px system-ui,sans-serif;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.45),0 0 0 2px #fff;pointer-events:none}</style>'
-  + '<script>(function(){var on=false,hot=null,sel0=null,mute=0,pins=[],D=document;'
+  + '<script>(function(){var on=false,hot=null,sel0=null,mute=0,pins=[],D=document,SITE=window.__pietsSite||null,PG=SITE?SITE.page:"";'
   + 'function sel(e){var p=[];while(e&&e.nodeType===1&&e!==D.body&&p.length<8){if(e.id){p.unshift("#"+CSS.escape(e.id));break}var i=1,s=e;while((s=s.previousElementSibling))if(s.tagName===e.tagName)i++;p.unshift(e.tagName.toLowerCase()+":nth-of-type("+i+")");e=e.parentElement}return p.join(">")}'
   + 'function txt(e){var t=(e.getAttribute&&(e.getAttribute("alt")||e.getAttribute("aria-label")))||e.innerText||e.textContent||"";return t.replace(/\\s+/g," ").trim().slice(0,160)}'
   + 'function say(m){m.piets=m.piets||"";try{parent.postMessage(m,"*")}catch(x){}}'
   + 'function over(e){if(!on)return;var t=e.target;if(!t||t.nodeType!==1||t===hot||(t.classList&&t.classList.contains("piets-pin")))return;if(hot)hot.classList.remove("piets-hot");hot=t;hot.classList.add("piets-hot")}'
-  + 'function click(e){var t=e.target;if(!t||t.nodeType!==1)return;if(!on){var a=t.closest&&t.closest("a[href]");if(a){var h=a.getAttribute("href")||"";if(h.charAt(0)==="#"){e.preventDefault();var g=h.length>1&&(D.getElementById(h.slice(1))||D.querySelector("[name=\\""+h.slice(1).replace(/"/g,"")+"\\"]"));if(g)g.scrollIntoView({behavior:"smooth"});else scrollTo({top:0,behavior:"smooth"})}else if(!/^(tel:|mailto:|sms:)/i.test(h))e.preventDefault()}return}'
-  + 'e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();var d=D.documentElement;if(sel0)sel0.classList.remove("piets-sel");if(hot){hot.classList.remove("piets-hot");hot=null}sel0=t;t.classList.add("piets-sel");say({piets:"picked",sel:sel(t),excerpt:txt(t),tag:t.tagName.toLowerCase(),x:Math.round(e.pageX/Math.max(d.scrollWidth,1)*1000),y:Math.round(e.pageY/Math.max(d.scrollHeight,1)*1000)})}'
+  + 'function click(e){var t=e.target;if(!t||t.nodeType!==1)return;if(!on){var a=t.closest&&t.closest("a[href]");if(a&&SITE){var u;try{u=new URL(a.href)}catch(x){u=null}var f=u?u.pathname.split("/").pop():"";if(u&&u.pathname.indexOf(SITE.base)===0&&SITE.pages.indexOf(f)>=0){e.preventDefault();if(f===SITE.page&&u.hash){var g0=D.getElementById(u.hash.slice(1));if(g0)g0.scrollIntoView({behavior:"smooth"});return}location.href=SITE.gate+f+u.hash;return}}if(a){var h=a.getAttribute("href")||"";if(h.charAt(0)==="#"){e.preventDefault();var g=h.length>1&&(D.getElementById(h.slice(1))||D.querySelector("[name=\\""+h.slice(1).replace(/"/g,"")+"\\"]"));if(g)g.scrollIntoView({behavior:"smooth"});else scrollTo({top:0,behavior:"smooth"})}else if(!/^(tel:|mailto:|sms:)/i.test(h))e.preventDefault()}return}'
+  + 'e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();var d=D.documentElement;if(sel0)sel0.classList.remove("piets-sel");if(hot){hot.classList.remove("piets-hot");hot=null}sel0=t;t.classList.add("piets-sel");say({piets:"picked",page:PG,sel:sel(t),excerpt:txt(t),tag:t.tagName.toLowerCase(),x:Math.round(e.pageX/Math.max(d.scrollWidth,1)*1000),y:Math.round(e.pageY/Math.max(d.scrollHeight,1)*1000)})}'
   + 'function find(s){try{return s?D.querySelector(s):null}catch(x){return null}}'
   + 'function draw(){Array.prototype.forEach.call(D.querySelectorAll(".piets-pin"),function(p){p.remove()});pins.forEach(function(p){var el=find(p.sel),b=D.createElement("span"),d=D.documentElement,x,y;b.className="piets-pin";b.textContent=p.n;if(el){var r=el.getBoundingClientRect();x=r.left+scrollX-34;y=r.top+scrollY+Math.min(r.height,46)/2-13;if(x<2){x=2;y=r.top+scrollY-30;if(y<2)y=2}}else{x=p.x/1000*d.scrollWidth-13;y=p.y/1000*d.scrollHeight-13}b.style.left=Math.max(2,x)+"px";b.style.top=Math.max(2,y)+"px";D.body.appendChild(b)})}'
   + 'addEventListener("message",function(e){var m=e.data||{};if(m.piets==="pick"){on=!!m.on;D.documentElement.classList.toggle("piets-picking",on);if(!on&&hot){hot.classList.remove("piets-hot");hot=null}}if(m.piets==="pins"){pins=m.pins||[];draw()}if(m.piets==="unpick"&&sel0){sel0.classList.remove("piets-sel");sel0=null}if(m.piets==="lift"&&sel0){var q=sel0.getBoundingClientRect();scrollTo({top:Math.max(0,q.top+scrollY-Math.max(8,(innerHeight-q.height)/2)),behavior:"smooth"})}if(m.piets==="scrollto"){mute=Date.now()+250;scrollTo(0,(Number(m.r)||0)*Math.max(0,D.documentElement.scrollHeight-innerHeight))}if(m.piets==="show"){var el=find(m.sel);if(el){var w=el.getBoundingClientRect();scrollTo({top:Math.max(0,w.top+scrollY-Math.max(8,(innerHeight-w.height)/2)),behavior:"smooth"});el.classList.add("piets-hot");setTimeout(function(){el.classList.remove("piets-hot")},1800)}}});'
-  + 'D.addEventListener("mouseover",over,true);D.addEventListener("click",click,true);D.addEventListener("submit",function(e){e.preventDefault()},true);addEventListener("resize",draw);addEventListener("scroll",function(){if(Date.now()<mute)return;var max=D.documentElement.scrollHeight-innerHeight;say({piets:"scroll",r:max>0?scrollY/max:0})},{passive:true});addEventListener("load",function(){draw();say({piets:"ready"})});say({piets:"ready"})})();</script>';
+  + 'D.addEventListener("mouseover",over,true);D.addEventListener("click",click,true);D.addEventListener("submit",function(e){e.preventDefault()},true);addEventListener("resize",draw);addEventListener("scroll",function(){if(Date.now()<mute)return;var max=D.documentElement.scrollHeight-innerHeight;say({piets:"scroll",r:max>0?scrollY/max:0})},{passive:true});addEventListener("load",function(){draw();say({piets:"ready",page:PG})});say({piets:"ready",page:PG})})();</script>';
 /**
  * Edit It Myself (Dec 7 2026): the client clicks any words and types, or clicks a photo and picks a new one. Their page is sent
  * back as a suggested version. Nothing on the demo changes until the owner approves it.
@@ -103,13 +106,55 @@ export async function pageFor(db, c, pass) {
   return html ? framed(html) : null;
 }
 
+// ---------- demo sites (Dec 7 2026): a whole website, every page, its film and pictures ----------
+// The pages live in hub/sites/<key>/ and are only ever served through a signed pass (below). The pictures, film frames, fonts,
+// styles and scripts are copied at build time to /hub-sites/<key>/ (a long random key), so they load fast from the website's
+// own file host; without the pages they are just pictures.
+const SITES_DIR = nodePath.join(nodePath.dirname(fileURLToPath(import.meta.url)), 'sites');
+export function listSites() {
+  try { return (JSON.parse(fs.readFileSync(nodePath.join(SITES_DIR, 'sites.json'), 'utf8')).sites || []).filter((x) => /^[a-z0-9-]{8,80}$/.test(x.key)); } catch { return []; }
+}
+export const siteOf = (key) => listSites().find((x) => x.key === key) || null;
+const siteFiles = (site) => (site.pages || []).map((pg) => pg.file);
+/** A pass for a whole demo site, carried in the page address. c: the client (the review must be open on every page load), o: the office. */
+export function sitePass(c, d, who) {
+  const exp = Date.now() + 6 * 3600000; const text = `${d.id}.${who}.site.${exp}`;
+  return `${d.id}.${who}.${exp}.${sign(c, text)}`;
+}
+export const siteGate = (pass) => `/api/hub?__p=site/${pass}/`;
+const SITE_CSP = (origin) => `sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' ${origin}; style-src 'unsafe-inline' ${origin}; img-src data: blob: ${origin}; font-src data: ${origin}; media-src data: blob: ${origin}; connect-src ${origin}; worker-src blob: ${origin}; base-uri ${origin}; form-action 'none'`;
+/** One page of a demo site, with the pointing helper added. Null when the pass is wrong or old, or the review is not open. */
+export async function sitePage(db, c, pass, file, origin) {
+  const m = /^(\d+)\.(c|o)\.(\d+)\.([0-9a-f]{40})$/.exec(String(pass || ''));
+  if (!m || Number(m[3]) < Date.now()) return null;
+  const want = sign(c, `${m[1]}.${m[2]}.site.${m[3]}`);
+  if (!crypto.timingSafeEqual(Buffer.from(want), Buffer.from(m[4]))) return null;
+  const d = await getDemo(db, m[1]); if (!d || !d.site) return null;
+  if (m[2] === 'c' && demoState(d) !== 'open') return null; // a block or the end of the time shuts every page at once
+  const site = siteOf(d.site); if (!site) return null;
+  const f = String(file || site.start || 'index.html');
+  if (!siteFiles(site).includes(f)) return null; // only the site's own pages, by name
+  let html; try { html = fs.readFileSync(nodePath.join(SITES_DIR, site.key, f), 'utf8'); } catch { return null; }
+  const base = `/hub-sites/${site.key}/`;
+  const info = `<script data-piets>window.__pietsSite=${JSON.stringify({ base, gate: siteGate(pass), page: f, pages: siteFiles(site) }).replace(/</g, '\\u003c')};</script>`;
+  const mark = (x) => x.replaceAll('<script>', '<script data-piets>');
+  const top = `<base href="${base}">` + mark(SHIM) + info;
+  html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (h) => h + top) : top + html;
+  const at = html.toLowerCase().lastIndexOf('</body>'); const tail = mark(AGENT);
+  html = at >= 0 ? html.slice(0, at) + tail + html.slice(at) : html + tail;
+  return { body: html, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', 'content-security-policy': SITE_CSP(origin) } };
+}
+const siteInfo = (c, d, who) => { const site = siteOf(d.site); return site ? { site_url: siteGate(sitePass(c, d, who)), site_start: site.start || 'index.html', site_pages: site.pages } : {}; };
+
 // ---------- the office ----------
 export async function addDemo(db, actor, userId, b) {
-  const title = clip(b.title, 80) || 'Website Demo'; const html = String(b.html || '');
-  if (!looksLikePage(html)) return { ok: false, error: 'Pick the demo page (one .html file).' };
+  const site = b.site ? siteOf(String(b.site)) : null;
+  if (b.site && !site) return { ok: false, error: 'Pick a demo site from the list.' };
+  const title = clip(b.title, 80) || (site ? site.title : '') || 'Website Demo'; const html = site ? '' : String(b.html || '');
+  if (!site && !looksLikePage(html)) return { ok: false, error: 'Pick a demo site, or a demo page (one .html file).' };
   if (html.length > MAX_HTML) return { ok: false, error: 'That page is too big (3 MB at most). Make its pictures smaller and try again.' };
   const t = now();
-  const r = await db.run('INSERT INTO demos (user_id, title, html, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', [userId, title, html, t, t]);
+  const r = await db.run('INSERT INTO demos (user_id, title, html, site, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', [userId, title, html, site ? site.key : '', t, t]);
   await log(db, actor.id, userId, 'demo added', title);
   return { ok: true, id: r.id };
 }
@@ -117,14 +162,21 @@ export async function openDemo(db, c, actor, d, hours = 24) {
   hours = Math.min(168, Math.max(1, Math.round(Number(hours) || 24)));
   const from = demoState(d) === 'open' ? new Date(d.open_until).getTime() : Date.now();
   const until = new Date(from + hours * 3600000).toISOString();
-  await db.run('UPDATE demos SET open_until = ?, blocked = 0, updated_at = ? WHERE id = ?', [until, now(), d.id]);
+  await db.run('UPDATE demos SET open_until = ?, blocked = 0, reminded_at = NULL, updated_at = ? WHERE id = ?', [until, now(), d.id]); // a new window gets its own reminder
   await log(db, actor.id, d.user_id, 'demo review opened', `${d.title}: ${hours} hours`);
-  const u = await db.get('SELECT * FROM users WHERE id = ?', [d.user_id]);
-  await db.run('UPDATE demos SET reminded_at = NULL WHERE id = ?', [d.id]); // a new window gets its own reminder
-  const link = await shareLink(db, c, d);
-  if (u) await tell(db, c, u, 'Your demo is ready', `${c.name}: your demo "${d.title}" is ready for the next ${hours} hours. Open it, tap anything and tell us what to change, or change the words yourself: ${link}`, 'demo');
-  return { ok: true, open_until: until, link };
+  // Dec 7 2026: the owner sends the link and the code himself (no texts or emails needed). A first opening makes them; later ones keep the same link and code.
+  const live = await db.get('SELECT id FROM demo_links WHERE demo_id = ? AND revoked = 0 AND code_hash != ?', [d.id, '']);
+  return { ok: true, open_until: until, ...(live ? {} : await newCode(db, c, actor, d)) };
 }
+/** A fresh link and a 6-digit code. Every older link for this demo stops working. The code is shown once and kept only as a fingerprint. */
+export async function newCode(db, c, actor, d) {
+  await db.run('UPDATE demo_links SET revoked = 1 WHERE demo_id = ?', [d.id]);
+  const t = crypto.randomBytes(18).toString('base64url'); const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+  await db.run('INSERT INTO demo_links (demo_id, user_id, token_hash, code_hash, created_at) VALUES (?, ?, ?, ?, ?)', [d.id, d.user_id, crypto.createHash('sha256').update(t + c.pepper).digest('hex'), codeHash(c, code), now()]);
+  await log(db, actor.id, d.user_id, 'demo link and code made', d.title);
+  return { link: `${c.base}/hub/review/${t}`, code };
+}
+export const codeHash = (c, code) => crypto.createHmac('sha256', c.pepper).update('demo-code:' + String(code)).digest('hex');
 export async function blockDemo(db, actor, d, on) {
   await db.run('UPDATE demos SET blocked = ?, updated_at = ? WHERE id = ?', [on ? 1 : 0, now(), d.id]);
   await log(db, actor.id, d.user_id, on ? 'demo review blocked' : 'demo review allowed again', d.title);
@@ -167,7 +219,7 @@ export async function officeView(db, c, d) {
   const u = await db.get('SELECT id, first_name, last_name, company, phone, email FROM users WHERE id = ?', [d.user_id]);
   const sugs = (await db.all('SELECT s.id, s.state, s.note, s.created_at, u.first_name, u.last_name FROM demo_suggestions s LEFT JOIN users u ON u.id = s.by_id WHERE s.demo_id = ? ORDER BY s.id DESC LIMIT 10', [d.id]))
     .map((x) => ({ id: x.id, state: x.state, note: x.note, created_at: x.created_at, by: `${x.first_name || ''} ${x.last_name || ''}`.trim(), page: pagePass(c, d, 'o', 's' + x.id) }));
-  return { ok: true, demo: meta(d), client: u, suggestions: sugs, notes: (await demoNotes(db, d.id)).map((n) => ({ ...n, sent: !!(d.sent_at && n.created_at <= d.sent_at) })), page: pagePass(c, d, 'o', 'now'), next_page: d.next_html ? pagePass(c, d, 'o', 'next') : '', kinds: NOTE_KINDS, whats: WHATS };
+  return { ok: true, demo: meta(d), client: u, suggestions: sugs, notes: (await demoNotes(db, d.id)).map((n) => ({ ...n, sent: !!(d.sent_at && n.created_at <= d.sent_at) })), page: d.site ? '' : pagePass(c, d, 'o', 'now'), next_page: d.next_html ? pagePass(c, d, 'o', 'next') : '', ...(d.site ? siteInfo(c, d, 'o') : {}), has_code: !!(await db.get('SELECT id FROM demo_links WHERE demo_id = ? AND revoked = 0 AND code_hash != ?', [d.id, ''])), kinds: NOTE_KINDS, whats: WHATS };
 }
 
 // ---------- the client ----------
@@ -176,7 +228,7 @@ export async function clientView(db, c, d) {
   const open = demoState(d) === 'open';
   const notes = open ? (await demoNotes(db, d.id)).map((n) => ({ id: n.id, kind: n.kind, kind_name: n.kind_name, what: n.what, spot: n.spot, excerpt: n.excerpt, body: n.body, created_at: n.created_at, status: n.state === 'done' ? 'Done' : d.sent_at && n.created_at <= d.sent_at ? 'Submitted' : 'Draft', mine: n.state === 'new' && !(d.sent_at && n.created_at <= d.sent_at) })) : [];
   const mine = (await db.get("SELECT COUNT(*) AS n FROM demo_suggestions WHERE demo_id = ? AND state = 'new'", [d.id])).n;
-  return { ok: true, demo: forClient(meta(d)), closed: !open, notes, page: open ? pagePass(c, d, 'c', 'now') : '', kinds: NOTE_KINDS, whats: WHATS, my_versions: mine };
+  return { ok: true, demo: forClient(meta(d)), closed: !open, notes, page: open && !d.site ? pagePass(c, d, 'c', 'now') : '', ...(open && d.site ? siteInfo(c, d, 'c') : {}), kinds: NOTE_KINDS, whats: WHATS, my_versions: mine };
 }
 export async function addNote(db, user, d, b) {
   if (demoState(d) !== 'open') return { ok: false, status: 403, error: CLOSED };
@@ -185,7 +237,7 @@ export async function addNote(db, user, d, b) {
   if (body.length < 3) return { ok: false, error: 'Tell us a little more. A few words is enough.' };
   if ((await db.get('SELECT COUNT(*) AS n FROM demo_notes WHERE demo_id = ?', [d.id])).n >= MAX_NOTES) return { ok: false, error: 'That is a lot of notes. Send these first, or call us.' };
   const s = kind === 'spot' && b.spot && typeof b.spot === 'object' ? b.spot : null;
-  const spot = s ? JSON.stringify({ sel: clip(s.sel, 300), x: Math.max(0, Math.min(1000, Math.round(Number(s.x) || 0))), y: Math.max(0, Math.min(1000, Math.round(Number(s.y) || 0))), tag: clip(s.tag, 12) }) : '';
+  const spot = s ? JSON.stringify({ page: clip(s.page, 60), sel: clip(s.sel, 300), x: Math.max(0, Math.min(1000, Math.round(Number(s.x) || 0))), y: Math.max(0, Math.min(1000, Math.round(Number(s.y) || 0))), tag: clip(s.tag, 12) }) : '';
   const r = await db.run('INSERT INTO demo_notes (demo_id, version, kind, what, spot, excerpt, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     [d.id, d.version, kind, kind === 'spot' ? (WHATS.includes(b.what) ? b.what : 'Something Else') : '', spot, kind === 'spot' ? clip(b.excerpt, 160) : '', body, now()]);
   await db.run('UPDATE demos SET updated_at = ? WHERE id = ?', [now(), d.id]); // a new note waits for the next Send (it is newer than sent_at)
@@ -227,9 +279,9 @@ export async function shareLink(db, c, d) {
 }
 export async function linkDemo(db, c, t) {
   if (!/^[\w-]{20,40}$/.test(String(t || ''))) return null;
-  const row = await db.get('SELECT * FROM demo_links WHERE token_hash = ?', [crypto.createHash('sha256').update(t + c.pepper).digest('hex')]);
+  const row = await db.get('SELECT * FROM demo_links WHERE token_hash = ? AND revoked = 0', [crypto.createHash('sha256').update(t + c.pepper).digest('hex')]);
   const d = row ? await getDemo(db, row.demo_id) : null; const u = row ? await db.get('SELECT * FROM users WHERE id = ? AND archived = 0', [row.user_id]) : null;
-  return d && u ? { d, u } : null;
+  return d && u ? { d, u, row } : null;
 }
 /** Reminders before the time runs out: once, when 3 hours or less are left. Runs from the daily timer and from any hub visit. */
 export async function remindDemos(db, c) {

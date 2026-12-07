@@ -1,6 +1,7 @@
 // Piets Client Hub - the rules (fresh build, Dec 2026). No web code in here: api.js calls these.
 import crypto from 'node:crypto';
 import { BRANDS } from './net.js';
+import { dbUrl, dbToken } from './db.js';
 
 const DAY = 86400000;
 export const now = () => new Date().toISOString();
@@ -18,7 +19,7 @@ export function config(env = process.env) {
   const twilio = env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_PHONE_NUMBER ? { sid: env.TWILIO_ACCOUNT_SID, token: env.TWILIO_AUTH_TOKEN, from: env.TWILIO_PHONE_NUMBER } : null;
   const verify = env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_VERIFY_SID ? { sid: env.TWILIO_ACCOUNT_SID, token: env.TWILIO_AUTH_TOKEN, service: env.TWILIO_VERIFY_SID } : null;
   const smtp = env.SMTP_USER && env.SMTP_PASS ? { host: env.SMTP_HOST || 'smtp.gmail.com', port: Number(env.SMTP_PORT || 465), secure: String(env.SMTP_SECURE || 'true') !== 'false', user: env.SMTP_USER, pass: env.SMTP_PASS } : null;
-  const practice = !env.HUB_DB_URL; // practice mode shows sign-in codes on screen, so it can never sit on top of a real database
+  const practice = !dbUrl(env); // practice mode shows sign-in codes on screen, so it can never sit on top of a real database
   return {
     practice, stripe: practice ? null : stripe, twilio: practice ? null : twilio, verify: practice ? null : verify, smtp: practice ? null : smtp,
     vault: practice ? 'practice-only-vault-key-never-used-live' : env.HUB_VAULT_KEY || '',
@@ -28,25 +29,35 @@ export function config(env = process.env) {
       hook: env.SQUARE_WEBHOOK_SIGNATURE_KEY || '', hookUrl: env.SQUARE_WEBHOOK_URL || (env.HUB_BASE_URL || 'https://pietstechsolutions.com').replace(/\/+$/, '') + '/api/hub?__p=square/webhook' },
     base: (env.HUB_BASE_URL || 'https://pietstechsolutions.com').replace(/\/+$/, ''),
     pepper: env.HUB_SECRET || 'practice-only-secret', cron: env.CRON_SECRET || '',
-    ownerEmail: (env.HUB_OWNER_EMAIL || env.OWNER_EMAIL || '').toLowerCase(), ownerPhone: phoneE164(env.HUB_OWNER_PHONE || ''),
+    ownerEmail: (env.HUB_OWNER_EMAIL || env.OWNER_EMAIL || 'pietstechsolutions@gmail.com').toLowerCase(), ownerPhone: phoneE164(env.HUB_OWNER_PHONE || ''),
     name: 'Piets Technology Solutions', phone: '631-871-5957', email: 'pietstechsolutions@gmail.com', site: 'pietstechsolutions.com'
   };
 }
 /** The live hub must never run on the practice secret. */
 export function liveProblems(env = process.env) {
   const out = [];
-  if (!env.HUB_DB_URL) {
+  if (!dbUrl(env)) {
     // On the website's host, practice mode stays shut unless it is switched on by name: no example hub can appear on the real site by accident.
     if (env.VERCEL && env.HUB_PRACTICE !== '1') out.push('The hub is not switched on yet: no database is connected');
     return out;
   }
-  if (!env.HUB_DB_TOKEN) out.push('HUB_DB_TOKEN is missing');
-  if (!env.HUB_SECRET || env.HUB_SECRET.length < 32) out.push('HUB_SECRET must be a long random string (32+ characters)');
-  if (!(env.HUB_OWNER_EMAIL || env.OWNER_EMAIL) && !env.HUB_OWNER_PHONE) out.push('HUB_OWNER_EMAIL or HUB_OWNER_PHONE is missing, so nobody could open the office');
-  if (!env.HUB_VAULT_KEY || env.HUB_VAULT_KEY.length < 32) out.push('HUB_VAULT_KEY must be a long random string (32+ characters): it locks the saved device passwords');
+  if (!dbToken(env)) out.push('The database key is missing');
+  // HUB_SECRET and HUB_VAULT_KEY are optional (Dec 7 2026): when the host has none, the hub makes its own long random keys once and keeps them in the database (table hub_keys, never in a backup)
+  if (env.HUB_SECRET && env.HUB_SECRET.length < 32) out.push('HUB_SECRET must be a long random string (32+ characters)');
+  if (env.HUB_VAULT_KEY && env.HUB_VAULT_KEY.length < 32) out.push('HUB_VAULT_KEY must be a long random string (32+ characters): it locks the saved device passwords');
   const codes = env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_VERIFY_SID; const mail = env.SMTP_USER && env.SMTP_PASS;
   if (!codes && !mail) out.push('No way to send sign-in codes: connect Twilio Verify (texts and calls) or email first, or nobody can sign in');
   return out;
+}
+/** The live keys: the host's own when set, otherwise the hub's own random ones, made once and kept in the database. */
+export async function withKeys(db, c, env = process.env) {
+  if (c.practice) return c;
+  const own = async (k) => {
+    const have = await db.get('SELECT v FROM hub_keys WHERE k = ?', [k]); if (have) return have.v;
+    await db.run('INSERT OR IGNORE INTO hub_keys (k, v, created_at) VALUES (?, ?, ?)', [k, crypto.randomBytes(48).toString('base64url'), now()]);
+    return (await db.get('SELECT v FROM hub_keys WHERE k = ?', [k])).v; // two first starts at once both end up with the same key
+  };
+  return { ...c, pepper: env.HUB_SECRET || await own('secret'), vault: env.HUB_VAULT_KEY || await own('vault') };
 }
 
 export const DEFAULTS = {
@@ -772,7 +783,7 @@ export async function replyTicket(db, c, actor, id, b) {
 
 // ---------- job 9: a backup of all client data, and a restore that proves it works ----------
 // Left out on purpose: sign-in sessions, codes, half-finished sign-ins and rate counters. They expire on their own and are no use after a restore.
-const NOT_BACKED_UP = new Set(['sessions', 'login_codes', 'pending_auth', 'limits', 'sqlite_sequence']);
+const NOT_BACKED_UP = new Set(['sessions', 'login_codes', 'pending_auth', 'limits', 'sqlite_sequence', 'hub_keys']);
 export async function backupTables(db) { return (await db.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")).map((r) => r.name).filter((n) => !NOT_BACKED_UP.has(n)); }
 export async function backup(db) {
   const tables = {};

@@ -18,7 +18,8 @@
       "includeFiles": "public/404.html"
     },
     "api/hub.js": {
-      "maxDuration": 30
+      "maxDuration": 30,
+      "includeFiles": "hub/sites/**/*.html"
     },
     "api/hub-daily.js": {
       "maxDuration": 60
@@ -90,6 +91,23 @@
         {
           "key": "X-Robots-Tag",
           "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/hub-sites/(.*)",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400"
         }
       ]
     }

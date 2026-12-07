@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import handler from '../api/hub.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp', '.json': 'application/json', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.md': 'text/markdown; charset=utf-8' };
 const CSP = "default-src 'self'; script-src 'self' https://web.squarecdn.com https://sandbox.web.squarecdn.com https://cdn.plaid.com; style-src 'self' 'unsafe-inline' https://web.squarecdn.com https://sandbox.web.squarecdn.com; img-src 'self' data: https://*.squarecdn.com; font-src 'self' https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net; connect-src 'self' https://web.squarecdn.com https://sandbox.web.squarecdn.com https://pci-connect.squareup.com https://pci-connect.squareupsandbox.com https://o160250.ingest.sentry.io https://*.plaid.com https://*.cardinalcommerce.com; frame-src 'self' https:; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"; // same as vercel.json
 function send(res, file) {
   res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store', 'content-security-policy': CSP });
@@ -18,6 +18,11 @@ export function createServer() {
     const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (p.startsWith('/api/hub')) return handler(req, res);
     if (p.includes('..')) { res.writeHead(400); return res.end(); }
+    if (p.startsWith('/hub-sites/')) { // demo sites: everything but the pages, like the website's file host after a build
+      const file = path.join(ROOT, 'hub', 'sites', p.slice('/hub-sites/'.length));
+      if (!/\.html?$/i.test(file) && fs.existsSync(file) && fs.statSync(file).isFile()) { res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'access-control-allow-origin': '*', 'cache-control': 'no-store' }); return fs.createReadStream(file).pipe(res); }
+      res.writeHead(404); return res.end();
+    }
     if (p.startsWith('/hub')) {
       const rel = p.replace(/^\/hub\/?/, ''); const file = path.join(ROOT, 'hub', 'app', rel);
       if (rel && path.extname(rel) && fs.existsSync(file)) return send(res, file);

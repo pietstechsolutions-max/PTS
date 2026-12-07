@@ -64,6 +64,8 @@ export const SCHEMA = [
     id INTEGER PRIMARY KEY AUTOINCREMENT, actor_id INTEGER, user_id INTEGER, what TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS log_user ON log(user_id)`,
   `CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
+  // the hub's own random keys, made on first start when the host has none set (never in a backup)
+  `CREATE TABLE IF NOT EXISTS hub_keys (k TEXT PRIMARY KEY, v TEXT NOT NULL, created_at TEXT NOT NULL)`,
   // Demo review (Dec 6 2026): the page a client looks at (html), the fixed page waiting for the owner's call (next_html), and the notes.
   `CREATE TABLE IF NOT EXISTS demos (
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, title TEXT NOT NULL DEFAULT '', html TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 1,
@@ -111,6 +113,8 @@ export const SCHEMA = [
 
 /** Columns added after the first build: [table, column, type]. Only the missing ones are added, so a start costs one look per table. */
 export const UPGRADES = [
+  // Dec 7 2026 (demo sites): a demo can be a whole website (site = its folder in hub/sites); a demo link can carry a code the owner sends himself
+  ['demos', 'site', "TEXT NOT NULL DEFAULT ''"], ['demo_links', 'code_hash', "TEXT NOT NULL DEFAULT ''"], ['demo_links', 'code_tries', 'INTEGER NOT NULL DEFAULT 0'], ['demo_links', 'revoked', 'INTEGER NOT NULL DEFAULT 0'],
   ['users', 'pw_hash', "TEXT NOT NULL DEFAULT ''"], ['users', 'pw_at', 'TEXT'], ['users', 'fails', 'INTEGER NOT NULL DEFAULT 0'],
   ['users', 'locked_until', 'TEXT'], ['users', 'verified_at', 'TEXT'], ['users', 'last_signin', 'TEXT'],
   ['sessions', 'stepup_until', 'TEXT'], ['sessions', 'label', "TEXT NOT NULL DEFAULT ''"],
@@ -186,13 +190,24 @@ async function prepare(db) {
   return db;
 }
 /** Open the database once per running copy of the hub and make sure every table exists. */
+/** The database address and key: our own names first, then the names Vercel's Turso integration sets by itself. */
+// Vercel's Turso integration names its variables after a prefix chosen when it is connected (STORAGE_..., TURSO_...), so any
+// variable holding a libsql:// address counts, and its key is the one with the same prefix that ends in TOKEN.
+const tursoKey = (env) => Object.keys(env).sort().find((k) => /^(libsql|turso):\/\//.test(String(env[k] || ''))) || '';
+export const dbUrl = (env = {}) => env.HUB_DB_URL || env.TURSO_DATABASE_URL || (tursoKey(env) ? env[tursoKey(env)] : '');
+export const dbToken = (env = {}) => {
+  if (env.HUB_DB_TOKEN || env.TURSO_AUTH_TOKEN) return env.HUB_DB_TOKEN || env.TURSO_AUTH_TOKEN;
+  const k = tursoKey(env); if (!k) return '';
+  const prefix = k.replace(/(DATABASE_)?URL$/, '');
+  return env[prefix + 'AUTH_TOKEN'] || env[prefix + 'TOKEN'] || env[Object.keys(env).find((x) => x.startsWith(prefix) && /TOKEN$/.test(x))] || '';
+};
 export function openDb(env = process.env) {
   if (!ready) {
-    ready = (async () => prepare(env.HUB_DB_URL ? remote(env.HUB_DB_URL, env.HUB_DB_TOKEN || '') : await local(env.HUB_DB_FILE || ':memory:')))();
+    ready = (async () => prepare(dbUrl(env) ? remote(dbUrl(env), dbToken(env)) : await local(env.HUB_DB_FILE || ':memory:')))();
     ready.catch(() => { ready = null; });
   }
   return ready;
 }
 /** A separate database with every table made (job 9: a restore goes into a new, empty one; the restore test uses one too). */
-export async function openFresh(env = {}) { return prepare(env.HUB_DB_URL ? remote(env.HUB_DB_URL, env.HUB_DB_TOKEN || '') : await local(env.HUB_DB_FILE || ':memory:')); }
+export async function openFresh(env = {}) { return prepare(dbUrl(env) ? remote(dbUrl(env), dbToken(env)) : await local(env.HUB_DB_FILE || ':memory:')); }
 export async function closeDb() { if (ready) { const db = await ready; ready = null; await db.close(); } }

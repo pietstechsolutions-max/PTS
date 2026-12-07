@@ -798,3 +798,11 @@ main.legal>.head p{max-width:62ch;margin-left:auto;margin-right:auto}
 @media print and (max-width:600px){.wifi-print dl{grid-template-columns:1fr}.wifi-print dt,.wifi-print dd{text-align:center}.wifi-print .by span{display:block}}
 .pickone .inner{flex-direction:row}
 .pickone>span.inner{display:flex;flex-direction:row;align-items:center;text-align:left}.pickone .words{text-align:left;align-items:flex-start}
+/* Dec 7 2026, demo sites: which page is showing, the page a note is on, and the link and code the owner sends */
+.rv-page{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);color:#eaf2ff;font-size:14px;font-weight:600;white-space:nowrap}
+.rv-pg{display:block;margin:2px 0 4px;color:var(--muted);font-size:12.5px;text-transform:none}
+.rv-sendbox{text-align:center}
+.rv-code{display:flex;flex-direction:column;align-items:center;gap:2px;margin:10px 0}.rv-code span{font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.8}
+.rv-code strong{font:700 40px/1.1 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.18em}
+.rv-link{word-break:break-all;font-size:14px}
+@media (max-width:640px){.rv-page{min-height:44px;font-size:13px;padding:0 10px}}

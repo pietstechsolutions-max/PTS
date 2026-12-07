@@ -116,6 +116,12 @@ function signInScreen(error = '') {
         ${pwBox('npw', 'new-password', 'New Password', 'aria-describedby="npw-hint"')}<p class="hint" id="npw-hint">8 or more characters. A few words together is easy to remember, like BlueTruck9am.</p>
         ${rememberBox()}${errBox(error)}<button class="btn wide">Save and Sign In</button>
         <p class="hint center">No code? <a href="#" data-act="${s.welcome ? 'welcome-again' : 'forgot'}">Send it again</a>.</p></form>`;
+  } else if (s.step === 'review' && s.code) { // Dec 7 2026: Piets sends the link and a 6-digit code itself
+    form = s.open
+      ? `<form data-do="review-code" class="panel reveal"><h2>Hi ${esc(s.welcome)}. Your Demo Is Ready.</h2><p class="center">${esc(s.title)}</p>
+          <label class="f"><span>Your 6-Digit Code</span><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" required placeholder="123456" autofocus></label>
+          ${errBox(error)}<button class="btn wide">Open My Demo</button><p class="hint center">Piets sent the code with this link. No password needed.</p></form>`
+      : `<div class="panel reveal"><h2>Hi ${esc(s.welcome)}.</h2><p>${esc(s.title)} is not open right now. Call or text us and we open it for you.</p>${errBox(error)}<div class="actions"><a class="btn" href="tel:+16318715957">Call 631-871-5957</a></div></div>`;
   } else if (s.step === 'review') {
     form = !s.sent_to
       ? `<div class="panel reveal"><h2>Hi ${esc(s.welcome)}. Your Demo Is Ready.</h2><p>${esc(s.title)}. ${s.open ? 'We send one code to open it. No password needed.' : 'It is not open right now. Call or text us and we open it for you.'}</p>${s.open ? waysButtons(s.ways || [], 'review-send') : ''}${errBox(error)}</div>`
@@ -508,7 +514,7 @@ async function route() {
   if (p.startsWith('/practice-pay/')) return mount(await practicePayScreen(p.split('/')[2]));
   if ((m = /^\/review\/([\w-]{20,40})$/.exec(p))) { // a demo shared by link: one code, then that demo
     if (S.me && S.me.review_demo) return go('/demo/' + S.me.review_demo, true);
-    if (S.signin.review !== m[1]) { const r = await api('/auth/review?t=' + m[1]); S.signin = r.ok ? { id: '', step: 'review', review: m[1], welcome: r.first_name, title: r.title, open: r.open, ways: r.ways } : { id: '', step: 'login' }; if (!r.ok) return mount(signInScreen(r.error)); }
+    if (S.signin.review !== m[1]) { const r = await api('/auth/review?t=' + m[1]); S.signin = r.ok ? { id: '', step: 'review', review: m[1], welcome: r.first_name, title: r.title, open: r.open, ways: r.ways, code: !!r.code } : { id: '', step: 'login' }; if (!r.ok) return mount(signInScreen(r.error)); }
     return mount(signInScreen());
   }
   if (S.me && S.me.review_demo) { const want = '/demo/' + S.me.review_demo; if (p !== want) return go(want, true); }
@@ -554,6 +560,7 @@ const DO = {
     if (!r.ok) return mount(signInScreen(r.error));
     Object.assign(S.signin, { step: 'newpw', sent_to: r.sent_to, practice_code: r.practice_code || '', channel: d.channel, welcome: '' }); mount(signInScreen());
   },
+  async 'review-code'(f, d) { const r = await api('/auth/review/code', { t: S.signin.review, code: d.code }); if (!r.ok) return mount(signInScreen(r.error)); S.signin = { id: '', step: 'login' }; await refresh(); go('/demo/' + r.demo_id, true); },
   async review(f, d) { const r = await api('/auth/review/check', { code: d.code }); if (!r.ok) return mount(signInScreen(r.error)); S.signin = { id: '', step: 'login' }; await refresh(); go('/demo/' + r.demo_id, true); },
   async newpw(f, d) { const r = await api('/auth/reset/finish', { code: d.code, password: d.password, remember: d.remember }); if (!r.ok) return mount(signInScreen(r.error)); toast('Password saved. You are signed in.'); return signedInNow(); },
   async signup(f, d) {

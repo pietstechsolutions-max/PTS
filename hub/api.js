@@ -26,7 +26,7 @@ async function boot(env) {
 export function resetForTests() { booted = null; }
 
 export async function handle(req, env = process.env) {
-  const c = H.config(env);
+  let c = H.config(env);
   const live = H.liveProblems(env);
   const path = req.path.replace(/\/+$/, '') || '/';
   if (path === '/health') {
@@ -36,6 +36,7 @@ export async function handle(req, env = process.env) {
   }
   if (live.length) return bad('Client sign-in is not open yet. Call or text 631-871-5957 and we will help you right now.', 503);
   const db = await boot(env);
+  c = await H.withKeys(db, c, env); // live: the host's keys, or the hub's own random ones kept in the database
   const m = req.method.toUpperCase();
   const is = (method, re) => (m === method ? re.exec(path) : null);
   let x;
@@ -60,6 +61,13 @@ export async function handle(req, env = process.env) {
   if (is('GET', /^\/demo-page$/)) {
     const page = await R.pageFor(db, c, req.query.t);
     return page ? { status: 200, headers: R.PAGE_HEADERS, body: page } : { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }, body: 'This page is closed. Call or text 631-871-5957.' };
+  }
+
+  // A page of a demo site (Dec 7 2026): rides on a signed pass in its own address, boxed in by its own headers like a single demo page.
+  if ((x = is('GET', /^\/site\/([0-9a-z.]+)\/([\w.-]+\.html)$/))) {
+    const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() || (c.practice || /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(String(req.headers.host)) ? 'http' : 'https'); // the host (Vercel) always says https
+    const page = await R.sitePage(db, c, x[1], x[2], `${proto}://${req.headers.host}`);
+    return page ? { status: 200, headers: page.headers, body: page.body } : { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }, body: 'This page is closed. Call or text 631-871-5957.' };
   }
 
   // Everything below comes from our own pages. Writes must carry our header and come from our own address.
@@ -108,6 +116,11 @@ export async function handle(req, env = process.env) {
   // a demo shared by link: one code, then that one demo
   if (is('GET', /^\/auth\/review$/)) { const r = await A.reviewInfo(db, c, req.query.t); return json(r.status || 200, r); }
   if (is('POST', /^\/auth\/review$/)) return halfway(await A.reviewSend(db, c, body.t, body.channel));
+  if (is('POST', /^\/auth\/review\/code$/)) { // the code the owner sent himself
+    if (!c.practice && !(await H.allow(db, 'demo-code-ip:' + req.ip, 30, 15))) return bad(`Too many tries. Wait 15 minutes. ${A.STUCK}`, 429);
+    const r = await A.reviewCode(db, c, { t: body.t, code: body.code, ua });
+    return r.ok ? json(200, { ok: true, demo_id: r.demo_id }, { 'set-cookie': [cookie('hub_s', r.token, 24 * 3600)] }) : json(r.status || 400, r);
+  }
   if (is('POST', /^\/auth\/review\/check$/)) {
     if (!c.practice && !(await H.allow(db, 'verify-ip:' + req.ip, 40, 15))) return bad(`Too many tries. Wait 15 minutes. ${A.STUCK}`, 429);
     const r = await A.reviewCheck(db, c, { pending: jar.hub_p, code: body.code, ua });
@@ -316,12 +329,12 @@ export async function handle(req, env = process.env) {
       const o = await R.openDemo(db, c, me, await R.getDemo(db, r.id), body.hours); return json(200, { ...r, ...o });
     }
   }
-  if ((x = /^\/office\/demos\/(\d+)(\/open|\/block|\/next|\/decide)?$/.exec(path))) {
+  if ((x = /^\/office\/demos\/(\d+)(\/open|\/block|\/next|\/decide|\/code)?$/.exec(path))) {
     const d = await R.getDemo(db, x[1]); if (!d) return bad('Not found.', 404);
     if (m === 'GET' && !x[2]) return json(200, await R.officeView(db, c, d));
     if (m === 'POST' && x[2]) {
       const no = ownerOnly(); if (no) return no;
-      const r = x[2] === '/open' ? await R.openDemo(db, c, me, d, body.hours) : x[2] === '/block' ? await R.blockDemo(db, me, d, !!body.on) : x[2] === '/next' ? await R.proposeNext(db, me, d, body) : await R.decideNext(db, me, d, !!body.use);
+      const r = x[2] === '/code' ? { ok: true, ...(await R.newCode(db, c, me, d)) } : x[2] === '/open' ? await R.openDemo(db, c, me, d, body.hours) : x[2] === '/block' ? await R.blockDemo(db, me, d, !!body.on) : x[2] === '/next' ? await R.proposeNext(db, me, d, body) : await R.decideNext(db, me, d, !!body.use);
       return json(r.status || (r.ok ? 200 : 400), r);
     }
   }
@@ -330,6 +343,7 @@ export async function handle(req, env = process.env) {
     const r = await R.decideSuggestion(db, me, d, x[2], !!body.use); return json(r.status || (r.ok ? 200 : 400), r);
   }
   if ((x = is('POST', /^\/office\/demo-notes\/(\d+)$/))) { const no = ownerOnly(); if (no) return no; const r = await R.decideNote(db, me, x[1], body.state); return json(r.status || (r.ok ? 200 : 400), r); }
+  if (is('GET', /^\/office\/sites$/)) return json(200, { ok: true, sites: R.listSites().map((x) => ({ key: x.key, title: x.title, pages: (x.pages || []).length })) });
   if (is('GET', /^\/office\/demos-waiting$/)) return json(200, { ok: true, demos: await R.demosWaiting(db) });
   if (is('GET', /^\/office\/clients$/)) return json(200, { ok: true, clients: (await H.officeClients(db)).map(noMoney), money: isOwner });
   // Asks, referrals and partners (the owner's money side)

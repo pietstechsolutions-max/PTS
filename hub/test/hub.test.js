@@ -474,7 +474,7 @@ test('monthly plans make one invoice a month; settings hold the rules; roles kee
 
 test('the live hub refuses to run half set up, and the daily check needs its secret', async () => {
   assert.deepEqual(H.liveProblems({}), []);
-  assert.equal(H.liveProblems({ HUB_DB_URL: 'libsql://x' }).length, 5);
+  assert.equal(H.liveProblems({ HUB_DB_URL: 'libsql://x' }).length, 2, 'a database key and a way to send codes; the hub makes its own secret keys');
   const set = { HUB_DB_URL: 'libsql://x', HUB_DB_TOKEN: 't', HUB_SECRET: 'x'.repeat(40), HUB_OWNER_EMAIL: 'o@example.com', HUB_VAULT_KEY: 'v'.repeat(40) };
   assert.equal(H.liveProblems(set).length, 1, 'a live hub needs a way to send sign-in codes');
   assert.match(H.liveProblems({ ...set, HUB_VAULT_KEY: 'short' })[0], /HUB_VAULT_KEY/, 'saved device passwords need their own long key');
@@ -520,7 +520,9 @@ test('demo review: 24 hours, point-and-note, send, the owner decides, block shut
   // open for 24 hours: the client is told, and the time is about a day away
   const opened = await owner.post(`/office/demos/${id}/open`, { hours: 24 });
   const left = new Date(opened.j.open_until).getTime() - Date.now(); assert.ok(left > 23.9 * 3600000 && left <= 24 * 3600000);
-  assert.ok(await db.get("SELECT id FROM outbox WHERE kind = 'demo' AND user_id = ?", [nina]), 'the client got a message with the link');
+  assert.match(opened.j.link, /\/hub\/review\/[\w-]{20,}$/); assert.match(opened.j.code, /^\d{6}$/, 'the owner gets the link and a 6-digit code to send himself');
+  assert.ok(!(await db.get("SELECT id FROM outbox WHERE kind = 'demo' AND user_id = ?", [nina])), 'nothing is texted or emailed to the client');
+  assert.equal((await owner.post(`/office/demos/${id}/open`, { hours: 24 })).j.code, undefined, 'opening again keeps the same link and code');
 
   // the page rides on a pass, boxed in, with the pointing helper; a bad pass gets nothing
   view = await late.get('/demos/' + id); assert.equal(view.j.closed, false); assert.ok(view.j.page);
@@ -595,13 +597,11 @@ test('jobs 3 and 5: one step to add and share a demo; the link opens that demo w
   const pat = (await db.get("SELECT id FROM users WHERE email = 'demo@example.com'")).id; // a client in good standing
   const page = '<!doctype html><html><head><title>Shop</title></head><body><h1 id="h">Corner Market</h1><img id="logo" src="data:image/png;base64,iVBORw0KGgo=" alt="logo"><p>Open daily</p></body></html>';
   const made = await owner.post(`/office/clients/${pat}/demos`, { title: 'Market Site', html: page, hours: 24 });
-  assert.equal(made.status, 200); assert.match(made.j.link, /\/hub\/review\/[\w-]{20,}$/, 'one step: added and shared');
-  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'demo' ORDER BY id DESC LIMIT 1")).body, /change the words yourself: http/);
-  // the reviewer: link, one code, no password, then only that demo
+  assert.equal(made.status, 200); assert.match(made.j.link, /\/hub\/review\/[\w-]{20,}$/, 'one step: added and shared'); assert.match(made.j.code, /^\d{6}$/);
+  // the reviewer: link, the 6-digit code the owner sent, no password, then only that demo
   const t = made.j.link.split('/').pop(); const v = person();
-  const info = await v.get('/auth/review?t=' + t); assert.deepEqual([info.j.title, info.j.first_name, info.j.open], ['Market Site', 'Demo', true]);
-  const sent = await v.post('/auth/review', { t, channel: 'sms' }); assert.ok(sent.j.practice_code);
-  const ok = await v.post('/auth/review/check', { code: sent.j.practice_code }); assert.equal(ok.status, 200); assert.equal(ok.j.demo_id, made.j.id);
+  const info = await v.get('/auth/review?t=' + t); assert.deepEqual([info.j.title, info.j.first_name, info.j.open, info.j.code], ['Market Site', 'Demo', true, true]);
+  const ok = await v.post('/auth/review/code', { t, code: made.j.code }); assert.equal(ok.status, 200); assert.equal(ok.j.demo_id, made.j.id);
   assert.equal((await v.get('/me')).j.review_demo, made.j.id);
   assert.equal((await v.get('/demos/' + made.j.id)).status, 200);
   for (const p of ['/home', '/devices', '/invoices', '/tickets', '/account/security', '/demos']) assert.equal((await v.get(p)).status, 403, p + ' is out of reach on a review pass');
@@ -845,4 +845,46 @@ test('job 9: a backup restores into a new database row for row; a changed backup
   // the Terms page quotes the numbers in Settings
   const pub = (await person().get('/public')).j;
   assert.deepEqual([pub.terms.pause_day, pub.terms.lock_day, pub.terms.card_pct, pub.terms.ach_pct], [14, 30, 4, 2]); assert.equal(pub.terms.consent, H.CARD_CONSENT);
+});
+
+test('demo sites (Dec 7): a whole site, every page, one link and a 6-digit code from the owner, 5 wrong codes lock the link, a block shuts every page at once', async () => {
+  const R = await import('../review.js');
+  const site = R.listSites()[0]; assert.ok(site, 'a demo site is installed'); assert.ok(site.pages.length >= 2);
+  const owner = person(); await owner.signIn('office@example.com');
+  const sam = (await db.get("SELECT id FROM users WHERE email = 'sam@example.com'")).id;
+  assert.ok((await owner.get('/office/sites')).j.sites.some((x) => x.key === site.key), 'the office can pick it from a list');
+  assert.equal((await owner.post(`/office/clients/${sam}/demos`, { site: 'no-such-site-here' })).status, 400);
+  const made = await owner.post(`/office/clients/${sam}/demos`, { site: site.key, hours: 24 }); assert.equal(made.status, 200, JSON.stringify(made.j));
+  const id = made.j.id; const t = made.j.link.split('/').pop();
+  assert.equal((await db.get('SELECT code_hash FROM demo_links WHERE demo_id = ? AND revoked = 0', [id])).code_hash.includes(made.j.code), false, 'the code is never kept as typed');
+  // wrong codes count down, then the link locks; a new link and code from the owner works and the old link is dead
+  const guess = person();
+  for (let i = 0; i < 5; i++) assert.equal((await guess.post('/auth/review/code', { t, code: made.j.code === '000000' ? '111111' : '000000' })).status, 401);
+  assert.equal((await guess.post('/auth/review/code', { t, code: made.j.code })).status, 429, 'five wrong codes lock that link, even for the right code');
+  const fresh = await owner.post(`/office/demos/${id}/code`); assert.match(fresh.j.code, /^\d{6}$/);
+  assert.equal((await person().post('/auth/review/code', { t, code: made.j.code })).status, 404, 'the old link stops working');
+  const v = person(); const t2 = fresh.j.link.split('/').pop();
+  const ok = await v.post('/auth/review/code', { t: t2, code: fresh.j.code }); assert.equal(ok.status, 200); assert.equal(ok.j.demo_id, id);
+  for (const p of ['/home', '/devices', '/invoices', '/demos']) assert.equal((await v.get(p)).status, 403, p + ' stays out of reach');
+  // every page of the site comes through the pass, with the pointing helper; nothing outside the site's own pages does
+  const view = await v.get('/demos/' + id); assert.ok(view.j.site_url); assert.equal(view.j.site_pages.length, site.pages.length);
+  const gate = base + view.j.site_url.replace('/api/hub?__p=', '/api/hub/');
+  for (const pg of site.pages) {
+    const r = await fetch(gate + pg.file); const html = await r.text();
+    assert.equal(r.status, 200, pg.file); assert.match(r.headers.get('content-security-policy'), /^sandbox allow-scripts;/);
+    assert.ok(html.includes(`<base href="/hub-sites/${site.key}/">`) && html.includes('piets-rv'), pg.file + ' carries the helper and finds its own pictures');
+  }
+  assert.equal((await fetch(gate + 'secret.html')).status, 404); const up = await fetch(gate + '..%2Fsites.json'); assert.notEqual(up.status, 200); assert.ok(!(await up.text()).includes(site.key), 'no way up out of the site');
+  assert.equal((await fetch(gate.replace(/\.[0-9a-f]{40}\//, '.' + '0'.repeat(40) + '/') + 'index.html')).status, 404, 'a forged pass opens nothing');
+  // a note on page two keeps its page; Send reaches the office
+  assert.equal((await v.post(`/demos/${id}/notes`, { kind: 'spot', what: 'Text', spot: { sel: 'h1', x: 50, y: 50, tag: 'h1', page: site.pages[1].file }, excerpt: 'x', body: 'Change this headline please' })).status, 200);
+  assert.equal((await v.post(`/demos/${id}/notes`, { kind: 'missing', body: 'Our office hours are missing' })).status, 200);
+  assert.equal((await v.post(`/demos/${id}/send`)).j.count, 2);
+  const off = (await owner.get('/office/demos/' + id)).j; assert.equal(off.notes.length, 2); assert.equal(off.notes.find((n) => n.kind === 'spot').spot.page, site.pages[1].file);
+  assert.ok(off.site_url, 'the office sees the same site'); assert.equal((await fetch(base + off.site_url.replace('/api/hub?__p=', '/api/hub/') + 'index.html')).status, 200, 'the office pass opens the site too');
+  // block: every page and the notes stop at once
+  assert.equal((await owner.post(`/office/demos/${id}/block`, { on: true })).status, 200);
+  assert.equal((await fetch(gate + 'index.html')).status, 404); assert.equal((await v.post(`/demos/${id}/notes`, { kind: 'add', body: 'Let me back in' })).status, 403);
+  assert.equal((await person().post('/auth/review/code', { t: t2, code: fresh.j.code })).status, 403, 'the link and code do nothing while blocked');
+  assert.equal((await db.get('SELECT html FROM demos WHERE id = ?', [id])).html, '', 'the site files themselves are never changed by the hub');
 });

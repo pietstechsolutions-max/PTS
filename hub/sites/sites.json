@@ -1,0 +1,20 @@
+{
+  "note": "Demo websites the hub can show a client (Dec 7 2026). Each site's pages are served only through a signed pass; its other files are copied at build time to /hub-sites/<key>/. Add a site: put its files in hub/sites/<key>/ and add a row here.",
+  "sites": [
+    {
+      "key": "jean-carbone-eb89ee144a4a030ecceb",
+      "title": "Jean Carbone Real Estate (v16.2)",
+      "from": "https://claude.ai/artifact/RtRSjUt6cuqdW5UGSk1ktm version 1796644699-bb99",
+      "start": "index.html",
+      "pages": [
+        { "file": "index.html", "name": "Home" },
+        { "file": "buy.html", "name": "Buy" },
+        { "file": "sell.html", "name": "Sell" },
+        { "file": "rent.html", "name": "Rent" },
+        { "file": "manage.html", "name": "Property Management" },
+        { "file": "office.html", "name": "Office" },
+        { "file": "credits.html", "name": "Photo Credits" }
+      ]
+    }
+  ]
+}
