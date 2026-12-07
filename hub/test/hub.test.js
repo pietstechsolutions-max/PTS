@@ -305,7 +305,7 @@ test('late payments: reminders once per step, pause on the set day, paused clien
   assert.equal((await lee.post('/tickets', { about: 'Billing', subject: 'Can I pay Friday?', body: 'Short this week.' })).status, 200);
   const board = (await office.get('/office/billing')).j;
   assert.equal(board.rows[0].name === 'Lee Brooks' || board.rows.some((x) => x.name === 'Lee Brooks' && x.account.paused), true);
-  assert.deepEqual(board.rules, { pauseDay: 14, reminders: [3, 7, 12] });
+  assert.deepEqual(board.rules, { pauseDay: 14, lockDay: 30, reminders: [3, 7, 12] });
   // pay by card (practice checkout): back on at once
   // dual pricing: one bill, three full prices. Cash price, bank transfer +2%, card +4% (any card). Discounts are counted off the card price.
   const bill = (await lee.get('/invoices/' + invId)).j; const ways = bill.ways;
@@ -350,6 +350,55 @@ test('late payments: reminders once per step, pause on the set day, paused clien
   await office.post('/office/settings', { ach_open: true }); await office.post(`/office/invoices/${inv4}/void`);
 });
 
+test('job 1: the full lock on day 30 keeps Billing and Support open; one more person per account; pick a client from Square', async () => {
+  const office = person(); await office.signIn('office@example.com');
+  // Square: the owner's customer list, read only (example people in practice mode)
+  const sq = await office.get('/office/square/customers?q=maria');
+  assert.equal(sq.status, 200); assert.deepEqual(sq.j.customers.map((x) => [x.first_name, x.company, x.in_hub]), [['Maria', 'Example Pizza Shop', false]]);
+  assert.equal((await office.get('/office/square/customers?q=deli')).j.customers[0].in_hub, true, 'someone already in the hub is marked');
+  const tech = person(); await tech.signIn('tech@example.com'); assert.equal((await tech.get('/office/square/customers?q=a')).status, 403);
+  const made = await office.post('/office/clients', { first_name: 'Maria', last_name: 'Lopez', company: 'Example Pizza Shop', phone: '631-555-0301', email: 'maria@example.com', square_id: 'EXAMPLE-SQ-1' });
+  assert.equal(made.status, 200); const id = made.j.id;
+  assert.equal((await db.get('SELECT square_id FROM users WHERE id = ?', [id])).square_id, 'EXAMPLE-SQ-1');
+  // the settings hold both numbers; the lock always comes after the pause
+  const set = await office.post('/office/settings', { pause_day: '14', lock_day: '30' }); assert.deepEqual([set.j.settings.pause_day, set.j.settings.lock_day], ['14', '30']);
+  await office.post(`/office/clients/${id}/devices`, { label: 'Shop cameras', kind: 'recorder', maker: 'invid', cameras: 4, status: 'ok' });
+  await office.post(`/office/clients/${id}/websites`, { name: 'Pizza site', domain: 'pizza.example', status: 'live', owner: 'piets' });
+  const maria = person(); await maria.acceptInvite(made.j.invite, 'Pizza-Shop-Oven-8');
+  // one more person: the account holder adds a manager; Piets is told; the manager sees the same account
+  const before = (await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'office' AND body LIKE '%added%'")).n;
+  const add = await maria.post('/account/people', { first_name: 'Joe', last_name: 'Lopez', phone: '631-555-0302' });
+  assert.equal(add.status, 200); assert.equal((await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'office' AND body LIKE '%added%'")).n, before + 1);
+  assert.match((await maria.post('/account/people', { first_name: 'Ann', phone: '631-555-0303' })).j.error, /One more person is the limit/);
+  const link = (await db.get("SELECT body FROM outbox WHERE kind = 'invite' AND user_id = ? ORDER BY id DESC LIMIT 1", [add.j.id])).body.match(/\/hub\/welcome\/[\w-]+/)[0];
+  const joe = person(); await joe.acceptInvite(link, 'Joe-Manager-Pass-3');
+  assert.deepEqual((await joe.get('/devices')).j.devices.map((d) => d.label), ['Shop cameras']);
+  assert.equal((await joe.get('/me')).j.holder, 'Maria Lopez');
+  assert.equal((await joe.post('/account/people', { first_name: 'Zed', phone: '631-555-0304' })).status, 403, 'only the account holder adds people');
+  assert.equal((await office.get('/office/clients')).j.clients.some((x) => x.name === 'Joe Lopez'), false, 'the extra person is not a separate client');
+  // the bill goes unpaid: pause on day 14, full lock on day 30
+  const inv = await office.post(`/office/clients/${id}/invoices`, { title: 'Monthly service', items: [{ what: 'Monthly service', amount: 150 }], send: true });
+  const age = async (n) => { await db.run('UPDATE invoices SET due_date = ? WHERE id = ?', [daysAgo(n), inv.j.id]); return (await (await fetch(base + '/api/hub/cron/billing')).json()); };
+  await age(14); assert.equal((await maria.get('/me')).j.account.paused, true); assert.equal((await maria.get('/me')).j.account.days_to_lock, 16);
+  assert.equal((await maria.get('/devices')).j.devices.length, 1, 'paused: devices still listed, greyed out');
+  const run = await age(30); assert.equal(run.locked, 1);
+  const me = (await maria.get('/me')).j.account; assert.deepEqual([me.paused, me.locked], [true, true]);
+  for (const p of ['/devices', '/websites']) assert.equal((await maria.get(p)).j.full_lock, true, p + ' is locked');
+  assert.deepEqual((await maria.get('/home')).j.devices, []);
+  assert.equal((await joe.get('/devices')).j.full_lock, true, 'the extra person is locked too');
+  assert.equal((await maria.get('/invoices')).status, 200, 'Billing never locks');
+  assert.equal((await maria.post('/tickets', { about: 'Billing', subject: 'Paying Friday', body: 'Check is in the mail.' })).status, 200, 'Support never locks');
+  const alert = (await db.get("SELECT body FROM outbox WHERE kind = 'office' AND body LIKE 'Account LOCKED%' ORDER BY id DESC LIMIT 1")).body;
+  assert.match(alert, /Pizza site/); assert.match(alert, /Equipment they own is never touched/);
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'locked' ORDER BY id DESC LIMIT 1")).body, /Billing and support stay open/);
+  // paying turns everything back on at once
+  await office.post(`/office/invoices/${inv.j.id}/payment`, { amount: 150, method: 'Check', reference: '501' });
+  const back = (await maria.get('/me')).j.account; assert.deepEqual([back.paused, back.locked], [false, false]);
+  assert.equal((await maria.get('/devices')).j.full_lock, undefined);
+  // the account holder removes the extra person: they are signed out
+  assert.equal((await maria.post(`/account/people/${add.j.id}/remove`)).status, 200); assert.equal((await joe.get('/me')).status, 401);
+});
+
 test('monthly plans make one invoice a month; settings hold the rules; roles keep money and settings to the owner', async () => {
   const office = person(); await office.signIn('office@example.com');
   const lee = await db.get("SELECT id FROM users WHERE email = 'lee@example.com'");
@@ -360,7 +409,7 @@ test('monthly plans make one invoice a month; settings hold the rules; roles kee
   assert.equal((await db.get('SELECT COUNT(*) AS n FROM invoices WHERE user_id = ?', [lee.id])).n, n0 + 1);
   const s = await office.post('/office/settings', { pause_day: '10', remind_days: '5, 2, x, 30', ens_web: 'ens.example.com/login', card_fee_percent: '99', ach_fee_percent: '-3' });
   assert.deepEqual([s.j.settings.pause_day, s.j.settings.remind_days, s.j.settings.ens_web, s.j.settings.card_fee_percent, s.j.settings.ach_fee_percent], ['10', '2,5,30', 'https://ens.example.com/login', '10', '0']);
-  assert.deepEqual(await H.rules(db), { pauseDay: 10, reminders: [2, 5] });
+  assert.deepEqual(await H.rules(db), { pauseDay: 10, lockDay: 30, reminders: [2, 5] });
   await office.post('/office/settings', { pause_day: '14', remind_days: '3,7,12', ens_web: '', card_fee_percent: '4', ach_fee_percent: '2' });
   assert.deepEqual(s.j.connected, { cards: false, codes: false, texts: false, email: false, practice: true });
   // a tech: sees clients, devices and tickets; never money, billing or settings

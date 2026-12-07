@@ -14,8 +14,10 @@ export function shell(inner, active, tabs = CLIENT_TABS, tag = 'CLIENT HUB', qui
   const on = (href) => (href === active ? ' class="on" aria-current="page"' : '');
   const links = tabs.map(([href, label, ic]) => `<a href="${BASE}${href === '/' ? '' : href}"${on(href)}>${icon(ic)}<span>${label}</span>${label === 'Support' && me.tickets_open && !me.office ? `<b class="count">${me.tickets_open}</b>` : ''}${label === 'Tickets' && me.tickets_open ? `<b class="count">${me.tickets_open}</b>` : ''}</a>`).join('');
   const a = me.account;
-  const banner = !a || quiet ? '' : a.paused
-    ? `<div class="banner bad reveal" role="alert"><div><strong>Your account is paused.</strong> Pay what is due and everything turns back on as soon as your payment is in.</div><a class="btn" href="${BASE}/billing">Pay Now</a></div>`
+  const banner = !a || quiet ? '' : a.locked
+    ? `<div class="banner bad reveal" role="alert"><div><strong>Your account is locked.</strong> Billing and Support stay open. Pay what is due and everything turns back on as soon as your payment is in.</div><a class="btn" href="${BASE}/billing">Pay Now</a></div>`
+    : a.paused
+    ? `<div class="banner bad reveal" role="alert"><div><strong>Your account is paused.</strong> Pay what is due and everything turns back on as soon as your payment is in.${a.days_to_lock !== null && !a.hold ? ` It locks in ${plural(a.days_to_lock, 'day')} if it stays unpaid.` : ''}</div><a class="btn" href="${BASE}/billing">Pay Now</a></div>`
     : a.late_days > 0 ? `<div class="banner reveal" role="status"><div><strong>A payment is ${plural(a.late_days, 'day')} late.</strong> ${a.hold ? 'Thanks for staying in touch. Please pay when you can.' : `Your account pauses in ${plural(a.days_left, 'day')} if it stays unpaid.`}</div><a class="btn" href="${BASE}/billing">Pay Now</a></div>` : '';
   return `${strip()}<header class="top"><div class="in">
       <a class="brand" href="${BASE}${me.office ? '/office' : '/'}" aria-label="Piets hub home"><img src="${LOGO}" alt=""><span>PIETS<small>${tag}</small></span></a>
@@ -123,6 +125,8 @@ async function homeScreen() {
   if (trouble.length) state = { tone: 'warn', ic: 'alert', title: `${trouble.length === 1 ? '1 Item Needs' : trouble.length + ' Items Need'} Attention`, sub: `Welcome back, ${me.first_name}. ${trouble[0].label}: ${trouble[0].status_note || trouble[0].status_name}`, btn: `<a class="btn" href="${BASE}/cameras">View Details</a>` };
   if (a.late_days > 0) state = { tone: 'warn', ic: 'card', title: `A Payment Is ${plural(a.late_days, 'Day')} Late.`, sub: `Welcome back, ${me.first_name}. ${money(a.owes_cents)} is due.`, btn: `<a class="btn" href="${BASE}/billing">Pay Now</a>` };
   if (a.paused) state = { tone: 'bad', ic: 'lock', title: 'Your Account Is Paused', sub: `Welcome back, ${me.first_name}. Pay ${money(a.owes_cents)} and everything turns back on as soon as your payment is in.`, btn: `<a class="btn" href="${BASE}/billing">Pay Now</a>` };
+  if (a.locked) return shell(`<section class="status bad reveal"><span class="pulse">${icon('lock')}</span><h1>Your Account Is Locked</h1><p>Welcome back, ${esc(me.first_name)}. Pay ${money(a.owes_cents)} and everything turns back on as soon as your payment is in. Billing and Support stay open.</p>
+      <div class="actions"><a class="btn" href="${BASE}/billing">Pay Now</a><a class="btn ghost" href="${BASE}/help">Support</a></div></section>`, '/', CLIENT_TABS, 'CLIENT HUB', true);
   const demoRows = r.demos && r.demos.length ? (await import('./review.js')).homePanel(r.demos) : '';
   const tile = (href, ic, big, label, sub) => `<a class="tile reveal" href="${BASE}${href}"><span class="ico">${icon(ic)}</span><b>${esc(big)}</b><span class="lbl">${label}</span><span class="sub">${esc(sub)}</span></a>`;
   const bills = r.invoices.map((i) => `<a class="row" href="${BASE}/billing/${i.id}"><span><strong>${esc(i.title)}</strong><small>${i.number} &middot; due ${date(i.due_date)}</small></span><span class="end">${i.state === 'late' ? chip(plural(i.late_days, 'day') + ' late', 'bad') : chip('Open', 'info')}<b>${money(i.left_cents)}</b></span></a>`).join('');
@@ -144,8 +148,11 @@ const creds = (d) => (!(d.login_qr || d.login_user || d.has_login) ? '' : `<dl c
     ${d.login_qr ? `<div><dt>${icon('qr')} QR Code Number</dt><dd class="mono">${esc(d.login_qr)}</dd></div>` : ''}
     ${d.login_user ? `<div><dt>${icon('user')} User Name</dt><dd class="mono">${esc(d.login_user)}</dd></div>` : ''}
     ${d.has_login ? `<div><dt>${icon('key')} Password</dt><dd><span class="mono" data-pw="${d.id}">••••••••</span><button type="button" class="btn small ghost" data-act="reveal" data-id="${d.id}">${icon('eye')} Show</button><button type="button" class="btn small ghost" data-act="copy" hidden>Copy</button></dd></div>` : ''}</dl>`);
+/** The full lock: hub pages wait until the bill is paid. Billing and Support never lock. */
+const lockedScreen = (title, active) => shell(head(title, 'Locked Until Paid') + empty('lock', 'This Page Is Locked', 'Your account is locked for an unpaid bill. Pay it and this turns back on as soon as your payment is in. Billing and Support stay open. Nothing at your place was touched.', `<a class="btn" href="${BASE}/billing">Pay Now</a><a class="btn ghost" href="${BASE}/help">Support</a>`), active);
 async function camerasScreen() {
   const r = await api('/devices'); if (!r.ok) return fail(r);
+  if (r.full_lock) return lockedScreen('Cameras and Devices', '/cameras');
   if (!r.devices.length) return shell(head('Cameras and Devices', 'Your Systems') + empty('camera', 'Nothing Here Yet', 'Once we install or take over your cameras, Wi-Fi or door system, it shows up here.', `<a class="btn" href="${BASE}/help/new">Ask Us About It</a>`), '/cameras');
   const sites = {}; for (const d of r.devices) (sites[d.site] ||= []).push(d);
   const stateLine = (d, tag = 'p') => `<${tag} class="state"><i class="dot ${r.locked ? 'off' : d.status}"></i>${r.locked ? 'Paused' : esc(d.status_name)}${d.status_note && !r.locked ? ` <span>&middot; ${esc(d.status_note)}</span>` : ''}</${tag}>`;
@@ -176,6 +183,7 @@ async function camerasScreen() {
 
 async function websiteScreen() {
   const r = await api('/websites'); if (!r.ok) return fail(r);
+  if (r.full_lock) return lockedScreen('Website', '/website');
   if (!r.websites.length) return shell(head('Website', 'Your Website') + empty('globe', 'No Website With Us Yet', 'Want one? Tell us about your business and we show you a free demo first.', `<a class="btn" href="${BASE}/help/new?about=Website">Ask About a Website</a>`), '/website');
   const tone = { live: 'good', building: 'info', paused: 'bad', off: 'warn' };
   return shell(head('Website', 'Your Website') + r.websites.map((w) => `<section class="panel reveal web"><span class="ico big">${icon('globe')}</span><h2>${esc(w.name)}</h2>${w.domain ? `<p class="mono">${esc(w.domain)}</p>` : ''}<p>${chip(w.status_name, tone[w.status] || '')}</p>
@@ -270,6 +278,16 @@ async function ticketScreen(id) {
         <div class="actions"><button class="btn">Send</button>${t.status !== 'solved' ? '<button class="btn ghost" name="solved" value="1" data-solved="1">Mark as Resolved</button>' : ''}</div></form></section>
     <p class="fine center reveal">Opened ${dateTime(t.created_at)}${t.closed_at ? ' · solved ' + dateTime(t.closed_at) : ''}</p>`, '/help');
 }
+/** One more person on the account, like a manager or a spouse. They get their own sign-in; the account holder can remove them. */
+async function peoplePanel() {
+  const r = await api('/account/people'); if (!r.ok) return '';
+  if (!r.holder) return `<section class="panel reveal"><h2>Your Access</h2><p>You are on ${esc(S.me.holder || 'this')}'s account. They can remove you, and you can still pay bills and open tickets for them.</p></section>`;
+  const rows = r.people.map((p) => `<div class="row flat"><span><strong>${esc(p.name)}</strong><small>${esc(p.phone || p.email)} &middot; ${p.signed_in ? 'has signed in' : 'invite sent, not signed in yet'}</small></span><span class="end"><button class="btn small ghost" data-act="remove-person" data-id="${p.id}">Remove</button></span></div>`).join('');
+  return `<section class="panel reveal" id="people"><h2>One More Person</h2><p>Add one person, like a manager or a spouse. They get their own sign-in and see what you see. Piets is told.</p>${rows}
+    ${r.can_add ? `<form data-do="add-person"><div class="two"><div><label for="p-first">First name</label><input id="p-first" name="first_name" required></div><div><label for="p-last">Last name</label><input id="p-last" name="last_name"></div>
+      <div><label for="p-phone">Mobile number</label><input id="p-phone" name="phone" type="tel" inputmode="tel" placeholder="631-555-0100"></div><div><label for="p-email">Email</label><input id="p-email" name="email" type="email"></div></div>
+      <div class="actions"><button class="btn ghost">Add and Send Invite</button></div></form>` : ''}</section>`;
+}
 async function accountScreen() {
   const u = S.me.user; const sec = await api('/account/security');
   const devices = sec.ok ? sec.devices.map((d) => `<div class="row flat"><span><strong>${esc(d.label)}${d.this_device ? ' <span class="chip good">This Device</span>' : ''}</strong><small>Last used ${date(d.last_seen)} &middot; remembered until ${date(d.expires_at)}</small></span><span class="end"><button class="btn small ghost" data-act="forget-device" data-id="${d.id}">Forget</button></span></div>`).join('') : '';
@@ -286,7 +304,8 @@ async function accountScreen() {
       <form data-do="password"><input type="text" name="username" autocomplete="username" value="${esc(u.email || u.phone)}" hidden>${pwBox('npw', 'new-password', 'New Password')}<p class="hint">8 or more characters. Your other devices get signed out.</p>
         <div class="actions"><button class="btn ghost">Change Password</button></div></form>
       <h3>Remembered Devices</h3>${devices || '<p class="fine">None. Every new sign-in asks for a code.</p>'}
-      <div class="actions"><button class="btn ghost small" data-act="signout-all">Sign Out Everywhere</button></div></section>`, '/account');
+      <div class="actions"><button class="btn ghost small" data-act="signout-all">Sign Out Everywhere</button></div></section>
+    ${await peoplePanel()}`, '/account');
 }
 export const fail = (r) => (r.status === 401 ? (S.me = null, signInScreen()) : shell(empty('alert', 'That Did Not Work', r.error || 'Please try again, or call 631-871-5957.'), ''));
 
@@ -343,6 +362,7 @@ const DO = {
   async reply(f, d, btn) { const solved = !!(btn && btn.dataset.solved); if (!d.body.trim() && !solved) return; const r = await api(`/tickets/${f.dataset.id}/reply`, { body: d.body, solved }); if (!r.ok) return nope(r); await refresh(); toast(solved ? 'Marked as solved. Thank you!' : 'Sent.'); route(); },
   async account(f, d) { const r = await api('/account', d); if (!r.ok) return nope(r); await refresh(); toast('Saved.'); route(); },
   async contact(f, d) { const r = await guarded('/account/contact', d); if (r.cancelled) return; if (!r.ok) return nope(r); await refresh(); toast('Saved. We told your old number or email about the change.'); route(); },
+  async 'add-person'(f, d) { const r = await api('/account/people', d); if (!r.ok) return nope(r); toast('Added. Their invite is on its way.'); route(); },
   async password(f, d) { const r = await guarded('/account/password', { password: d.password }); if (r.cancelled) return; if (!r.ok) return nope(r); toast('Password changed. Your other devices are signed out.'); route(); }
 };
 const ACT = {
@@ -361,6 +381,7 @@ const ACT = {
     setTimeout(() => { spot.textContent = '••••••••'; spot.classList.remove('shown'); el.hidden = false; if (copy) { copy.hidden = true; copy.dataset.value = ''; } }, 60000);
   },
   async copy(el) { try { await navigator.clipboard.writeText(el.dataset.value || ''); toast('Copied. It clears from the screen in a minute.'); } catch { toast('Press and hold the password to copy it.', 'info'); } },
+  async 'remove-person'(el) { const r = await api(`/account/people/${el.dataset.id}/remove`, {}); if (!r.ok) return nope(r); toast('Removed. They are signed out.'); route(); },
   async 'forget-device'(el) { const r = await api('/account/forget', { id: el.dataset.id }); if (!r.ok) return nope(r); toast('That device will ask for a code next time.'); route(); },
   async 'signout-all'() { const r = await api('/account/signout-all', {}); if (!r.ok) return nope(r); S.me = null; toast('Signed out everywhere.'); go('/', true); },
   async signout() { await api('/auth/signout', {}); S.me = null; go('/', true); },

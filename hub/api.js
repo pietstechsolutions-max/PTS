@@ -128,50 +128,83 @@ export async function handle(req, env = process.env) {
   if (is('POST', /^\/account\/contact$/)) { const no = await needCode(); if (no) return no; const r = await A.changeContact(db, c, me, body); return json(r.status || (r.ok ? 200 : 400), r); }
   if (is('POST', /^\/account\/forget$/)) { await A.forgetDevices(db, c, me, me, body.id || null); return json(200, { ok: true }); }
   if (is('POST', /^\/account\/signout-all$/)) { await db.run('DELETE FROM sessions WHERE user_id = ?', [me.id]); await A.forgetDevices(db, c, me, me); return json(200, { ok: true }, { 'set-cookie': [cookie('hub_s', '', 0), cookie('hub_d', '', 0)] }); }
-  const acct = me.role === 'client' ? await H.accountState(db, me) : null;
+  // one more person on an account (a manager or a spouse) sees the account holder's things, as themselves
+  const acc = me.role === 'client' && me.account_of ? await db.get("SELECT * FROM users WHERE id = ? AND role = 'client' AND archived = 0", [me.account_of]) : me;
+  if (!acc) return bad(`This account is closed. ${A.STUCK}`, 403);
+  const acct = me.role === 'client' ? await H.accountState(db, acc) : null;
   const isOffice = OFFICE.includes(me.role); const isOwner = me.role === 'owner';
 
   if (is('GET', /^\/me$/)) {
     if (!c.practice) await H.dailyOnce(db, c).catch((e) => console.error('hub daily check', e)); // backup for the daily timer
-    const open = me.role === 'client' ? (await db.get("SELECT COUNT(*) AS n FROM tickets WHERE user_id = ? AND archived = 0 AND status != 'solved'", [me.id])).n : (await db.get("SELECT COUNT(*) AS n FROM tickets WHERE archived = 0 AND status != 'solved'")).n;
-    return json(200, { ok: true, user: H.publicUser(me), account: acct, tickets_open: open, office: isOffice, owner: isOwner, practice: c.practice });
+    const open = me.role === 'client' ? (await db.get("SELECT COUNT(*) AS n FROM tickets WHERE user_id = ? AND archived = 0 AND status != 'solved'", [acc.id])).n : (await db.get("SELECT COUNT(*) AS n FROM tickets WHERE archived = 0 AND status != 'solved'")).n;
+    return json(200, { ok: true, user: H.publicUser(me), account: acct, tickets_open: open, office: isOffice, owner: isOwner, practice: c.practice, holder: acc.id !== me.id ? H.fullName(acc) : '' });
   }
 
   if (me.role === 'client') {
+    const lockedOut = () => json(200, { ok: true, locked: true, full_lock: true, devices: [], websites: [], demos: [] }); // the full lock: only Billing and Support stay open
     if (is('GET', /^\/home$/)) {
-      const devices = await H.listDevices(db, me.id, { paused: acct.paused });
-      const invoices = (await H.listInvoices(db, me.id)).filter((i) => i.state === 'open' || i.state === 'late');
-      return json(200, { ok: true, account: acct, devices, websites: await H.listWebsites(db, me.id, { paused: acct.paused }), invoices, tickets: await H.listTickets(db, { userId: me.id, openOnly: true }), demos: await R.listDemos(db, me.id, true) });
+      const invoices = (await H.listInvoices(db, acc.id)).filter((i) => i.state === 'open' || i.state === 'late'); const tickets = await H.listTickets(db, { userId: acc.id, openOnly: true });
+      if (acct.locked) return json(200, { ok: true, account: acct, devices: [], websites: [], invoices, tickets, demos: [] });
+      return json(200, { ok: true, account: acct, devices: await H.listDevices(db, acc.id, { paused: acct.paused }), websites: await H.listWebsites(db, acc.id, { paused: acct.paused }), invoices, tickets, demos: await R.listDemos(db, acc.id, true) });
     }
-    if (is('GET', /^\/devices$/)) return json(200, { ok: true, locked: acct.paused, devices: await H.listDevices(db, me.id, { paused: acct.paused }) });
+    if (is('GET', /^\/devices$/)) return acct.locked ? lockedOut() : json(200, { ok: true, locked: acct.paused, devices: await H.listDevices(db, acc.id, { paused: acct.paused }) });
     if ((x = is('POST', /^\/devices\/(\d+)\/reveal$/))) {
-      const d = await db.get('SELECT * FROM devices WHERE id = ? AND user_id = ? AND archived = 0', [Number(x[1]), me.id]);
+      const d = await db.get('SELECT * FROM devices WHERE id = ? AND user_id = ? AND archived = 0', [Number(x[1]), acc.id]);
       if (!d || !d.login_secret) return bad('Not found.', 404);
       if (acct.paused) return bad(`Your account is paused. Pay what is due and this opens again. ${A.STUCK}`, 403);
       const no = await needCode(); if (no) return no;
       const r = await H.revealLogin(db, c, me, d); return json(r.ok ? 200 : 400, r);
     }
-    if (is('GET', /^\/websites$/)) return json(200, { ok: true, locked: acct.paused, websites: await H.listWebsites(db, me.id, { paused: acct.paused }) });
-    if (is('GET', /^\/invoices$/)) return json(200, { ok: true, account: acct, invoices: await H.listInvoices(db, me.id), rules: await H.rules(db) });
+    if (is('GET', /^\/websites$/)) return acct.locked ? lockedOut() : json(200, { ok: true, locked: acct.paused, websites: await H.listWebsites(db, acc.id, { paused: acct.paused }) });
+    if (is('GET', /^\/invoices$/)) return json(200, { ok: true, account: acct, invoices: await H.listInvoices(db, acc.id), rules: await H.rules(db) });
     if ((x = /^\/invoices\/(\d+)(\/pay)?$/.exec(path))) {
       const inv = await H.getInvoice(db, Number(x[1]));
-      if (!inv || inv.user_id !== me.id || inv.state === 'draft' || inv.state === 'void') return bad('Not found.', 404);
+      if (!inv || inv.user_id !== acc.id || inv.state === 'draft' || inv.state === 'void') return bad('Not found.', 404);
       if (m === 'GET' && !x[2]) { const { pay_ref, ...safe } = inv; return json(200, { ok: true, invoice: await H.dualPriced(db, safe), ways: await H.waysToPay(db, c, inv) }); }
-      if (m === 'POST' && x[2]) { if (inv.left_cents <= 0) return bad('This invoice is already paid.'); const link = await H.payLink(db, c, inv, me, body.method === 'ach' ? 'ach' : 'card'); if (link.ok === false) return bad(link.error, 400); await H.log(db, me.id, me.id, 'started paying online', inv.number); return json(200, { ok: true, ...link }); }
+      if (m === 'POST' && x[2]) { if (inv.left_cents <= 0) return bad('This invoice is already paid.'); const link = await H.payLink(db, c, inv, acc, body.method === 'ach' ? 'ach' : 'card'); if (link.ok === false) return bad(link.error, 400); await H.log(db, me.id, acc.id, 'started paying online', inv.number); return json(200, { ok: true, ...link }); }
     }
-    if (is('GET', /^\/tickets$/)) return json(200, { ok: true, tickets: await H.listTickets(db, { userId: me.id }) });
-    if (is('POST', /^\/tickets$/)) { const r = await H.openTicket(db, c, me, me, body); return json(r.status || (r.ok ? 200 : 400), r); }
+    if (is('GET', /^\/tickets$/)) return json(200, { ok: true, tickets: await H.listTickets(db, { userId: acc.id }) });
+    if (is('POST', /^\/tickets$/)) { const r = await H.openTicket(db, c, me, acc, body); return json(r.status || (r.ok ? 200 : 400), r); }
     if ((x = /^\/tickets\/(\d+)(\/reply)?$/.exec(path))) {
       const t = await H.getTicket(db, Number(x[1]));
-      if (!t || t.user_id !== me.id) return bad('Not found.', 404);
+      if (!t || t.user_id !== acc.id) return bad('Not found.', 404);
       if (m === 'GET' && !x[2]) return json(200, { ok: true, ticket: t });
       if (m === 'POST' && x[2]) { const r = await H.replyTicket(db, c, me, t.id, { body: body.body, solved: body.solved }); return json(r.status || 200, r); }
     }
     if (is('POST', /^\/account$/)) { const r = await H.saveAccount(db, me, body); return json(r.ok ? 200 : 400, r); }
+    // one more person on the account: the account holder adds them; the office is told; they pick their own password from an invite
+    if (is('GET', /^\/account\/people$/)) {
+      const rows = await db.all("SELECT * FROM users WHERE account_of = ? AND archived = 0 ORDER BY id", [acc.id]);
+      return json(200, { ok: true, can_add: me.id === acc.id && rows.length < 1, holder: me.id === acc.id, people: rows.map((u) => ({ id: u.id, name: H.fullName(u), phone: H.prettyPhone(u.phone), email: u.email, signed_in: !!u.last_signin })) });
+    }
+    if (is('POST', /^\/account\/people$/)) {
+      if (me.id !== acc.id) return bad(`Only the account holder can add someone. ${A.STUCK}`, 403);
+      if ((await db.get('SELECT COUNT(*) AS n FROM users WHERE account_of = ? AND archived = 0', [acc.id])).n >= 1) return bad(`One more person is the limit. Remove them first to add someone else. ${A.STUCK}`);
+      const phone = H.phoneE164(body.phone); const email = H.emailNorm(body.email); const first = String(body.first_name || '').trim().slice(0, 60);
+      if (!first) return bad(`Type their first name. ${A.STUCK}`);
+      if (body.phone && !phone) return bad(`That mobile number does not look right. ${A.STUCK}`);
+      if (body.email && !H.isEmail(email)) return bad(`That email does not look right. ${A.STUCK}`);
+      if (!phone && !H.isEmail(email)) return bad(`Type their mobile number or email. That is how they sign in. ${A.STUCK}`);
+      if ((phone && await H.findUser(db, phone)) || (H.isEmail(email) && await H.findUser(db, email))) return bad(`That number or email already has an account. ${A.STUCK}`, 409);
+      const r = await db.run("INSERT INTO users (role, first_name, last_name, phone, email, account_of, created_at, updated_at) VALUES ('client', ?, ?, ?, ?, ?, ?, ?)", [first, String(body.last_name || '').trim().slice(0, 60), phone, H.isEmail(email) ? email : '', acc.id, H.now(), H.now()]);
+      const added = await db.get('SELECT * FROM users WHERE id = ?', [r.id]);
+      await A.makeInvite(db, c, me, added, true);
+      await H.log(db, me.id, acc.id, 'added a person', H.fullName(added));
+      await H.tellOffice(db, c, `${H.fullName(acc)} added ${H.fullName(added)} (${H.prettyPhone(phone) || email}) to their account. ${c.base}/hub/office/clients/${acc.id}`);
+      return json(200, { ok: true, id: r.id });
+    }
+    if ((x = is('POST', /^\/account\/people\/(\d+)\/remove$/))) {
+      if (me.id !== acc.id) return bad(`Only the account holder can remove someone. ${A.STUCK}`, 403);
+      const u = await db.get('SELECT * FROM users WHERE id = ? AND account_of = ? AND archived = 0', [Number(x[1]), acc.id]); if (!u) return bad('Not found.', 404);
+      await db.run('UPDATE users SET archived = 1, updated_at = ? WHERE id = ?', [H.now(), u.id]); await db.run('DELETE FROM sessions WHERE user_id = ?', [u.id]);
+      await H.log(db, me.id, acc.id, 'removed a person', H.fullName(u));
+      return json(200, { ok: true });
+    }
     // demo review: look at the demo, point at things, leave notes, send them to the office
-    if (is('GET', /^\/demos$/)) return json(200, { ok: true, demos: await R.listDemos(db, me.id, true) });
+    if (is('GET', /^\/demos$/)) return json(200, { ok: true, demos: acct.locked ? [] : await R.listDemos(db, acc.id, true) });
     if ((x = /^\/demos\/(\d+)(\/notes(?:\/(\d+)\/remove)?|\/send)?$/.exec(path))) {
-      const d = await R.getDemo(db, x[1]); if (!d || d.user_id !== me.id) return bad('Not found.', 404);
+      const d = await R.getDemo(db, x[1]); if (!d || d.user_id !== acc.id) return bad('Not found.', 404);
+      if (acct.locked) return bad(`Your account is locked. Pay what is due and this opens again. ${A.STUCK}`, 403);
       if (m === 'GET' && !x[2]) return json(200, await R.clientView(db, c, d));
       if (m === 'POST' && x[2]) { const r = x[2] === '/send' ? await R.sendNotes(db, c, me, d) : x[3] ? await R.removeNote(db, d, x[3]) : await R.addNote(db, me, d, body); return json(r.status || (r.ok ? 200 : 400), r); }
     }
@@ -204,12 +237,13 @@ export async function handle(req, env = process.env) {
   if ((x = is('POST', /^\/office\/demo-notes\/(\d+)$/))) { const no = ownerOnly(); if (no) return no; const r = await R.decideNote(db, me, x[1], body.state); return json(r.status || (r.ok ? 200 : 400), r); }
   if (is('GET', /^\/office\/demos-waiting$/)) return json(200, { ok: true, demos: await R.demosWaiting(db) });
   if (is('GET', /^\/office\/clients$/)) return json(200, { ok: true, clients: (await H.officeClients(db)).map(noMoney), money: isOwner });
+  if (is('GET', /^\/office\/square\/customers$/)) { const no = ownerOnly(); if (no) return no; const r = await H.squareCustomers(db, c, req.query.q); return json(r.ok ? 200 : 400, r); }
   if (is('POST', /^\/office\/clients$/)) {
     const phone = H.phoneE164(body.phone); const email = H.emailNorm(body.email);
     if (!String(body.first_name || '').trim()) return bad('Type a first name.');
     if (!phone && !H.isEmail(email)) return bad('Type a mobile number or an email. That is how they sign in.');
     if ((phone && await H.findUser(db, phone)) || (H.isEmail(email) && await H.findUser(db, email))) return bad('Someone with that number or email is already in the hub.');
-    const r = await db.run("INSERT INTO users (role, first_name, last_name, company, phone, email, town, created_at, updated_at) VALUES ('client', ?, ?, ?, ?, ?, ?, ?, ?)", [String(body.first_name).trim().slice(0, 60), String(body.last_name || '').trim().slice(0, 60), String(body.company || '').trim().slice(0, 120), phone, H.isEmail(email) ? email : '', String(body.town || '').trim().slice(0, 80), H.now(), H.now()]);
+    const r = await db.run("INSERT INTO users (role, first_name, last_name, company, phone, email, town, square_id, created_at, updated_at) VALUES ('client', ?, ?, ?, ?, ?, ?, ?, ?, ?)", [String(body.first_name).trim().slice(0, 60), String(body.last_name || '').trim().slice(0, 60), String(body.company || '').trim().slice(0, 120), phone, H.isEmail(email) ? email : '', String(body.town || '').trim().slice(0, 80), String(body.square_id || '').replace(/[^\w-]/g, '').slice(0, 64), H.now(), H.now()]);
     await H.log(db, me.id, r.id, 'client added by the office');
     const added = await db.get('SELECT * FROM users WHERE id = ?', [r.id]);
     const inv = body.invite === false ? null : await A.makeInvite(db, c, me, added, true);
@@ -231,7 +265,8 @@ export async function handle(req, env = process.env) {
     const no = ownerOnly(); if (no) return no;
     const rows = await db.all("SELECT * FROM users WHERE role = 'client' AND archived = 0 ORDER BY first_name, last_name");
     const t = H.now();
-    return json(200, { ok: true, clients: rows.map((u) => ({ id: u.id, name: H.fullName(u), company: u.company, phone: H.prettyPhone(u.phone), email: u.email, has_password: !!u.pw_hash, locked: !!(u.locked_until && u.locked_until > t), last_signin: u.last_signin })) });
+    const names = Object.fromEntries(rows.map((u) => [u.id, H.fullName(u)]));
+    return json(200, { ok: true, clients: rows.map((u) => ({ id: u.account_of || u.id, name: H.fullName(u) + (u.account_of ? ` (on ${names[u.account_of] || 'another'}'s account)` : ''), company: u.company, phone: H.prettyPhone(u.phone), email: u.email, has_password: !!u.pw_hash, locked: !!(u.locked_until && u.locked_until > t), last_signin: u.last_signin })) });
   }
   if ((x = is('POST', /^\/office\/devices\/(\d+)\/reveal$/))) {
     const d = await db.get('SELECT * FROM devices WHERE id = ? AND archived = 0', [Number(x[1])]);
@@ -246,7 +281,8 @@ export async function handle(req, env = process.env) {
     if (m === 'GET' && !part) {
       return json(200, { ok: true, client: { ...H.publicUser(u), notes_private: u.notes_private, need: u.need, created_at: u.created_at, pause_reason: u.pause_reason }, account: noMoney({ account: await H.accountState(db, u) }).account,
         devices: await H.listDevices(db, u.id, { forClient: false }), websites: await H.listWebsites(db, u.id, { forClient: false }), invoices: isOwner ? await H.listInvoices(db, u.id, { drafts: true }) : [],
-        plans: isOwner ? await db.all('SELECT id, name, amount_cents, bill_day, active FROM plans WHERE user_id = ? ORDER BY id', [u.id]) : [], tickets: await H.listTickets(db, { userId: u.id }), activity: await H.activity(db, { userId: u.id, limit: 15 }), money: isOwner });
+        plans: isOwner ? await db.all('SELECT id, name, amount_cents, bill_day, active FROM plans WHERE user_id = ? ORDER BY id', [u.id]) : [], tickets: await H.listTickets(db, { userId: u.id }), activity: await H.activity(db, { userId: u.id, limit: 15 }), money: isOwner,
+        people: (await db.all('SELECT * FROM users WHERE account_of = ? AND archived = 0 ORDER BY id', [u.id])).map((p) => ({ id: p.id, name: H.fullName(p), phone: H.prettyPhone(p.phone), email: p.email, has_password: !!p.pw_hash })), square_id: u.square_id });
     }
     if (m !== 'POST') return bad('Not found.', 404);
     if (!part) {

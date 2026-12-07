@@ -173,6 +173,10 @@
       return shown ? good(shown) : bad(404, 'Not found.');
     }
     if (post && (path === '/account/password' || path === '/account/contact')) return stepped() ? SAVE : needCode(base0);
+    if (!post && bare === '/office/square/customers' && DATA.people.owner) { // the owner's Square list: example people, searched in this tab
+      var words = decodeURIComponent((/q=([^&]*)/.exec(q) || [])[1] || '').toLowerCase().split(/\s+/).filter(Boolean), all2 = DATA.people.owner['/office/square/customers?q='].customers;
+      return good({ customers: all2.filter(function (x) { var t = [x.first_name, x.last_name, x.company, x.phone, x.email].join(' ').toLowerCase(); return words.every(function (w) { return t.indexOf(w) >= 0; }); }) });
+    }
     var base = base0, rv = rvAnswer(bare, body, base);
     if (rv) return rv;
     if (post) return SAVE;

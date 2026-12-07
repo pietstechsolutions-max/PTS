@@ -21,6 +21,7 @@ export function config(env = process.env) {
   return {
     practice, stripe: practice ? null : stripe, twilio: practice ? null : twilio, verify: practice ? null : verify, smtp: practice ? null : smtp,
     vault: practice ? 'practice-only-vault-key-never-used-live' : env.HUB_VAULT_KEY || '',
+    square: practice || !env.SQUARE_ACCESS_TOKEN ? null : { token: env.SQUARE_ACCESS_TOKEN, base: env.SQUARE_ENV === 'sandbox' ? 'https://connect.squareupsandbox.com' : 'https://connect.squareup.com', location: env.SQUARE_LOCATION_ID || '', app: env.SQUARE_APP_ID || '' },
     base: (env.HUB_BASE_URL || 'https://pietstechsolutions.com').replace(/\/+$/, ''),
     pepper: env.HUB_SECRET || 'practice-only-secret', cron: env.CRON_SECRET || '',
     ownerEmail: (env.HUB_OWNER_EMAIL || env.OWNER_EMAIL || '').toLowerCase(), ownerPhone: phoneE164(env.HUB_OWNER_PHONE || ''),
@@ -377,14 +378,16 @@ export async function stripeEvent(db, c, rawBody, signature) {
 // ---------- late payments: remind, pause, switch back on ----------
 export async function rules(db) {
   const s = await settings(db); const pauseDay = Math.max(1, parseInt(s.pause_day, 10) || 14);
-  return { pauseDay, reminders: s.remind_days.split(',').map((n) => parseInt(n, 10)).filter((n) => n > 0 && n < pauseDay).sort((a, b) => a - b) };
+  const lockDay = Math.max(pauseDay + 1, parseInt(s.lock_day, 10) || 30); // the full lock always comes after the pause
+  return { pauseDay, lockDay, reminders: s.remind_days.split(',').map((n) => parseInt(n, 10)).filter((n) => n > 0 && n < pauseDay).sort((a, b) => a - b) };
 }
 export async function accountState(db, user, today = day()) {
   const invs = (await listInvoices(db, user.id, { today })).filter((i) => i.state === 'open' || i.state === 'late');
   const late = invs.reduce((m, i) => Math.max(m, i.late_days), 0); const r = await rules(db);
   const hold = !!(user.hold_until && user.hold_until >= today);
-  return { status: user.status, paused: user.status === 'paused', pause_reason: user.pause_reason, late_days: late, owes_cents: invs.reduce((s, i) => s + i.left_cents, 0), open_invoices: invs.length,
-    pause_day: r.pauseDay, days_left: late > 0 ? Math.max(0, r.pauseDay - late) : null, hold, hold_until: hold ? user.hold_until : null };
+  const paused = user.status === 'paused';
+  return { status: user.status, paused, locked: paused && !!user.locked_at, pause_reason: user.pause_reason, late_days: late, owes_cents: invs.reduce((s, i) => s + i.left_cents, 0), open_invoices: invs.length,
+    pause_day: r.pauseDay, lock_day: r.lockDay, days_left: late > 0 ? Math.max(0, r.pauseDay - late) : null, days_to_lock: late > 0 && !user.locked_at ? Math.max(0, r.lockDay - late) : null, hold, hold_until: hold ? user.hold_until : null };
 }
 export async function pauseUser(db, c, actor, userId, reason = 'non-payment') {
   const u = await db.get('SELECT * FROM users WHERE id = ?', [userId]);
@@ -398,10 +401,25 @@ export async function pauseUser(db, c, actor, userId, reason = 'non-payment') {
 export async function unpauseUser(db, c, actor, userId) {
   const u = await db.get('SELECT * FROM users WHERE id = ?', [userId]);
   if (!u || u.status !== 'paused') return false;
-  await db.run("UPDATE users SET status = 'active', paused_at = NULL, pause_reason = '', reminder_day = 0, updated_at = ? WHERE id = ?", [now(), userId]);
+  await db.run("UPDATE users SET status = 'active', paused_at = NULL, locked_at = NULL, pause_reason = '', reminder_day = 0, updated_at = ? WHERE id = ?", [now(), userId]);
   await log(db, actor?.id, userId, 'account back on');
   await tell(db, c, u, 'Your account is back on', `${c.name}: thank you. Your account is back on. ${c.base}/hub`, 'restored', true);
   await tellOffice(db, c, `Account back ON: ${fullName(u)}.`);
+  return true;
+}
+/**
+ * The second step after the pause: the full lock. It locks the hub pages and the things Piets hosts. Billing and Support never lock,
+ * so a late client can always pay or call. Equipment the client owns is never touched: the office gets a list of what Piets hosts,
+ * to switch off by hand if the owner chooses.
+ */
+export async function lockUser(db, c, actor, userId) {
+  const u = await db.get('SELECT * FROM users WHERE id = ?', [userId]);
+  if (!u || u.role !== 'client' || u.status !== 'paused' || u.locked_at) return false;
+  await db.run('UPDATE users SET locked_at = ?, updated_at = ? WHERE id = ?', [now(), now(), userId]);
+  await log(db, actor?.id, userId, 'account locked');
+  await tell(db, c, u, 'Your account is locked', `${c.name}: your account is now locked for non-payment. Billing and support stay open. Pay here and everything turns back on as soon as your payment is in: ${c.base}/hub/billing Questions? Call ${c.phone}.`, 'locked', true);
+  const hosted = (await db.all("SELECT name, domain FROM websites WHERE user_id = ? AND archived = 0 AND owner = 'piets' AND status != 'off'", [userId])).map((w) => w.name || w.domain);
+  await tellOffice(db, c, `Account LOCKED (non-payment): ${fullName(u)}${u.company ? ', ' + u.company : ''}. Hub pages are locked; billing and support stay open. ${hosted.length ? 'Things Piets hosts for them, to switch off by hand if you choose: ' + hosted.join(', ') + '.' : 'Piets hosts nothing for them.'} Equipment they own is never touched. ${c.base}/hub/office/clients/${userId}`);
   return true;
 }
 /** Called after any payment and by the daily check: put one account in the state its bills say it should be in. */
@@ -414,7 +432,10 @@ export async function settleAccount(db, c, userId, today = day()) {
     if (u.status === 'past_due' || u.reminder_day) await db.run("UPDATE users SET status = CASE WHEN status = 'past_due' THEN 'active' ELSE status END, reminder_day = 0, updated_at = ? WHERE id = ?", [now(), u.id]);
     return 'ok';
   }
-  if (u.status === 'paused') return 'paused';
+  if (u.status === 'paused') {
+    if (u.pause_reason === 'non-payment' && !u.locked_at && st.late_days >= r.lockDay && !st.hold) { await lockUser(db, c, null, u.id); return 'locked-now'; }
+    return 'paused';
+  }
   if (u.status === 'active') await db.run("UPDATE users SET status = 'past_due', updated_at = ? WHERE id = ?", [now(), u.id]);
   if (st.late_days >= r.pauseDay && !st.hold) { await pauseUser(db, c, null, u.id, 'non-payment'); return 'paused-now'; }
   const step = r.reminders.filter((d) => st.late_days >= d).pop();
@@ -427,7 +448,7 @@ export async function settleAccount(db, c, userId, today = day()) {
   return 'late';
 }
 export async function runBilling(db, c, today = day()) {
-  const out = { reminded: 0, paused: 0, restored: 0, invoices_made: 0 };
+  const out = { reminded: 0, paused: 0, locked: 0, restored: 0, invoices_made: 0 };
   // monthly plans first: one invoice per plan per month, made on its bill day
   const month = today.slice(0, 7); const dom = Number(today.slice(8, 10));
   for (const p of await db.all("SELECT p.* FROM plans p JOIN users u ON u.id = p.user_id WHERE p.active = 1 AND p.amount_cents > 0 AND u.archived = 0")) {
@@ -439,7 +460,7 @@ export async function runBilling(db, c, today = day()) {
   const ids = await db.all("SELECT id FROM users WHERE role = 'client' AND archived = 0 AND (status != 'active' OR id IN (SELECT user_id FROM invoices WHERE status = 'open'))");
   for (const { id } of ids) {
     const r = await settleAccount(db, c, id, today);
-    if (r === 'reminded') out.reminded++; else if (r === 'paused-now') out.paused++; else if (r === 'restored') out.restored++;
+    if (r === 'reminded') out.reminded++; else if (r === 'paused-now') out.paused++; else if (r === 'locked-now') out.locked++; else if (r === 'restored') out.restored++;
   }
   return out;
 }
@@ -451,6 +472,33 @@ export async function runDaily(db, c, today = day()) {
 export async function dailyOnce(db, c, today = day()) {
   const row = await db.get("SELECT v FROM settings WHERE k = 'last_check_day'");
   return row && row.v >= today ? null : runDaily(db, c, today);
+}
+
+// ---------- Square: the owner's customer list (read only) ----------
+const EXAMPLE_SQUARE = [
+  { id: 'EXAMPLE-SQ-1', given_name: 'Maria', family_name: 'Lopez', company_name: 'Example Pizza Shop', phone_number: '+16315550301', email_address: 'maria@example.com' },
+  { id: 'EXAMPLE-SQ-2', given_name: 'Tom', family_name: 'Baker', company_name: '', phone_number: '+16315550302', email_address: 'tom@example.com' },
+  { id: 'EXAMPLE-SQ-3', given_name: 'Demo', family_name: 'Customer', company_name: 'Example Deli', phone_number: '+16315550100', email_address: 'demo@example.com' }
+];
+/** Finds people in the owner's Square customer list by name, business, number or email. Reading only: nothing in Square changes. */
+export async function squareCustomers(db, c, q = '') {
+  let rows;
+  if (c.practice) rows = EXAMPLE_SQUARE;
+  else if (!c.square) return { ok: false, error: 'Square is not connected to the hub yet. Add the client by hand for now.' };
+  else {
+    rows = []; let cursor = '';
+    for (let page = 0; page < 10; page++) { // up to 1,000 customers, newest first
+      const r = await fetch(`${c.square.base}/v2/customers?limit=100&sort_field=CREATED_AT&sort_order=DESC${cursor ? '&cursor=' + encodeURIComponent(cursor) : ''}`, { headers: { authorization: 'Bearer ' + c.square.token, accept: 'application/json' } });
+      if (!r.ok) return { ok: false, error: 'Square answered ' + r.status + '. Add the client by hand for now.' };
+      const j = await r.json(); rows.push(...(j.customers || [])); cursor = j.cursor || ''; if (!cursor) break;
+    }
+  }
+  const words = String(q || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const inHub = new Set((await db.all("SELECT phone, email, square_id FROM users WHERE archived = 0")).flatMap((u) => [u.phone, u.email, u.square_id].filter(Boolean)));
+  const out = rows.map((x) => ({ square_id: x.id, first_name: x.given_name || '', last_name: x.family_name || '', company: x.company_name || '', phone: phoneE164(x.phone_number || ''), email: emailNorm(x.email_address || '') }))
+    .filter((x) => words.every((w) => [x.first_name, x.last_name, x.company, x.phone, x.email].join(' ').toLowerCase().includes(w)))
+    .slice(0, 25).map((x) => ({ ...x, phone: prettyPhone(x.phone), in_hub: inHub.has(x.square_id) || inHub.has(phoneE164(x.phone)) || inHub.has(x.email) }));
+  return { ok: true, customers: out };
 }
 
 // ---------- tickets ----------
@@ -508,7 +556,7 @@ export async function replyTicket(db, c, actor, id, b) {
 const publicUser = (u) => ({ id: u.id, role: u.role, first_name: u.first_name, last_name: u.last_name, name: fullName(u), company: u.company, phone: prettyPhone(u.phone), email: u.email, town: u.town, text_ok: !!u.text_ok, status: u.status });
 export { publicUser, fullName };
 export async function officeClients(db, today = day()) {
-  const users = await db.all("SELECT * FROM users WHERE role = 'client' AND archived = 0 ORDER BY first_name, last_name");
+  const users = await db.all("SELECT * FROM users WHERE role = 'client' AND archived = 0 AND account_of IS NULL ORDER BY first_name, last_name");
   const out = [];
   for (const u of users) {
     const st = await accountState(db, u, today);
@@ -525,7 +573,7 @@ export async function officeSummary(db, today = day()) {
   return { clients: clients.length, late: clients.filter((c) => c.account.late_days > 0 && !c.account.paused), paused: clients.filter((c) => c.account.paused), owed_cents: clients.reduce((s, c) => s + c.account.owes_cents, 0),
     tickets, urgent: tickets.filter((t) => t.urgent).length, devices_bad: dev.map((d) => ({ id: d.id, label: d.label || KINDS[d.kind], status_name: DEVICE_STATES[d.status], status_note: d.status_note, site: d.site, user_id: d.user_id, client: fullName(d) })) };
 }
-const WORDS = { 'saw a device password': 'looked at a saved device password', 'device password saved': 'had a device password saved', 'device password removed': 'had a device password removed', 'set a new password': 'set a new password', 'changed their password': 'changed their password', 'locked after wrong passwords': 'was locked for 15 minutes after 5 wrong passwords', 'signed in on a new device': 'signed in on a new device', 'invite sent': 'was sent a sign-up invite', 'unlocked by the office': 'was unlocked by the office', 'devices forgotten': 'had their remembered devices forgotten', 'changed their contact details': 'changed their mobile or email', 'made an account': 'made an account', 'ticket opened': 'opened a ticket', 'wrote on ticket': 'wrote on a ticket', 'payment received': 'payment received', 'account paused': 'account was paused', 'account back on': 'account is back on', 'payment reminder': 'was sent a payment reminder', 'invoice sent': 'was sent an invoice', 'updated their details': 'updated their details', 'device added': 'got a new device', 'website added': 'got a website', 'given more time': 'was given more time to pay' };
+const WORDS = { 'account locked': 'account was locked', 'added a person': 'added a person to their account', 'removed a person': 'removed a person from their account', 'saw a device password': 'looked at a saved device password', 'device password saved': 'had a device password saved', 'device password removed': 'had a device password removed', 'set a new password': 'set a new password', 'changed their password': 'changed their password', 'locked after wrong passwords': 'was locked for 15 minutes after 5 wrong passwords', 'signed in on a new device': 'signed in on a new device', 'invite sent': 'was sent a sign-up invite', 'unlocked by the office': 'was unlocked by the office', 'devices forgotten': 'had their remembered devices forgotten', 'changed their contact details': 'changed their mobile or email', 'made an account': 'made an account', 'ticket opened': 'opened a ticket', 'wrote on ticket': 'wrote on a ticket', 'payment received': 'payment received', 'account paused': 'account was paused', 'account back on': 'account is back on', 'payment reminder': 'was sent a payment reminder', 'invoice sent': 'was sent an invoice', 'updated their details': 'updated their details', 'device added': 'got a new device', 'website added': 'got a website', 'given more time': 'was given more time to pay' };
 /** Recent activity in plain words, with names. Sign-in codes and system noise never show. */
 export async function activity(db, { userId = null, limit = 12 } = {}) {
   const rows = await db.all(`SELECT l.*, u.first_name, u.last_name FROM log l LEFT JOIN users u ON u.id = l.user_id WHERE l.what IN (${Object.keys(WORDS).map(() => '?').join(',')}) ${userId ? 'AND l.user_id = ?' : ''} ORDER BY l.created_at DESC, l.id DESC LIMIT ?`, [...Object.keys(WORDS), ...(userId ? [userId] : []), limit]);

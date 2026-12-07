@@ -94,7 +94,9 @@ export const UPGRADES = [
   ['sessions', 'stepup_until', 'TEXT'], ['sessions', 'label', "TEXT NOT NULL DEFAULT ''"],
   ['login_codes', 'purpose', "TEXT NOT NULL DEFAULT 'signin'"],
   ['devices', 'login_user', "TEXT NOT NULL DEFAULT ''"], ['devices', 'login_secret', "TEXT NOT NULL DEFAULT ''"], ['devices', 'login_qr', "TEXT NOT NULL DEFAULT ''"],
-  ['devices', 'login_consent_at', 'TEXT'], ['devices', 'login_consent_note', "TEXT NOT NULL DEFAULT ''"]
+  ['devices', 'login_consent_at', 'TEXT'], ['devices', 'login_consent_note', "TEXT NOT NULL DEFAULT ''"],
+  // job 1 (Dec 7 2026): the full lock after the pause, one more person on an account, the client's Square customer record
+  ['users', 'locked_at', 'TEXT'], ['users', 'account_of', 'INTEGER'], ['users', 'square_id', "TEXT NOT NULL DEFAULT ''"]
 ];
 
 const clean = (v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v);

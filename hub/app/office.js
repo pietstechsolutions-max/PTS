@@ -23,7 +23,7 @@ const inp = (name, value = '', more = '') => `<input name="${name}" value="${esc
 const sel = (name, opts, cur) => `<select name="${name}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(cur ?? '') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
 const tchip = (t) => (t.urgent ? chip('Urgent', 'bad') : '') + chip(T_STATE[t.status][0], T_STATE[t.status][1]);
 const trow = (t, withClient = true) => `<a class="row" href="${BASE}/office/tickets/${t.id}"><span><strong>${esc(t.subject)}</strong><small>${t.number}${withClient ? ' &middot; ' + esc(t.client) : ''} &middot; ${esc(t.about)} &middot; updated ${date(t.updated_at)}${t.owner_name ? ' &middot; ' + esc(t.owner_name) + ' is on it' : ''}</small></span><span class="end">${tchip(t)}</span></a>`;
-const acctChips = (c, moneyOk) => [c.account.paused ? chip('Paused', 'bad') : '', moneyOk && c.account.late_days > 0 && !c.account.paused ? chip(plural(c.account.late_days, 'day') + ' late', 'warn') : '',
+const acctChips = (c, moneyOk) => [c.account.locked ? chip('Locked', 'bad') : c.account.paused ? chip('Paused', 'bad') : '', moneyOk && c.account.late_days > 0 && !c.account.paused ? chip(plural(c.account.late_days, 'day') + ' late', 'warn') : '',
   c.devices_bad ? chip(plural(c.devices_bad, 'device') + ' to check', 'warn') : '', c.tickets_open ? chip(plural(c.tickets_open, 'open ticket'), 'info') : ''].join('');
 
 // ---------- Today ----------
@@ -59,7 +59,9 @@ async function clients() {
       <span class="end">${acctChips(c, r.money)}${r.money && c.account.owes_cents ? `<b>${money(c.account.owes_cents)}</b>` : ''}</span></a>`).join('');
   return frame(head('Office', 'Clients', plural(r.clients.length, 'client') + ' in the hub.') + `
     <section class="panel reveal"><input type="search" data-filter placeholder="Find a client" aria-label="Find a client by name, business, town or number">${rows || '<p class="fine">No clients yet. Add the first one below.</p>'}<p class="fine" data-none hidden>No client matches that.</p></section>
-    <details class="panel add reveal"><summary>${icon('plus')} Add A Client</summary><form data-do="o-client-new"><div class="two">
+    <details class="panel add reveal"><summary>${icon('plus')} Add A Client</summary>
+      ${S.me.owner ? `<div class="sqpick"><label for="sq-q">Pick From Your Square Customers</label><input id="sq-q" type="search" data-sq placeholder="Name, business, number or email" autocomplete="off"><div data-sq-list></div><p class="fine">Reads your Square list only. Nothing in Square changes.</p></div>` : ''}
+      <form data-do="o-client-new"><input type="hidden" name="square_id"><div class="two">
       ${f('First name', inp('first_name', '', 'required'))}${f('Last name', inp('last_name'))}${f('Mobile number', inp('phone', '', 'type="tel" inputmode="tel" placeholder="631-555-0100"'))}${f('Email', inp('email', '', 'type="email"'))}${f('Business name', inp('company'))}${f('Town', inp('town'))}</div>
       <p class="fine">The hub texts or emails them one link. They open it, type the code we send, pick their own password, and they are in. Nobody else ever knows their password.</p><div class="actions"><button class="btn">Add Client and Send Invite</button></div></form></details>
     <div class="actions reveal"><a class="btn ghost" href="${BASE}/office/signin-help">${icon('lock')} Help a Client Sign In</a></div>`, '/office/clients');
@@ -113,7 +115,8 @@ async function client(id) {
   const r = await api('/office/clients/' + id); if (!r.ok) return oops(r, '/office/clients');
   const c = r.client; const a = r.account; const own = r.money;
   const demoPanel = await RV.clientPanel(id);
-  const state = a.paused ? `Paused${c.pause_reason ? ' for ' + esc(c.pause_reason) : ''}.${own && a.owes_cents ? ' Owes ' + money(a.owes_cents) + '.' : ''}`
+  const state = a.locked ? `Locked${c.pause_reason ? ' for ' + esc(c.pause_reason) : ''}. Only Billing and Support are open.${own && a.owes_cents ? ' Owes ' + money(a.owes_cents) + '.' : ''}`
+    : a.paused ? `Paused${c.pause_reason ? ' for ' + esc(c.pause_reason) : ''}.${own && a.owes_cents ? ' Owes ' + money(a.owes_cents) + '.' : ''}${a.days_to_lock !== null && !a.hold ? ' Locks fully in ' + plural(a.days_to_lock, 'day') + '.' : ''}`
     : own && a.late_days > 0 ? `${plural(a.late_days, 'day')} late. Owes ${money(a.owes_cents)}. ${a.hold ? 'On hold until ' + date(a.hold_until) + '.' : 'Pauses in ' + plural(a.days_left, 'day') + '.'}`
       : own && a.owes_cents ? `Owes ${money(a.owes_cents)}. Not late.` : own ? 'Paid up.' : 'Active.';
   const devices = r.devices.map((d) => `<details class="item"><summary><span><strong>${esc(d.label || d.kind_name)}</strong><small>${esc([d.site || 'Main location', d.kind_name, (MAKERS.find((m) => m[0] === d.maker && d.maker !== 'other') || [])[1], d.cameras ? plural(d.cameras, 'camera') : '', d.bad_cams ? 'problem on camera ' + d.bad_cams : '', d.serial ? 'Serial ' + d.serial : ''].filter(Boolean).join(' · '))}</small></span>
@@ -134,6 +137,7 @@ async function client(id) {
       <form data-do="o-hold" data-client="${c.id}" class="inline">${f('Give more time to pay', sel('days', [['3', '3 more days'], ['7', '1 more week'], ['14', '2 more weeks'], ['30', '30 more days'], ['0', 'Remove the extra time']], '7'))}<button class="btn ghost">Save</button></form>
       <p class="fine">Pausing locks their cameras and website pages. Billing and help stay open, so they can always pay or reach you. Paying turns everything back on by itself.</p>` : '<p class="fine">The owner handles billing and pausing.</p>'}</section>
     ${own ? await signinPanel(c) : ''}
+    ${own && r.people && r.people.length ? `<section class="panel reveal"><h2>One More Person On This Account</h2>${r.people.map((p) => `<div class="row flat"><span><strong>${esc(p.name)}</strong><small>${esc(p.phone || p.email)} &middot; ${p.has_password ? 'has a password' : 'no password yet'}</small></span><span class="end"><button class="btn small ghost" data-act="o-signin" data-do="invite" data-id="${p.id}">Send a Setup Link</button></span></div>`).join('')}<p class="fine">The client added them. They see what the client sees.</p></section>` : ''}
     <section class="panel reveal"><h2>Cameras and Devices</h2>${devices || '<p class="fine">No devices yet.</p>'}<details class="item add"><summary>${icon('plus')} Add A Device</summary>${deviceForm(c.id)}</details></section>
     <section class="panel reveal"><h2>Websites</h2>${sites || '<p class="fine">No website yet.</p>'}<details class="item add"><summary>${icon('plus')} Add A Website</summary>${siteForm(c.id)}</details></section>
     ${own ? `<section class="panel reveal"><h2>Invoices</h2>${invoices || '<p class="fine">No invoices yet.</p>'}
@@ -176,7 +180,7 @@ async function ticket(id) {
 }
 
 // ---------- Billing (owner) ----------
-const ruleLine = (rules) => `Reminders go out ${rules.reminders.length ? 'on day ' + rules.reminders.join(', ') + ' after the due date' : 'never'}. On day ${rules.pauseDay} the account pauses: camera and website pages lock, billing and help stay open. As soon as a payment is in, everything turns back on by itself. A card is right away. A bank transfer takes a few business days.`;
+const ruleLine = (rules) => `Reminders go out ${rules.reminders.length ? 'on day ' + rules.reminders.join(', ') + ' after the due date' : 'never'}. On day ${rules.pauseDay} the account pauses: camera and website pages lock, billing and help stay open. On day ${rules.lockDay} it locks fully: every hub page but Billing and Support, and you get a list of anything you host for them. Equipment they own is never touched. As soon as a payment is in, everything turns back on by itself. A card is right away. A bank transfer takes a few business days.`;
 async function billing() {
   const r = await api('/office/billing'); if (!r.ok) return oops(r, '/office/billing');
   const rows = r.rows.map((c) => `<a class="row" href="${BASE}/office/clients/${c.id}"><span><strong>${esc(c.name)}</strong><small>${esc(c.company || c.town)}${c.account.late_days ? ' &middot; ' + plural(c.account.late_days, 'day') + ' late' : ' &middot; not late'}</small></span>
@@ -199,7 +203,7 @@ async function settings() {
       ${link(k.texts, 'Text notices', 'Bill reminders and alerts can go out by text.', 'Notices go out by email. Texting notices needs a registered Twilio number.')}
       ${link(k.email, 'Email', 'Sign-in codes and alerts can go out by email.', 'No emails go out yet.')}</section>
     <form data-do="o-settings" class="panel reveal"><h2>Late Payments</h2><div class="two">
-      ${f('Send reminders on these days late', inp('remind_days', s.remind_days, 'placeholder="3,7,12"'), 'Numbers with commas.')}${f('Pause the account on day', inp('pause_day', s.pause_day, 'inputmode="numeric"'))}
+      ${f('Send reminders on these days late', inp('remind_days', s.remind_days, 'placeholder="3,7,12"'), 'Numbers with commas.')}${f('Pause the account on day', inp('pause_day', s.pause_day, 'inputmode="numeric"'), 'Camera and website pages lock. Billing and Support stay open.')}${f('Lock the account fully on day', inp('lock_day', s.lock_day, 'inputmode="numeric"'), 'Every hub page but Billing and Support. Never equipment they own. Must be after the pause day.')}
       ${f('Days to pay a new invoice', inp('due_days', s.due_days, 'inputmode="numeric"'), '0 means due on receipt.')}</div>
       <label class="tick"><input type="checkbox" name="signup_open" ${s.signup_open === '1' ? 'checked' : ''}> Let new people create their own account from the sign-in page</label>
       <h2>Sign-In</h2><div class="two">${f('Remember a device for this many days', inp('remember_days', s.remember_days, 'inputmode="numeric"'), 'When a client ticks Remember This Device, that phone or computer skips the code for this long. Your own office sign-in asks for a code every time.')}</div>
@@ -277,6 +281,23 @@ register({
   async 'o-archive'(el) { done(await api(`/office/${el.dataset.table}/${el.dataset.id}/archive`, {}), 'Put away. Nothing is deleted.'); },
   async 'o-ticket-archive'(el) { const r = await api(`/office/tickets/${el.dataset.id}/archive`, {}); if (!r.ok) return nope(r); await refresh(); toast('Put away. Nothing is deleted.'); go('/office/tickets'); },
   async 'o-run'(el) { el.disabled = true; const r = await api('/office/billing/run', {}); el.disabled = false; if (!r.ok) return nope(r); await refresh(); toast(`Check done: ${plural(r.reminded, 'reminder')}, ${r.paused} paused, ${r.restored} back on, ${plural(r.invoices_made, 'monthly invoice')} made.`); rerender(); }
+});
+let sqTimer;
+document.addEventListener('input', (e) => {
+  if (!e.target.matches('[data-sq]')) return;
+  clearTimeout(sqTimer); const q = e.target.value.trim(); const list = document.querySelector('[data-sq-list]');
+  sqTimer = setTimeout(async () => {
+    if (q.length < 2) { list.innerHTML = ''; return; }
+    const r = await api('/office/square/customers?q=' + encodeURIComponent(q));
+    if (!r.ok) { list.innerHTML = `<p class="fine">${esc(r.error || 'Square did not answer.')}</p>`; return; }
+    list.innerHTML = r.customers.length ? r.customers.map((x, i) => `<button type="button" class="row sq" data-sq-pick='${esc(JSON.stringify(x))}'><span><strong>${esc((x.first_name + ' ' + x.last_name).trim() || x.company)}</strong><small>${esc([x.company, x.phone, x.email].filter(Boolean).join(' · '))}</small></span><span class="end">${x.in_hub ? chip('Already in the hub', 'warn') : chip('Pick', 'info')}</span></button>`).join('') : '<p class="fine">Nobody in Square matches that.</p>';
+  }, 250);
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sq-pick]'); if (!b) return;
+  const x = JSON.parse(b.dataset.sqPick); const f = document.querySelector('form[data-do="o-client-new"]'); if (!f) return;
+  for (const k of ['first_name', 'last_name', 'company', 'phone', 'email', 'square_id']) if (f[k]) f[k].value = x[k] || '';
+  document.querySelector('[data-sq-list]').innerHTML = ''; toast(x.in_hub ? 'Filled in. This person may already be in the hub.' : 'Filled in from Square. Check it, then Add Client.', x.in_hub ? 'info' : 'ok');
 });
 document.addEventListener('input', (e) => {
   if (!e.target.matches('[data-filter]')) return;
