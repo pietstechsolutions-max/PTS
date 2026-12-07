@@ -146,6 +146,21 @@ export async function sitePage(db, c, pass, file, origin) {
 }
 const siteInfo = (c, d, who) => { const site = siteOf(d.site); return site ? { site_url: siteGate(sitePass(c, d, who)), site_start: site.start || 'index.html', site_pages: site.pages } : {}; };
 
+/** Dec 7 2026: a site that names its client gets a ready demo by itself (once): the client, the demo, 24 hours open, a link and a code.
+ *  The link and code go to the server log only (Vercel > Logs), never to a page. Nothing is sent to anyone. */
+export async function seedSiteDemos(db, c) {
+  for (const site of listSites().filter((x) => x.client && x.client.first_name)) {
+    if (await db.get('SELECT id FROM demos WHERE site = ? LIMIT 1', [site.key])) continue;
+    const owner = (await db.get("SELECT * FROM users WHERE role = 'owner' AND archived = 0 ORDER BY id LIMIT 1")) || { id: null };
+    const t = now(); const k = site.client;
+    let u = await db.get("SELECT * FROM users WHERE role = 'client' AND first_name = ? AND last_name = ? AND archived = 0", [k.first_name, k.last_name || '']);
+    if (!u) { const r = await db.run("INSERT INTO users (role, first_name, last_name, company, phone, email, created_at, updated_at) VALUES ('client', ?, ?, ?, '', '', ?, ?)", [k.first_name, k.last_name || '', k.company || '', t, t]); u = { id: r.id }; }
+    const made = await addDemo(db, owner, u.id, { site: site.key }); if (!made.ok) continue;
+    const opened = await openDemo(db, c, owner, await getDemo(db, made.id), 24);
+    console.log(`[hub] DEMO READY ${site.title} for ${k.first_name} ${k.last_name || ''}: ${opened.link} code ${opened.code}`);
+  }
+}
+
 // ---------- the office ----------
 export async function addDemo(db, actor, userId, b) {
   const site = b.site ? siteOf(String(b.site)) : null;

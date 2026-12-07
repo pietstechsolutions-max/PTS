@@ -46,7 +46,7 @@ export function liveProblems(env = process.env) {
   if (env.HUB_SECRET && env.HUB_SECRET.length < 32) out.push('HUB_SECRET must be a long random string (32+ characters)');
   if (env.HUB_VAULT_KEY && env.HUB_VAULT_KEY.length < 32) out.push('HUB_VAULT_KEY must be a long random string (32+ characters): it locks the saved device passwords');
   const codes = env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_VERIFY_SID; const mail = env.SMTP_USER && env.SMTP_PASS;
-  if (!codes && !mail) out.push('No way to send sign-in codes: connect Twilio Verify (texts and calls) or email first, or nobody can sign in');
+  if (!codes && !mail && env.VERCEL_ENV !== 'preview') out.push('No way to send sign-in codes: connect Twilio Verify (texts and calls) or email first, or nobody can sign in');
   return out;
 }
 /** The live keys: the host's own when set, otherwise the hub's own random ones, made once and kept in the database. */

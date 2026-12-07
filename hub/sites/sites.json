@@ -7,14 +7,40 @@
       "from": "https://claude.ai/artifact/RtRSjUt6cuqdW5UGSk1ktm version 1796644699-bb99",
       "start": "index.html",
       "pages": [
-        { "file": "index.html", "name": "Home" },
-        { "file": "buy.html", "name": "Buy" },
-        { "file": "sell.html", "name": "Sell" },
-        { "file": "rent.html", "name": "Rent" },
-        { "file": "manage.html", "name": "Property Management" },
-        { "file": "office.html", "name": "Office" },
-        { "file": "credits.html", "name": "Photo Credits" }
-      ]
+        {
+          "file": "index.html",
+          "name": "Home"
+        },
+        {
+          "file": "buy.html",
+          "name": "Buy"
+        },
+        {
+          "file": "sell.html",
+          "name": "Sell"
+        },
+        {
+          "file": "rent.html",
+          "name": "Rent"
+        },
+        {
+          "file": "manage.html",
+          "name": "Property Management"
+        },
+        {
+          "file": "office.html",
+          "name": "Office"
+        },
+        {
+          "file": "credits.html",
+          "name": "Photo Credits"
+        }
+      ],
+      "client": {
+        "first_name": "Jean",
+        "last_name": "Carbone",
+        "company": "Jean Carbone Real Estate"
+      }
     }
   ]
 }
