@@ -4,7 +4,7 @@
 // What the client never sees: passwords stored scrambled (scrypt), remembered devices kept as fingerprints, every code and
 // risky look written to the log, 5 wrong passwords = 15 minutes locked.
 import crypto from 'node:crypto';
-import { now, log, tell, tellOffice, allow, findUser, isEmail, emailNorm, phoneE164, prettyPhone, settings, fullName, NEEDS } from './core.js';
+import { now, log, tell, tellOffice, allow, findUser, isEmail, emailNorm, phoneE164, prettyPhone, settings, fullName, NEEDS, pilotBlocks } from './core.js';
 import { referredBy } from './grow.js';
 import { linkDemo, demoState } from './review.js';
 
@@ -64,7 +64,10 @@ const PURPOSE = { signin: 'sign-in', setpw: 'password', step: 'security', review
 export async function sendCode(db, c, u, channel, purpose) {
   const ways = waysFor(c, u); const way = ways.find((w) => w.channel === channel) || ways[0];
   if (!way) return no(`We have no way to send you a code yet. ${STUCK}`);
-  if (!c.practice && !(await allow(db, `code:${u.id}:${purpose}`, 6, 15))) // practice mode skips this so the tests can sign the same person in many times return no(`That is a lot of codes. Wait 15 minutes, then try again. ${STUCK}`, 429);
+  // practice mode skips this so the tests can sign the same person in many times (live: 6 codes per 15 minutes)
+  if (!c.practice && !(await allow(db, `code:${u.id}:${purpose}`, 6, 15))) return no(`That is a lot of codes. Wait 15 minutes, then try again. ${STUCK}`, 429);
+  // job 9: while the pilot is on, only the pilot people and Piets staff get codes (the owner's rule: no text or email to a real client until he says so)
+  if (await pilotBlocks(db, c, u)) return no(`The client hub opens soon. ${STUCK}`, 403);
   await db.run('UPDATE login_codes SET used_at = ? WHERE user_id = ? AND purpose = ? AND used_at IS NULL', [now(), u.id, purpose]);
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0'); let hash = sha(code + c.pepper);
   const dest = way.channel === 'email' ? u.email : u.phone;
@@ -242,6 +245,7 @@ export async function signUp(db, c, body, ip = '') {
   if (!v.phone && !v.email) return no(`Give a mobile number or an email. That is how you sign in. ${STUCK}`);
   const problem = passwordProblem(body.password); if (problem) return no(`${problem} ${STUCK}`);
   if (!body.agree) return no(`Please tick the box so we may send you codes and account notices. ${STUCK}`);
+  if (await pilotBlocks(db, c, { role: 'client', phone: v.phone, email: v.email })) return no(`Sign-up opens soon. ${STUCK}`); // job 9: the pilot
   if (text(body.website, 50)) return { ok: true, pending: rand(), sent_to: v.phone ? maskPhone(v.phone) : maskEmail(v.email) }; // hidden field: only robots fill it. Same answer, nothing saved.
   if (!(await allow(db, 'signup-ip:' + ip, 10, 60))) return no(`Too many tries. ${STUCK}`, 429);
   if ((v.phone && await findUser(db, v.phone)) || (v.email && await findUser(db, v.email))) return no(`You already have an account with that number or email. Sign in, or tap First Time or Forgot Password. ${STUCK}`, 409);

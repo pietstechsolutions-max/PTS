@@ -83,7 +83,9 @@ export async function handle(req, env = process.env) {
   const signedIn = async (r) => json(200, { ok: true, office: A.isOffice(r.user) }, { 'set-cookie': [cookie('hub_s', r.token, r.user.role === 'owner' ? 12 * 3600 : 30 * 86400), cookie('hub_p', '', 0, 'Strict'), ...(r.device ? [cookie('hub_d', r.device, await rememberAge())] : [])] });
   const halfway = (r, extra = {}) => json(r.status || (r.ok ? 200 : 400), { ...r, pending: undefined, user: undefined, ...extra }, r.pending ? { 'set-cookie': cookie('hub_p', r.pending, 15 * 60, 'Strict') } : {});
 
-  if (is('GET', /^\/public$/)) { const s = await H.settings(db); return json(200, { ok: true, practice: c.practice, signup_open: s.signup_open === '1', remember_days: Number(s.remember_days) || 90, needs: H.NEEDS, about: H.ABOUT, phone: c.phone, name: c.name, email: c.email, site: c.site, ...(c.practice ? { practice_password: PRACTICE_PASSWORD } : {}) }); }
+  if (is('GET', /^\/public$/)) { const s = await H.settings(db); return json(200, { ok: true, practice: c.practice, signup_open: s.signup_open === '1' && (c.practice || s.pilot_on !== '1'), remember_days: Number(s.remember_days) || 90,
+    // the numbers the Terms page quotes (job 9): always the ones in Settings
+    terms: { pause_day: (await H.rules(db)).pauseDay, lock_day: (await H.rules(db)).lockDay, card_pct: Number(s.card_fee_percent) || 0, ach_pct: Number(s.ach_fee_percent) || 0, ach_open: s.ach_open === '1', consent: H.CARD_CONSENT }, needs: H.NEEDS, about: H.ABOUT, phone: c.phone, name: c.name, email: c.email, site: c.site, ...(c.practice ? { practice_password: PRACTICE_PASSWORD } : {}) }); }
   // ---- signing in (bank style: password, then a code only on a device we do not know yet) ----
   if (is('POST', /^\/auth\/login$/)) {
     const r = await A.login(db, c, { identifier: body.identifier, password: body.password, device: jar.hub_d, ip: req.ip, ua });
@@ -335,6 +337,13 @@ export async function handle(req, env = process.env) {
   if ((x = is('POST', /^\/office\/asks\/(\d+)$/))) { await db.run('UPDATE asks SET status = ?, done_at = ? WHERE id = ?', [body.status === 'new' ? 'new' : 'done', H.now(), Number(x[1])]); return json(200, { ok: true }); }
   if ((x = is('POST', /^\/office\/referrals\/(\d+)$/))) { const no = ownerOnly(); if (no) return no; const r = await G.markRewarded(db, me, x[1], body.note); return json(r.status || (r.ok ? 200 : 400), r); }
   if ((x = is('POST', /^\/office\/partners(?:\/(\d+))?$/))) { const no = ownerOnly(); if (no) return no; if (x[1] && body.archive) { await db.run('UPDATE partners SET archived = 1, updated_at = ? WHERE id = ?', [H.now(), Number(x[1])]); return json(200, { ok: true }); } const r = await G.savePartner(db, me, x[1], body); return json(r.ok ? 200 : 400, r); }
+  // job 9: a backup of all client data, downloaded by the owner after one more code. Logged, and the owner is told.
+  if (is('POST', /^\/office\/backup$/)) {
+    const no = ownerOnly(); if (no) return no; const nc = await needCode(); if (nc) return nc;
+    const b = await H.backup(db); await H.log(db, me.id, null, 'downloaded a backup', `${b.rows} rows`);
+    await H.tellOffice(db, c, `A backup of the whole hub (${b.rows} rows) was downloaded by ${H.fullName(me)}. Not you? Change your password now.`, 'security');
+    return json(200, { ok: true, backup: b });
+  }
   if (is('GET', /^\/office\/square\/customers$/)) { const no = ownerOnly(); if (no) return no; const r = await H.squareCustomers(db, c, req.query.q); return json(r.ok ? 200 : 400, r); }
   if (is('POST', /^\/office\/clients$/)) {
     const phone = H.phoneE164(body.phone); const email = H.emailNorm(body.email);

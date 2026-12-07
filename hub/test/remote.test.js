@@ -78,6 +78,11 @@ test('live mode over the hosted-database format: sign-up, sign-in, tickets, invo
   assert.deepEqual([health.status, health.j.practice, health.j.database, health.j.cards, health.j.email], [200, false, 'remote', false, true]);
   assert.equal(mem.prepare("SELECT role FROM users WHERE email = 'owner@example.com'").get().role, 'owner', 'the owner comes from the site settings; no default login exists');
   assert.equal(mem.prepare('SELECT COUNT(*) AS n FROM users').get().n, 1, 'live mode never loads example people');
+  // job 9: the pilot is on by default. Someone not on the pilot list cannot sign up, so no code goes to a real client by mistake.
+  const early = await person().post('/auth/signup', { first_name: 'Nina', email: 'nina@example.com', phone: '631-555-0211', password: 'Bakery-Sayville-1', agree: true });
+  assert.equal(early.status, 400); assert.match(early.j.error, /opens soon/); assert.equal(mem.prepare('SELECT COUNT(*) AS n FROM users').get().n, 1);
+  assert.equal((await person().get('/public')).j.signup_open, false, 'the sign-up link hides while the pilot is on');
+  mem.prepare("INSERT INTO settings (k, v) VALUES ('pilot_people', '+16315550211, nina@example.com') ON CONFLICT(k) DO UPDATE SET v = excluded.v").run();
 
   // a new client signs up; live mode never shows the code on screen and sets a Secure cookie
   const nina = person();

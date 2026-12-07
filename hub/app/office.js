@@ -248,6 +248,8 @@ async function settings() {
       <label class="tick"><input type="checkbox" name="signup_open" ${s.signup_open === '1' ? 'checked' : ''}> Let new people create their own account from the sign-in page</label>
       <h2>Refer a Friend</h2><div class="two">${f('The thank-you for a referral', inp('referral_reward', s.referral_reward, 'placeholder="a $50 credit on your next bill"'), 'Clients see this on their Refer a Friend page. Empty shows: a credit on your next bill.')}</div>
       <h2>Sign-In</h2><div class="two">${f('Remember a device for this many days', inp('remember_days', s.remember_days, 'inputmode="numeric"'), 'When a client ticks Remember This Device, that phone or computer skips the code for this long. Your own office sign-in asks for a code every time.')}</div>
+      <h2>Pilot</h2><label class="tick"><input type="checkbox" name="pilot_on" ${s.pilot_on === '1' ? 'checked' : ''}> Pilot is on: only the people below get texts, emails and sign-in codes, and sign-up stays closed</label>
+      ${f('Pilot people', `<textarea name="pilot_people" rows="2" placeholder="Mobile numbers or emails, with commas">${esc(s.pilot_people)}</textarea>`, 'Your own client account first (use a different email than your office sign-in). Your team always gets messages. Everything else waits in the outbox, marked held.')}
       <h2>Paying in the Hub</h2><label class="tick"><input type="checkbox" name="square_pay" ${s.square_pay === '1' ? 'checked' : ''}> Let clients pay bills and save a card in the hub, through Square</label>
       <p class="note warn">Leave this off until you paid one of your own test bills through Square and it showed up in your Square account. No real client is charged until you say so.</p>
       <h2>Wi-Fi Changes From the Hub</h2><label class="tick"><input type="checkbox" name="network_live" ${s.network_live === '1' ? 'checked' : ''}> Let allowed clients change their Wi-Fi from the hub (Omada and UniFi only)</label>
@@ -262,6 +264,13 @@ async function settings() {
       ${f('ENS app name', inp('ens_app', s.ens_app), 'Starting value from the app listing, read Dec 6 2026. ENS also lists an app called ENS Vision.')}${f('ENS: View My Cameras opens', inp('ens_web', s.ens_web, 'placeholder="https://"'), 'ENS\'s own help page (support.enssecurity.com, Web Client) names autonat.com with the 12-digit code under the QR code. A web sign-in for ENS Ti Cloud was not found.')}</div>
       <p class="note warn">NOT CONFIRMED on your own recorders. Sign in to one InVid and one ENS recorder with these before a client uses them, and fix anything that is off. The viewer opens in a new tab: signing in inside the hub is not proven, and phones block it. A Piets-branded viewer from InVid or ENS: NOT CONFIRMED until your reps answer. Until then this hub page is the Piets-branded front door.</p>
       <div class="actions"><button class="btn">Save Settings</button></div></form>
+    <section class="panel reveal"><h2>Backup</h2><p>One file with every client, device, bill, payment, ticket and setting. Saved passwords inside it stay scrambled. Keep it somewhere safe, like your own Google Drive.</p>
+      <div class="actions"><button class="btn" data-act="o-backup">${icon('lock')} Download a Backup</button></div>
+      <p class="fine">Asks for one quick code first, and you get a notice every time. To restore, a new empty database gets the file (hub/restore.mjs). The restore is tested every time the hub's tests run.</p></section>
+    <section class="panel reveal"><h2>Terms, Privacy and Your Service Agreement</h2><p>Clients see <a href="${BASE}/terms" target="_blank">Terms</a> and <a href="${BASE}/privacy" target="_blank">Privacy</a> from every page. The numbers on them come from these settings.</p>
+      <p class="note warn">DRAFT. Have your lawyer read both pages and the line below before the first real client. Not legal advice.</p>
+      <h3>The Cutoff Line For Your Service Agreement</h3><p class="cutoff" data-cutoff>Late payment. If a bill is unpaid, Piets sends reminders. On day ${esc((r.rules && r.rules.pauseDay) || s.pause_day)} late, the client's hub pages for cameras and websites pause. On day ${esc((r.rules && r.rules.lockDay) || s.lock_day)} late, every hub page except Billing and Support locks, and websites or services Piets hosts for the client may be switched off until the bill is paid. Piets never touches, switches off or removes equipment the client owns. Paying the bill turns everything back on.</p>
+      <div class="actions"><button type="button" class="btn ghost small" data-act="o-copy-cutoff">Copy the Line</button></div></section>
     <section class="panel reveal"><h2>Team</h2>${r.team.map((t) => `<div class="row flat"><span><strong>${esc((t.first_name + ' ' + t.last_name).trim())}</strong><small>${esc(t.phone || t.email)}</small></span><span class="end">${chip(t.role === 'owner' ? 'Owner' : 'Tech', t.role === 'owner' ? 'good' : 'info')}</span></div>`).join('')}
       <details class="item add"><summary>${icon('plus')} Add A Tech</summary><form data-do="o-team"><div class="two">${f('First name', inp('first_name', '', 'required'))}${f('Last name', inp('last_name'))}${f('Mobile number', inp('phone', '', 'type="tel"'))}${f('Email', inp('email', '', 'type="email"'))}</div>
         <p class="fine">A tech sees clients, devices and tickets. Never money, billing or settings.</p><div class="actions"><button class="btn">Add Tech</button></div></form></details></section>
@@ -313,6 +322,13 @@ register({
   async 'o-reward'(form, d) { done(await api('/office/referrals/' + form.dataset.id, d), 'Marked as given.'); },
   async 'o-team'(form, d) { done(await api('/office/team', d), 'Tech added. Their setup link is on its way.'); }
 }, {
+  async 'o-backup'(el) { // one more code, then the file downloads on this computer
+    el.disabled = true; const r = await guarded('/office/backup'); el.disabled = false; if (r.cancelled) return; if (!r.ok) return nope(r);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(r.backup)], { type: 'application/json' }));
+    const a = document.createElement('a'); a.href = url; a.download = `piets-hub-backup-${r.backup.made_at.slice(0, 10)}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+    toast(`Backup downloaded: ${r.backup.rows} rows.`);
+  },
+  async 'o-copy-cutoff'() { try { await navigator.clipboard.writeText(document.querySelector('[data-cutoff]').textContent.trim()); toast('Copied.'); } catch { toast('Press and hold the line to copy it.', 'info'); } },
   async 'o-signin'(el) {
     el.disabled = true; const r = await api(`/office/clients/${el.dataset.id}/signin`, { do: el.dataset.do }); el.disabled = false; if (!r.ok) return nope(r);
     if (el.dataset.do === 'link') { try { await navigator.clipboard.writeText(r.link); toast('Setup link copied. Paste it in a text to them.'); } catch { toast('Copy this setup link and text it to them: ' + r.link, 'info'); } return rerender(); }

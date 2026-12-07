@@ -46,10 +46,38 @@ export const closing = () => `<footer class="closing">
     <a class="bigtel" href="tel:${TEL}">631-871-5957</a>
     <div class="actions"><a class="btn" href="tel:${TEL}">Call Us</a><a class="btn ghost" href="sms:${TEL}">Text Us</a><a class="btn ghost" href="mailto:pietstechsolutions@gmail.com">Email Us</a></div>
     <p>Piets Technology Solutions &middot; <a href="https://pietstechsolutions.com">pietstechsolutions.com</a></p>
+    <p class="legal"><a href="${BASE}/terms">Terms</a> &middot; <a href="${BASE}/privacy">Privacy</a></p>
     <small>Some content in this hub was drafted with AI assistance. Spot a mistake or have a suggestion? Tell us at pietstechsolutions@gmail.com and we'll fix it.</small>
     <div class="wordmark" aria-hidden="true">PIETS</div>
   </footer>`;
 const head = (kicker, title, sub = '', action = '') => `<div class="head reveal"><span class="kicker">${esc(kicker)}</span><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}${action}</div>`;
+
+// ---------- job 9: Terms and Privacy, in plain words. The numbers come from Settings, so the page always matches the rules the hub runs. ----------
+// Written for the owner's lawyer to read before the first real client (not legal advice).
+function legalPage(which) {
+  const t = S.pub?.terms || { pause_day: 14, lock_day: 30, card_pct: 4, ach_pct: 2, ach_open: false, consent: '' };
+  const sec = (h, body) => `<section class="panel reveal legal-body"><h2>${h}</h2>${body}</section>`;
+  const updated = '<p class="fine center reveal">Updated December 7, 2026. Questions? Call or text <a href="tel:' + TEL + '">631-871-5957</a>.</p>';
+  if (which === 'privacy') return head('Privacy', 'How We Keep Your Information', 'Piets Technology Solutions Inc runs this client hub. This page says what we keep, why, and who helps us run it.')
+    + sec('What We Keep', `<ul class="how dots"><li>Your name, business name, town, mobile number and email.</li><li>The systems we installed or run for you: cameras, Wi-Fi, door access, websites, and their status.</li>
+      <li>Device logins and Wi-Fi passwords, only if you say yes on your Account page. They are scrambled, they show only after a quick code, and every look is logged.</li>
+      <li>Your bills and payments. A saved card is kept by Square, not by us. We keep only its brand, last 4 digits and expiry date, and your yes to save it.</li>
+      <li>Your tickets, messages and photos you send us.</li><li>Sign-in records: when and on which device you signed in, and the devices you asked us to remember.</li></ul>`)
+    + sec('Why We Keep It', '<p>To run your systems, answer your tickets, send your bills and keep your account safe. We do not sell your information. We do not use it for ads.</p>')
+    + sec('Who Helps Us Run The Hub', `<ul class="how dots"><li><strong>Square</strong> takes card and bank payments and keeps saved cards.</li><li><strong>Twilio</strong> sends and checks sign-in codes by text and call.</li>
+      <li><strong>Google (Gmail)</strong> sends emails from our business account.</li><li><strong>Turso</strong> hosts the hub's database. <strong>Vercel</strong> hosts the website and the hub.</li></ul><p class="fine">Each gets only what it needs to do its part.</p>`)
+    + sec('How We Protect It', '<ul class="how dots"><li>Your password is stored scrambled. Nobody at Piets can see it.</li><li>A new phone or computer needs a 6-digit code. Risky steps ask for one more code.</li><li>Each client sees only their own account.</li><li>If your information is ever exposed, we tell you, the way New York law requires.</li></ul>')
+    + sec('Your Choices', '<ul class="how dots"><li>Ask us for a copy of what we keep about you.</li><li>Remove a saved card in Billing, or ask us to remove saved device logins, any time.</li><li>Ask us to close your hub account. We keep bills and payment records as long as tax law requires.</li></ul>') + updated;
+  return head('Terms', 'Client Hub Terms', 'The short version of how the hub, your bills and your account work. Your service agreement with Piets comes first if anything here is different.')
+    + sec('Your Account', '<ul class="how dots"><li>Keep your password to yourself. Piets will never call or text to ask for it or for a code.</li><li>You can add one more person, like a manager or a spouse. You are responsible for what they do in the hub.</li><li>Tell us right away if something looks wrong: 631-871-5957.</li></ul>')
+    + sec('Prices And Paying', `<ul class="how dots"><li>Every bill shows each way to pay with its full price before you pay. The card price is the regular price, the same for any debit or credit card.</li>
+      <li>Cash, check, wire and Zelle get the cash discount price.${t.ach_open ? ` A bank transfer (ACH) gets the bank transfer price.` : ''} Nothing is added at checkout.</li>
+      <li>Saving a card is your choice. Before a card is saved you agree to these words: <em>${esc(t.consent)}</em></li></ul>`)
+    + sec('Late Bills', `<ol class="how"><li>We send friendly reminders.</li><li>On day ${t.pause_day} late, your camera and website pages in the hub pause.</li><li>On day ${t.lock_day} late, every hub page except Billing and Support locks, and websites or services Piets hosts for you may be switched off until the bill is paid.</li>
+      <li>Piets never touches, switches off or removes equipment you own.</li><li>Paying turns everything back on: a card right away, a bank transfer when your bank confirms it.</li></ol><p class="fine">Tight month? Tell us before it is late and we work it out.</p>`)
+    + sec('Your Systems', '<ul class="how dots"><li>Tickets are for what Piets installed or runs. For anything else, ask us and we reach out.</li><li>Wi-Fi changes from the hub drop everyone off the Wi-Fi for a moment. Some devices need to be set up again after a name or password change.</li><li>Camera viewing happens on the maker\'s own page or app.</li><li>Demo websites are open for review for a set time. Nothing changes on your site until Piets approves it.</li></ul>')
+    + sec('Messages', '<p>By signing up you agree that we may text or email your sign-in codes and account notices. Message and data rates may apply. Do not want texts? Untick it on your Account page, or tell us, and pick email when a code is sent.</p>') + updated;
+}
 
 // ---------- signed out ----------
 function signedOut(inner) {
@@ -117,7 +145,7 @@ function signUpScreen(error = '', v = {}) {
       <label for="need">What do you have with us, or want help with?</label><select id="need" name="need"><option value="">Pick one</option>${needs}</select>
       <label for="note">Anything we should know? <i>(optional)</i></label><textarea id="note" name="note" rows="3">${esc(v.note)}</textarea>
       <div class="trap" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div><input type="hidden" name="ref" value="${esc(v.ref)}">
-      <label class="tick"><input type="checkbox" name="agree" ${v.agree ? 'checked' : ''}> It is OK to text or email me my sign-in codes and account notices.</label>
+      <label class="tick"><input type="checkbox" name="agree" ${v.agree ? 'checked' : ''}> <span>It is OK to text or email me my sign-in codes and account notices, and I agree to the <a href="${BASE}/terms">Terms</a> and <a href="${BASE}/privacy">Privacy</a> page.</span></label>
       ${errBox(error)}<button class="btn wide">Create Account</button>
       <p class="hint center">A mobile number or an email is enough. We send one code to check it is yours. Message and data rates may apply. Reply STOP to stop texts.</p></form>
     <p class="center reveal">Already have an account? <a href="${BASE}">Sign in</a>.</p>`);
@@ -484,6 +512,7 @@ async function route() {
     S.signin = r.ok ? { id: '', step: 'welcome', invite: m[1], welcome: r.first_name, ways: r.ways } : { id: '', step: 'login' };
     return mount(signInScreen(r.ok ? '' : r.error));
   }
+  if (p === '/terms' || p === '/privacy') { const body = legalPage(p.slice(1)); return mount(S.me && !S.me.office ? shell(body, '', CLIENT_TABS, 'CLIENT HUB', true) : signedOut(body)); }
   if (!S.me) return mount(p === '/signup' && S.pub?.signup_open ? signUpScreen() : signInScreen());
   if (S.me.office) { const O = await import('./office.js'); return mount(await O.screen(p.startsWith('/office') ? p : '/office')); }
   if (p === '/') return mount(await homeScreen());

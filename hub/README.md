@@ -113,6 +113,15 @@ and sees the demo with a notes panel beside it.
 - New tab on purpose: signing in and live video inside a frame on the hub are NOT CONFIRMED, and phones block sign-in inside frames.
 - A Piets-branded viewer from InVid or ENS: NOT CONFIRMED until the reps answer. Live video inside the hub needs a box at the site: parked.
 
+## Before any real client (job 9, Dec 7 2026)
+
+- Terms and Privacy pages, in plain words, linked from every page and from the sign-up box. The numbers on them (pause day, lock day, prices, the card consent words) come from Settings. DRAFT: the owner's lawyer reads them first. Not legal advice.
+- Written consent: saved cards (the exact words, ticked, kept with the date) and saved device logins (the Account page yes, or the office's note of a signed form).
+- Backup: Office, Settings, Download a Backup (owner only, one more code, the owner is told). Restore into a new, empty database with `node hub/restore.mjs file.json`. The tests restore a backup into a fresh database on every run and compare every table row for row; a changed backup is refused.
+- The cutoff line for the service agreement is in Office, Settings, ready to copy.
+- The pilot is ON by default in live mode: only Piets staff and the people on the pilot list get texts, emails and codes, and sign-up stays closed. Everything else waits in the outbox, marked held. Default pilot: the owner's own client account only.
+- A one-page sign-in guide with pictures (PDF), made from the real hub screens.
+
 ## Switching it on for real clients (settings on the website host, typed by the owner, never stored in this repo)
 
 | Setting | What it is |
@@ -143,4 +152,5 @@ Without the card settings, clients still see their bills and the owner records c
 - Square payments have never run against a real or sandbox Square account. The calls are written to the shapes Square's own API lists (read through the Square connector, Dec 7 2026) and tested against a stand-in Square on this computer. The notice check is written the way Square's own SDK does it (HMAC-SHA256 of the notice address plus the body, base64); NOT CONFIRMED on a real notice.
 - Whether Square allows dual pricing (card price posted, cash price as a discount): NOT CONFIRMED. Ask Square support in writing before the first real card bill.
 - The extra page rules (CSP) for Plaid (bank sign-in) and Cardinal (bank card checks) are not in Square's list; added so the box does not break. Check them in a sandbox run.
+- The backup download and the restore script were tested here only. Never run against the hosted database. Turso's own backups (by plan): NOT CONFIRMED.
 - ENS has no confirmed web sign-in page, so ENS clients get app steps. Live view inside the hub needs a Piet Box streamer at the site. That part is not built.

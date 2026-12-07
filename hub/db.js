@@ -177,20 +177,22 @@ function remote(url, token) {
 }
 
 let ready = null;
+async function prepare(db) {
+  for (const sql of SCHEMA) await db.run(sql);
+  for (const table of [...new Set(UPGRADES.map((u) => u[0]))]) {
+    const have = new Set((await db.all(`PRAGMA table_info(${table})`)).map((r) => r.name));
+    for (const [t, col, type] of UPGRADES) if (t === table && !have.has(col)) await db.run(`ALTER TABLE ${t} ADD COLUMN ${col} ${type}`);
+  }
+  return db;
+}
 /** Open the database once per running copy of the hub and make sure every table exists. */
 export function openDb(env = process.env) {
   if (!ready) {
-    ready = (async () => {
-      const db = env.HUB_DB_URL ? remote(env.HUB_DB_URL, env.HUB_DB_TOKEN || '') : await local(env.HUB_DB_FILE || ':memory:');
-      for (const sql of SCHEMA) await db.run(sql);
-      for (const table of [...new Set(UPGRADES.map((u) => u[0]))]) {
-        const have = new Set((await db.all(`PRAGMA table_info(${table})`)).map((r) => r.name));
-        for (const [t, col, type] of UPGRADES) if (t === table && !have.has(col)) await db.run(`ALTER TABLE ${t} ADD COLUMN ${col} ${type}`);
-      }
-      return db;
-    })();
+    ready = (async () => prepare(env.HUB_DB_URL ? remote(env.HUB_DB_URL, env.HUB_DB_TOKEN || '') : await local(env.HUB_DB_FILE || ':memory:')))();
     ready.catch(() => { ready = null; });
   }
   return ready;
 }
+/** A separate database with every table made (job 9: a restore goes into a new, empty one; the restore test uses one too). */
+export async function openFresh(env = {}) { return prepare(env.HUB_DB_URL ? remote(env.HUB_DB_URL, env.HUB_DB_TOKEN || '') : await local(env.HUB_DB_FILE || ':memory:')); }
 export async function closeDb() { if (ready) { const db = await ready; ready = null; await db.close(); } }

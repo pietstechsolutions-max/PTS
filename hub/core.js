@@ -50,7 +50,7 @@ export function liveProblems(env = process.env) {
 }
 
 export const DEFAULTS = {
-  remind_days: '3,7,12', pause_day: '14', lock_day: '30', due_days: '0', signup_open: '1', remember_days: '90', referral_reward: '', network_live: '0', square_pay: '0',
+  remind_days: '3,7,12', pause_day: '14', lock_day: '30', due_days: '0', signup_open: '1', remember_days: '90', referral_reward: '', network_live: '0', square_pay: '0', pilot_on: '1', pilot_people: '',
   card_fee_percent: '4', ach_fee_percent: '2', ach_open: '1', // dual pricing, the owner's rule (Dec 6 2026): any card pays the cash price + 4%, a bank transfer + 2%
   invid_app: 'Paramont CMS', invid_cms: 'https://paramontcms.invidtech.com', invid_web: 'https://www.autonat.com', ens_app: 'ENS Ti', ens_web: 'https://www.autonat.com'
 };
@@ -62,14 +62,15 @@ export async function settings(db) {
 export async function saveSettings(db, body) {
   for (const k of Object.keys(DEFAULTS)) {
     if (!(k in body)) continue;
-    let v = String(body[k] ?? '').trim().slice(0, 200);
+    let v = String(body[k] ?? '').trim().slice(0, k === 'pilot_people' ? 600 : 200);
     if (k === 'remind_days') v = v.split(',').map((x) => parseInt(x, 10)).filter((n) => n > 0 && n < 366).sort((a, b) => a - b).join(',');
     if (k === 'pause_day') v = String(Math.max(1, Math.min(365, parseInt(v, 10) || 14)));
     if (k === 'lock_day') v = String(Math.max(1, Math.min(365, parseInt(v, 10) || 30)));
     if (k === 'remember_days') v = String(Math.max(1, Math.min(365, parseInt(v, 10) || 90)));
     if (k === 'due_days') v = String(Math.max(0, Math.min(90, parseInt(v, 10) || 0)));
     if (k === 'card_fee_percent' || k === 'ach_fee_percent') v = String(Math.max(0, Math.min(10, Number(v) || 0)));
-    if (k === 'signup_open' || k === 'ach_open' || k === 'network_live' || k === 'square_pay') v = v === '1' || v === 'true' ? '1' : '0';
+    if (k === 'pilot_people') v = v.split(/[\s,;]+/).map((x) => (isEmail(x) ? emailNorm(x) : phoneE164(x))).filter(Boolean).join(', ');
+    if (k === 'signup_open' || k === 'ach_open' || k === 'network_live' || k === 'square_pay' || k === 'pilot_on') v = v === '1' || v === 'true' ? '1' : '0';
     if (k.endsWith('_web') || k === 'invid_cms') v = safeUrl(v);
     await db.run('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', [k, v]);
   }
@@ -121,8 +122,18 @@ async function deliver(c, channel, dest, subject, body) {
     await t.sendMail({ from: `"${c.name}" <${c.smtp.user}>`, to: dest, subject, text: body });
   }
 }
+/** Job 9, the pilot (the owner's rule: no text or email to a real client until he says so). While it is on, a client gets no message and no
+ *  code unless their phone or email (or their account holder's) is on the pilot list. Piets staff are never held. Practice mode is never held. */
+export async function pilotBlocks(db, c, user) {
+  if (c.practice || !user || user.role !== 'client') return false;
+  const s = await settings(db); if (s.pilot_on !== '1') return false;
+  const list = new Set(String(s.pilot_people || '').split(/[\s,;]+/).filter(Boolean));
+  const holder = user.account_of ? await db.get('SELECT phone, email FROM users WHERE id = ?', [user.account_of]) : null;
+  return ![user.phone, user.email, holder?.phone, holder?.email].some((x) => x && list.has(x));
+}
 export async function tell(db, c, user, subject, body, kind = '', force = false, keep = null) {
   const stored = keep === null ? body : keep; // what is kept on file (a sign-in code is never kept)
+  if (user.id && await pilotBlocks(db, c, user)) { await db.run('INSERT INTO outbox (user_id, channel, dest, subject, body, kind, sent, error, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)', [user.id, 'held', '', subject, stored, kind, 'held: the pilot is on, and this person is not on the pilot list', now()]); return false; }
   const viaText = user.phone && (user.text_ok || force) && (c.practice || c.twilio);
   const channel = viaText ? 'sms' : user.email && (c.practice || c.smtp) ? 'email' : user.phone && (c.practice || c.twilio) ? 'sms' : '';
   const dest = channel === 'sms' ? user.phone : user.email;
@@ -757,6 +768,31 @@ export async function replyTicket(db, c, actor, id, b) {
       : next !== t.status ? `${c.name}: ticket ${tktNo(id)} is now "${TICKET_STATES[next]}".${body ? ' There is a new reply too.' : ''} ${c.base}/hub/help/${id}` : `${c.name}: new reply on ticket ${tktNo(id)}. Read it: ${c.base}/hub/help/${id}`, 'ticket'); }
   }
   return { ok: true };
+}
+
+// ---------- job 9: a backup of all client data, and a restore that proves it works ----------
+// Left out on purpose: sign-in sessions, codes, half-finished sign-ins and rate counters. They expire on their own and are no use after a restore.
+const NOT_BACKED_UP = new Set(['sessions', 'login_codes', 'pending_auth', 'limits', 'sqlite_sequence']);
+export async function backupTables(db) { return (await db.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")).map((r) => r.name).filter((n) => !NOT_BACKED_UP.has(n)); }
+export async function backup(db) {
+  const tables = {};
+  for (const t of await backupTables(db)) tables[t] = await db.all(`SELECT * FROM "${t}" ORDER BY rowid`);
+  const body = JSON.stringify(tables);
+  return { kind: 'piets-hub-backup', version: 1, made_at: now(), rows: Object.values(tables).reduce((n, r) => n + r.length, 0), sha256: crypto.createHash('sha256').update(body).digest('hex'), tables };
+}
+/** Puts a backup into an EMPTY hub database (a new one after a disaster). Refuses a backup that was changed, and a database that has people in it. */
+export async function restore(db, data) {
+  if (!data || data.kind !== 'piets-hub-backup' || !data.tables) return { ok: false, error: 'This is not a hub backup.' };
+  if (crypto.createHash('sha256').update(JSON.stringify(data.tables)).digest('hex') !== data.sha256) return { ok: false, error: 'This backup was changed or is not complete. Nothing was restored.' };
+  if ((await db.get('SELECT COUNT(*) AS n FROM users')).n > 0) return { ok: false, error: 'This database already has people in it. Restore only into a new, empty database.' };
+  const have = new Set(await backupTables(db)); let rows = 0;
+  for (const [t, list] of Object.entries(data.tables)) {
+    if (!have.has(t) || !/^[a-z_]+$/.test(t)) continue;
+    const cols = new Set((await db.all(`PRAGMA table_info("${t}")`)).map((c) => c.name));
+    await db.run(`DELETE FROM "${t}"`); // the seed's starting settings make way for the saved ones
+    for (const r of list) { const k = Object.keys(r).filter((x) => cols.has(x)); await db.run(`INSERT INTO "${t}" (${k.map((x) => `"${x}"`).join(', ')}) VALUES (${k.map(() => '?').join(', ')})`, k.map((x) => r[x])); rows++; }
+  }
+  return { ok: true, rows };
 }
 
 // ---------- office views ----------

@@ -807,3 +807,42 @@ test('job 7: a ticket starts from their own system; anything else is an Ask; pho
   const ask = await a.post('/asks', { about: 'Help with something Piets did not set up: my own printer', note: 'It jams.' });
   assert.equal(ask.status, 200); assert.match((await db.get('SELECT about FROM asks ORDER BY id DESC LIMIT 1')).about, /my own printer/);
 });
+
+test('job 9: a backup restores into a new database row for row; a changed backup is refused; the pilot holds messages; terms quote the settings', async () => {
+  const { openFresh } = await import('../db.js');
+  const b = await H.backup(db);
+  assert.equal(b.kind, 'piets-hub-backup'); assert.ok(b.rows > 50);
+  for (const t of ['users', 'devices', 'invoices', 'payments', 'tickets', 'settings', 'ticket_photos']) assert.ok(t in b.tables, t + ' is in the backup');
+  for (const t of ['sessions', 'login_codes', 'pending_auth', 'limits']) assert.equal(t in b.tables, false, t + ' is left out');
+  assert.doesNotMatch(JSON.stringify(b.tables.devices), /Example-Cam-Pass-1|Example-WiFi-Pass-1/, 'saved passwords stay scrambled in the backup');
+  // restore into a brand-new database: every table comes back the same, row for row
+  const fresh = await openFresh({});
+  const r = await H.restore(fresh, JSON.parse(JSON.stringify(b)));
+  assert.equal(r.ok, true); assert.equal(r.rows, b.rows);
+  for (const t of Object.keys(b.tables)) assert.deepEqual(await fresh.all(`SELECT * FROM "${t}" ORDER BY rowid`), b.tables[t], t + ' matches');
+  const c = H.config(process.env); const shop = b.tables.devices.find((d) => d.login_secret);
+  assert.equal(H.unseal(c, shop.login_secret, 'device:' + shop.id), 'Example-Cam-Pass-1', 'with the same vault key, saved logins still open after a restore');
+  assert.match((await H.restore(fresh, b)).error, /already has people/);
+  const bad = JSON.parse(JSON.stringify(b)); bad.tables.users[0].first_name = 'Changed';
+  assert.match((await H.restore(await openFresh({}), bad)).error, /changed or is not complete/);
+  await fresh.close();
+  // the owner downloads it after a code; a tech cannot
+  const tech = person(); await tech.signIn('tech@example.com'); assert.equal((await tech.post('/office/backup')).status, 403);
+  const owner = person(); await owner.signIn('office@example.com');
+  const dl = await owner.post('/office/backup'); assert.equal(dl.status, 200); assert.equal(dl.j.backup.kind, 'piets-hub-backup');
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'security' ORDER BY id DESC LIMIT 1")).body, /backup of the whole hub/);
+  // the pilot (live mode only): clients not on the list get nothing; staff always do; the account holder's listing covers their extra person
+  const live = { ...c, practice: false };
+  const demo = await db.get("SELECT * FROM users WHERE phone = '+16315550100'"); const office = await db.get("SELECT * FROM users WHERE role = 'owner'");
+  assert.equal(await H.pilotBlocks(db, c, demo), false, 'practice mode never holds anything');
+  assert.equal(await H.pilotBlocks(db, live, demo), true); assert.equal(await H.pilotBlocks(db, live, office), false);
+  assert.equal(await H.tell(db, live, demo, 'Test', 'Hello', 'test', true), false);
+  assert.deepEqual(await db.get("SELECT channel, sent FROM outbox WHERE kind = 'test' ORDER BY id DESC LIMIT 1"), { channel: 'held', sent: 0 });
+  await H.saveSettings(db, { pilot_people: '631-555-0100' }); assert.equal((await H.settings(db)).pilot_people, '+16315550100');
+  assert.equal(await H.pilotBlocks(db, live, demo), false);
+  const extra = await db.get('SELECT * FROM users WHERE account_of = ?', [demo.id]); if (extra) assert.equal(await H.pilotBlocks(db, live, extra), false);
+  await H.saveSettings(db, { pilot_people: '' });
+  // the Terms page quotes the numbers in Settings
+  const pub = (await person().get('/public')).j;
+  assert.deepEqual([pub.terms.pause_day, pub.terms.lock_day, pub.terms.card_pct, pub.terms.ach_pct], [14, 30, 4, 2]); assert.equal(pub.terms.consent, H.CARD_CONSENT);
+});

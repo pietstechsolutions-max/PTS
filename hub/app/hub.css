@@ -758,3 +758,11 @@ details.vault.net>summary svg{width:18px;height:18px}
 .lightbox img{max-width:min(96vw,1200px);max-height:80vh;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 /* six tabs on a tablet: one row, a little tighter (the More tab made it wrap at 768) */
 @media (min-width:641px) and (max-width:980px){.tabs .in{flex-wrap:nowrap}.tabs a{padding:10px 11px;font-size:14px;gap:6px;white-space:nowrap}.tabs a svg{width:17px;height:17px}}
+/* Job 9: Terms and Privacy */
+.closing .legal{margin-top:6px;font-size:14px}.closing .legal a{color:inherit}
+.legal-body{text-align:center;max-width:760px;margin-left:auto;margin-right:auto}
+.legal-body p{color:var(--ink);line-height:1.6;max-width:60ch;margin-left:auto;margin-right:auto}
+.legal-body .how{max-width:60ch;gap:10px}
+.how.dots li{line-height:1.5}.how.dots li::before{display:none}
+.legal-body em{font-style:normal;color:#bfeaff}
+.cutoff{font-size:15px;line-height:1.6;max-width:62ch;margin:8px auto 0;padding:14px 16px;border-radius:14px;background:rgba(3,10,46,.45);border:1px solid rgba(255,255,255,.14);text-align:left}
