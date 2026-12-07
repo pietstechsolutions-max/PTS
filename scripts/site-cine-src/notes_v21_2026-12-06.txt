@@ -69,3 +69,15 @@ ALSO BE A LOGIN FOR CLIENTS ON THE TOP OF THE SITE...")
                   demo ticker, the hub sign-in has a glass bar and a centered label. Phone menu open at 390 looked at: glass, readable.
  Still open     - the generated demo keeps the Site Studio engine's own layout; empty space under the studio picture on a wide screen;
                   on a phone the bar plus the bottom dock take about a quarter of the screen while a tool is in use.
+
+ Demo Review (hub, Dec 6 2026 night; owner's ask at 10:09 PM and 10:10 PM)
+                - New: hub/review.js (rules), hub/app/review.js (screens), three tables (demos, demo_notes, demo_old), hub test 10.
+                - A client signs in, opens the demo for 24 hours, points at any part of the page and says what is wrong, adds
+                  Add This / Change This / This Is Missing notes, sends them. Every sent note waits for the owner (Approve,
+                  Decline, Mark Done). A fixed page waits as After next to Before; the owner picks. Block Access Now shuts it at once.
+                - The demo runs in a boxed-in frame served from /api/hub?__p=demo-page&t=<pass> (30 minute pass). The hub page rule
+                  in vercel.json and hub/dev-server.js now allows framing its own address (frame-src 'self' https:).
+                - Mistakes found by the browser test and fixed: the frame was refused by the hub's own page rule; hidden choice
+                  inputs made the page 2,516 px wide at 1440; Send did not say it went; a sent note could still be taken back.
+                - Tests: scripts/site-cine-src/v21/t_review21.py (practice hub) and t_reviewprev21.py (click-through preview),
+                  1440, 768 and 390. Never run on the website host: the hub is shut there until its database is connected.

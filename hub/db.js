@@ -63,7 +63,19 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS log (
     id INTEGER PRIMARY KEY AUTOINCREMENT, actor_id INTEGER, user_id INTEGER, what TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS log_user ON log(user_id)`,
-  `CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)`
+  `CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
+  // Demo review (Dec 6 2026): the page a client looks at (html), the fixed page waiting for the owner's call (next_html), and the notes.
+  `CREATE TABLE IF NOT EXISTS demos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, title TEXT NOT NULL DEFAULT '', html TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 1,
+    next_html TEXT NOT NULL DEFAULT '', next_note TEXT NOT NULL DEFAULT '', next_at TEXT, open_until TEXT, blocked INTEGER NOT NULL DEFAULT 0, sent_at TEXT,
+    archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS demos_user ON demos(user_id)`,
+  `CREATE TABLE IF NOT EXISTS demo_notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, demo_id INTEGER NOT NULL, version INTEGER NOT NULL DEFAULT 1, kind TEXT NOT NULL DEFAULT 'change', what TEXT NOT NULL DEFAULT '',
+    spot TEXT NOT NULL DEFAULT '', excerpt TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL, decided_at TEXT)`,
+  `CREATE INDEX IF NOT EXISTS demo_notes_demo ON demo_notes(demo_id)`,
+  `CREATE TABLE IF NOT EXISTS demo_old (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, demo_id INTEGER NOT NULL, version INTEGER NOT NULL DEFAULT 1, why TEXT NOT NULL DEFAULT '', html TEXT NOT NULL, created_at TEXT NOT NULL)`
 ];
 
 const clean = (v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v);

@@ -7,7 +7,7 @@ const ROOT = path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.ur
 const [out, snap] = process.argv.slice(2);
 const app = path.join(ROOT, 'hub', 'app');
 fs.mkdirSync(path.join(out, 'fonts'), { recursive: true });
-for (const f of ['hub.js', 'ui.js', 'office.js', 'field.js']) fs.copyFileSync(path.join(app, f), path.join(out, f));
+for (const f of ['hub.js', 'ui.js', 'office.js', 'field.js', 'review.js']) fs.copyFileSync(path.join(app, f), path.join(out, f));
 fs.writeFileSync(path.join(out, 'hub.css'), fs.readFileSync(path.join(app, 'hub.css'), 'utf8').replaceAll('/assets/cine/fonts/', 'fonts/'));
 for (const f of ['bricolage-700.woff2', 'bricolage-800.woff2', 'inter-var.woff2', 'jbmono-500.woff2']) fs.copyFileSync(path.join(ROOT, 'public', 'assets', 'cine', 'fonts', f), path.join(out, 'fonts', f));
 fs.copyFileSync(path.join(ROOT, 'public', 'assets', 'cine', 'img', 'logo-mark.svg'), path.join(out, 'logo-mark.svg'));

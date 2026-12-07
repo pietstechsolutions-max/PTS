@@ -1,6 +1,7 @@
 // Piets Client Hub - the office (the owner and techs). Loaded only for staff. Plain words, big rows, nothing hidden in menus.
 import { esc, money, date, dateTime, plural, api, go, query, toast, nope, icon, chip, empty, BASE, TEL } from './ui.js';
 import { S, shell, register, rerender, thread, refresh } from './hub.js';
+import * as RV from './review.js';
 
 const tabs = () => (S.me.owner
   ? [['/office', 'Today', 'home'], ['/office/clients', 'Clients', 'people'], ['/office/tickets', 'Tickets', 'help'], ['/office/billing', 'Billing', 'card'], ['/office/settings', 'Settings', 'gear']]
@@ -42,6 +43,7 @@ async function today() {
       ${r.money ? tile('/office/billing', 'card', money(r.owed_cents), 'Owed to you', `${r.late.length} late, ${r.paused.length} paused`) : tile('/office/clients', 'lock', String(r.paused.length), 'Paused accounts', 'the owner handles billing')}
       ${tile('/office/clients', 'people', String(r.clients), r.clients === 1 ? 'Client' : 'Clients', 'everyone in the hub')}
     </div>
+    <!--demo-notes-->
     ${r.tickets.length ? `<section class="panel reveal"><h2>Tickets</h2>${r.tickets.slice(0, 6).map((t) => trow(t)).join('')}<div class="actions"><a class="btn small ghost" href="${BASE}/office/tickets">See All</a></div></section>` : ''}
     ${dev ? `<section class="panel reveal"><h2>Devices To Check</h2>${dev}</section>` : ''}
     ${late ? `<section class="panel reveal"><h2>Late On A Payment</h2>${late}</section>` : ''}
@@ -81,6 +83,7 @@ const siteForm = (cid, w = {}) => `<form data-do="o-website" data-client="${cid}
 async function client(id) {
   const r = await api('/office/clients/' + id); if (!r.ok) return oops(r, '/office/clients');
   const c = r.client; const a = r.account; const own = r.money;
+  const demoPanel = await RV.clientPanel(id);
   const state = a.paused ? `Paused${c.pause_reason ? ' for ' + esc(c.pause_reason) : ''}.${own && a.owes_cents ? ' Owes ' + money(a.owes_cents) + '.' : ''}`
     : own && a.late_days > 0 ? `${plural(a.late_days, 'day')} late. Owes ${money(a.owes_cents)}. ${a.hold ? 'On hold until ' + date(a.hold_until) + '.' : 'Pauses in ' + plural(a.days_left, 'day') + '.'}`
       : own && a.owes_cents ? `Owes ${money(a.owes_cents)}. Not late.` : own ? 'Paid up.' : 'Active.';
@@ -116,6 +119,7 @@ async function client(id) {
       ${f('First name', inp('first_name', c.first_name, 'required'))}${f('Last name', inp('last_name', c.last_name))}${f('Business name', inp('company', c.company))}${f('Town', inp('town', c.town))}${f('Mobile number', inp('phone', c.phone, 'type="tel"'))}${f('Email', inp('email', c.email, 'type="email"'))}</div>
       ${f('Private notes', `<textarea name="notes_private" rows="3">${esc(c.notes_private)}</textarea>`, 'The client never sees these. No camera passwords and no card numbers, ever.')}<div class="actions"><button class="btn">Save Details</button></div></form>
       <p class="fine">In the hub since ${date(c.created_at)}${c.need ? '. Asked about: ' + esc(c.need) : ''}.</p></section>
+    ${demoPanel}
     <section class="panel reveal"><h2>History</h2>${r.activity.length ? r.activity.map((x) => `<div class="row flat"><span>${esc(x.text)}</span><small>${dateTime(x.at)}</small></div>`).join('') : '<p class="fine">Nothing yet.</p>'}</section>`, '/office/clients');
 }
 
@@ -194,6 +198,8 @@ function meScreen() {
 
 export async function screen(p) {
   let m;
+  if ((m = /^\/office\/demos\/(\d+)$/.exec(p))) return RV.officeScreen(m[1], frame);
+  if (p === '/office') { let h = await today(); const w = await api('/office/demos-waiting'); if (w.ok && w.demos.length) h = h.includes('<!--demo-notes-->') ? h.replace('<!--demo-notes-->', RV.waitingPanel(w.demos)) : h.replace('</main>', RV.waitingPanel(w.demos) + '</main>'); return h; }
   if (p === '/office/clients') return clients();
   if ((m = /^\/office\/clients\/(\d+)$/.exec(p))) return client(m[1]);
   if (p === '/office/tickets') return tickets();

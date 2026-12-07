@@ -98,6 +98,7 @@ async function homeScreen() {
   if (trouble.length) state = { tone: 'warn', ic: 'alert', title: `${trouble.length === 1 ? 'One Thing Needs' : trouble.length + ' Things Need'} A Look.`, sub: `Hi ${me.first_name}. ${trouble[0].label}: ${trouble[0].status_note || trouble[0].status_name}`, btn: `<a class="btn" href="${BASE}/cameras">See What</a>` };
   if (a.late_days > 0) state = { tone: 'warn', ic: 'card', title: `A Payment Is ${plural(a.late_days, 'Day')} Late.`, sub: `Hi ${me.first_name}. ${money(a.owes_cents)} is due.`, btn: `<a class="btn" href="${BASE}/billing">Pay Now</a>` };
   if (a.paused) state = { tone: 'bad', ic: 'lock', title: 'Your Account Is Paused.', sub: `Hi ${me.first_name}. Pay ${money(a.owes_cents)} and everything turns back on as soon as your payment is in.`, btn: `<a class="btn" href="${BASE}/billing">Pay Now</a>` };
+  const demoRows = r.demos && r.demos.length ? (await import('./review.js')).homePanel(r.demos) : '';
   const tile = (href, ic, big, label, sub) => `<a class="tile reveal" href="${BASE}${href}"><span class="ico">${icon(ic)}</span><b>${esc(big)}</b><span class="lbl">${label}</span><span class="sub">${esc(sub)}</span></a>`;
   const bills = r.invoices.map((i) => `<a class="row" href="${BASE}/billing/${i.id}"><span><strong>${esc(i.title)}</strong><small>${i.number} &middot; due ${date(i.due_date)}</small></span><span class="end">${i.state === 'late' ? chip(plural(i.late_days, 'day') + ' late', 'bad') : chip('Open', 'info')}<b>${money(i.left_cents)}</b></span></a>`).join('');
   const tix = r.tickets.slice(0, 4).map((t) => `<a class="row" href="${BASE}/help/${t.id}"><span><strong>${esc(t.subject)}</strong><small>${t.number} &middot; ${esc(t.about)} &middot; updated ${date(t.updated_at)}</small></span><span class="end">${chip(t.status_name, t.status === 'waiting' ? 'warn' : 'info')}</span></a>`).join('');
@@ -108,6 +109,7 @@ async function homeScreen() {
       ${tile('/billing', 'card', money(a.owes_cents), 'Balance due', a.open_invoices ? plural(a.open_invoices, 'open invoice') : 'nothing to pay')}
       ${tile('/help', 'help', String(r.tickets.length), r.tickets.length === 1 ? 'Open ticket' : 'Open tickets', r.tickets.length ? 'we are on it' : 'need help? open one')}
     </div>
+    ${demoRows}
     ${bills ? `<section class="panel reveal"><h2>To Pay</h2>${bills}</section>` : ''}
     ${tix ? `<section class="panel reveal"><h2>Your Open Tickets</h2>${tix}<div class="actions"><a class="btn small ghost" href="${BASE}/help/new">New Ticket</a></div></section>` : ''}`, '/', CLIENT_TABS, 'CLIENT HUB', true);
 }
@@ -264,6 +266,7 @@ async function route() {
   if (p === '/help') return mount(await helpScreen());
   if (p === '/help/new') return mount(await newTicketScreen());
   if ((m = /^\/help\/(\d+)$/.exec(p))) return mount(await ticketScreen(m[1]));
+  if ((m = /^\/demo\/(\d+)$/.exec(p))) { const RV = await import('./review.js'); return mount(await RV.clientScreen(m[1])); }
   if (p === '/account') return mount(await accountScreen());
   return go('/', true);
 }

@@ -1,0 +1,184 @@
+// Piets Client Hub - demo review (Dec 6 2026).
+// A client signs in and looks at their demo page for a set time (24 hours unless the office says otherwise). They point at any
+// part of it and say what is wrong, and list what to add, what to change and what is missing. The office can block the review
+// at any moment. Every note goes to the office first. Nothing changes for the client until the owner decides: a fixed page is
+// held as "the new version" beside the page the client sees (before and after), and the owner picks which one stays.
+import crypto from 'node:crypto';
+import { now, log, tell, tellOffice } from './core.js';
+
+export const NOTE_KINDS = { spot: 'On The Page', add: 'Add This', change: 'Change This', missing: 'This Is Missing' };
+export const WHATS = ['Text', 'Picture', 'Color Or Background', 'Layout', 'Something Else'];
+export const NOTE_STATES = { new: 'New', approved: 'Approved', declined: 'Declined', done: 'Done' };
+export const STATE_NAME = { open: 'Open', closed: 'Not Open Yet', ended: 'Time Is Up', blocked: 'Blocked' };
+export const MAX_HTML = 3000000;
+const MAX_NOTES = 200;
+const clip = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const looksLikePage = (h) => /<(html|body|main|section|div|header)\b/i.test(h);
+
+export function demoState(d, at = Date.now()) {
+  if (d.blocked) return 'blocked';
+  if (!d.open_until) return 'closed';
+  return new Date(d.open_until).getTime() > at ? 'open' : 'ended';
+}
+const meta = (d, more = {}) => ({ id: d.id, user_id: d.user_id, title: d.title, version: d.version, state: demoState(d), state_name: STATE_NAME[demoState(d)],
+  open_until: d.open_until, blocked: !!d.blocked, sent_at: d.sent_at, has_next: !!d.next_html, next_note: d.next_note, next_at: d.next_at, created_at: d.created_at, ...more });
+const forClient = (m) => { const { has_next, next_note, next_at, user_id, ...rest } = m; return rest; }; // the client never learns that a new version is waiting
+const noteOut = (n) => ({ id: n.id, version: n.version, kind: n.kind, kind_name: NOTE_KINDS[n.kind] || n.kind, what: n.what, spot: n.spot ? JSON.parse(n.spot) : null,
+  excerpt: n.excerpt, body: n.body, state: n.state, state_name: NOTE_STATES[n.state] || n.state, created_at: n.created_at });
+
+export const getDemo = (db, id) => db.get('SELECT * FROM demos WHERE id = ? AND archived = 0', [Number(id)]);
+export async function demoNotes(db, demoId) { return (await db.all("SELECT * FROM demo_notes WHERE demo_id = ? AND state != 'removed' ORDER BY id", [demoId])).map(noteOut); }
+export async function listDemos(db, userId, client = false) {
+  const out = [];
+  for (const d of await db.all('SELECT * FROM demos WHERE user_id = ? AND archived = 0 ORDER BY id DESC', [userId])) {
+    const n = await db.get("SELECT COUNT(*) AS n, SUM(CASE WHEN state = 'new' AND created_at <= ? THEN 1 ELSE 0 END) AS fresh FROM demo_notes WHERE demo_id = ? AND state != 'removed'", [d.sent_at || '', d.id]); // new = sent and not decided yet
+    const m = meta(d, { notes: n.n || 0, notes_new: n.fresh || 0 });
+    out.push(client ? forClient(m) : m);
+  }
+  return out;
+}
+/** Every demo with notes still waiting for the owner's call, for the office's Today page. */
+export async function demosWaiting(db) {
+  return db.all("SELECT d.id, d.title, u.first_name, u.last_name, COUNT(n.id) AS notes_new FROM demos d JOIN users u ON u.id = d.user_id JOIN demo_notes n ON n.demo_id = d.id AND n.state = 'new' AND n.created_at <= d.sent_at WHERE d.archived = 0 AND d.sent_at IS NOT NULL GROUP BY d.id ORDER BY d.sent_at DESC");
+}
+
+// ---------- the page itself: served on its own address, boxed in, with the pointing helper added ----------
+const SHIM = '<script>try{localStorage.getItem("x")}catch(e){(function(){var m={},s={getItem:function(k){return k in m?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}}};try{Object.defineProperty(window,"localStorage",{value:s});Object.defineProperty(window,"sessionStorage",{value:s})}catch(x){}})()}</script>';
+const AGENT = '<style id="piets-rv">.piets-hot{outline:3px solid #02D7F5!important;outline-offset:2px!important}html.piets-picking,html.piets-picking *{cursor:crosshair!important}.piets-pin{position:absolute;z-index:2147483000;min-width:26px;height:26px;padding:0 6px;border-radius:13px;background:#016FD6;color:#fff;font:700 13px/26px system-ui,sans-serif;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.45),0 0 0 2px #fff;pointer-events:none}</style>'
+  + '<script>(function(){var on=false,hot=null,pins=[],D=document;'
+  + 'function sel(e){var p=[];while(e&&e.nodeType===1&&e!==D.body&&p.length<8){if(e.id){p.unshift("#"+CSS.escape(e.id));break}var i=1,s=e;while((s=s.previousElementSibling))if(s.tagName===e.tagName)i++;p.unshift(e.tagName.toLowerCase()+":nth-of-type("+i+")");e=e.parentElement}return p.join(">")}'
+  + 'function txt(e){var t=(e.getAttribute&&(e.getAttribute("alt")||e.getAttribute("aria-label")))||e.innerText||e.textContent||"";return t.replace(/\\s+/g," ").trim().slice(0,160)}'
+  + 'function say(m){m.piets=m.piets||"";try{parent.postMessage(m,"*")}catch(x){}}'
+  + 'function over(e){if(!on)return;var t=e.target;if(!t||t.nodeType!==1||t===hot||(t.classList&&t.classList.contains("piets-pin")))return;if(hot)hot.classList.remove("piets-hot");hot=t;hot.classList.add("piets-hot")}'
+  + 'function click(e){var t=e.target;if(!t||t.nodeType!==1)return;if(!on){var a=t.closest&&t.closest("a[href]");if(a){var h=a.getAttribute("href")||"";if(h.charAt(0)==="#"){e.preventDefault();var g=h.length>1&&(D.getElementById(h.slice(1))||D.querySelector("[name=\\""+h.slice(1).replace(/"/g,"")+"\\"]"));if(g)g.scrollIntoView({behavior:"smooth"});else scrollTo({top:0,behavior:"smooth"})}else if(!/^(tel:|mailto:|sms:)/i.test(h))e.preventDefault()}return}'
+  + 'e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();var d=D.documentElement;say({piets:"picked",sel:sel(t),excerpt:txt(t),tag:t.tagName.toLowerCase(),x:Math.round(e.pageX/Math.max(d.scrollWidth,1)*1000),y:Math.round(e.pageY/Math.max(d.scrollHeight,1)*1000)})}'
+  + 'function find(s){try{return s?D.querySelector(s):null}catch(x){return null}}'
+  + 'function draw(){Array.prototype.forEach.call(D.querySelectorAll(".piets-pin"),function(p){p.remove()});pins.forEach(function(p){var el=find(p.sel),b=D.createElement("span"),d=D.documentElement,x,y;b.className="piets-pin";b.textContent=p.n;if(el){var r=el.getBoundingClientRect();x=r.left+scrollX-8;y=r.top+scrollY-10}else{x=p.x/1000*d.scrollWidth-13;y=p.y/1000*d.scrollHeight-13}b.style.left=Math.max(2,x)+"px";b.style.top=Math.max(2,y)+"px";D.body.appendChild(b)})}'
+  + 'addEventListener("message",function(e){var m=e.data||{};if(m.piets==="pick"){on=!!m.on;D.documentElement.classList.toggle("piets-picking",on);if(!on&&hot){hot.classList.remove("piets-hot");hot=null}}if(m.piets==="pins"){pins=m.pins||[];draw()}if(m.piets==="show"){var el=find(m.sel);if(el){el.scrollIntoView({block:"center",behavior:"smooth"});el.classList.add("piets-hot");setTimeout(function(){el.classList.remove("piets-hot")},1800)}}});'
+  + 'D.addEventListener("mouseover",over,true);D.addEventListener("click",click,true);D.addEventListener("submit",function(e){e.preventDefault()},true);addEventListener("resize",draw);addEventListener("load",function(){draw();say({piets:"ready"})});say({piets:"ready"})})();</script>';
+/** The page as the reviewer's frame gets it: a small storage stand-in first (the frame is boxed in), the pointing helper last. */
+export function framed(html) {
+  let h = String(html || '');
+  h = /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, (m) => m + SHIM) : SHIM + h;
+  const at = h.toLowerCase().lastIndexOf('</body>');
+  return at >= 0 ? h.slice(0, at) + AGENT + h.slice(at) : h + AGENT;
+}
+export const PAGE_HEADERS = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex',
+  // boxed in: its own empty origin (it can never read the hub's sign-in), no network except pictures and fonts, no forms, no pop-ups
+  'content-security-policy': "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https:; font-src data: https:; media-src data: https:" };
+const sign = (c, text) => crypto.createHmac('sha256', c.pepper).update(text).digest('hex').slice(0, 40);
+/** A pass for one page, good for 30 minutes. who: c (the client; only while the review is open) or o (the office). which: now or next. */
+export function pagePass(c, d, who, which = 'now') {
+  const exp = Date.now() + 30 * 60000; const text = `${d.id}.${who}.${which}.${exp}`;
+  return `${text}.${sign(c, text)}`;
+}
+export async function pageFor(db, c, pass) {
+  const m = /^(\d+)\.(c|o)\.(now|next)\.(\d+)\.([0-9a-f]{40})$/.exec(String(pass || ''));
+  if (!m || Number(m[4]) < Date.now()) return null;
+  const want = sign(c, `${m[1]}.${m[2]}.${m[3]}.${m[4]}`);
+  if (!crypto.timingSafeEqual(Buffer.from(want), Buffer.from(m[5]))) return null;
+  const d = await getDemo(db, m[1]); if (!d) return null;
+  if (m[2] === 'c' && (m[3] !== 'now' || demoState(d) !== 'open')) return null; // a block or the end of the time shuts the page at once
+  const html = m[3] === 'next' ? d.next_html : d.html;
+  return html ? framed(html) : null;
+}
+
+// ---------- the office ----------
+export async function addDemo(db, actor, userId, b) {
+  const title = clip(b.title, 80) || 'Website Demo'; const html = String(b.html || '');
+  if (!looksLikePage(html)) return { ok: false, error: 'Pick the demo page (one .html file).' };
+  if (html.length > MAX_HTML) return { ok: false, error: 'That page is too big (3 MB at most). Make its pictures smaller and try again.' };
+  const t = now();
+  const r = await db.run('INSERT INTO demos (user_id, title, html, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', [userId, title, html, t, t]);
+  await log(db, actor.id, userId, 'demo added', title);
+  return { ok: true, id: r.id };
+}
+export async function openDemo(db, c, actor, d, hours = 24) {
+  hours = Math.min(168, Math.max(1, Math.round(Number(hours) || 24)));
+  const from = demoState(d) === 'open' ? new Date(d.open_until).getTime() : Date.now();
+  const until = new Date(from + hours * 3600000).toISOString();
+  await db.run('UPDATE demos SET open_until = ?, blocked = 0, updated_at = ? WHERE id = ?', [until, now(), d.id]);
+  await log(db, actor.id, d.user_id, 'demo review opened', `${d.title}: ${hours} hours`);
+  const u = await db.get('SELECT * FROM users WHERE id = ?', [d.user_id]);
+  if (u) await tell(db, c, u, 'Your demo is ready', `${c.name}: your demo "${d.title}" is ready to look at for the next ${hours} hours. Sign in, tap anything on it and tell us what to change: ${c.base}/hub/demo/${d.id}`, 'demo');
+  return { ok: true, open_until: until };
+}
+export async function blockDemo(db, actor, d, on) {
+  await db.run('UPDATE demos SET blocked = ?, updated_at = ? WHERE id = ?', [on ? 1 : 0, now(), d.id]);
+  await log(db, actor.id, d.user_id, on ? 'demo review blocked' : 'demo review allowed again', d.title);
+  return { ok: true };
+}
+export async function decideNote(db, actor, noteId, state) {
+  if (!['approved', 'declined', 'done', 'new'].includes(state)) return { ok: false, error: 'Pick approve, decline or done.' };
+  const n = await db.get("SELECT * FROM demo_notes WHERE id = ? AND state != 'removed'", [Number(noteId)]);
+  if (!n) return { ok: false, status: 404, error: 'Not found.' };
+  await db.run('UPDATE demo_notes SET state = ?, decided_at = ? WHERE id = ?', [state, now(), n.id]);
+  return { ok: true, demo_id: n.demo_id };
+}
+/** The fixed page waits beside the one the client sees. The client sees nothing new until the owner says so. */
+export async function proposeNext(db, actor, d, b) {
+  const html = String(b.html || '');
+  if (!looksLikePage(html)) return { ok: false, error: 'Pick the fixed page (one .html file).' };
+  if (html.length > MAX_HTML) return { ok: false, error: 'That page is too big (3 MB at most).' };
+  if (d.next_html) await db.run('INSERT INTO demo_old (demo_id, version, why, html, created_at) VALUES (?, ?, ?, ?, ?)', [d.id, d.version, 'replaced before a decision', d.next_html, now()]);
+  await db.run('UPDATE demos SET next_html = ?, next_note = ?, next_at = ?, updated_at = ? WHERE id = ?', [html, String(b.note || '').trim().slice(0, 800), now(), now(), d.id]);
+  await log(db, actor.id, d.user_id, 'demo new version waiting', d.title);
+  return { ok: true };
+}
+/** The owner's call. Either way the page that loses is kept in demo_old, never thrown away. */
+export async function decideNext(db, actor, d, use) {
+  if (!d.next_html) return { ok: false, error: 'No new version is waiting.' };
+  const t = now();
+  if (use) {
+    await db.run('INSERT INTO demo_old (demo_id, version, why, html, created_at) VALUES (?, ?, ?, ?, ?)', [d.id, d.version, 'replaced by a new version', d.html, t]);
+    await db.run("UPDATE demos SET html = next_html, version = version + 1, next_html = '', next_note = '', next_at = NULL, updated_at = ? WHERE id = ?", [t, d.id]);
+    await db.run("UPDATE demo_notes SET state = 'done', decided_at = ? WHERE demo_id = ? AND state = 'approved'", [t, d.id]);
+    await log(db, actor.id, d.user_id, 'demo new version in use', `${d.title}: version ${d.version + 1}`);
+  } else {
+    await db.run('INSERT INTO demo_old (demo_id, version, why, html, created_at) VALUES (?, ?, ?, ?, ?)', [d.id, d.version, 'new version turned down', d.next_html, t]);
+    await db.run("UPDATE demos SET next_html = '', next_note = '', next_at = NULL, updated_at = ? WHERE id = ?", [t, d.id]);
+    await log(db, actor.id, d.user_id, 'demo new version turned down', d.title);
+  }
+  return { ok: true };
+}
+export async function officeView(db, c, d) {
+  const u = await db.get('SELECT id, first_name, last_name, company, phone, email FROM users WHERE id = ?', [d.user_id]);
+  return { ok: true, demo: meta(d), client: u, notes: (await demoNotes(db, d.id)).map((n) => ({ ...n, sent: !!(d.sent_at && n.created_at <= d.sent_at) })), page: pagePass(c, d, 'o', 'now'), next_page: d.next_html ? pagePass(c, d, 'o', 'next') : '', kinds: NOTE_KINDS, whats: WHATS };
+}
+
+// ---------- the client ----------
+const CLOSED = 'This review is closed. Call or text 631-871-5957.';
+export async function clientView(db, c, d) {
+  const open = demoState(d) === 'open';
+  const notes = open ? (await demoNotes(db, d.id)).map((n) => ({ id: n.id, kind: n.kind, kind_name: n.kind_name, what: n.what, spot: n.spot, excerpt: n.excerpt, body: n.body, created_at: n.created_at, status: n.state === 'done' ? 'Done' : d.sent_at && n.created_at <= d.sent_at ? 'With Piets' : 'Not Sent Yet', mine: n.state === 'new' && !(d.sent_at && n.created_at <= d.sent_at) })) : [];
+  return { ok: true, demo: forClient(meta(d)), closed: !open, notes, page: open ? pagePass(c, d, 'c', 'now') : '', kinds: NOTE_KINDS, whats: WHATS };
+}
+export async function addNote(db, user, d, b) {
+  if (demoState(d) !== 'open') return { ok: false, status: 403, error: CLOSED };
+  const kind = NOTE_KINDS[b.kind] ? b.kind : ''; const body = String(b.body || '').trim().slice(0, 1000);
+  if (!kind) return { ok: false, error: 'Pick what kind of note this is.' };
+  if (body.length < 3) return { ok: false, error: 'Tell us a little more. A few words is enough.' };
+  if ((await db.get('SELECT COUNT(*) AS n FROM demo_notes WHERE demo_id = ?', [d.id])).n >= MAX_NOTES) return { ok: false, error: 'That is a lot of notes. Send these first, or call us.' };
+  const s = kind === 'spot' && b.spot && typeof b.spot === 'object' ? b.spot : null;
+  const spot = s ? JSON.stringify({ sel: clip(s.sel, 300), x: Math.max(0, Math.min(1000, Math.round(Number(s.x) || 0))), y: Math.max(0, Math.min(1000, Math.round(Number(s.y) || 0))), tag: clip(s.tag, 12) }) : '';
+  const r = await db.run('INSERT INTO demo_notes (demo_id, version, kind, what, spot, excerpt, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    [d.id, d.version, kind, kind === 'spot' ? (WHATS.includes(b.what) ? b.what : 'Something Else') : '', spot, kind === 'spot' ? clip(b.excerpt, 160) : '', body, now()]);
+  await db.run('UPDATE demos SET updated_at = ? WHERE id = ?', [now(), d.id]); // a new note waits for the next Send (it is newer than sent_at)
+  return { ok: true, id: r.id };
+}
+/** A client can take back a note the office has not decided on yet. It is kept, marked removed. */
+export async function removeNote(db, d, noteId) {
+  if (demoState(d) !== 'open') return { ok: false, status: 403, error: CLOSED };
+  // once a note is sent it is the owner's call: the client can only take back a note that was not sent yet
+  const r = await db.run("UPDATE demo_notes SET state = 'removed', decided_at = ? WHERE id = ? AND demo_id = ? AND state = 'new' AND created_at > ?", [now(), Number(noteId), d.id, d.sent_at || '']);
+  return r.changes ? { ok: true } : { ok: false, status: 404, error: 'That note is already with Piets.' };
+}
+export async function sendNotes(db, c, user, d) {
+  if (demoState(d) !== 'open') return { ok: false, status: 403, error: CLOSED };
+  const fresh = (await demoNotes(db, d.id)).filter((n) => n.state === 'new' && !(d.sent_at && n.created_at <= d.sent_at)); // only what was added since the last Send
+  if (!fresh.length) return { ok: false, error: 'Add at least one note first.' };
+  await db.run('UPDATE demos SET sent_at = ?, updated_at = ? WHERE id = ?', [now(), now(), d.id]);
+  await log(db, user.id, user.id, 'demo notes sent', `${d.title}: ${fresh.length}`);
+  await tellOffice(db, c, `${`${user.first_name} ${user.last_name}`.trim()} sent ${fresh.length} note${fresh.length === 1 ? '' : 's'} on the demo "${d.title}". Nothing changes until you decide: ${c.base}/hub/office/demos/${d.id}`, 'demo');
+  return { ok: true, count: fresh.length };
+}

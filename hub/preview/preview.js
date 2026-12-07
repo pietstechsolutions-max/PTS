@@ -8,6 +8,92 @@
   var copy = function (o) { return JSON.parse(JSON.stringify(o)); };
   var good = function (o) { o = copy(o || {}); o.ok = true; o.status = 200; return o; };
   var bad = function (status, error) { return { ok: false, status: status, error: error }; };
+  // ---------- demo review: this part works for real in this tab (kept in memory only; nothing is sent to anyone) ----------
+  var RV = DATA.review || { demos: {}, kinds: {}, whats: [], note_states: {}, state_names: {} }, rvSeq = 9000, rvReady = false;
+  var nowIso = function () { return new Date().toISOString(); };
+  var CLOSED = 'This review is closed. Call or text 631-871-5957 and we will open it again.';
+  function rvAll() {
+    if (!rvReady) { // the recorded review had hours left on its clock: keep it that way whenever this preview is opened
+      rvReady = true; var shift = Date.now() - new Date(DATA.made).getTime();
+      Object.keys(RV.demos).forEach(function (id) { var d = RV.demos[id].d; if (d.open_until) d.open_until = new Date(new Date(d.open_until).getTime() + shift).toISOString(); });
+    }
+    return Object.keys(RV.demos).map(function (id) { return RV.demos[id]; }).sort(function (a, b) { return b.d.id - a.d.id; });
+  }
+  var rvState = function (d) { return d.blocked ? 'blocked' : !d.open_until ? 'closed' : new Date(d.open_until).getTime() > Date.now() ? 'open' : 'ended'; };
+  var rvSent = function (m, n) { return !!(m.d.sent_at && n.created_at <= m.d.sent_at); };
+  var rvLive = function (m) { return m.notes.filter(function (n) { return n.state !== 'removed'; }); };
+  function rvMeta(m, client) {
+    var d = m.d, st = rvState(d), live = rvLive(m);
+    var out = { id: d.id, title: d.title, version: d.version, state: st, state_name: RV.state_names[st], open_until: d.open_until, blocked: !!d.blocked, sent_at: d.sent_at, created_at: d.created_at,
+      notes: live.length, notes_new: live.filter(function (n) { return n.state === 'new' && rvSent(m, n); }).length };
+    if (!client) { out.user_id = d.user_id; out.has_next = !!m.next_html; out.next_note = d.next_note; out.next_at = d.next_at; } // the client never learns that a new version is waiting
+    return out;
+  }
+  function rvClientView(m) {
+    var open = rvState(m.d) === 'open';
+    return good({ demo: rvMeta(m, true), closed: !open, page: '', page_html: open ? m.html : '', kinds: RV.kinds, whats: RV.whats, notes: !open ? [] : rvLive(m).map(function (n) {
+      var sent = rvSent(m, n);
+      return { id: n.id, kind: n.kind, kind_name: RV.kinds[n.kind] || n.kind, what: n.what, spot: n.spot, excerpt: n.excerpt, body: n.body, created_at: n.created_at, status: n.state === 'done' ? 'Done' : sent ? 'With Piets' : 'Not Sent Yet', mine: n.state === 'new' && !sent };
+    }) });
+  }
+  function rvOfficeView(m) {
+    return good({ demo: rvMeta(m), client: m.client, page: '', next_page: '', page_html: m.html, next_html: m.next_html || '', kinds: RV.kinds, whats: RV.whats, notes: rvLive(m).map(function (n) {
+      return { id: n.id, version: n.version, kind: n.kind, kind_name: RV.kinds[n.kind] || n.kind, what: n.what, spot: n.spot, excerpt: n.excerpt, body: n.body, state: n.state, state_name: RV.note_states[n.state] || n.state, created_at: n.created_at, sent: rvSent(m, n) };
+    }) });
+  }
+  /** The same rules as the real hub (hub/review.js). Gives nothing back when the address is not about a demo. */
+  function rvAnswer(path, body, base) {
+    var post = body !== undefined, office = base === 'owner' || base === 'tech', owner = base === 'owner', all = rvAll(), m, x;
+    if (!office) {
+      if (!post && path === '/demos') return good({ demos: all.filter(function (d) { return d.persona === base; }).map(function (d) { return rvMeta(d, true); }) });
+      if (!(x = /^\/demos\/(\d+)(\/notes(?:\/(\d+)\/remove)?|\/send)?$/.exec(path))) return;
+      m = RV.demos[x[1]]; if (!m || m.persona !== base) return bad(404, 'Not found.');
+      if (!post) return x[2] ? bad(404, 'Not found.') : rvClientView(m);
+      if (!x[2]) return bad(404, 'Not found.');
+      if (rvState(m.d) !== 'open') return bad(403, CLOSED);
+      if (x[2] === '/send') {
+        var fresh = rvLive(m).filter(function (n) { return n.state === 'new' && !rvSent(m, n); });
+        if (!fresh.length) return bad(400, 'Add at least one note first.');
+        m.d.sent_at = nowIso(); return good({ count: fresh.length });
+      }
+      if (x[3]) {
+        var mine = m.notes.filter(function (n) { return n.id === Number(x[3]) && n.state === 'new' && !rvSent(m, n); })[0];
+        if (!mine) return bad(404, 'That note is already with Piets.');
+        mine.state = 'removed'; return good();
+      }
+      var kind = RV.kinds[body.kind] ? body.kind : '', text = String(body.body || '').trim().slice(0, 1000), s = kind === 'spot' && body.spot && typeof body.spot === 'object' ? body.spot : null;
+      if (!kind) return bad(400, 'Pick what kind of note this is.');
+      if (text.length < 3) return bad(400, 'Tell us a little more. A few words is enough.');
+      var edge = function (v) { return Math.max(0, Math.min(1000, Math.round(Number(v) || 0))); };
+      m.notes.push({ id: ++rvSeq, version: m.d.version, kind: kind, what: kind === 'spot' ? (RV.whats.indexOf(body.what) >= 0 ? body.what : 'Something Else') : '',
+        spot: s ? { sel: String(s.sel || '').slice(0, 300), x: edge(s.x), y: edge(s.y), tag: String(s.tag || '').slice(0, 12) } : null,
+        excerpt: kind === 'spot' ? String(body.excerpt || '').replace(/\s+/g, ' ').trim().slice(0, 160) : '', body: text, state: 'new', created_at: nowIso() });
+      return good({ id: rvSeq });
+    }
+    if (!post && path === '/office/demos-waiting') {
+      return good({ demos: all.filter(function (d) { return d.d.sent_at && rvMeta(d).notes_new; }).map(function (d) { return { id: d.d.id, title: d.d.title, first_name: d.client.first_name, last_name: d.client.last_name, notes_new: rvMeta(d).notes_new }; }) });
+    }
+    if (!post && (x = /^\/office\/clients\/(\d+)\/demos$/.exec(path))) return good({ demos: all.filter(function (d) { return d.client.id === Number(x[1]); }).map(function (d) { return rvMeta(d); }) });
+    if (post && (x = /^\/office\/demo-notes\/(\d+)$/.exec(path))) {
+      if (!owner) return bad(403, 'Only the owner can do that.');
+      if (['approved', 'declined', 'done', 'new'].indexOf(body.state) < 0) return bad(400, 'Pick approve, decline or done.');
+      for (var i = 0; i < all.length; i++) { var hit = rvLive(all[i]).filter(function (n) { return n.id === Number(x[1]); })[0]; if (hit) { hit.state = body.state; return good({ demo_id: all[i].d.id }); } }
+      return bad(404, 'Not found.');
+    }
+    if (!(x = /^\/office\/demos\/(\d+)(\/open|\/block|\/decide)?$/.exec(path))) return; // adding a page needs the real hub: that stays "Preview only"
+    m = RV.demos[x[1]]; if (!m) return bad(404, 'Not found.');
+    if (!post) return x[2] ? bad(404, 'Not found.') : rvOfficeView(m);
+    if (!x[2]) return bad(404, 'Not found.');
+    if (!owner) return bad(403, 'Only the owner can do that.');
+    if (x[2] === '/open') {
+      var hours = Math.min(168, Math.max(1, Math.round(Number(body.hours) || 24))), from = rvState(m.d) === 'open' ? new Date(m.d.open_until).getTime() : Date.now();
+      m.d.open_until = new Date(from + hours * 3600000).toISOString(); m.d.blocked = false; return good({ open_until: m.d.open_until });
+    }
+    if (x[2] === '/block') { m.d.blocked = !!body.on; return good(); }
+    if (!m.next_html) return bad(400, 'No new version is waiting.');
+    if (body.use) { m.html = m.next_html; m.d.version += 1; m.notes.forEach(function (n) { if (n.state === 'approved') n.state = 'done'; }); }
+    m.next_html = ''; m.d.next_note = ''; m.d.next_at = null; return good();
+  }
   function answer(path, body) {
     var post = body !== undefined, m;
     if (!post && path === '/public') return good(DATA.public);
@@ -41,7 +127,10 @@
       if (!chosen) return bad(400, 'Pick card or bank transfer.');
       return good({ practice: true, method: chosen.method, fee_cents: chosen.fee_cents, total_cents: chosen.total_cents, url: 'https://preview.invalid/hub/practice-pay/preview-' + m[1] + '?method=' + chosen.method });
     }
+    var base = who.replace('-paid', ''), rv = rvAnswer(bare, body, base);
+    if (rv) return rv;
     if (post) return SAVE;
+    if (path === '/home' && mine[path]) { var home = good(mine[path]); home.demos = rvAll().filter(function (d) { return d.persona === base; }).map(function (d) { return rvMeta(d, true); }); return home; }
     // the "after paying" pictures were recorded with a card: show the way this viewer actually picked
     if (paidWith && who.slice(-5) === '-paid' && path === '/invoices/' + paidWith.id && mine[path] && paidWith.way) {
       var out = good(mine[path]), last = out.invoice.payments[out.invoice.payments.length - 1];

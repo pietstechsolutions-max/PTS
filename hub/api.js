@@ -3,6 +3,7 @@
 import { openDb } from './db.js';
 import * as H from './core.js';
 import { seedPractice } from './seed.js';
+import * as R from './review.js';
 
 const json = (status, body, headers = {}) => ({ status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers }, body: JSON.stringify(body) });
 const bad = (error, status = 400) => json(status, { ok: false, error });
@@ -47,6 +48,12 @@ export async function handle(req, env = process.env) {
     return json(200, { ok: true, ...(await H.runDaily(db, c)) });
   }
 
+  // A demo page for the review frame. It rides on a 30-minute pass, not on the sign-in cookie, and is boxed in by its own headers.
+  if (is('GET', /^\/demo-page$/)) {
+    const page = await R.pageFor(db, c, req.query.t);
+    return page ? { status: 200, headers: R.PAGE_HEADERS, body: page } : { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }, body: 'This page is closed. Call or text 631-871-5957.' };
+  }
+
   // Everything below comes from our own pages. Writes must carry our header and come from our own address.
   let body = {};
   if (m !== 'GET') {
@@ -54,7 +61,8 @@ export async function handle(req, env = process.env) {
     const origin = req.headers.origin;
     if (origin) { try { if (new URL(origin).host !== req.headers.host) return bad('Not allowed.', 403); } catch { return bad('Not allowed.', 403); } }
     const rawText = req.raw ? req.raw.toString('utf8') : '';
-    if (rawText.length > 65536) return bad('Too much text.', 413);
+    const bigOk = /^\/office\/(clients\/\d+\/demos|demos\/\d+\/next)$/.test(path); // a demo page is one file, up to 3 MB
+    if (rawText.length > (bigOk ? 3300000 : 65536)) return bad(bigOk ? 'That page is too big (3 MB at most).' : 'Too much text.', 413);
     if (rawText) { try { body = JSON.parse(rawText); } catch { return bad('Could not read that.'); } }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return bad('Could not read that.');
   }
@@ -101,7 +109,7 @@ export async function handle(req, env = process.env) {
     if (is('GET', /^\/home$/)) {
       const devices = await H.listDevices(db, me.id, { paused: acct.paused });
       const invoices = (await H.listInvoices(db, me.id)).filter((i) => i.state === 'open' || i.state === 'late');
-      return json(200, { ok: true, account: acct, devices, websites: await H.listWebsites(db, me.id, { paused: acct.paused }), invoices, tickets: await H.listTickets(db, { userId: me.id, openOnly: true }) });
+      return json(200, { ok: true, account: acct, devices, websites: await H.listWebsites(db, me.id, { paused: acct.paused }), invoices, tickets: await H.listTickets(db, { userId: me.id, openOnly: true }), demos: await R.listDemos(db, me.id, true) });
     }
     if (is('GET', /^\/devices$/)) return json(200, { ok: true, locked: acct.paused, devices: await H.listDevices(db, me.id, { paused: acct.paused }) });
     if (is('GET', /^\/websites$/)) return json(200, { ok: true, locked: acct.paused, websites: await H.listWebsites(db, me.id, { paused: acct.paused }) });
@@ -121,6 +129,13 @@ export async function handle(req, env = process.env) {
       if (m === 'POST' && x[2]) { const r = await H.replyTicket(db, c, me, t.id, { body: body.body, solved: body.solved }); return json(r.status || 200, r); }
     }
     if (is('POST', /^\/account$/)) { const r = await H.saveAccount(db, me, body); return json(r.ok ? 200 : 400, r); }
+    // demo review: look at the demo, point at things, leave notes, send them to the office
+    if (is('GET', /^\/demos$/)) return json(200, { ok: true, demos: await R.listDemos(db, me.id, true) });
+    if ((x = /^\/demos\/(\d+)(\/notes(?:\/(\d+)\/remove)?|\/send)?$/.exec(path))) {
+      const d = await R.getDemo(db, x[1]); if (!d || d.user_id !== me.id) return bad('Not found.', 404);
+      if (m === 'GET' && !x[2]) return json(200, await R.clientView(db, c, d));
+      if (m === 'POST' && x[2]) { const r = x[2] === '/send' ? await R.sendNotes(db, c, me, d) : x[3] ? await R.removeNote(db, d, x[3]) : await R.addNote(db, me, d, body); return json(r.status || (r.ok ? 200 : 400), r); }
+    }
     return bad('Not found.', 404);
   }
 
@@ -132,6 +147,23 @@ export async function handle(req, env = process.env) {
   // A tech sees who is paused, never what anyone owes.
   const noMoney = (u) => (isOwner ? u : { ...u, account: { paused: u.account.paused, status: u.account.status, late_days: 0, owes_cents: 0 } });
   if (is('GET', /^\/office\/summary$/)) { const s = await H.officeSummary(db); return json(200, { ok: true, ...s, late: isOwner ? s.late : [], paused: s.paused.map(noMoney), owed_cents: isOwner ? s.owed_cents : 0, activity: (await H.activity(db)).filter((a) => isOwner || !/payment|invoice/.test(a.text)), money: isOwner }); }
+  // demo review, office side. A tech can look; only the owner opens, blocks and decides.
+  if ((x = /^\/office\/clients\/(\d+)\/demos$/.exec(path))) {
+    const u = await client(x[1]); if (!u) return bad('Not found.', 404);
+    if (m === 'GET') return json(200, { ok: true, demos: await R.listDemos(db, u.id) });
+    if (m === 'POST') { const no = ownerOnly(); if (no) return no; const r = await R.addDemo(db, me, u.id, body); return json(r.ok ? 200 : 400, r); }
+  }
+  if ((x = /^\/office\/demos\/(\d+)(\/open|\/block|\/next|\/decide)?$/.exec(path))) {
+    const d = await R.getDemo(db, x[1]); if (!d) return bad('Not found.', 404);
+    if (m === 'GET' && !x[2]) return json(200, await R.officeView(db, c, d));
+    if (m === 'POST' && x[2]) {
+      const no = ownerOnly(); if (no) return no;
+      const r = x[2] === '/open' ? await R.openDemo(db, c, me, d, body.hours) : x[2] === '/block' ? await R.blockDemo(db, me, d, !!body.on) : x[2] === '/next' ? await R.proposeNext(db, me, d, body) : await R.decideNext(db, me, d, !!body.use);
+      return json(r.status || (r.ok ? 200 : 400), r);
+    }
+  }
+  if ((x = is('POST', /^\/office\/demo-notes\/(\d+)$/))) { const no = ownerOnly(); if (no) return no; const r = await R.decideNote(db, me, x[1], body.state); return json(r.status || (r.ok ? 200 : 400), r); }
+  if (is('GET', /^\/office\/demos-waiting$/)) return json(200, { ok: true, demos: await R.demosWaiting(db) });
   if (is('GET', /^\/office\/clients$/)) return json(200, { ok: true, clients: (await H.officeClients(db)).map(noMoney), money: isOwner });
   if (is('POST', /^\/office\/clients$/)) {
     const phone = H.phoneE164(body.phone); const email = H.emailNorm(body.email);

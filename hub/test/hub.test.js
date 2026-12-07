@@ -288,3 +288,95 @@ test('the live hub refuses to run half set up, and the daily check needs its sec
   assert.ok(first && typeof first.paused === 'number'); assert.equal(second, null);
   assert.equal((await H.settings(db)).last_check_day, undefined, 'the day marker is not an office setting');
 });
+
+test('demo review: 24 hours, point-and-note, send, the owner decides, block shuts it at once, before and after', async () => {
+  const owner = person(); await owner.signIn('office@example.com');
+  const tech = person(); await tech.signIn('tech@example.com');
+  const late = person(); await late.signIn('631-555-0103'); // another client, with no demo
+  const nina = (await db.get("SELECT id FROM users WHERE email = 'sam@example.com'")).id;
+  const page = '<!doctype html><html><head><title>t</title></head><body><h1 id="t">Old Headline</h1><a href="other.html">x</a></body></html>';
+
+  // the office adds a demo: owner only, one page, not a stray file
+  assert.equal((await tech.post(`/office/clients/${nina}/demos`, { title: 'First Look', html: page })).status, 403);
+  assert.equal((await owner.post(`/office/clients/${nina}/demos`, { title: 'First Look', html: 'just words' })).status, 400);
+  const made = await owner.post(`/office/clients/${nina}/demos`, { title: 'First Look', html: page });
+  assert.equal(made.status, 200); const id = made.j.id;
+
+  // not opened yet: the client sees it listed but closed, and cannot add notes
+  let mine = await late.get('/demos'); assert.equal(mine.j.demos.length, 1); assert.equal(mine.j.demos[0].state, 'closed');
+  assert.equal('has_next' in mine.j.demos[0], false, 'the client never learns about a waiting version');
+  let view = await late.get('/demos/' + id); assert.equal(view.j.closed, true); assert.equal(view.j.page, '');
+  assert.equal((await late.post(`/demos/${id}/notes`, { kind: 'change', body: 'Make it blue please' })).status, 403);
+
+  // open for 24 hours: the client is told, and the time is about a day away
+  const opened = await owner.post(`/office/demos/${id}/open`, { hours: 24 });
+  const left = new Date(opened.j.open_until).getTime() - Date.now(); assert.ok(left > 23.9 * 3600000 && left <= 24 * 3600000);
+  assert.ok(await db.get("SELECT id FROM outbox WHERE kind = 'demo' AND user_id = ?", [nina]), 'the client got a message with the link');
+
+  // the page rides on a pass, boxed in, with the pointing helper; a bad pass gets nothing
+  view = await late.get('/demos/' + id); assert.equal(view.j.closed, false); assert.ok(view.j.page);
+  const pg = await fetch(`${base}/api/hub/demo-page?t=${encodeURIComponent(view.j.page)}`);
+  const html = await pg.text(); assert.equal(pg.status, 200);
+  assert.match(pg.headers.get('content-security-policy'), /^sandbox allow-scripts;/); assert.ok(html.includes('Old Headline') && html.includes('piets-rv'));
+  assert.equal((await fetch(`${base}/api/hub/demo-page?t=${encodeURIComponent(view.j.page.replace(/.$/, '0'))}x`)).status, 404);
+
+  // notes: on the page and general; too short is refused; another client cannot see or touch this demo
+  assert.equal((await late.post(`/demos/${id}/notes`, { kind: 'spot', what: 'Text', spot: { sel: '#t', x: 100, y: 50, tag: 'h1' }, excerpt: 'Old Headline', body: 'Say what we do best' })).status, 200);
+  assert.equal((await late.post(`/demos/${id}/notes`, { kind: 'missing', body: 'Our hours are missing' })).status, 200);
+  const extra = await late.post(`/demos/${id}/notes`, { kind: 'add', body: 'Add a map' });
+  assert.equal((await late.post(`/demos/${id}/notes`, { kind: 'add', body: 'x' })).status, 400);
+  assert.equal((await late.post(`/demos/${id}/notes/${extra.j.id}/remove`)).status, 200);
+  const other = person(); await other.signIn('631-555-0100');
+  assert.equal((await other.get('/demos/' + id)).status, 404); assert.equal((await other.post(`/demos/${id}/notes`, { kind: 'add', body: 'not mine' })).status, 404);
+
+  // send: the office is told; the notes wait as New for the owner's call
+  const before = (await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'demo'")).n;
+  assert.equal((await late.post(`/demos/${id}/send`)).j.count, 2);
+  assert.ok((await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'demo'")).n > before);
+  let off = await owner.get('/office/demos/' + id);
+  assert.deepEqual(off.j.notes.map((n) => n.state), ['new', 'new']); assert.equal(off.j.notes.length, 2, 'the removed note is not shown');
+  assert.ok((await owner.get('/office/demos-waiting')).j.demos.some((d) => d.id === id));
+  // once sent, a note is the owner's call: the client cannot take it back; a note added later is a draft until the next Send
+  assert.equal((await late.post(`/demos/${id}/notes/${off.j.notes[0].id}/remove`)).status, 404);
+  assert.ok(off.j.notes.every((n) => n.sent));
+  await new Promise((r) => setTimeout(r, 5));
+  const draft = await late.post(`/demos/${id}/notes`, { kind: 'change', body: 'One more thought' });
+  const mid = await owner.get('/office/demos/' + id);
+  assert.equal(mid.j.notes.find((n) => n.id === draft.j.id).sent, false);
+  assert.equal((await owner.get('/office/demos-waiting')).j.demos.find((d) => d.id === id).notes_new, 2, 'a draft does not count as waiting');
+  assert.equal((await late.get('/demos/' + id)).j.notes.find((n) => n.id === draft.j.id).status, 'Not Sent Yet');
+  assert.equal((await late.post(`/demos/${id}/notes/${draft.j.id}/remove`)).status, 200);
+
+  // the owner decides each note; a tech can look but not decide
+  assert.equal((await tech.get('/office/demos/' + id)).status, 200);
+  assert.equal((await tech.post(`/office/demo-notes/${off.j.notes[0].id}`, { state: 'approved' })).status, 403);
+  assert.equal((await owner.post(`/office/demo-notes/${off.j.notes[0].id}`, { state: 'approved' })).status, 200);
+  assert.equal((await owner.post(`/office/demo-notes/${off.j.notes[1].id}`, { state: 'declined' })).status, 200);
+
+  // before and after: the fixed page waits; the client still gets the old page until the owner says so
+  const fixed = page.replace('Old Headline', 'New Headline');
+  assert.equal((await owner.post(`/office/demos/${id}/next`, { html: fixed, note: 'New headline' })).status, 200);
+  off = await owner.get('/office/demos/' + id); assert.ok(off.j.demo.has_next && off.j.next_page);
+  assert.ok((await (await fetch(`${base}/api/hub/demo-page?t=${encodeURIComponent(off.j.next_page)}`)).text()).includes('New Headline'));
+  view = await late.get('/demos/' + id);
+  assert.ok((await (await fetch(`${base}/api/hub/demo-page?t=${encodeURIComponent(view.j.page)}`)).text()).includes('Old Headline'));
+  assert.equal((await owner.post(`/office/demos/${id}/decide`, { use: true })).status, 200);
+  view = await late.get('/demos/' + id); assert.equal(view.j.demo.version, 2);
+  assert.ok((await (await fetch(`${base}/api/hub/demo-page?t=${encodeURIComponent(view.j.page)}`)).text()).includes('New Headline'));
+  assert.equal((await db.get('SELECT COUNT(*) AS n FROM demo_old WHERE demo_id = ?', [id])).n, 1, 'the old page is kept, not thrown away');
+  assert.equal((await owner.get('/office/demos/' + id)).j.notes[0].state, 'done');
+
+  // block: the pass the client already holds stops working at once, and so does everything else; allow again brings it back
+  const pass = view.j.page;
+  assert.equal((await owner.post(`/office/demos/${id}/block`, { on: true })).status, 200);
+  assert.equal((await fetch(`${base}/api/hub/demo-page?t=${encodeURIComponent(pass)}`)).status, 404);
+  view = await late.get('/demos/' + id); assert.equal(view.j.closed, true); assert.equal(view.j.demo.state, 'blocked');
+  assert.equal((await late.post(`/demos/${id}/notes`, { kind: 'add', body: 'Let me back in' })).status, 403);
+  assert.equal((await owner.post(`/office/demos/${id}/block`, { on: false })).status, 200);
+  assert.equal((await late.get('/demos/' + id)).j.closed, false);
+
+  // the 24 hours run out: closed without anyone doing anything
+  await db.run('UPDATE demos SET open_until = ? WHERE id = ?', [new Date(Date.now() - 60000).toISOString(), id]);
+  view = await late.get('/demos/' + id); assert.equal(view.j.closed, true); assert.equal(view.j.demo.state, 'ended');
+  assert.equal((await fetch(`${base}/api/hub/demo-page?t=${encodeURIComponent(pass)}`)).status, 404);
+});

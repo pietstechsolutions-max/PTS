@@ -10,11 +10,12 @@ plus an office side for the owner and techs. Built new. It does not use the old 
 | `hub/app/` | The screens (plain JavaScript, no framework, no new packages). Opens at `/hub`. |
 | `hub/api.js` | Every hub address in one place (`/api/hub?__p=...`). Who may see what is decided here. |
 | `hub/core.js` | The rules: sign-in codes, late-payment steps, pause and restore, tickets, invoices, plans. |
+| `hub/review.js` | Demo review: a client looks at a demo page, points at things and leaves notes. The owner decides. |
 | `hub/db.js` | The data. Practice and tests use Node's built-in SQLite. The live hub uses a hosted libSQL database over HTTPS. |
 | `hub/seed.js` | Example people for practice mode only. Never runs on the live hub. |
 | `api/hub.js`, `api/hub-daily.js` | The two website functions: the hub itself, and the daily check. |
 | `hub/preview/` | Builds the click-through preview (recorded example answers, no server). |
-| `hub/test/` | 9 tests. `npm run test:hub` |
+| `hub/test/` | 10 tests. `npm run test:hub` |
 
 ## Try it on a computer
 
@@ -52,6 +53,20 @@ billing and help stay open. The moment the bill is paid (card, or a check the ow
 - Inside the hub the difference is stored apart (`payments.fee_cents`, the hub's own name for "how much this price was above the cash price"), so a bill is always paid in full by its own amount.
 - Not checked by a lawyer: whether New York's "no more than your card cost" limit can reach a cash discount. The card processor must be told the business runs dual pricing.
 
+## Demo review (owner's ask, Dec 6 2026)
+
+The office adds a demo page to a client (one `.html` file, 3 MB at most) and opens it for 24 hours. The client is told, signs in,
+and sees the demo with a notes panel beside it.
+
+- Point At Something: the client presses the button, taps any part of the page, picks what is wrong (Text, Picture, Color Or Background, Layout, Something Else) and says what should change. A numbered pin stays on that spot.
+- Anything Else: notes that are not about one spot. Add This, Change This, This Is Missing.
+- Send My Notes To Piets: the office is told. Until then a note is a draft the client can still take back. After that it is the owner's call.
+- The owner decides every note: Approve, Decline, later Mark Done. A tech can look and cannot decide. Nothing on the demo changes by itself.
+- Before and after: a fixed page is added as After and waits beside Before. The client keeps seeing Before until the owner presses Use The New Version. Keep The Old One files the new page away. The page that loses is kept in `demo_old`, never deleted.
+- Time and blocking: 24 hours by default, Add 24 Hours stretches it, Block Access Now shuts it at once. When the time is up or the demo is blocked, the page pass stops working the same second and the client sees a closed screen with the phone number.
+- Safety: the demo runs in a boxed-in frame with its own empty origin (`sandbox allow-scripts`, no network except pictures and fonts, no forms, no pop-ups). It cannot read the hub's sign-in. The page is served by `/api/hub?__p=demo-page&t=<pass>`; a pass is good for 30 minutes and only for that one page.
+- One file per demo for now. A demo made of many files needs its pictures and styles folded into the one file first.
+
 ## Switching it on for real clients (settings on the website host, typed by the owner, never stored in this repo)
 
 | Setting | What it is |
@@ -70,4 +85,5 @@ Without the card settings, clients still see their bills and the owner records c
 
 - Never run against a real hosted database, a real card account, real texts or real email. The test stands a look-alike database in their place.
 - Never deployed to the website host. The deep-link rule (`/hub/...` opens the app) and the daily timer in `vercel.json` are untried there.
+- Demo review was driven in a headless browser against the practice hub and in the click-through preview. It has never run on the website host; the frame rule in `vercel.json` (`frame-src 'self'`) is untried there.
 - ENS has no confirmed web sign-in page, so ENS clients get app steps. Live view inside the hub needs a Piet Box streamer at the site. That part is not built.

@@ -84,5 +84,35 @@ export async function seedPractice(db, c = {}) {
     if (what) await db.run('INSERT INTO log (actor_id, user_id, what, detail, created_at) VALUES (?, ?, ?, ?, ?)', [uid, uid, what, detail, d]);
     if (out) await sent(out[4] || uid, out[0], out[1], out[2], out[3], d);
   }
+  // Demo review: the example client has a demo open for a day, a few notes in, and a fixed page waiting for the owner's call.
+  const hoursAhead = (h) => new Date(Date.now() + h * 3600000).toISOString();
+  const d1 = (await db.run('INSERT INTO demos (user_id, title, html, next_html, next_note, next_at, open_until, sent_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [demo, 'Example Deli Website (Demo)', examplePage(false), examplePage(true), 'Headline now says what the deli is known for. Hours added under the menu. Order button is easier to see.', ago(0.05), hoursAhead(21), ago(0.1), ago(1), now()])).id;
+  const note = (kind, what, sel, excerpt, body, state, x = 0, y = 0) => db.run('INSERT INTO demo_notes (demo_id, version, kind, what, spot, excerpt, body, state, created_at) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?)',
+    [d1, kind, what, sel ? JSON.stringify({ sel, x, y, tag: 'h1' }) : '', excerpt, body, state, ago(0.12)]);
+  await note('spot', 'Text', '#hero-title', 'Fresh Food, Made Daily', 'Please say we are known for our hot heroes and catering. This line could be any deli.', 'approved', 300, 120);
+  await note('spot', 'Color Or Background', '#order', 'Order For Pickup', 'This button is hard to see on my phone. Can it be brighter?', 'approved', 500, 260);
+  await note('add', '', '', '', 'Add our catering menu as its own page.', 'new');
+  await note('missing', '', '', '', 'Our hours are missing. We are open 6 AM to 4 PM, closed Sunday.', 'approved');
+  await note('change', '', '', '', 'Put the phone number at the very top.', 'new');
+  await db.run('INSERT INTO log (actor_id, user_id, what, detail, created_at) VALUES (?, ?, ?, ?, ?)', [demo, demo, 'demo notes sent', 'Example Deli Website (Demo): 5', ago(0.1)]);
   return true;
+}
+
+/** A small made-up page for the example client, so the review screens have something to show. after = the fixed version. */
+function examplePage(after) {
+  const head = after ? 'Hot Heroes And Catering, Made Fresh Every Morning' : 'Fresh Food, Made Daily';
+  const btn = after ? 'background:#ffd23f;color:#1a1300;box-shadow:0 6px 22px rgba(255,210,63,.45)' : 'background:#7a8aa0;color:#fff';
+  const hours = after ? '<section id="hours" style="padding:34px 20px;text-align:center;background:#fff7e6"><h2 style="margin:0 0 6px;font-size:26px">Hours</h2><p style="margin:0;font-size:18px">Monday to Saturday, 6 AM to 4 PM. Closed Sunday.</p></section>' : '';
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Example Deli (demo)</title>
+<style>body{margin:0;font:17px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;color:#1d2330;background:#fffdf8}h1,h2,h3{font-family:Georgia,serif;line-height:1.15}a{color:inherit}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;background:#1f3a2e;color:#fff}.bar b{font:700 20px Georgia,serif}
+.hero{padding:64px 20px 56px;text-align:center;background:linear-gradient(160deg,#1f3a2e,#2f6b4f);color:#fff}.hero h1{margin:0 auto 12px;max-width:16ch;font-size:clamp(32px,6vw,58px)}.hero p{margin:0 auto 22px;max-width:46ch;opacity:.9}
+.btn{display:inline-block;padding:14px 26px;border-radius:999px;font-weight:700;text-decoration:none}
+.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;padding:40px 20px;max-width:980px;margin:0 auto}.card{padding:22px;border-radius:16px;background:#fff;box-shadow:0 8px 26px rgba(20,40,30,.1);text-align:center}.card h3{margin:0 0 6px;font-size:21px}.card p{margin:0;color:#56606f}
+footer{padding:26px 20px;text-align:center;background:#16261e;color:#cfe3d7;font-size:15px}</style></head><body>
+<div class="bar"><b>Example Deli</b><span id="top-phone">${after ? '631-555-0100' : 'Smithtown, NY'}</span></div>
+<section class="hero"><h1 id="hero-title">${head}</h1><p id="hero-sub">Breakfast, heroes, salads and catering for the office. A made-up deli, here to show how a demo review works.</p><a class="btn" id="order" href="#menu" style="${btn}">Order For Pickup</a></section>
+<section class="menu" id="menu"><div class="card"><h3>Breakfast</h3><p>Egg sandwiches, bagels and hot coffee from 6 AM.</p></div><div class="card"><h3>Hot Heroes</h3><p>Chicken cutlet, meatball and eggplant, made to order.</p></div><div class="card"><h3>Catering</h3><p>Trays for the office, the team or the family.</p></div></section>
+${hours}<footer>Example Deli &middot; Smithtown, NY &middot; 631-555-0100<br><small>Example page. Not a real business.</small></footer></body></html>`;
 }

@@ -50,6 +50,19 @@ for (const k of ['client', 'late', 'paused']) {
   for (const i of open) { const link = await who[k].post(`/invoices/${i.id}/pay`, { method: 'card' }); await person().post('/practice/pay/' + new URL(link.j.url).pathname.split('/').pop(), { method: 'card' }); }
   people[k + '-paid'] = await client(who[k]);
 }
-fs.writeFileSync(process.argv[2], JSON.stringify({ made: new Date().toISOString(), public: pub, people }));
-console.log('snapshot:', Object.entries(people).map(([k, v]) => `${k} ${Object.keys(v).length}`).join(', '));
+// demo review: the preview keeps one small model per demo, so pointing, notes, the owner's call and blocking all work in the tab
+const RV = await import('../review.js');
+const review = { kinds: RV.NOTE_KINDS, whats: RV.WHATS, note_states: RV.NOTE_STATES, state_names: RV.STATE_NAME, demos: {} };
+const pageOf = async (pass) => { const r = await fetch(`${base}/demo-page?t=${encodeURIComponent(pass)}`); if (r.status !== 200) throw new Error('snapshot: demo page gave ' + r.status); return r.text(); };
+const personaOf = {}; for (const k of ['client', 'late', 'paused', 'new']) personaOf[people[k]['/me'].user.id] = k;
+for (const c of people.owner['/office/clients'].clients) {
+  for (const row of (await who.owner.get(`/office/clients/${c.id}/demos`)).j.demos) {
+    const v = (await who.owner.get('/office/demos/' + row.id)).j; const d = v.demo;
+    review.demos[d.id] = { persona: personaOf[d.user_id] || '', client: v.client, notes: v.notes.map(({ sent, state_name, kind_name, ...n }) => n),
+      d: { id: d.id, user_id: d.user_id, title: d.title, version: d.version, open_until: d.open_until, blocked: d.blocked, sent_at: d.sent_at, next_note: d.next_note, next_at: d.next_at, created_at: d.created_at },
+      html: await pageOf(v.page), next_html: v.next_page ? await pageOf(v.next_page) : '' };
+  }
+}
+fs.writeFileSync(process.argv[2], JSON.stringify({ made: new Date().toISOString(), public: pub, people, review }));
+console.log('snapshot:', Object.entries(people).map(([k, v]) => `${k} ${Object.keys(v).length}`).join(', '), '· demos', Object.keys(review.demos).length);
 server.close(); process.exit(0);
