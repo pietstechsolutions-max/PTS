@@ -17,6 +17,7 @@ export function createServer() {
   return http.createServer((req, res) => {
     const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (p.startsWith('/api/hub')) return handler(req, res);
+    if (p.startsWith('/hub-files/')) { req.url = '/api/hub?__p=' + encodeURIComponent('sitefile/' + p.slice('/hub-files/'.length)); return handler(req, res); } // uploaded demo sites, like the rewrite in vercel.json
     if (p.includes('..')) { res.writeHead(400); return res.end(); }
     if (p.startsWith('/hub-sites/')) { // demo sites: everything but the pages, like the website's file host after a build
       const file = path.join(ROOT, 'hub', 'sites', p.slice('/hub-sites/'.length));

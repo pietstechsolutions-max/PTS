@@ -132,7 +132,12 @@ export async function clientPanel(clientId) {
   const pick = sites.length
     ? `<label class="f"><span>Demo Website</span><select name="site" required>${sites.map((x) => `<option value="${esc(x.key)}">${esc(x.title)} (${x.pages} pages)</option>`).join('')}</select></label>`
     : `<label class="f"><span>Demo Page (One .html File)</span><input type="file" name="file" accept=".html,.htm,text/html" required></label>`;
+  const uploadForm = `<form data-do="rv-upload" class="rv-f rv-upload"><h3>Upload a Demo Website</h3><p class="fine">Pick the website's folder, or a .zip of it. It needs an index.html. Then it shows in the list below.</p>
+      <div class="two"><label class="f"><span>Website Folder</span><input type="file" name="folder" webkitdirectory directory multiple></label><label class="f"><span>Or a .zip File</span><input type="file" name="zip" accept=".zip,application/zip"></label></div>
+      <label class="f"><span>Name the Client Sees</span><input name="title" maxlength="80" required placeholder="Jean Carbone Real Estate"></label>
+      <div class="actions"><button class="btn small">Upload Website</button></div><p class="fine" id="rv-up-status" role="status"></p></form>`;
   return `<section class="panel reveal"><h2>Demo Review</h2>${rows || '<p class="fine">No demo yet. Pick the demo website and open it. You get a link and a 6-digit code to text the client yourself.</p>'}
+    ${S.me.owner ? uploadForm : ''}
     ${S.me.owner ? `<form data-do="rv-add" data-client="${clientId}" class="rv-f"><div class="two">${pick}<label class="f"><span>Open For</span><select name="hours"><option value="24" selected>24 hours</option><option value="48">48 hours</option><option value="72">3 days</option><option value="168">1 week</option></select></label></div><label class="tick"><input type="checkbox" name="share" checked> Open it now and give me the link and code</label><div class="actions"><button class="btn small">Add The Demo</button></div></form>` : ''}</section>`;
 }
 /** On the office's Today page: demos whose notes wait for the owner's call. */
@@ -174,10 +179,64 @@ export async function officeScreen(id, wrap) {
 
 // ---------- doing things ----------
 const fileText = async (form) => { const f = form.querySelector('input[type="file"]').files[0]; if (!f) return ''; if (f.size > 3000000) { toast('That page is too big (3 MB at most).', 'bad'); return null; } return f.text(); };
+const b64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(new Error('A file could not be read.')); r.readAsDataURL(blob); });
+async function unzip(file) {
+  const buf = new Uint8Array(await file.arrayBuffer()); const dv = new DataView(buf.buffer); const td = new TextDecoder();
+  let e = buf.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('That is not a .zip file.');
+  const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const out = [];
+  for (let i = 0; i < n; i++) {
+    const method = dv.getUint16(p + 10, true); const csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true); const xlen = dv.getUint16(p + 30, true); const clen = dv.getUint16(p + 32, true); const off = dv.getUint32(p + 42, true);
+    const name = td.decode(buf.subarray(p + 46, p + 46 + nlen)); p += 46 + nlen + xlen + clen;
+    if (name.endsWith('/')) continue;
+    const at = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true); const raw = buf.subarray(at, at + csize);
+    let blob;
+    if (method === 0) blob = new Blob([raw]);
+    else if (method === 8) blob = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+    else continue;
+    out.push({ path: name, blob });
+  }
+  return out;
+}
 const post = async (path, body, ok) => { const r = await api(path, body); if (!r.ok) return nope(r); if (ok) toast(ok); return r; };
 register({
   async 'rv-spot'(f, d) { if (!RV.picked) return; const r = await post(`/demos/${RV.id}/notes`, { kind: 'spot', what: d.what || 'Something Else', spot: RV.picked, excerpt: RV.picked.excerpt, body: d.body }, 'Saved. Press Send to Piets when you are done.'); if (r) await refreshSide(); },
   async 'rv-note'(f, d) { const r = await post(`/demos/${RV.id}/notes`, { kind: d.kind || 'missing', body: d.body }, 'Saved. Press Send to Piets when you are done.'); if (r) await refreshSide(true); },
+  async 'rv-upload'(f, d) {
+    const say = (t) => { const el = document.getElementById('rv-up-status'); if (el) el.textContent = t; };
+    const btn = f.querySelector('button'); btn.disabled = true;
+    try {
+      let files = [];
+      const folder = f.querySelector('input[name=folder]').files; const zip = f.querySelector('input[name=zip]').files[0];
+      if (zip) { say('Opening the .zip...'); files = await unzip(zip); }
+      else if (folder && folder.length) files = Array.from(folder).map((x) => ({ path: x.webkitRelativePath || x.name, blob: x }));
+      else { say('Pick the website folder or a .zip first.'); return; }
+      files = files.filter((x) => !/(^|\/)(\.|__MACOSX)/.test(x.path));
+      const idx = files.map((x) => x.path).filter((p) => /(^|\/)index\.html?$/i.test(p)).sort((a, b) => a.split('/').length - b.split('/').length)[0];
+      if (!idx) { say('There is no index.html in it. Pick the folder that holds the website\'s index.html.'); return; }
+      const root = idx.slice(0, idx.length - idx.split('/').pop().length);
+      files = files.filter((x) => x.path.startsWith(root)).map((x) => ({ ...x, path: x.path.slice(root.length) }));
+      const MEDIA = /\.(mp4|webm|m4v|mov|mp3|m4a|wav|ogg)$/i; const tooBig = (x) => x.blob.size > (MEDIA.test(x.path) ? 80000000 : 4000000);
+      const big = files.filter(tooBig); files = files.filter((x) => !tooBig(x));
+      const start = await api('/office/site-uploads', { title: d.title }); if (!start.ok) return nope(start);
+      const PART = 500000; let done = 0; const jobs = files.slice();
+      const one = async (x) => {
+        const parts = Math.max(1, Math.ceil(x.blob.size / PART));
+        for (let i = 0; i < parts; i++) {
+          const data = await b64(x.blob.slice(i * PART, (i + 1) * PART));
+          let r = await api(`/office/site-uploads/${start.key}/file`, { path: x.path, seq: i, data });
+          if (!r.ok) r = await api(`/office/site-uploads/${start.key}/file`, { path: x.path, seq: i, data }); // one retry on a hiccup
+          if (!r.ok) throw new Error(r.error || 'A file did not upload: ' + x.path);
+        }
+        say(`Uploading ${++done} of ${files.length} files...`);
+      };
+      await Promise.all([0, 1, 2, 3].map(async () => { while (jobs.length) await one(jobs.shift()); }));
+      const fin = await api(`/office/site-uploads/${start.key}/done`, {}); if (!fin.ok) return nope(fin);
+      toast(`Uploaded: ${fin.pages} pages, ${fin.files} files.${big.length ? ` Left out (too big: over 4 MB, or 80 MB for a video): ${big.map((x) => x.path).join(', ')}` : ''} Pick it below and press Add The Demo.`);
+      rerender();
+    } catch (e) { say(String(e.message || e)); } finally { btn.disabled = false; }
+  },
   async 'rv-add'(f, d) {
     if (d.site) { const r = await post(`/office/clients/${f.dataset.client}/demos`, { site: d.site, hours: d.hours || 24, share: d.share !== false }, d.share !== false ? 'Demo added and open. Send the client the link and code below.' : 'Demo added. Not open yet.'); if (!r) return; if (r.code) RV.fresh = { id: r.id, link: r.link, code: r.code }; return go(`/office/demos/${r.id}`); }
     const html = await fileText(f); if (html === null) return; const r = await post(`/office/clients/${f.dataset.client}/demos`, { title: d.title, html, hours: d.hours || 24, share: d.share !== false }, d.share !== false ? 'Demo added and shared. The client got one link; a reminder goes out before the time runs out.' : 'Demo added. Not shared yet.'); if (r) rerender(); },

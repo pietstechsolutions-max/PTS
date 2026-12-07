@@ -38,6 +38,7 @@ export async function handle(req, env = process.env) {
   if (live.length) return bad('Client sign-in is not open yet. Call or text 631-871-5957 and we will help you right now.', 503);
   const db = await boot(env);
   c = await H.withKeys(db, c, env); // live: the host's keys, or the hub's own random ones kept in the database
+  await R.loadSites(db);
   if (!c.practice && env.VERCEL && !seeded) { seeded = true; await R.seedSiteDemos(db, c).catch((e) => console.error('hub demo seed', e)); }
   const m = req.method.toUpperCase();
   const is = (method, re) => (m === method ? re.exec(path) : null);
@@ -72,6 +73,16 @@ export async function handle(req, env = process.env) {
     return page ? { status: 200, headers: page.headers, body: page.body } : { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }, body: 'This page is closed. Call or text 631-871-5957.' };
   }
 
+  // A picture, font, style or script of a demo website the owner uploaded (never a page: those need the signed pass)
+  if ((x = is('GET', /^\/sitefile\/([a-z0-9-]{8,80})\/(.+)$/))) {
+    const f = await R.siteFile(db, x[1], x[2], req.headers.range);
+    if (!f) return { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }, body: 'Not found.' };
+    const h = { 'content-type': f.mime, 'accept-ranges': 'bytes', 'access-control-allow-origin': '*', 'x-robots-tag': 'noindex', 'x-content-type-options': 'nosniff' };
+    if (f.status === 416) return { status: 416, headers: { ...h, 'content-range': `bytes */${f.total}`, 'cache-control': 'no-store' }, body: '' };
+    if (f.status === 206) return { status: 206, headers: { ...h, 'content-range': `bytes ${f.start}-${f.end}/${f.total}`, 'cache-control': 'private, max-age=86400' }, body: f.body };
+    return { status: 200, headers: { ...h, 'cache-control': 'public, max-age=31536000, s-maxage=31536000, immutable' }, body: f.body };
+  }
+
   // Everything below comes from our own pages. Writes must carry our header and come from our own address.
   let body = {};
   if (m !== 'GET') {
@@ -79,7 +90,7 @@ export async function handle(req, env = process.env) {
     const origin = req.headers.origin;
     if (origin) { try { if (new URL(origin).host !== req.headers.host) return bad('Not allowed.', 403); } catch { return bad('Not allowed.', 403); } }
     const rawText = req.raw ? req.raw.toString('utf8') : '';
-    const bigOk = /^\/office\/(clients\/\d+\/demos|demos\/\d+\/next)$/.test(path) || /^\/(office\/)?tickets(\/\d+\/reply)?$/.test(path); // a demo page is one file, up to 3 MB; a ticket can carry 3 photos
+    const bigOk = /^\/office\/(clients\/\d+\/demos|demos\/\d+\/next|site-uploads\/[a-z0-9-]{8,80}\/file)$/.test(path) || /^\/(office\/)?tickets(\/\d+\/reply)?$/.test(path); // a demo page is one file, up to 3 MB; a ticket can carry 3 photos
     if (rawText.length > (bigOk ? 3300000 : 65536)) return bad(bigOk ? 'That is too big (3 MB at most). Try fewer or smaller photos.' : 'Too much text.', 413);
     if (rawText) { try { body = JSON.parse(rawText); } catch { return bad('Could not read that.'); } }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return bad('Could not read that.');
@@ -345,6 +356,12 @@ export async function handle(req, env = process.env) {
     const r = await R.decideSuggestion(db, me, d, x[2], !!body.use); return json(r.status || (r.ok ? 200 : 400), r);
   }
   if ((x = is('POST', /^\/office\/demo-notes\/(\d+)$/))) { const no = ownerOnly(); if (no) return no; const r = await R.decideNote(db, me, x[1], body.state); return json(r.status || (r.ok ? 200 : 400), r); }
+  if (is('POST', /^\/office\/site-uploads$/)) { const no = ownerOnly(); if (no) return no; const r = await R.uploadStart(db, me, body); return json(r.ok ? 200 : 400, r); }
+  if ((x = is('POST', /^\/office\/site-uploads\/([a-z0-9-]{8,80})\/(file|done)$/))) {
+    const no = ownerOnly(); if (no) return no;
+    const r = x[2] === 'file' ? await R.uploadFile(db, x[1], body) : await R.uploadDone(db, me, x[1]);
+    return json(r.status || (r.ok ? 200 : 400), r);
+  }
   if (is('GET', /^\/office\/sites$/)) return json(200, { ok: true, sites: R.listSites().map((x) => ({ key: x.key, title: x.title, pages: (x.pages || []).length })) });
   if (is('GET', /^\/office\/demos-waiting$/)) return json(200, { ok: true, demos: await R.demosWaiting(db) });
   if (is('GET', /^\/office\/clients$/)) return json(200, { ok: true, clients: (await H.officeClients(db)).map(noMoney), money: isOwner });

@@ -111,8 +111,77 @@ export async function pageFor(db, c, pass) {
 // styles and scripts are copied at build time to /hub-sites/<key>/ (a long random key), so they load fast from the website's
 // own file host; without the pages they are just pictures.
 const SITES_DIR = nodePath.join(nodePath.dirname(fileURLToPath(import.meta.url)), 'sites');
+let upSites = []; // sites the owner uploaded in the office (kept in the database), refreshed on every request
 export function listSites() {
-  try { return (JSON.parse(fs.readFileSync(nodePath.join(SITES_DIR, 'sites.json'), 'utf8')).sites || []).filter((x) => /^[a-z0-9-]{8,80}$/.test(x.key)); } catch { return []; }
+  let disk = []; try { disk = (JSON.parse(fs.readFileSync(nodePath.join(SITES_DIR, 'sites.json'), 'utf8')).sites || []); } catch { disk = []; }
+  return [...upSites, ...disk].filter((x) => /^[a-z0-9-]{8,80}$/.test(x.key));
+}
+export async function loadSites(db) {
+  try { upSites = (await db.all("SELECT key, title, start, pages FROM hub_sites WHERE state = 'ready' ORDER BY created_at DESC")).map((r) => ({ key: r.key, title: r.title, start: r.start || 'index.html', pages: JSON.parse(r.pages || '[]'), uploaded: true })); } catch { upSites = []; }
+  return upSites;
+}
+// ---------- the owner uploads any demo website (a folder or a .zip), Dec 7 2026 ----------
+const MIME = { html: 'text/html; charset=utf-8', htm: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', ico: 'image/x-icon', woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf', otf: 'font/otf', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', wav: 'audio/wav', txt: 'text/plain; charset=utf-8', xml: 'application/xml', glb: 'model/gltf-binary', gltf: 'model/gltf+json', bin: 'application/octet-stream', wasm: 'application/wasm', md: 'text/plain; charset=utf-8', pdf: 'application/pdf' };
+const MEDIA = /\.(mp4|webm|m4v|mov|mp3|m4a|wav|ogg)$/i; // played in pieces, so these may be big (up to about 80 MB)
+const mimeOf = (p) => MIME[String(p).split('.').pop().toLowerCase()] || 'application/octet-stream';
+const cleanPath = (p) => { const s = String(p || '').replace(/\\/g, '/').replace(/^\/+/, ''); return s && s.length <= 300 && !s.split('/').some((x) => !x || x === '.' || x === '..') && /^[\w .()@+,&'-]+(\/[\w .()@+,&'-]+)*$/.test(s) ? s : ''; };
+export async function uploadStart(db, actor, b) {
+  const title = clip(b.title, 80); if (!title) return { ok: false, error: 'Give the demo a name.' };
+  const key = (title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'demo') + '-' + crypto.randomBytes(10).toString('hex');
+  await db.run("INSERT INTO hub_sites (key, title, start, pages, state, created_at) VALUES (?, ?, 'index.html', '[]', 'uploading', ?)", [key, title, now()]);
+  await log(db, actor.id, null, 'demo website upload started', title);
+  return { ok: true, key };
+}
+export async function uploadFile(db, key, b) {
+  const site = await db.get("SELECT key FROM hub_sites WHERE key = ? AND state = 'uploading'", [String(key)]); if (!site) return { ok: false, status: 404, error: 'Start the upload again.' };
+  const path = cleanPath(b.path); if (!path) return { ok: false, error: 'A file name was not allowed: ' + String(b.path || '').slice(0, 80) };
+  const data = String(b.data || ''); if (!/^[A-Za-z0-9+/]*={0,2}$/.test(data) || data.length > 750000) return { ok: false, error: 'That part of the file could not be read.' };
+  const seq = Math.trunc(Number(b.seq) || 0); if (seq < 0 || seq > (MEDIA.test(path) ? 160 : 8)) return { ok: false, error: 'That file is too big: ' + path };
+  const bytes = Buffer.from(data, 'base64').length;
+  await db.run('DELETE FROM hub_site_files WHERE key = ? AND path = ? AND seq = ?', [site.key, path, seq]);
+  await db.run('INSERT INTO hub_site_files (key, path, seq, bytes, data, created_at) VALUES (?, ?, ?, ?, ?, ?)', [site.key, path, seq, bytes, data, now()]);
+  return { ok: true };
+}
+export async function uploadDone(db, actor, key) {
+  const site = await db.get("SELECT * FROM hub_sites WHERE key = ? AND state = 'uploading'", [String(key)]); if (!site) return { ok: false, status: 404, error: 'Start the upload again.' };
+  const files = (await db.all('SELECT DISTINCT path FROM hub_site_files WHERE key = ?', [site.key])).map((r) => r.path);
+  const pages = files.filter((p) => !p.includes('/') && /\.html?$/i.test(p)).sort((a, b) => (a === 'index.html' ? -1 : b === 'index.html' ? 1 : a.localeCompare(b)));
+  if (!pages.includes('index.html')) return { ok: false, error: 'The website needs an index.html page at the top of the folder or .zip.' };
+  const nice = (f) => (f === 'index.html' ? 'Home' : f.replace(/\.html?$/i, '').replace(/[-_]+/g, ' ').replace(/\b\w/g, (x) => x.toUpperCase()));
+  const named = [];
+  for (const f of pages) {
+    const html = await fileText(db, site.key, f); const t = /<title>([^<]*)<\/title>/i.exec(html || '');
+    const part = t ? t[1].split(/\s[|·–-]\s/)[0].trim() : '';
+    named.push({ file: f, name: f === 'index.html' || !part || part.length > 40 ? nice(f) : part });
+  }
+  await db.run("UPDATE hub_sites SET pages = ?, state = 'ready' WHERE key = ?", [JSON.stringify(named), site.key]);
+  await log(db, actor.id, null, 'demo website uploaded', `${site.title}: ${files.length} files, ${pages.length} pages`);
+  await loadSites(db);
+  return { ok: true, key: site.key, files: files.length, pages: named.length };
+}
+async function fileBytes(db, key, path) {
+  const rows = await db.all('SELECT data FROM hub_site_files WHERE key = ? AND path = ? ORDER BY seq', [key, path]);
+  return rows.length ? Buffer.concat(rows.map((r) => Buffer.from(String(r.data), 'base64'))) : null;
+}
+async function fileText(db, key, path) { const b = await fileBytes(db, key, path); return b ? b.toString('utf8') : null; }
+/** A picture, font, style or script of an uploaded site. Pages (.html) never come this way: only through the signed pass. */
+export async function siteFile(db, key, path, range) {
+  let p; try { p = cleanPath(decodeURIComponent(String(path || '')).split('?')[0]); } catch { return null; }
+  if (!p || /\.html?$/i.test(p)) return null;
+  const ok = await db.get("SELECT key FROM hub_sites WHERE key = ? AND state = 'ready'", [String(key)]); if (!ok) return null;
+  const parts = await db.all('SELECT seq, bytes FROM hub_site_files WHERE key = ? AND path = ? ORDER BY seq', [ok.key, p]); if (!parts.length) return null;
+  const total = parts.reduce((n, x) => n + Number(x.bytes || 0), 0); const mime = mimeOf(p);
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(range || '').trim());
+  if (!m && total <= 4000000) return { body: await fileBytes(db, ok.key, p), mime, total };
+  // a video or a big file: send about 3 MB at a time (the website host answers up to 4.5 MB), the player asks for the next piece
+  let start = m ? (m[1] === '' ? Math.max(0, total - Number(m[2] || 0)) : Number(m[1])) : 0;
+  if (!(start < total)) return { status: 416, total, mime };
+  let at = 0; const want = []; let first = -1; let size = 0;
+  for (const x of parts) { const n = Number(x.bytes || 0); if (first < 0 && start < at + n) first = at; if (first >= 0 && size < 3000000) { want.push(x.seq); size += n; } at += n; }
+  const rows = await db.all(`SELECT data FROM hub_site_files WHERE key = ? AND path = ? AND seq IN (${want.map(() => '?').join(',')}) ORDER BY seq`, [ok.key, p, ...want]);
+  const buf = Buffer.concat(rows.map((r) => Buffer.from(String(r.data), 'base64')));
+  let end = first + buf.length - 1; if (m && m[1] !== '' && m[2] !== '') end = Math.min(end, Number(m[2]));
+  return { status: 206, body: buf.subarray(start - first, end - first + 1), mime, total, start, end };
 }
 export const siteOf = (key) => listSites().find((x) => x.key === key) || null;
 const siteFiles = (site) => (site.pages || []).map((pg) => pg.file);
@@ -134,8 +203,9 @@ export async function sitePage(db, c, pass, file, origin) {
   const site = siteOf(d.site); if (!site) return null;
   const f = String(file || site.start || 'index.html');
   if (!siteFiles(site).includes(f)) return null; // only the site's own pages, by name
-  let html; try { html = fs.readFileSync(nodePath.join(SITES_DIR, site.key, f), 'utf8'); } catch { return null; }
-  const base = `/hub-sites/${site.key}/`;
+  let html; if (site.uploaded) html = await fileText(db, site.key, f); else { try { html = fs.readFileSync(nodePath.join(SITES_DIR, site.key, f), 'utf8'); } catch { html = null; } }
+  if (html == null) return null;
+  const base = site.uploaded ? `/hub-files/${site.key}/` : `/hub-sites/${site.key}/`;
   const info = `<script data-piets>window.__pietsSite=${JSON.stringify({ base, gate: siteGate(pass), page: f, pages: siteFiles(site) }).replace(/</g, '\\u003c')};</script>`;
   const mark = (x) => x.replaceAll('<script>', '<script data-piets>');
   const top = `<base href="${base}">` + mark(SHIM) + info;

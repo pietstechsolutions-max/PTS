@@ -17,7 +17,11 @@ try {
     'or call <a href="tel:+16318715957">631-871-5957</a>. We answer 24/7.</p></body></html>';
 }
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
+  // Pictures and files of an uploaded demo website: hand them to the hub (backup for the rewrite in vercel.json)
+  if (/^\/hub-files\//.test(String(req.url || ''))) {
+    return import('./hub.js').then((m) => { req.url = '/api/hub?__p=' + encodeURIComponent('sitefile/' + String(req.url).split('?')[0].slice('/hub-files/'.length)); return m.default(req, res); });
+  }
   // Client Hub links (/hub/review/<link>, /hub/demo/1, /hub/office...) are one app page: answer with the hub, not a 404 (Dec 7 2026)
   if (hub && /^\/hub(\/|$|\?)/.test(String(req.url || ''))) {
     res.statusCode = 200;

@@ -152,6 +152,10 @@
   ],
   "rewrites": [
     {
+      "source": "/hub-files/:key/:path*",
+      "destination": "/api/hub?__p=sitefile/:key/:path*"
+    },
+    {
       "source": "/hub/:path*",
       "destination": "/hub/index.html"
     },

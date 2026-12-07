@@ -66,6 +66,9 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
   // the hub's own random keys, made on first start when the host has none set (never in a backup)
   `CREATE TABLE IF NOT EXISTS hub_keys (k TEXT PRIMARY KEY, v TEXT NOT NULL, created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS hub_sites (key TEXT PRIMARY KEY, title TEXT NOT NULL, start TEXT NOT NULL DEFAULT 'index.html', pages TEXT NOT NULL DEFAULT '[]', state TEXT NOT NULL DEFAULT 'uploading', created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS hub_site_files (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, path TEXT NOT NULL, seq INTEGER NOT NULL DEFAULT 0, bytes INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL, created_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS hub_site_files_at ON hub_site_files (key, path, seq)`,
   // Demo review (Dec 6 2026): the page a client looks at (html), the fixed page waiting for the owner's call (next_html), and the notes.
   `CREATE TABLE IF NOT EXISTS demos (
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, title TEXT NOT NULL DEFAULT '', html TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 1,

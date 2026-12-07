@@ -888,3 +888,38 @@ test('demo sites (Dec 7): a whole site, every page, one link and a 6-digit code 
   assert.equal((await person().post('/auth/review/code', { t: t2, code: fresh.j.code })).status, 403, 'the link and code do nothing while blocked');
   assert.equal((await db.get('SELECT html FROM demos WHERE id = ?', [id])).html, '', 'the site files themselves are never changed by the hub');
 });
+
+test('upload any demo site (Dec 7): owner only, pages only through the pass, files by piece, videos play in pieces, bad names refused', async () => {
+  const owner = person(); await owner.signIn('office@example.com');
+  const sam = (await db.get("SELECT id FROM users WHERE email = 'sam@example.com'")).id;
+  const client = person(); await client.signIn('sam@example.com');
+  assert.ok([403, 404].includes((await client.post('/office/site-uploads', { title: 'Nope' })).status), 'a client cannot upload'); assert.equal((await db.get("SELECT COUNT(*) n FROM hub_sites WHERE title = 'Nope'")).n, 0);
+  assert.equal((await owner.post('/office/site-uploads', { title: '' })).status, 400, 'it needs a name');
+  const st = await owner.post('/office/site-uploads', { title: 'Test Bakery' }); assert.equal(st.status, 200); const key = st.j.key;
+  const put = (path, text, seq = 0) => owner.post(`/office/site-uploads/${key}/file`, { path, seq, data: Buffer.from(text).toString('base64') });
+  assert.equal((await put('index.html', '<html><head><title>Test Bakery | Home</title></head><body><h1>Fresh Bread</h1><img src="img/a.svg"></body></html>')).status, 200);
+  assert.equal((await put('menu.html', '<html><head><title>Menu | Test Bakery</title></head><body><h1>Menu</h1></body></html>')).status, 200);
+  assert.equal((await put('img/a.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>')).status, 200);
+  for (const bad of ['../x.png', 'a/../../x.png', 'a//b.png', 'ok/<x>.png', '']) assert.equal((await put(bad, 'x')).status, 400, 'refused: ' + bad);
+  const vid = Buffer.alloc(1200000, 7); // a 1.2 MB "video" in three pieces
+  for (let i = 0; i < 3; i++) assert.equal((await owner.post(`/office/site-uploads/${key}/file`, { path: 'film/clip.mp4', seq: i, data: vid.subarray(i * 500000, (i + 1) * 500000).toString('base64') })).status, 200);
+  assert.equal((await owner.post(`/office/site-uploads/${key}/file`, { path: 'big.png', seq: 9, data: 'AA==' })).status, 400, 'a picture over 4 MB is refused');
+  assert.equal((await fetch(base + `/api/hub/sitefile/${key}/img/a.svg`)).status, 404, 'nothing is served until the upload is finished');
+  const done = await owner.post(`/office/site-uploads/${key}/done`); assert.equal(done.status, 200, JSON.stringify(done.j)); assert.equal(done.j.pages, 2);
+  const sites = (await owner.get('/office/sites')).j.sites; assert.ok(sites.some((x) => x.key === key && x.title === 'Test Bakery' && x.pages === 2), 'it shows in the office list');
+  const svg = await fetch(base + `/api/hub/sitefile/${key}/img/a.svg`); assert.equal(svg.status, 200); assert.match(svg.headers.get('content-type'), /svg/);
+  assert.equal((await fetch(base + `/api/hub/sitefile/${key}/index.html`)).status, 404, 'a page never comes as a plain file');
+  assert.equal((await fetch(base + `/api/hub/sitefile/${key}/..%2F..%2Fpackage.json`)).status, 404);
+  const whole = await fetch(base + `/api/hub/sitefile/${key}/film/clip.mp4`); assert.equal(whole.status, 200); assert.equal((await whole.arrayBuffer()).byteLength, 1200000);
+  const part = await fetch(base + `/api/hub/sitefile/${key}/film/clip.mp4`, { headers: { range: 'bytes=600000-' } });
+  assert.equal(part.status, 206); assert.equal(part.headers.get('content-range'), 'bytes 600000-1199999/1200000'); assert.equal((await part.arrayBuffer()).byteLength, 600000);
+  assert.equal((await fetch(base + `/api/hub/sitefile/${key}/film/clip.mp4`, { headers: { range: 'bytes=5000000-' } })).status, 416);
+  // add it as a demo: every page through the pass, pictures from the uploaded files
+  const made = await owner.post(`/office/clients/${sam}/demos`, { site: key, hours: 24 }); assert.equal(made.status, 200, JSON.stringify(made.j));
+  const v = person(); const ok = await v.post('/auth/review/code', { t: made.j.link.split('/').pop(), code: made.j.code }); assert.equal(ok.status, 200);
+  const view = (await v.get('/demos/' + made.j.id)).j; assert.equal(view.site_pages.length, 2);
+  const gate = base + view.site_url.replace('/api/hub?__p=', '/api/hub/');
+  const home = await (await fetch(gate + 'index.html')).text(); assert.ok(home.includes(`<base href="/hub-files/${key}/">`) && home.includes('Fresh Bread') && home.includes('piets-rv'));
+  assert.equal((await fetch(gate + 'menu.html')).status, 200); assert.equal((await fetch(gate + 'nope.html')).status, 404);
+  assert.equal((await owner.post(`/office/site-uploads/${key}/file`, { path: 'late.png', data: 'AA==' })).status, 404, 'a finished site takes no more files');
+});
