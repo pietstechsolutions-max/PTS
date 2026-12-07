@@ -102,7 +102,7 @@ ALSO BE A LOGIN FOR CLIENTS ON THE TOP OF THE SITE...")
                 - These last changes were tested (three sizes) and looked at, but not seen by a third reviewer (two rounds is the limit).
                 - Cause worth remembering: scrollIntoView inside a frame also scrolls the page around the frame.
 
- Client Hub LOOK v2 "Control Room" (Dec 7 2026, 12:45 AM). The owner rejected the first look ("background, layout, no automation or 3d").
+ Client Hub LOOK v2 "Control Room" (Dec 7 2026, 12:10 AM). The owner rejected the first look ("background, layout, no automation or 3d").
                 - Call: FRESH on the look only. The hub is an app with real logic, so its markup and rules stay; the look was redone.
                 - New world: deep navy to navy-purple with a live 3D signal field (hub/app/field.js, one WebGL draw call of points in real
                   perspective, leans with the pointer and the scroll, about 30 pictures a second, steps itself down on slow screens,
