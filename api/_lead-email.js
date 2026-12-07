@@ -16,7 +16,17 @@ const F_MONO = "'JetBrains Mono',Consolas,'Courier New',monospace";
 export const AI_LINE = 'Much of this message was prepared with AI. We do our best to keep it perfect. '
   + 'If you spot a mistake or have a question, just reply or call ' + PHONE + '.';
 
+// Four quick questions in the auto-reply. A real customer answers them in a minute;
+// salespeople and bots almost never do, so a reply with job details is the human check.
+export const QUESTIONS = [
+  'Is this for a home or a business?',
+  'What do you want done? (for example how many cameras, which rooms, or what is not working)',
+  'When would you like it done?',
+  'What is the best time to call you?'
+];
+
 const STEPS = [
+  ['Hit reply with a few details', 'Answer the 4 quick questions in this email. It takes about a minute.'],
   ['We read your request', 'A real person at Piets looks over what you sent us.'],
   ['We call or text you', 'We reach out at ' + PHONE + ' to talk it through and answer your questions.'],
   ['We plan it with you', 'We put together a plan and a free quote that fit your place.']
@@ -40,6 +50,9 @@ export function customerReplyText(lead, serviceLabel) {
     'Hi ' + firstName(lead.name) + ',',
     '',
     'Thanks for reaching out to Piets Technology Solutions. Your request' + (serviceLabel && serviceLabel !== 'Not specified' ? ' for ' + serviceLabel : '') + ' is in.',
+    '',
+    'SO WE COME READY, JUST HIT REPLY AND TELL US:',
+    ...QUESTIONS.map((q, i) => (i + 1) + '. ' + q),
     '',
     'WHAT HAPPENS NEXT',
     ...STEPS.map(([t, d], i) => (i + 1) + '. ' + t + ' - ' + d),
@@ -84,7 +97,7 @@ export function customerReplyHtml(lead, serviceLabel) {
     + '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">'
     + '<style>body{margin:0;padding:0}a{text-decoration:none}@media (max-width:620px){.wrap{width:100%!important}.pad{padding-left:22px!important;padding-right:22px!important}.btn{display:block!important;margin:0 0 10px 0!important}}</style>'
     + '</head><body style="margin:0;padding:0;background:#EEF1F8">'
-    + '<div style="display:none;max-height:0;overflow:hidden;opacity:0">Your request is in. Here is what happens next.</div>'
+    + '<div style="display:none;max-height:0;overflow:hidden;opacity:0">Your request is in. Hit reply with 4 quick answers so we come ready.</div>'
     + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#EEF1F8"><tr><td align="center" style="padding:28px 12px">'
     + '<table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden">'
 
@@ -102,8 +115,16 @@ export function customerReplyHtml(lead, serviceLabel) {
     // Signature gradient line
     + '<tr><td bgcolor="#016FD6" style="height:5px;line-height:5px;font-size:0;background:#016FD6;background-image:linear-gradient(100deg,#02D7F5 0%,#016FD6 55%,#7A3DFF 100%)">&nbsp;</td></tr>'
 
+    // Four quick questions (the human check)
+    + '<tr><td class="pad" style="padding:30px 36px 4px">'
+    + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#EAF7FD;border:1px solid #BFE9F8;border-radius:12px"><tr><td style="padding:16px 18px">'
+    + '<div style="font-family:' + F_DISPLAY + ';font-weight:700;font-size:17px;line-height:1.3;color:#011F5D">So we come ready, just hit reply and tell us:</div>'
+    + '<ol style="margin:10px 0 0;padding:0 0 0 20px;font-family:' + F_BODY + ';font-weight:500;font-size:14px;line-height:1.6;color:#011F5D">'
+    + QUESTIONS.map((q) => '<li style="padding:2px 0">' + esc(q) + '</li>').join('')
+    + '</ol></td></tr></table></td></tr>'
+
     // Steps
-    + '<tr><td class="pad" style="padding:30px 36px 6px">'
+    + '<tr><td class="pad" style="padding:24px 36px 6px">'
     + '<div style="font-family:' + F_MONO + ';font-weight:700;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#7A3DFF;padding-bottom:16px">What happens next</div>'
     + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">' + stepRows + '</table>'
     + '</td></tr>'

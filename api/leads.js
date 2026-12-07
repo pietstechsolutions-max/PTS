@@ -4,6 +4,7 @@
 // visitor to call or text instead — it never fakes a success.
 import nodemailer from 'nodemailer';
 import { customerReplySubject, customerReplyText, customerReplyHtml } from './_lead-email.js';
+import { screenLead } from './_lead-screen.js';
 
 const OWNER_EMAIL = process.env.OWNER_EMAIL || 'pietstechsolutions@gmail.com';
 const PHONE = '631-871-5957';
@@ -99,11 +100,16 @@ export default async function handler(req, res) {
   }
 
   const serviceLabel = SERVICES[lead.service] || lead.service || 'Not specified';
+  const screen = screenLead({ ...lead, service: serviceLabel });
   const rows = [
     ['Name', lead.name], ['Phone', lead.phone], ['Email', lead.email || '-'],
     ['Town / ZIP', lead.town || '-'], ['Service', serviceLabel],
     ['Message', lead.message || '-'], ['From page', lead.page || '/'],
-    ['Source', lead.source], ['Referrer', lead.referrer || 'direct']
+    ['Source', lead.source], ['Referrer', lead.referrer || 'direct'],
+    ['Screen', screen.junk
+      ? 'Looks like sales or spam (score ' + screen.score + '). No auto-reply sent.'
+      : 'Looks real (score ' + screen.score + '). ' + (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email)
+        ? 'Auto-reply sent with 4 quick questions.' : 'No email given, so no auto-reply.')]
   ];
   const text = rows.map(([k, v]) => k + ': ' + v).join('\n');
   const html = '<div style="font-family:Arial,Helvetica,sans-serif;max-width:640px">'
@@ -134,13 +140,16 @@ export default async function handler(req, res) {
        from: '"Piets Website" <' + user + '>',
        to: OWNER_EMAIL,
        replyTo: lead.email || undefined,
-       subject: priorityPrefix + 'New lead: ' + lead.name + ' - ' + serviceLabel + (lead.town ? ' (' + lead.town + ')' : ''),
+       subject: screen.junk
+         ? 'Filtered, looks like sales: ' + lead.name + ' - ' + serviceLabel
+         : priorityPrefix + 'New lead: ' + lead.name + ' - ' + serviceLabel + (lead.town ? ' (' + lead.town + ')' : ''),
        text,
        html
      });
      
      // Send auto-reply to customer if they provided a valid email
-     if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email)) {
+     // Salespeople and bots get no auto-reply (it only invites more of them).
+     if (!screen.junk && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email)) {
        try {
          await transport.sendMail({
            from: '"Piets Technology Solutions" <' + user + '>',
