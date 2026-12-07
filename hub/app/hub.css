@@ -727,3 +727,34 @@ details.vault.net>summary svg{width:18px;height:18px}
 .paybox .or::before,.paybox .or::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.18)}
 .paybox .tick span{font-size:14px;line-height:1.45}
 .paybox .btn svg{width:18px;height:18px}
+/* Job 7: a ticket starts from one of their own things */
+.ticketnew h3{display:flex;align-items:center;justify-content:center;gap:10px;margin:22px 0 10px;font-size:18px}
+.ticketnew h3 span{text-align:left}
+.ticketnew h3:first-child{margin-top:4px}
+.ticketnew h3 i{font-weight:500;font-size:14px;opacity:.75;font-style:normal}
+.stepno{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(180deg,#6fe6ff,#1ec8f4);color:#04163f;font-size:14px;flex:none}
+.choose.things{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:10px}
+.pickone{margin:0;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.18);cursor:pointer;align-items:center}
+.pickone:has(input:checked){border-color:var(--cyan);background:rgba(2,215,245,.1)}
+.pickone input{position:absolute;opacity:0;width:1px;height:1px}
+.pickone input:focus-visible~.ico{outline:3px solid rgba(2,215,245,.45)}
+.pickone .ico{width:40px;height:40px;flex:none}
+.pickone .ico svg{width:20px;height:20px}
+.pickone>span:last-child{display:flex;flex-direction:column;text-align:left;font-weight:650;line-height:1.25}
+.pickone small{font-weight:500;font-size:13px;color:var(--muted);margin-top:2px}
+.pickone.other{border-style:dashed}
+.ticketnew .quick .pill.on{background:linear-gradient(180deg,#6fe6ff,#1ec8f4);color:#04163f}
+.ticketnew [data-ours]{text-align:center}
+.ticketnew [data-ours] label:not(.tick):not(.photo-pick){text-align:left}
+.photo-pick{display:inline-flex;align-items:center;gap:8px;cursor:pointer;margin-top:6px}
+.photo-pick svg{width:18px;height:18px}
+.thumbs{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;justify-content:center}
+.thumbs figure{position:relative;margin:0}
+.thumbs img{width:96px;height:96px;object-fit:cover;border-radius:12px;display:block}
+.thumbs .x{position:absolute;top:-8px;right:-8px;width:28px;height:28px;border-radius:50%;border:0;background:#fff;color:#04163f;font-size:18px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.photos{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:14px 0 4px}
+.photos img{width:140px;height:140px;object-fit:cover;border-radius:14px;display:block;border:1px solid rgba(255,255,255,.2)}
+.lightbox{gap:12px;align-content:center;cursor:zoom-out}
+.lightbox img{max-width:min(96vw,1200px);max-height:80vh;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+/* six tabs on a tablet: one row, a little tighter (the More tab made it wrap at 768) */
+@media (min-width:641px) and (max-width:980px){.tabs .in{flex-wrap:nowrap}.tabs a{padding:10px 11px;font-size:14px;gap:6px;white-space:nowrap}.tabs a svg{width:17px;height:17px}}

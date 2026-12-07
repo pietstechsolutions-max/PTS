@@ -98,6 +98,13 @@ and sees the demo with a notes panel beside it.
 - The owner turns paying in the hub on in Settings ("Paying in the Hub"). Off by default.
 - The old Stripe code is kept as a record. It only runs when Square is not set up and Stripe keys are.
 
+## Tickets only for what Piets provided (job 7, Dec 7 2026)
+
+- A new ticket starts by picking one of the client's own things: a device, a website, a bill, or their hub sign-in. Then what is wrong (one tap on a common problem fills it in), then a photo if they have one.
+- "Something Piets Did Not Set Up" turns into an Ask About This, not a ticket. The server refuses a client ticket that is not about something of theirs.
+- Photos are made smaller on the phone (1600 pixels at most), 3 at a time, real JPEG, PNG or WebP only. Office and client both see them.
+- The client gets a notice when the status changes, in plain words ("is now Waiting on you").
+
 ## Switching it on for real clients (settings on the website host, typed by the owner, never stored in this repo)
 
 | Setting | What it is |

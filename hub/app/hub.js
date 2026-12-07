@@ -177,7 +177,7 @@ const lockedScreen = (title, active) => shell(head(title, 'Locked Until Paid') +
 async function camerasScreen() {
   const r = await api('/devices'); if (!r.ok) return fail(r);
   if (r.full_lock) return lockedScreen('Cameras and Devices', '/cameras');
-  if (!r.devices.length) return shell(head('Cameras and Devices', 'Your Systems') + empty('camera', 'Nothing Here Yet', 'Once we install or take over your cameras, Wi-Fi or door system, it shows up here.', `<a class="btn" href="${BASE}/help/new">Ask Us About It</a>`), '/cameras');
+  if (!r.devices.length) return shell(head('Cameras and Devices', 'Your Systems') + empty('camera', 'Nothing Here Yet', 'Once we install or take over your cameras, Wi-Fi or door system, it shows up here.', `<a class="btn" href="${BASE}/more">Ask Us About It</a>`), '/cameras');
   const sites = {}; for (const d of r.devices) (sites[d.site] ||= []).push(d);
   const stateLine = (d, tag = 'p') => `<${tag} class="state"><i class="dot ${r.locked ? 'off' : d.status}"></i>${r.locked ? 'Paused' : esc(d.status_name)}${d.status_note && !r.locked ? ` <span>&middot; ${esc(d.status_note)}</span>` : ''}</${tag}>`;
   // a camera system: the big card. One button, then the steps, always open.
@@ -203,14 +203,14 @@ async function camerasScreen() {
     // cameras first, then Wi-Fi
     const cams = [...list.filter((d) => d.is_camera), ...list.filter(isWifi)]; const rest = list.filter((d) => !d.is_camera && !isWifi(d));
     return `<h2 class="site reveal">${esc(s)}</h2>${cams.length ? `<div class="devices">${cams.map((d) => (isWifi(d) ? wifiCard(d, r, stateLine) : card(d))).join('')}</div>` : ''}${rest.length ? `<section class="panel reveal also">${rest.map(line).join('')}</section>` : ''}`;
-  }).join('') + (r.locked ? '' : `<p class="fine center reveal">${r.devices.some((d) => d.has_login || d.has_wifi) ? 'Saved passwords are scrambled and only show after a quick code. You can ask us to remove them any time.' : 'We only keep device passwords if you say yes in your Account page.'} Want live view right here? <a href="${BASE}/help/new?about=Cameras">Ask us about a Piet Box streamer</a>.</p>`)
+  }).join('') + (r.locked ? '' : `<p class="fine center reveal">${r.devices.some((d) => d.has_login || d.has_wifi) ? 'Saved passwords are scrambled and only show after a quick code. You can ask us to remove them any time.' : 'We only keep device passwords if you say yes in your Account page.'} Want live view right here? <a href="${BASE}/more">Ask us about a Piet Box streamer</a>.</p>`)
     + `<p class="fine center reveal">The status here is from our last check, not a live alarm.</p>`, '/cameras');
 }
 
 async function websiteScreen() {
   const r = await api('/websites'); if (!r.ok) return fail(r);
   if (r.full_lock) return lockedScreen('Website', '/website');
-  if (!r.websites.length) return shell(head('Website', 'Your Website') + empty('globe', 'No Website With Us Yet', 'Want one? Tell us about your business and we show you a free demo first.', `<a class="btn" href="${BASE}/help/new?about=Website">Ask About a Website</a>`), '/website');
+  if (!r.websites.length) return shell(head('Website', 'Your Website') + empty('globe', 'No Website With Us Yet', 'Want one? Tell us about your business and we show you a free demo first.', `<a class="btn" href="${BASE}/more">Ask About a Website</a>`), '/website');
   const tone = { live: 'good', building: 'info', paused: 'bad', off: 'warn' };
   return shell(head('Website', 'Your Website') + r.websites.map((w) => `<section class="panel reveal web"><span class="ico big">${icon('globe')}</span><h2>${esc(w.name)}</h2>${w.domain ? `<p class="mono">${esc(w.domain)}</p>` : ''}<p>${chip(w.status_name, tone[w.status] || '')}</p>
       ${w.status === 'building' ? `<p class="note">We are building it. ${w.preview ? 'You can look at the preview any time.' : 'Your preview link will show up here.'}</p>` : ''}
@@ -339,31 +339,73 @@ async function helpScreen() {
       <small>${t.number} &middot; ${esc(t.about)} &middot; opened ${date(t.created_at)} &middot; ${plural(t.msgs, 'message')}</small></span><span class="end">${t.urgent ? chip('Urgent', 'bad') : ''}${chip(t.status_name, t.status === 'solved' ? 'good' : t.status === 'waiting' ? 'warn' : 'info')}</span></a>`).join('')}</section>
     <p class="fine center reveal">An emergency? Do not wait on a ticket. Call <a href="tel:${TEL}">631-871-5957</a>, 24/7.</p>`, '/help');
 }
-const QUICK = [['Cameras', 'A camera is offline', 'A Camera Is Offline'], ['Wi-Fi and network', 'Wi-Fi is slow or down', 'Wi-Fi Is Slow Or Down'], ['Website', 'Change something on my website', 'Change My Website'], ['Billing', 'Question about a bill', 'Question About A Bill']];
+/** Job 7: a ticket starts from one of their own things (what Piets installed or runs), then what is wrong, then a photo if they have one.
+ *  Anything Piets did not set up becomes an Ask About This, not a ticket. */
+const WRONG = { Cameras: ['A camera is offline', 'Cannot see my cameras on my phone', 'Recording or playback problem', 'Move or add a camera'],
+  'Wi-Fi and network': ['Wi-Fi is slow or down', 'A spot has weak Wi-Fi', 'Need the Wi-Fi password', 'Something will not connect'],
+  Website: ['Change something on my website', 'My website is down', 'Email is not working', 'Add a page or a photo'],
+  'Door access': ['A door will not open', 'Add or remove a person', 'Keypad or reader problem'], Billing: ['Question about a bill', 'Change how I pay', 'Something looks wrong on a bill'],
+  'Sign-in and account': ['I cannot sign in', 'Add or remove a person', 'Change my phone or email'], Other: ['It stopped working', 'I have a question', 'I want a change'] };
+const KIND_ABOUT = { recorder: 'Cameras', camera: 'Cameras', network: 'Wi-Fi and network', door: 'Door access' };
 async function newTicketScreen() {
   const q = query(); const [d, w] = await Promise.all([api('/devices'), api('/websites')]);
-  const dev = (d.devices || []).find((x) => String(x.id) === q.get('device')); const site = (w.websites || []).find((x) => String(x.id) === q.get('website'));
-  const about = q.get('about') || (site ? 'Website' : dev ? ({ recorder: 'Cameras', camera: 'Cameras', network: 'Wi-Fi and network', door: 'Door access' }[dev.kind] || 'Other') : '');
-  return shell(head('Support', 'Open a Support Ticket') + `<form data-do="ticket" class="panel reveal">
-      <div class="quick">${QUICK.map(([a, s, label]) => `<button type="button" class="pill" data-act="quick" data-about="${esc(a)}" data-subject="${esc(s)}">${esc(label)}</button>`).join('')}</div>
-      <div class="two"><div><label for="about">What is it about?</label><select id="about" name="about" required><option value="">Pick one</option>${(S.pub?.about || []).map((a) => `<option ${a === about ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></div>
-        ${(d.devices || []).length ? `<div><label for="device_id">Which device? <i>(optional)</i></label><select id="device_id" name="device_id"><option value="">Not sure</option>${d.devices.map((x) => `<option value="${x.id}" ${dev && dev.id === x.id ? 'selected' : ''}>${esc(x.site + ': ' + x.label)}</option>`).join('')}</select></div>` : ''}
-        ${(w.websites || []).length ? `<div><label for="website_id">Which website? <i>(optional)</i></label><select id="website_id" name="website_id"><option value="">Not about a website</option>${w.websites.map((x) => `<option value="${x.id}" ${site && site.id === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : ''}</div>
-      <label for="subject">In a few words</label><input id="subject" name="subject" maxlength="140" placeholder="Camera 3 is black" required>
-      <label for="body">What is happening?</label><textarea id="body" name="body" rows="5" placeholder="When did it start? What do you see? Anything you already tried?" required></textarea>
-      <label class="tick"><input type="checkbox" name="urgent"> This is urgent. Something important is down right now.</label>
-      <div class="actions"><button class="btn">Submit Ticket</button><a class="btn ghost" href="${BASE}/help">Cancel</a></div>
+  const devs = d.devices || []; const sites = w.websites || [];
+  const pre = q.get('device') ? 'd' + q.get('device') : q.get('website') ? 'w' + q.get('website') : q.get('about') === 'Billing' ? 'billing' : '';
+  const opt = (v, ic, name, small, about) => `<label class="tick big pickone"><input type="radio" name="pick" value="${v}" data-about="${esc(about)}" ${pre === v ? 'checked' : ''} required><span class="ico">${icon(ic)}</span><span>${esc(name)}<small>${esc(small)}</small></span></label>`;
+  const things = [...devs.map((x) => opt('d' + x.id, x.kind, x.label, [x.site, x.kind_name].filter(Boolean).join(' · '), KIND_ABOUT[x.kind] || 'Other')),
+    ...sites.map((x) => opt('w' + x.id, 'globe', x.name, x.domain || 'Website', 'Website')),
+    opt('billing', 'card', 'A Bill or Payment', 'Billing', 'Billing'), opt('account', 'user', 'My Hub Sign-In', 'Account and people', 'Sign-in and account'),
+    `<label class="tick big pickone other"><input type="radio" name="pick" value="other" required><span class="ico">${icon('plus')}</span><span>Something Piets Did Not Set Up<small>Ask us about it instead</small></span></label>`].join('');
+  return shell(head('Support', 'Open a Support Ticket') + `<form data-do="ticket" class="panel reveal ticketnew">
+      <h3><b class="stepno">1</b><span>What needs help?</span></h3><fieldset class="choose things"><legend class="vh">Pick one of your systems</legend>${things}</fieldset>
+      <div data-notours hidden><p class="note">Piets opens tickets for what we installed or run. For anything else, ask us and we reach out.</p>
+        <label for="ask-what">What is it?</label><input id="ask-what" name="ask_what" maxlength="100" placeholder="My own printer">
+        <label for="ask-note">What is going on?</label><textarea id="ask-note" name="ask_note" rows="3" placeholder="Anything we should know"></textarea>
+        <div class="actions"><button type="button" class="btn" data-act="ask-other">Ask Piets About It</button></div></div>
+      <div data-ours ${pre ? '' : 'hidden'}>
+        <h3><b class="stepno">2</b><span>What is wrong?</span></h3><div class="quick" data-wrong></div>
+        <label for="subject">In a few words</label><input id="subject" name="subject" maxlength="140" placeholder="Camera 3 is black">
+        <label for="body">Tell us more <i>(optional)</i></label><textarea id="body" name="body" rows="4" placeholder="When did it start? What do you see? Anything you already tried?"></textarea>
+        <label class="tick"><input type="checkbox" name="urgent"> This is urgent. Something important is down right now.</label>
+        <h3><b class="stepno">3</b><span>A photo, if you have one <i>(optional)</i></span></h3>
+        <label class="btn ghost photo-pick">${icon('camera')} Add a Photo<input type="file" accept="image/*" data-photos hidden multiple></label><div class="thumbs" data-thumbs></div>
+        <div class="actions"><button class="btn">Send Ticket</button><a class="btn ghost" href="${BASE}/help">Cancel</a></div></div>
       <p class="fine center">We are alerted the moment you send this. An emergency? Call <a href="tel:${TEL}">631-871-5957</a>.</p></form>`, '/help');
 }
+/** A photo for a ticket: made smaller on the phone first (1600 pixels at most), so it sends fast. */
+async function smallPhoto(file) {
+  const url = URL.createObjectURL(file); const img = new Image(); img.src = url; await img.decode();
+  const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)); const cv = document.createElement('canvas');
+  cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+  return cv.toDataURL('image/jpeg', 0.8);
+}
+const PHOTOS = new WeakMap(); // form -> photos picked so far
+const photosOf = (f) => PHOTOS.get(f) || [];
+const drawThumbs = (f) => { const t = f.querySelector('[data-thumbs]'); if (t) t.innerHTML = photosOf(f).map((p, i) => `<figure><img src="${p}" alt="Photo ${i + 1}"><button type="button" class="x" data-act="photo-x" data-i="${i}" aria-label="Remove photo ${i + 1}">&times;</button></figure>`).join(''); };
+document.addEventListener('change', async (e) => {
+  const f = e.target.closest('form'); if (!f) return;
+  if (e.target.matches('[data-photos]')) {
+    const files = [...e.target.files].slice(0, 3 - photosOf(f).length); e.target.value = '';
+    try { PHOTOS.set(f, [...photosOf(f), ...(await Promise.all(files.map(smallPhoto)))].slice(0, 3)); drawThumbs(f); } catch { toast(stuck('That photo could not be opened. Try another one.'), 'bad'); }
+    if (photosOf(f).length >= 3) toast('3 photos is the most per message.', 'info');
+  }
+  if (e.target.name === 'pick' && f.matches('.ticketnew')) {
+    const other = e.target.value === 'other'; f.querySelector('[data-notours]').hidden = !other; f.querySelector('[data-ours]').hidden = other;
+    f.subject.required = !other; f.ask_what.required = other;
+    f.querySelector('[data-wrong]').innerHTML = other ? '' : (WRONG[e.target.dataset.about] || WRONG.Other).map((x) => `<button type="button" class="pill" data-act="wrong" data-text="${esc(x)}">${esc(x)}</button>`).join('');
+  }
+});
+export const photoStrip = (list) => (list && list.length ? `<div class="photos">${list.map((p, i) => `<a href="${p.data}" target="_blank" rel="noopener" data-act="photo-open"><img src="${p.data}" alt="${p.who === 'client' ? 'Photo from the client' : 'Photo from Piets'} ${i + 1}" loading="lazy"></a>`).join('')}</div>` : '');
 export const thread = (msgs, mine) => `<div class="thread">${msgs.length ? msgs.map((m) => `<div class="msg ${m.private ? 'private' : m.who === mine ? 'mine' : 'theirs'}"><p>${esc(m.body)}</p><small>${m.private ? 'Private note' : m.who === mine ? 'You' : esc(m.name)} &middot; ${dateTime(m.created_at)}</small></div>`).join('') : '<p class="fine">No messages yet.</p>'}</div>`;
 async function ticketScreen(id) {
   const r = await api('/tickets/' + id); if (!r.ok) return fail(r);
   const t = r.ticket;
   return shell(`<p class="back reveal"><a href="${BASE}/help">&larr; All Tickets</a></p>${head(t.number + ' · ' + t.about, t.subject, '', `<p>${t.urgent ? chip('Urgent', 'bad') : ''}${chip(t.status_name, t.status === 'solved' ? 'good' : t.status === 'waiting' ? 'warn' : 'info')}</p>`)}
     ${t.device ? `<p class="fine center reveal">About: <a href="${BASE}/cameras">${esc(t.device.site + ': ' + t.device.label)}</a></p>` : ''}${t.website ? `<p class="fine center reveal">About: <a href="${BASE}/website">${esc(t.website.name)}</a></p>` : ''}
-    <section class="panel reveal">${thread(t.messages, 'client')}
+    <section class="panel reveal">${thread(t.messages, 'client')}${photoStrip(t.photos)}
       ${t.status === 'solved' ? '<p class="note">This ticket is solved. Still a problem? Write back and it opens again.</p>' : ''}${t.status === 'waiting' ? '<p class="note warn">We are waiting on your answer to keep going.</p>' : ''}
       <form data-do="reply" data-id="${t.id}"><label for="body">Write back</label><textarea id="body" name="body" rows="3" placeholder="Type your message"></textarea>
+        <label class="btn ghost small photo-pick">${icon('camera')} Add a Photo<input type="file" accept="image/*" data-photos hidden multiple></label><div class="thumbs" data-thumbs></div>
         <div class="actions"><button class="btn">Send</button>${t.status !== 'solved' ? '<button class="btn ghost" name="solved" value="1" data-solved="1">Mark as Resolved</button>' : ''}</div></form></section>
     <p class="fine center reveal">Opened ${dateTime(t.created_at)}${t.closed_at ? ' · solved ' + dateTime(t.closed_at) : ''}</p>`, '/help');
 }
@@ -480,8 +522,13 @@ const DO = {
     const r = await api('/auth/signup', d); if (!r.ok) return mount(signUpScreen(r.error, d));
     Object.assign(S.signin, { id: d.phone || d.email, step: 'code', ways: r.ways || [], office: false, sent_to: r.sent_to, practice_code: r.practice_code || '' }); go('/', true);
   },
-  async ticket(f, d) { const r = await api('/tickets', d); if (!r.ok) return nope(r); await refresh(); toast('Got it. Your ticket is open and we have been alerted.'); go('/help/' + r.id); },
-  async reply(f, d, btn) { const solved = !!(btn && btn.dataset.solved); if (!d.body.trim() && !solved) return; const r = await api(`/tickets/${f.dataset.id}/reply`, { body: d.body, solved }); if (!r.ok) return nope(r); await refresh(); toast(solved ? 'Marked as solved. Thank you!' : 'Sent.'); route(); },
+  async ticket(f, d) {
+    const pick = d.pick || ''; if (!pick || pick === 'other') return;
+    const body = { subject: d.subject, body: d.body, urgent: d.urgent, photos: photosOf(f), about: f.querySelector('input[name=pick]:checked')?.dataset.about,
+      device_id: pick[0] === 'd' ? pick.slice(1) : '', website_id: pick[0] === 'w' ? pick.slice(1) : '' };
+    const r = await api('/tickets', body); if (!r.ok) return nope(r); PHOTOS.delete(f); await refresh(); toast('Got it. Your ticket is open and we have been alerted.'); go('/help/' + r.id);
+  },
+  async reply(f, d, btn) { const solved = !!(btn && btn.dataset.solved); const photos = photosOf(f); if (!d.body.trim() && !solved && !photos.length) return; const r = await api(`/tickets/${f.dataset.id}/reply`, { body: d.body, solved, photos }); if (!r.ok) return nope(r); PHOTOS.delete(f); await refresh(); toast(solved ? 'Marked as solved. Thank you!' : 'Sent.'); route(); },
   async account(f, d) { const r = await api('/account', d); if (!r.ok) return nope(r); await refresh(); toast('Saved.'); route(); },
   async contact(f, d) { const r = await guarded('/account/contact', d); if (r.cancelled) return; if (!r.ok) return nope(r); await refresh(); toast('Saved. We told your old number or email about the change.'); route(); },
   async vault(f, d) { const r = await api('/account/vault-consent', { agree: !!d.agree }); if (!r.ok) return nope(r); toast(d.agree ? 'Thank you. Piets may now keep your device logins.' : 'Saved. No new device logins will be kept.'); route(); },
@@ -587,7 +634,19 @@ const ACT = {
   },
   async 'card-remove'() { const r = await guarded('/account/card/remove'); if (r.cancelled) return; if (!r.ok) return nope(r); toast('Card removed. Square no longer keeps it for Piets.'); route(); },
   async 'practice-pay'(el) { el.disabled = true; const r = await api('/practice/pay/' + el.dataset.ref, { method: el.dataset.method }); if (!r.ok) return nope(r); if (S.me) { await refresh(); go(`/billing/${r.invoice_id}?paid=1`, true); } else { toast('Paid (practice).'); route(); } },
-  quick(el) { const f = el.closest('form'); f.about.value = el.dataset.about; f.subject.value = el.dataset.subject; f.body.focus(); },
+  wrong(el) { const f = el.closest('form'); f.subject.value = el.dataset.text; for (const b of f.querySelectorAll('[data-act=wrong]')) b.classList.toggle('on', b === el); f.body.focus(); },
+  'photo-open'(el) { // a photo, big, in a sheet; a tap anywhere closes it
+    const v = document.createElement('div'); v.className = 'sheet lightbox'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-label', 'Photo');
+    v.innerHTML = `<img src="${el.getAttribute('href')}" alt="${esc(el.querySelector('img')?.alt || 'Photo')}"><button type="button" class="btn small">Close</button>`;
+    const close = () => { v.remove(); document.body.classList.remove('sheet-open'); }; v.addEventListener('click', close);
+    document.body.appendChild(v); document.body.classList.add('sheet-open');
+  },
+  'photo-x'(el) { const f = el.closest('form'); const list = photosOf(f); list.splice(Number(el.dataset.i), 1); PHOTOS.set(f, list); drawThumbs(f); },
+  async 'ask-other'(el) {
+    const f = el.closest('form'); const what = f.ask_what.value.trim(); if (!what) { f.ask_what.focus(); return toast('Tell us what it is.', 'info'); }
+    el.disabled = true; const r = await api('/asks', { about: 'Help with something Piets did not set up: ' + what, note: f.ask_note.value }); el.disabled = false; if (!r.ok) return nope(r);
+    toast('Sent. Piets will reach out about it.'); go('/help');
+  },
   live(el) { // live view from the on-site streamer, played inside the hub
     const v = document.createElement('div'); v.className = 'viewer'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-label', 'Live view: ' + el.dataset.name);
     v.innerHTML = `<div class="vbar"><strong>${esc(el.dataset.name)} &middot; live</strong><button class="btn small" data-act="close-live">Close</button></div><iframe src="${esc(el.dataset.url)}" title="Live camera view" allow="autoplay; fullscreen" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin"></iframe>`;

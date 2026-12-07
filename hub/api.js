@@ -69,8 +69,8 @@ export async function handle(req, env = process.env) {
     const origin = req.headers.origin;
     if (origin) { try { if (new URL(origin).host !== req.headers.host) return bad('Not allowed.', 403); } catch { return bad('Not allowed.', 403); } }
     const rawText = req.raw ? req.raw.toString('utf8') : '';
-    const bigOk = /^\/office\/(clients\/\d+\/demos|demos\/\d+\/next)$/.test(path); // a demo page is one file, up to 3 MB
-    if (rawText.length > (bigOk ? 3300000 : 65536)) return bad(bigOk ? 'That page is too big (3 MB at most).' : 'Too much text.', 413);
+    const bigOk = /^\/office\/(clients\/\d+\/demos|demos\/\d+\/next)$/.test(path) || /^\/(office\/)?tickets(\/\d+\/reply)?$/.test(path); // a demo page is one file, up to 3 MB; a ticket can carry 3 photos
+    if (rawText.length > (bigOk ? 3300000 : 65536)) return bad(bigOk ? 'That is too big (3 MB at most). Try fewer or smaller photos.' : 'Too much text.', 413);
     if (rawText) { try { body = JSON.parse(rawText); } catch { return bad('Could not read that.'); } }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return bad('Could not read that.');
   }
@@ -250,7 +250,7 @@ export async function handle(req, env = process.env) {
       const t = await H.getTicket(db, Number(x[1]));
       if (!t || t.user_id !== acc.id) return bad('Not found.', 404);
       if (m === 'GET' && !x[2]) return json(200, { ok: true, ticket: t });
-      if (m === 'POST' && x[2]) { const r = await H.replyTicket(db, c, me, t.id, { body: body.body, solved: body.solved }); return json(r.status || 200, r); }
+      if (m === 'POST' && x[2]) { const r = await H.replyTicket(db, c, me, t.id, { body: body.body, solved: body.solved, photos: body.photos }); return json(r.status || 200, r); }
     }
     if (is('POST', /^\/account$/)) { const r = await H.saveAccount(db, me, body); return json(r.ok ? 200 : 400, r); }
     // one more person on the account: the account holder adds them; the office is told; they pick their own password from an invite

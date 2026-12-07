@@ -1,6 +1,6 @@
 // Piets Client Hub - the office (the owner and techs). Loaded only for staff. Plain words, big rows, nothing hidden in menus.
 import { esc, money, date, dateTime, plural, api, go, query, toast, nope, icon, chip, empty, BASE, TEL, guarded, PREVIEW } from './ui.js';
-import { S, shell, register, rerender, thread, refresh } from './hub.js';
+import { S, shell, register, rerender, thread, refresh, photoStrip } from './hub.js';
 import * as RV from './review.js';
 
 const tabs = () => (S.me.owner
@@ -208,7 +208,7 @@ async function ticket(id) {
   const t = r.ticket; const c = r.client;
   return frame(`<p class="back reveal"><a href="${BASE}/office/tickets">&larr; All Tickets</a></p>
     ${head(t.number + ' · ' + t.about, t.subject, '', `<p>${tchip(t)}</p><p class="fine">From <a href="${BASE}/office/clients/${c.id}">${esc(c.name)}</a>${c.company ? ', ' + esc(c.company) : ''}${c.phone ? ` &middot; <a href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}">${esc(c.phone)}</a>` : ''}${t.device ? ' &middot; about ' + esc(t.device.site + ': ' + t.device.label) : ''}${t.website ? ' &middot; about ' + esc(t.website.name) : ''}</p>`)}
-    <section class="panel reveal">${thread(t.messages, 'piets')}
+    <section class="panel reveal">${thread(t.messages, 'piets')}${photoStrip(t.photos)}
       <form data-do="o-reply" data-id="${t.id}">${f('Write to the client', '<textarea name="body" rows="3" placeholder="Type your message"></textarea>')}
         <label class="tick"><input type="checkbox" name="private"> Private note. The client does not see it and gets no message.</label>
         <div class="two">${f('Set it to', sel('status', [['', 'Leave as it is'], ['working', 'Being worked on'], ['waiting', 'Waiting on client'], ['solved', 'Solved'], ['open', 'New']], ''))}${f('Who is on it', inp('owner_name', t.owner_name, 'placeholder="Field Tech"'))}</div>

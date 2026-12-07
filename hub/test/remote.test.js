@@ -89,7 +89,7 @@ test('live mode over the hosted-database format: sign-up, sign-in, tickets, invo
   const v = await nina.post('/auth/code/check', { code, remember: true });
   assert.equal(v.status, 200); assert.match(v.cookie, /hub_s=[\w-]+; Path=\/; HttpOnly; Secure; SameSite=Lax/); assert.match(v.cookie, /hub_d=[\w-]+; Path=\/; HttpOnly; Secure/);
   assert.equal((await nina.get('/me')).j.user.name, 'Nina Park');
-  const t = await nina.post('/tickets', { about: 'Cameras', subject: 'Camera 2 is offline', body: 'Since this morning.', urgent: true });
+  const t = await nina.post('/tickets', { about: 'Sign-in and account', subject: 'Cannot add my manager', body: 'Since this morning.', urgent: true });
   assert.equal(t.status, 200);
 
   // the owner signs in and works the ticket and the money

@@ -677,7 +677,11 @@ export async function squareCustomers(db, c, q = '') {
 }
 
 // ---------- tickets ----------
-export const ABOUT = ['Cameras', 'Wi-Fi and network', 'Website', 'Billing', 'Door access', 'Computers and IT', 'Other'];
+export const ABOUT = ['Cameras', 'Wi-Fi and network', 'Website', 'Billing', 'Sign-in and account', 'Door access', 'Computers and IT', 'Other'];
+// job 7: a client's ticket starts from one of their own things; these two are always theirs
+const ALWAYS_OURS = ['Billing', 'Sign-in and account'];
+const KIND_ABOUT = { recorder: 'Cameras', camera: 'Cameras', network: 'Wi-Fi and network', door: 'Door access', piet_box: 'Other', other: 'Other' };
+const plural2 = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 export const TICKET_STATES = { open: 'Open', working: 'Being worked on', waiting: 'Waiting on you', solved: 'Solved' };
 export const tktNo = (id) => 'TKT-' + (1000 + Number(id));
 const shapeTicket = (t) => ({ id: t.id, number: tktNo(t.id), user_id: t.user_id, about: t.about, urgent: !!t.urgent, subject: t.subject, status: t.status, status_name: TICKET_STATES[t.status] || t.status, owner_name: t.owner_name, device_id: t.device_id, website_id: t.website_id, created_at: t.created_at, updated_at: t.updated_at, closed_at: t.closed_at });
@@ -692,26 +696,50 @@ export async function getTicket(db, id, { withPrivate = false } = {}) {
   const msgs = await db.all(`SELECT id, who, name, body, private, created_at FROM ticket_msgs WHERE ticket_id = ? ${withPrivate ? '' : 'AND private = 0'} ORDER BY id`, [id]);
   const dev = t.device_id ? await db.get('SELECT id, label, site, kind FROM devices WHERE id = ?', [t.device_id]) : null;
   const site = t.website_id ? await db.get('SELECT id, name, domain FROM websites WHERE id = ?', [t.website_id]) : null;
-  return { ...shapeTicket(t), messages: msgs.map((m) => ({ ...m, private: !!m.private })), device: dev ? { id: dev.id, label: dev.label || KINDS[dev.kind], site: dev.site } : null, website: site ? { id: site.id, name: site.name || site.domain } : null };
+  const photos = await db.all('SELECT id, who, data, created_at FROM ticket_photos WHERE ticket_id = ? ORDER BY id', [id]);
+  return { ...shapeTicket(t), photos, messages: msgs.map((m) => ({ ...m, private: !!m.private })), device: dev ? { id: dev.id, label: dev.label || KINDS[dev.kind], site: dev.site } : null, website: site ? { id: site.id, name: site.name || site.domain } : null };
+}
+/** Photos sent with a ticket: real JPEG, PNG or WebP pictures only, about 1.5 MB at most each, 3 at a time. */
+export function photoProblem(list) {
+  if (list == null) return '';
+  if (!Array.isArray(list) || list.length > 3) return 'Send 3 photos at most.';
+  for (const d of list) {
+    const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(d || ''));
+    if (!m) return 'That photo could not be read. Try another one.';
+    const buf = Buffer.from(m[2].slice(0, 24), 'base64'); const size = Math.floor(m[2].length * 3 / 4);
+    const real = m[1] === 'jpeg' ? buf[0] === 0xff && buf[1] === 0xd8 : m[1] === 'png' ? buf.toString('hex', 0, 4) === '89504e47' : buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WEBP';
+    if (!real) return 'That photo could not be read. Try another one.';
+    if (size > 1600000) return 'That photo is too big. Try a smaller one.';
+  }
+  return '';
+}
+async function keepPhotos(db, ticketId, actor, list, byClient) {
+  for (const d of list || []) await db.run('INSERT INTO ticket_photos (ticket_id, user_id, who, data, created_at) VALUES (?, ?, ?, ?, ?)', [ticketId, actor.id, byClient ? 'client' : 'piets', d, now()]);
 }
 export async function openTicket(db, c, actor, user, b) {
   const subject = text(b.subject, 140); const body = text(b.body, 4000);
   if (!subject && !body) return { ok: false, error: 'Tell us what is going on so we can help.' };
-  const byClient = actor.id === user.id;
+  const byClient = actor.role === 'client';
+  const pp = photoProblem(b.photos); if (pp) return { ok: false, error: pp };
   if (byClient && !(await allow(db, 'tickets:' + user.id, 10, 60))) return { ok: false, error: `That is a lot of tickets in one hour. Please call ${c.phone} so we can help right now.`, status: 429 };
   const dev = b.device_id ? await db.get('SELECT id FROM devices WHERE id = ? AND user_id = ?', [Number(b.device_id), user.id]) : null;
   const site = b.website_id ? await db.get('SELECT id FROM websites WHERE id = ? AND user_id = ?', [Number(b.website_id), user.id]) : null;
-  const about = ABOUT.includes(b.about) ? b.about : 'Other';
+  // job 7: a client opens a ticket only for something Piets installed or runs; anything else is an Ask About This
+  if (byClient && !dev && !site && !ALWAYS_OURS.includes(b.about)) return { ok: false, not_ours: true, error: 'Pick one of your own systems from Piets first. For anything else, use Ask Piets About It.' };
+  const about = dev ? KIND_ABOUT[(await db.get('SELECT kind FROM devices WHERE id = ?', [dev.id])).kind] || 'Other' : site ? 'Website' : ABOUT.includes(b.about) ? b.about : 'Other';
   const r = await db.run("INSERT INTO tickets (user_id, device_id, website_id, about, urgent, subject, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)", [user.id, dev?.id || null, site?.id || null, about, b.urgent ? 1 : 0, subject || about + ' help', now(), now()]);
-  if (body) await db.run('INSERT INTO ticket_msgs (ticket_id, who, name, body, private, created_at) VALUES (?, ?, ?, ?, 0, ?)', [r.id, byClient ? 'client' : 'piets', byClient ? fullName(user) : c.name, body, now()]);
+  if (body) await db.run('INSERT INTO ticket_msgs (ticket_id, who, name, body, private, created_at) VALUES (?, ?, ?, ?, 0, ?)', [r.id, byClient ? 'client' : 'piets', byClient ? fullName(actor) : c.name, body, now()]);
+  await keepPhotos(db, r.id, actor, b.photos, byClient);
   await log(db, actor.id, user.id, 'ticket opened', tktNo(r.id));
-  if (byClient) await tellOffice(db, c, `${b.urgent ? 'URGENT ' : ''}Ticket ${tktNo(r.id)} from ${fullName(user)} (${prettyPhone(user.phone) || user.email}): ${about} - ${subject}. ${c.base}/hub/office/tickets/${r.id}`);
+  if (byClient) await tellOffice(db, c, `${b.urgent ? 'URGENT ' : ''}Ticket ${tktNo(r.id)} from ${fullName(actor)} (${prettyPhone(actor.phone) || actor.email}): ${about} - ${subject}.${(b.photos || []).length ? ` ${plural2(b.photos.length, 'photo')} attached.` : ''} ${c.base}/hub/office/tickets/${r.id}`);
   return { ok: true, id: r.id };
 }
 export async function replyTicket(db, c, actor, id, b) {
   const t = await db.get('SELECT * FROM tickets WHERE id = ? AND archived = 0', [id]);
   if (!t) return { ok: false, error: 'Ticket not found.', status: 404 };
   const byClient = actor.role === 'client'; const body = text(b.body, 4000); const priv = !byClient && !!b.private;
+  const pp = photoProblem(b.photos); if (pp) return { ok: false, error: pp };
+  await keepPhotos(db, id, actor, b.photos, byClient);
   if (body) await db.run('INSERT INTO ticket_msgs (ticket_id, who, name, body, private, created_at) VALUES (?, ?, ?, ?, ?, ?)', [id, byClient ? 'client' : 'piets', byClient ? fullName(actor) : c.name, body, priv ? 1 : 0, now()]);
   let next = t.status;
   if (byClient) next = b.solved ? 'solved' : body && (t.status === 'solved' || t.status === 'waiting') ? 'open' : t.status;
@@ -720,9 +748,10 @@ export async function replyTicket(db, c, actor, id, b) {
   if (!byClient && 'urgent' in b) await db.run('UPDATE tickets SET urgent = ? WHERE id = ?', [b.urgent ? 1 : 0, id]);
   await db.run("UPDATE tickets SET status = ?, closed_at = CASE WHEN ? = 'solved' THEN COALESCE(closed_at, ?) ELSE NULL END, updated_at = ? WHERE id = ?", [next, next, now(), now(), id]);
   await log(db, actor.id, t.user_id, priv ? 'private note on ticket' : 'wrote on ticket', tktNo(id));
-  if (!priv && (body || next !== t.status)) {
+  if (!priv && (body || next !== t.status || (b.photos || []).length)) {
     if (byClient) await tellOffice(db, c, `Reply on ${tktNo(id)} from ${fullName(actor)}: "${body.slice(0, 120)}" ${c.base}/hub/office/tickets/${id}`);
-    else { const u = await db.get('SELECT * FROM users WHERE id = ?', [t.user_id]); await tell(db, c, u, `Ticket ${tktNo(id)}`, next === 'solved' && !body ? `${c.name}: ticket ${tktNo(id)} is marked solved. Still a problem? Write back: ${c.base}/hub/help/${id}` : `${c.name}: new reply on ticket ${tktNo(id)}. Read it: ${c.base}/hub/help/${id}`, 'ticket'); }
+    else { const u = await db.get('SELECT * FROM users WHERE id = ?', [t.user_id]); await tell(db, c, u, `Ticket ${tktNo(id)}`, next === 'solved' && !body ? `${c.name}: ticket ${tktNo(id)} is marked solved. Still a problem? Write back: ${c.base}/hub/help/${id}`
+      : next !== t.status ? `${c.name}: ticket ${tktNo(id)} is now "${TICKET_STATES[next]}".${body ? ' There is a new reply too.' : ''} ${c.base}/hub/help/${id}` : `${c.name}: new reply on ticket ${tktNo(id)}. Read it: ${c.base}/hub/help/${id}`, 'ticket'); }
   }
   return { ok: true };
 }

@@ -245,7 +245,7 @@ test('tickets: client opens, office is told, office replies, client is told, pri
   const note = await db.get("SELECT body FROM outbox WHERE kind = 'office' ORDER BY id DESC LIMIT 1");
   assert.equal((await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'office'")).n, n0 + 1); assert.match(note.body, /URGENT/); assert.match(note.body, /TKT-\d{4}/);
   const sneaky = await a.post('/tickets', { about: 'Cameras', subject: 'Sneaky', body: 'x', device_id: foreign.id });
-  assert.equal((await db.get('SELECT device_id FROM tickets WHERE id = ?', [sneaky.j.id])).device_id, null, 'cannot attach someone else\'s device');
+  assert.equal(sneaky.j.not_ours, true, 'cannot open a ticket on someone else\'s device (job 7: it is not theirs, so it is not a ticket)');
   // office queue: urgent first
   const q = (await office.get('/office/tickets')).j.tickets;
   assert.equal(q[0].subject, 'Front door camera is blurry'); assert.equal(q[0].client, 'Demo Customer');
@@ -263,8 +263,8 @@ test('tickets: client opens, office is told, office replies, client is told, pri
   const sam = person(); await sam.signIn('631-555-0103');
   assert.equal((await sam.get('/tickets/' + made.j.id)).status, 404);
   assert.equal((await sam.post(`/tickets/${made.j.id}/reply`, { body: 'not mine' })).status, 404);
-  for (let i = 0; i < 10; i++) assert.equal((await sam.post('/tickets', { about: 'Other', subject: 'Flood ' + i, body: 'x' })).status, 200);
-  assert.equal((await sam.post('/tickets', { about: 'Other', subject: 'Flood 11', body: 'x' })).status, 429);
+  for (let i = 0; i < 10; i++) assert.equal((await sam.post('/tickets', { about: 'Billing', subject: 'Flood ' + i, body: 'x' })).status, 200);
+  assert.equal((await sam.post('/tickets', { about: 'Billing', subject: 'Flood 11', body: 'x' })).status, 429);
 });
 
 test('late payments: reminders once per step, pause on the set day, paused client can still pay and get help, paying turns it back on at once', async () => {
@@ -770,4 +770,39 @@ test('job 6: pay in the card box, save a card only with the exact consent words 
     const acc3 = await db.get('SELECT * FROM users WHERE id = ?', [me]);
     assert.equal((await H.removeCard(db, c, acc3, acc3)).ok, true); assert.ok(seen.some((x) => x.path === '/v2/cards/ccof%3Anew/disable'));
   } finally { fake.close(); await H.saveSettings(db, { square_pay: '0' }); }
+});
+
+test('job 7: a ticket starts from their own system; anything else is an Ask; photos are real pictures, 3 at most; status changes are told', async () => {
+  await db.run("UPDATE users SET status = 'active', paused_at = NULL, locked_at = NULL, pause_reason = '', hold_until = '2099-12-31' WHERE phone = '+16315550100'");
+  const a = person(); await a.signIn('631-555-0100');
+  const devs = (await a.get('/devices')).j.devices; const cams = devs.find((d) => d.label === 'Shop cameras'); const net = devs.find((d) => d.kind === 'network');
+  // nothing picked, or someone else's device: not a ticket
+  const loose = await a.post('/tickets', { about: 'Cameras', subject: 'My own printer is jammed' });
+  assert.equal(loose.status, 400); assert.equal(loose.j.not_ours, true); assert.match(loose.j.error, /Ask Piets About It/);
+  const samDev = (await db.get("SELECT d.id FROM devices d JOIN users u ON u.id = d.user_id WHERE u.phone = '+16315550103' LIMIT 1"));
+  if (samDev) assert.equal((await a.post('/tickets', { device_id: samDev.id, subject: 'Not mine' })).j.not_ours, true);
+  // their own device: the topic comes from the device itself
+  const jpg = 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300, 7)]).toString('base64');
+  const t = await a.post('/tickets', { device_id: net.id, about: 'Billing', subject: 'Wi-Fi is slow or down', body: 'Since this morning.', photos: [jpg] });
+  assert.equal(t.status, 200);
+  const got = (await a.get('/tickets/' + t.j.id)).j.ticket;
+  assert.deepEqual([got.about, got.device.label, got.photos.length, got.photos[0].who], ['Wi-Fi and network', 'Shop Wi-Fi and network', 1, 'client']);
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'office' ORDER BY id DESC LIMIT 1")).body, /1 photo attached/);
+  // a bill and the sign-in are always theirs
+  assert.equal((await a.post('/tickets', { about: 'Billing', subject: 'Question about a bill' })).status, 200);
+  assert.equal((await a.post('/tickets', { about: 'Sign-in and account', subject: 'Add or remove a person' })).status, 200);
+  // photos: fakes and too many are refused with plain words
+  const fake = 'data:image/jpeg;base64,' + Buffer.from('<script>alert(1)</script>').toString('base64');
+  assert.match((await a.post('/tickets', { device_id: cams.id, subject: 'x', photos: [fake] })).j.error, /could not be read/);
+  assert.match((await a.post('/tickets', { device_id: cams.id, subject: 'x', photos: [jpg, jpg, jpg, jpg] })).j.error, /3 photos at most/);
+  assert.match((await a.post('/tickets', { device_id: cams.id, subject: 'x', photos: ['data:image/svg+xml;base64,PHN2Zz4='] })).j.error, /could not be read/);
+  // a photo in a reply; the office sees photos; a status change is told in plain words
+  assert.equal((await a.post(`/tickets/${t.j.id}/reply`, { body: '', photos: [jpg] })).status, 200);
+  const owner = person(); await owner.signIn('office@example.com');
+  assert.equal((await owner.get('/office/tickets/' + t.j.id)).j.ticket.photos.length, 2);
+  await owner.post(`/office/tickets/${t.j.id}/reply`, { body: '', status: 'waiting' });
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'ticket' ORDER BY id DESC LIMIT 1")).body, /is now "Waiting on you"/);
+  // something Piets did not set up becomes an Ask About This
+  const ask = await a.post('/asks', { about: 'Help with something Piets did not set up: my own printer', note: 'It jams.' });
+  assert.equal(ask.status, 200); assert.match((await db.get('SELECT about FROM asks ORDER BY id DESC LIMIT 1')).about, /my own printer/);
 });

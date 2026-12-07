@@ -96,6 +96,9 @@ export const SCHEMA = [
   // jobs 3 and 5 (Dec 7 2026): the client's own edits to a demo (a suggested version), and the one link that opens one demo with a code
   `CREATE TABLE IF NOT EXISTS demo_suggestions (
     id INTEGER PRIMARY KEY AUTOINCREMENT, demo_id INTEGER NOT NULL, by_id INTEGER, html TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL, decided_at TEXT)`,
+  // job 7 (Dec 7 2026): photos on a ticket (made smaller on the phone first; at most 3 at a time)
+  `CREATE TABLE IF NOT EXISTS ticket_photos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id INTEGER NOT NULL, user_id INTEGER, who TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL)`,
   // job 6 (Dec 7 2026): a bank transfer started in Square, waiting for Square's notice that it went through
   `CREATE TABLE IF NOT EXISTS pay_pending (
     id INTEGER PRIMARY KEY AUTOINCREMENT, provider_id TEXT NOT NULL UNIQUE, invoice_id INTEGER NOT NULL, user_id INTEGER NOT NULL, method TEXT NOT NULL,
