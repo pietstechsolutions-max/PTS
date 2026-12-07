@@ -101,3 +101,14 @@ ALSO BE A LOGIN FOR CLIENTS ON THE TOP OF THE SITE...")
                   demo cards as wide as the tiles on tablet, purple rule on the sign-in page.
                 - These last changes were tested (three sizes) and looked at, but not seen by a third reviewer (two rounds is the limit).
                 - Cause worth remembering: scrollIntoView inside a frame also scrolls the page around the frame.
+
+ Client Hub LOOK v2 "Control Room" (Dec 7 2026, 12:45 AM). The owner rejected the first look ("background, layout, no automation or 3d").
+                - Call: FRESH on the look only. The hub is an app with real logic, so its markup and rules stay; the look was redone.
+                - New world: deep navy to navy-purple with a live 3D signal field (hub/app/field.js, one WebGL draw call of points in real
+                  perspective, leans with the pointer and the scroll, about 30 pictures a second, steps itself down on slow screens,
+                  still picture when 3D is off). Glass panels, tiles that lean in 3D toward the pointer, a rotating ring on the status
+                  ball, blocks swing in, tile numbers count up, signature cyan-blue-purple on every action. Bills stay white paper.
+                - Layout: 1,180 px wide, panels sit two across on a computer, floating glass dock on the phone.
+                - Three directions on paper: A Control Room (built), B glass over a real job photo, C light studio with a 3D device hero.
+                - Blind review (old against new): "better: yes", verdict "fix" (8 items). All 8 worked on and looked at; not re-reviewed.
+                - Tests on the new look: hub 10 pass; t_review21 at 1440, 768, 390; t_reviewprev21 at 1440, 390. Captures: cap_hub22.py.
