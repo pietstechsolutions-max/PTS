@@ -107,19 +107,29 @@
       "permanent": true
     },
     {
-      "source": "/coverage",
-      "destination": "/design-studio?mode=coverage",
-      "permanent": true
-    },
-    {
-      "source": "/coverage.html",
-      "destination": "/design-studio?mode=coverage",
-      "permanent": true
-    },
-    {
       "source": "/contact-us",
       "destination": "/contact",
       "permanent": true
+    },
+    {
+      "source": "/websites-demo",
+      "destination": "/websites#build",
+      "permanent": false
+    },
+    {
+      "source": "/websites-demo.html",
+      "destination": "/websites#build",
+      "permanent": false
+    },
+    {
+      "source": "/design-studio-demo",
+      "destination": "/design-studio#studio",
+      "permanent": false
+    },
+    {
+      "source": "/design-studio-demo.html",
+      "destination": "/design-studio#studio",
+      "permanent": false
     }
   ],
   "rewrites": [

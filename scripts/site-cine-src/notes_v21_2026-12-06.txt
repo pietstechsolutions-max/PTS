@@ -1,0 +1,33 @@
+v21 - Dec 6 2026 (Matt, 6:51 PM: "go look over my website make improvements, improve the website builder and design studios for the
+cameras and lighting based of all the new skills i gave you and make everything real and also test and confirm everything works from
+start to finish and make sure its just not a test demo"; 7:37 PM: "i want my menu and task bar to be glassy instead of that solid blue
+color ... check all my other saved videos")
+
+WHAT CHANGED
+ Design Studio  - design-studio.html and lighting.html now hold the real tool (assets/cine/tools21/studio21.js): the visitor's own photo
+                  (or one of two sample pictures), cameras placed and aimed by hand, roofline lights drawn point by point, Save The Picture,
+                  Send It To Piets (POST /api/leads with the picture attached as design.jpg). The old "open the demo" band and the page
+                  design-studio-demo.html are retired (copy kept in the cloud workspace archive; /design-studio-demo redirects to /design-studio#studio).
+ Website Builder- websites.html holds the real builder (assets/cine/tools21/builder21.js): 4 steps, the visitor's logo and photos, the demo
+                  site built on the page by the existing Site Studio engine, sent to the office through /api/site-demo and /api/site-intake.
+                  websites-demo.html is retired (/websites-demo redirects to /websites#build).
+ api/leads.js   - takes an optional picture (JPEG or PNG data URL under 2.9 MB) and attaches it to the office email.
+ vercel.json    - the two redirects above; /coverage no longer points at the retired studio mode.
+ Glass menu     - one.css v21 block: the menu pill, the Residential / Commercial tabs, the scrolled top band, the open menu and the phone
+                  bottom bar are frosted glass (backdrop blur + light edge) instead of solid blue. Falls back to the solid look where a
+                  browser has no backdrop blur, on slow screens (film-lite) and for people who ask for less transparency.
+ Glass bug found in real Chrome - the bar had view-transition-name always on (site.css). An element with that name is a backdrop root, so
+                  nothing inside the bar could blur the page behind it: the "glass" was only a tint. site.js and shell14.js (from
+                  mkshell15.py) now keep the name only while a page change runs. Proof: scripts/site-cine-src/v21/vt21.py.
+
+TESTS (cloud workspace, headless Chrome, local copy of the site with the real /api code and a local mail catcher - nothing left the machine)
+ t_studio21.py   /design-studio 1440 and 768, /lighting 390 : ALL PASS (first tap to the office email with the picture attached)
+ t_builder21.py  1440, 390, 390 with the office API cut off  : ALL PASS (demo built, two office emails, honest failure text)
+ t_forms21.py    55 pages with a quote form                  : 55 said sent, 55 emails arrived
+ Real Chrome (Matt's): glass menu, open menu, Design Studio (place and remove a camera, Lighting mode), Website Builder first step: looked at.
+
+NOT TESTED
+ The new tools on the real host (the Vercel preview asks for a Vercel login). Real iPhone, Safari on a Mac, Firefox.
+ Whether the page-change fade still keeps the bar still in real Chrome was checked by script only (name comes back at pageswap), not by eye.
+
+Sources for this round: scripts/site-cine-src/v21/.

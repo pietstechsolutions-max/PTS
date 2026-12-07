@@ -666,3 +666,13 @@ document.addEventListener("click", e => {
 
 /* ---------- v16.3: on a phone the six groups at the bottom of the page start closed (tap a group to open it); without this script they are all open */
 if (window.matchMedia && matchMedia("(max-width: 620px)").matches) document.querySelectorAll("details.fg16").forEach(d => d.removeAttribute("open"));
+
+/* ---------- v21: the bar keeps its page-change name only while a page change runs. An element with a view-transition-name is a backdrop root, so with the name always on, the glass menu could not blur the page behind it (found Dec 6 2026 in real Chrome). */
+(function () {
+  const bars = Array.prototype.slice.call(document.querySelectorAll(".top")); if (!bars.length) return;
+  const off = () => bars.forEach(b => { b.style.viewTransitionName = "none"; }), on = () => bars.forEach(b => { b.style.viewTransitionName = ""; });
+  let t = setTimeout(off, 900);
+  addEventListener("pagereveal", e => { clearTimeout(t); if (e.viewTransition) e.viewTransition.finished.then(off, off); else off(); });
+  addEventListener("pageswap", e => { if (e.viewTransition) on(); });
+  addEventListener("pageshow", e => { if (e.persisted) t = setTimeout(off, 900); });
+})();

@@ -233,7 +233,8 @@ if (existsSync(V3)) { cpSync(V3, PUB, { recursive: true, force: true }); console
 const CINE = join(ROOT, 'scripts', 'site-cine');
 /* ---- Dec 5 2026 (v16): every tool page gets a front page of the new site (scripts/site-cine/X.html).
    The working tool itself (register, console, wizard, studio) lives on, unchanged, at X-demo.html. ---- */
-const DEMO16 = ['payments', 'piet-box', 'ghost-kitchen', 'apps', 'websites', 'portal', 'fieldhq', 'design-studio',
+// v21 (Dec 6 2026): 'websites' and 'design-studio' left this list. Their tools were rebuilt into the new pages themselves (assets/cine/tools21).
+const DEMO16 = ['payments', 'piet-box', 'ghost-kitchen', 'apps', 'portal', 'fieldhq',
   'partners', 'fleet', 'financing', 'coverage', 'plan'];   // v16.3 (Dec 5 2026, evening): the last tool pages get fronts of the new site too
 const FRONT16_IDS = new Set(['quote', 'demo', 'inside', 'top', 'main', 'apply', 'partner']);
 if (existsSync(CINE)) for (const n of DEMO16) {

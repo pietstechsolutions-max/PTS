@@ -603,3 +603,23 @@ button.rc16{font:inherit;border:0;cursor:pointer;width:100%;color:#fff;-webkit-a
 html body footer.foot{background:linear-gradient(180deg,#12347e 0%,#0d2868 50%,#0a2058 100%)!important}
 .foot a.mark::before,.foot a.mark::after,.foot a.mark span::before,.foot a.mark span::after{display:none!important;content:none!important}
 .foot a.mark span{-webkit-text-stroke:0!important;text-stroke:0!important;text-shadow:none!important}   /* the outline stroke drew the P's inner contour as a small box */
+
+/* ================= v21 (Matt, Dec 6 2026, 7:37 PM): "i want my menu and task bar to be glassy instead of that solid blue color" =================
+   Glass = a see-through tint, a blur of what is behind it and a light edge. Only on the bars and the open menu (small areas), so scrolling stays smooth.
+   No "html" in these selectors: the same rules also dress the bar inside the shadow root on the tool pages.
+   On a slow device (film-lite), or when the visitor asks the system for less transparency, the blur is dropped and the tint gets denser. */
+.top .nav.nav,.navwrap .nav.nav,.top.air16 .nav.nav,.top .aud.aud,.navwrap .aud.aud,.mbar.mbar{
+  background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.05)) padding-box,linear-gradient(rgba(6,16,48,.34),rgba(6,16,48,.34)) padding-box,linear-gradient(120deg,rgba(255,255,255,.62),rgba(255,255,255,.1) 36%,rgba(2,215,245,.42) 70%,rgba(255,255,255,.36)) border-box;
+  border:1px solid transparent;-webkit-backdrop-filter:blur(18px) saturate(175%);backdrop-filter:blur(18px) saturate(175%);
+  box-shadow:0 10px 34px rgba(1,8,30,.3),inset 0 1px 0 rgba(255,255,255,.32),inset 0 -1px 0 rgba(255,255,255,.06)}
+.top .nav.nav a,.top .nav.nav button,.mbar.mbar a{text-shadow:0 1px 2px rgba(0,8,30,.4)}
+.mbar.mbar a.q{text-shadow:none}
+.mm-in.mm-in{background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.03)),rgba(7,16,50,.5);-webkit-backdrop-filter:blur(30px) saturate(180%) brightness(.8);backdrop-filter:blur(30px) saturate(180%) brightness(.8);
+  box-shadow:0 34px 70px rgba(0,4,20,.5),inset 0 0 0 1px rgba(255,255,255,.2),inset 0 1px 0 rgba(255,255,255,.36)}
+.top.solid:not(.air16):not(.mm-open)::before{opacity:1!important;inset:0!important;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.02)),rgba(7,18,54,.42)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(175%);backdrop-filter:blur(18px) saturate(175%);box-shadow:inset 0 -1px 0 rgba(255,255,255,.16),0 12px 30px rgba(1,8,30,.22)}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
+  .top .nav.nav,.navwrap .nav.nav,.top.air16 .nav.nav,.top .aud.aud,.navwrap .aud.aud,.mbar.mbar{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)) padding-box,linear-gradient(rgba(6,16,48,.86),rgba(6,16,48,.86)) padding-box,linear-gradient(120deg,rgba(255,255,255,.5),rgba(2,215,245,.4)) border-box}
+  .mm-in.mm-in{background:rgba(7,16,50,.95)}.top.solid:not(.air16):not(.mm-open)::before{background:rgba(7,18,54,.92)!important}}
+.film-lite .top .nav.nav,.film-lite .navwrap .nav.nav,.film-lite .top .aud.aud,.film-lite .mbar.mbar,.film-lite .mm-in.mm-in,.film-lite .top.solid::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background-color:rgba(7,16,50,.82)}
+@media (prefers-reduced-transparency:reduce){.top .nav.nav,.navwrap .nav.nav,.top .aud.aud,.mbar.mbar,.mm-in.mm-in,.top.solid::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background-color:rgba(7,16,50,.9)}}
