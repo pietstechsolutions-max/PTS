@@ -194,7 +194,7 @@
     // v19.1 (after the fresh review: "navy boxes floating on a ghost photo"): behind the ordinary sections the picture is sharp, only lightly
     // dimmed, and it CHANGES from section to section - the page's own pictures, last one first. The change runs on the clock, like the scenes.
     var nowB = performance.now(), sy19 = window.pageYOffset || 0;
-    if (!W.bdT || nowB - W.bdT > 700) { W.bdT = nowB; W.bdTops = []; var secs19 = document.querySelectorAll('.after > section:not(.scn)');
+    if (!W.bdTops) { W.bdTops = [];   /* v22.1: section tops are read once after each measure(), not every 700 ms mid-scroll (forced layout = hitch) */ var secs19 = document.querySelectorAll('.after > section:not(.scn)');
       for (var q19 = 0; q19 < secs19.length; q19++) { var t19 = secs19[q19].getBoundingClientRect().top + sy19; if (t19 >= s.end - vh) W.bdTops.push(t19); } }
     var k19 = 0; for (var r19 = 0; r19 < W.bdTops.length; r19++) { if (sy19 + vh * 0.6 >= W.bdTops[r19]) k19++; }
     var wantB = (s.n - 1 - (Math.max(0, k19 - 1) % s.n) + s.n) % s.n;
@@ -224,6 +224,7 @@
     W.afterH = after ? Math.max(1, after.offsetHeight) : 1;
     W.footTop = foot ? foot.getBoundingClientRect().top + sy : Infinity;
     W.docH = doc.scrollHeight;
+    W.bdTops = null;   // v22.1: re-read the section tops on the next frame after a resize/load
     var set = portrait() && phoneSet() ? 'p' : (phoneSet() ? 'm' : 'd');
     if (set !== W.set) { W.set = set; }
     size();

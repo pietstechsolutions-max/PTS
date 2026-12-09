@@ -675,3 +675,12 @@ form.form.lead input,form.form.lead select,form.form.lead textarea{text-align:le
 .top .tel{text-shadow:0 1px 3px rgba(0,8,30,.7)}
 /* between 1081 and 1240 wide the Client Login link is its icon, so the menu words keep their room */
 @media (max-width:1240px) and (min-width:1081px){.top .login21>span{display:none}.top .login21{padding:0;width:40px;justify-content:center}}
+
+/* ================= v22.1 (Matt, Dec 8 2026, 7:34 PM): "heavy blue lower down as I scroll compared to the live v18.2 site" =================
+   Lower sections, quote form and footer go back to the live v18.2 dark navy; the big PIETS goes back to the faint v18.2 fill (no outline, so no box on the P).
+   Layout from v19-v21 (centred panels, glass bars) is kept. */
+.after>section.band:not(.qband)>.wrap,.after>section.chap>.wrap,.after>section.svc14>.wrap{background:linear-gradient(180deg,rgba(6,15,42,.86),rgba(4,11,32,.92));box-shadow:inset 0 0 0 1px rgba(127,230,255,.12),0 30px 80px rgba(0,3,20,.5)}
+.fr8{background:linear-gradient(180deg,#081a47,#050d24)!important;box-shadow:inset 0 0 0 1px rgba(127,230,255,.16)}
+.qband form.form{background-image:linear-gradient(180deg,rgba(8,22,60,.94),rgba(4,11,32,.96))!important;box-shadow:inset 0 0 0 1px rgba(127,230,255,.18),0 30px 80px rgba(0,3,20,.5)}
+html body footer.foot,.world-on .foot,.foot{background:linear-gradient(180deg,#040b20 0%,#050d24 60%,#040a1c 100%)!important}
+.foot a.mark span{background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(69,143,255,.06) 55%,rgba(4,13,38,0) 92%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
