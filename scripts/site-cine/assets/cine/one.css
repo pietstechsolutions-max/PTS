@@ -9,6 +9,9 @@ html,body{background:#050d24}
 
 /* ---------- giant captions on every scene ---------- */
 .g14 .scn-stage::after{background:linear-gradient(180deg,rgba(3,8,24,.62) 0,rgba(3,8,24,.2) 16%,rgba(3,8,24,0) 34%,rgba(3,8,24,0) 46%,rgba(3,8,24,.42) 66%,rgba(3,8,24,.9) 100%)}
+/* v22.3: with the 3D world on, the same scrim is one fixed layer over the picture (scene.js fades it with the picture), not part of the moving stage */
+.world-scrim{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-1;pointer-events:none;opacity:0;background:linear-gradient(180deg,rgba(3,8,24,.62) 0,rgba(3,8,24,.2) 16%,rgba(3,8,24,0) 34%,rgba(3,8,24,0) 46%,rgba(3,8,24,.42) 66%,rgba(3,8,24,.9) 100%)}
+.world-on .g14 .scn-stage::after{display:none}
 .g14 .scn-head{top:max(92px,11vh);max-width:none}
 .g14 .scn-head .label{margin:0}
 .g14:not(.hero14) .scn-head .h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

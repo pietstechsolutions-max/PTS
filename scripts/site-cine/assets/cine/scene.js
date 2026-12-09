@@ -65,7 +65,7 @@
     // darker and soft, with cyan and blue light (v14: no purple), instead of sinking into one flat blue
     ' vec3 dk=col*(1.-.15*dim);dk=mix(dk,tint,dim*.03);',   // v19.2: behind the sections the picture reads as a real, sharp photo (the second review still saw a ghost)   // v19: a little lighter behind the words (was .58 and .3), and the picture stays sharp (no soft focus)
     ' dk+=dim*(vec3(.004,.05,.07)*smoothstep(.85,0.,length((v-vec2(.08,.1))*vec2(1.6,1.)))+vec3(.006,.03,.085)*smoothstep(.85,0.,length((v-vec2(.92,.92))*vec2(1.4,1.))));',
-    ' if(dim>.01){float m=smoothstep(0.,.07,dim*1.14-(1.-v.y));if(m>0.){dk=mix(dk,flow(v),m);}}',   // the field rises from the bottom edge with the first section: a sharp seam, no half-way blend
+    ' if(dim>.01){float m=smoothstep(0.,.75,dim);dk=mix(dk,flow(v),m);}',   // v22.3 (Matt, Dec 8: "still slightly glitchy"): the dot field fades in over the whole picture; the old seam raced up the screen at about 2.5x the page and read as a glitch
     ' gl_FragColor=vec4(dk,1.);}'
   ].join('\n');
 
@@ -95,7 +95,7 @@
     this.caps = [].slice.call(sec.querySelectorAll('.scn-cap'));
     this.dots = [].slice.call(sec.querySelectorAll('.scn-dots i'));
     this.poster = sec.querySelector('.scn-poster'); this.src = sec.querySelector('.scn-stage source');
-    this.n = this.ids.length; this.ci = -1;
+    this.n = this.ids.length; this.ci = -1; this.g14 = sec.classList.contains('g14');
     this.clip = (sec.getAttribute('data-clip') || '').split(',').map(function (x) { return +x || 0; });   // frames per shot that is a clip, 0 = still
   }
   Scene.prototype.measure = function () {
@@ -142,12 +142,14 @@
     var vh = innerHeight, j, s, st;
     W.dissolving = false;
     // dim: 0 inside a scene's pinned stretch, rising to DIM over ordinary sections
-    var vis = 0;
+    var vis = 0, visG = 0;
     for (j = 0; j < S.length; j++) {
       s = S[j];
       var vin = sstep(s.top - vh * 0.6, s.top, y), vout = 1 - sstep(s.end - vh * 1.0, s.end - vh * 0.55, y);
       vis = Math.max(vis, Math.min(vin, vout));
+      if (s.g14) visG = Math.max(visG, Math.min(vin, vout));
     }
+    W.visG = visG;
     var dim = DIM * (1 - vis);
     // before the first scene: hold its first shot, creeping in
     if (y < S[0].top) {
@@ -237,6 +239,10 @@
     var cv = document.createElement('canvas'); cv.className = 'world-gl'; cv.setAttribute('aria-hidden', 'true');
     if (W.cv && W.cv.parentNode) W.cv.parentNode.replaceChild(cv, W.cv); else document.body.insertBefore(cv, document.body.firstChild);
     W.cv = cv;
+    // v22.3: the dark scrim over a g14 scene's picture is fixed to the screen like the picture itself and fades with it, so a stage
+    // leaving or entering never drags a hard dark edge across the dot field (it was drawn on the sticky stage: a line moved with the page)
+    if (!W.scrim) { W.scrim = document.createElement('div'); W.scrim.className = 'world-scrim'; W.scrim.setAttribute('aria-hidden', 'true'); }
+    if (cv.nextSibling !== W.scrim) cv.parentNode.insertBefore(W.scrim, cv.nextSibling);
   }
   function init() {
     if (W.gl || W.failed) return;
@@ -475,6 +481,7 @@
     var visible = y + vh > W.afterTop + vh * 0.9 && y < W.footTop;   // the sheet's first screen is solid (it covers the film)
     if (!W.gl && !W.failed && y + vh * 3 > W.afterTop) init();   // reader got here before the idle warm-up
     if (W.gl && visible) { draw(y); drew = true; }
+    if (W.scrim) { var so22 = (W.gl && visible && !W.failed) ? Math.round((W.visG || 0) * 40) / 40 : 0; if (so22 !== W.so22) { W.so22 = so22; W.scrim.style.opacity = so22; } }
     // governor: if frames run long while the world draws, draw fewer pixels
     var moving18 = y !== lastY18 || W.dissolving; lastY18 = y;
     if (prev && drew && !document.hidden && now > graceTo && moving18) { var dt = now - prev; slow = dt > 40 ? slow + 1 : Math.max(0, slow - 0.5); if (slow > 30 && STAT.level < 4) {
