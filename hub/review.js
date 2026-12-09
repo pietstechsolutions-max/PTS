@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import nodePath from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { now, log, tell, tellOffice } from './core.js';
+import { now, log, tell, tellOffice, notifyOwner } from './core.js';
 
 export const NOTE_KINDS = { spot: 'Page Note', add: 'Add', change: 'Change', missing: 'Missing' };
 export const WHATS = ['Text', 'Picture', 'Color or Background', 'Layout', 'Something Else'];
@@ -24,10 +24,12 @@ export function demoState(d, at = Date.now()) {
   return new Date(d.open_until).getTime() > at ? 'open' : 'ended';
 }
 const meta = (d, more = {}) => ({ id: d.id, user_id: d.user_id, title: d.title, version: d.version, state: demoState(d), state_name: STATE_NAME[demoState(d)],
-  open_until: d.open_until, blocked: !!d.blocked, sent_at: d.sent_at, has_next: !!d.next_html, next_note: d.next_note, next_at: d.next_at, site: d.site || '', created_at: d.created_at, ...more });
-const forClient = (m) => { const { has_next, next_note, next_at, user_id, ...rest } = m; return rest; }; // the client never learns that a new version is waiting
+  open_until: d.open_until, blocked: !!d.blocked, sent_at: d.sent_at, has_next: !!d.next_html, next_note: d.next_note, next_at: d.next_at, site: d.site || '', seen_at: d.seen_at || null, created_at: d.created_at, ...more });
+const forClient = (m) => { const { has_next, next_note, next_at, user_id, seen_at, ...rest } = m; return rest; }; // the client never learns that a new version is waiting
 const noteOut = (n) => ({ id: n.id, version: n.version, kind: n.kind, kind_name: NOTE_KINDS[n.kind] || n.kind, what: n.what, spot: n.spot ? JSON.parse(n.spot) : null,
-  excerpt: n.excerpt, body: n.body, state: n.state, state_name: NOTE_STATES[n.state] || n.state, created_at: n.created_at });
+  excerpt: n.excerpt, body: n.body, state: n.state, state_name: NOTE_STATES[n.state] || n.state, created_at: n.created_at, shot: n.shot || '' });
+/** Dec 8 2026 (Matt: "note status (New, Doing, Done) the client can see"): what the client reads next to each note. */
+export const clientStatus = (n, sentAt) => n.state === 'done' ? 'Done' : n.state === 'approved' ? 'Doing' : n.state === 'declined' ? 'Not Doing' : sentAt && n.created_at <= sentAt ? 'New' : 'Draft';
 
 export const getDemo = (db, id) => db.get('SELECT * FROM demos WHERE id = ? AND archived = 0', [Number(id)]);
 export async function demoNotes(db, demoId) { return (await db.all("SELECT * FROM demo_notes WHERE demo_id = ? AND state != 'removed' ORDER BY id", [demoId])).map(noteOut); }
@@ -54,10 +56,12 @@ const AGENT = '<style id="piets-rv">.piets-hot{outline:3px solid #02D7F5!importa
   + 'function say(m){m.piets=m.piets||"";try{parent.postMessage(m,"*")}catch(x){}}'
   + 'function over(e){if(!on)return;var t=e.target;if(!t||t.nodeType!==1||t===hot||(t.classList&&t.classList.contains("piets-pin")))return;if(hot)hot.classList.remove("piets-hot");hot=t;hot.classList.add("piets-hot")}'
   + 'function click(e){var t=e.target;if(!t||t.nodeType!==1)return;if(!on){var a=t.closest&&t.closest("a[href]");if(a&&SITE){var u;try{u=new URL(a.href)}catch(x){u=null}var f=u?u.pathname.split("/").pop():"";if(u&&u.pathname.indexOf(SITE.base)===0&&SITE.pages.indexOf(f)>=0){e.preventDefault();if(f===SITE.page&&u.hash){var g0=D.getElementById(u.hash.slice(1));if(g0)g0.scrollIntoView({behavior:"smooth"});return}location.href=SITE.gate+f+u.hash;return}}if(a){var h=a.getAttribute("href")||"";if(h.charAt(0)==="#"){e.preventDefault();var g=h.length>1&&(D.getElementById(h.slice(1))||D.querySelector("[name=\\""+h.slice(1).replace(/"/g,"")+"\\"]"));if(g)g.scrollIntoView({behavior:"smooth"});else scrollTo({top:0,behavior:"smooth"})}else if(!/^(tel:|mailto:|sms:)/i.test(h))e.preventDefault()}return}'
-  + 'e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();var d=D.documentElement;if(sel0)sel0.classList.remove("piets-sel");if(hot){hot.classList.remove("piets-hot");hot=null}sel0=t;t.classList.add("piets-sel");say({piets:"picked",page:PG,sel:sel(t),excerpt:txt(t),tag:t.tagName.toLowerCase(),x:Math.round(e.pageX/Math.max(d.scrollWidth,1)*1000),y:Math.round(e.pageY/Math.max(d.scrollHeight,1)*1000)})}'
+  + 'e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();var d=D.documentElement;if(sel0)sel0.classList.remove("piets-sel");if(hot){hot.classList.remove("piets-hot");hot=null}sel0=t;t.classList.add("piets-sel");var rr=t.getBoundingClientRect();say({piets:"picked",page:PG,sel:sel(t),excerpt:txt(t),tag:t.tagName.toLowerCase(),x:Math.round(e.pageX/Math.max(d.scrollWidth,1)*1000),y:Math.round(e.pageY/Math.max(d.scrollHeight,1)*1000),ox:Math.round((e.clientX-rr.left)/Math.max(rr.width,1)*1000),oy:Math.round((e.clientY-rr.top)/Math.max(rr.height,1)*1000),vw:innerWidth,vh:innerHeight});shot(t)}'
+  // Dec 8 2026: a picture of the spot goes with the note (html-to-image, MIT, loaded from the hub's own files only when Highlight is on; it draws the page in this same frame)
+  + 'function shot(t){var H=window.htmlToImage;if(!H||!SITE)return;var n=t;while(n.parentElement&&n.parentElement!==D.body&&n!==D.body){var b0=n.getBoundingClientRect();if(b0.width>=360&&b0.height>=200)break;n=n.parentElement}var nb=n.getBoundingClientRect();if(nb.height>2400||nb.width<20){n=t;nb=t.getBoundingClientRect()}var tb=t.getBoundingClientRect(),s0=sel(t),pr=Math.min(2,devicePixelRatio||1);var bg=\"#ffffff\",q=n;while(q){var cb=getComputedStyle(q).backgroundColor;if(cb&&cb!==\"transparent\"&&!/rgba\\([^)]*,\\s*0\\)$/.test(cb)){bg=cb;break}q=q.parentElement}H.toCanvas(n,{pixelRatio:pr,cacheBust:false,backgroundColor:bg,imagePlaceholder:"data:image/gif;base64,R0lGODlhAQABAAAAACw=",filter:function(x){return !(x.classList&&x.classList.contains("piets-pin"))}}).then(function(c){var pad=70,x=Math.max(0,tb.left-nb.left-pad),y=Math.max(0,tb.top-nb.top-pad),w=Math.min(nb.width-x,tb.width+pad*2),h=Math.min(nb.height-y,tb.height+pad*2,1100);var k=Math.min(1,720/Math.max(w,1)),o=D.createElement("canvas");o.width=Math.max(1,Math.round(w*k));o.height=Math.max(1,Math.round(h*k));o.getContext("2d").drawImage(c,x*pr,y*pr,w*pr,h*pr,0,0,o.width,o.height);var u="";try{u=o.toDataURL("image/jpeg",.74)}catch(z){}if(u&&u.length<400000)say({piets:"shot",sel:s0,src:u})}).catch(function(){})}'
   + 'function find(s){try{return s?D.querySelector(s):null}catch(x){return null}}'
-  + 'function draw(){Array.prototype.forEach.call(D.querySelectorAll(".piets-pin"),function(p){p.remove()});pins.forEach(function(p){var el=find(p.sel),b=D.createElement("span"),d=D.documentElement,x,y;b.className="piets-pin";b.textContent=p.n;if(el){var r=el.getBoundingClientRect();x=r.left+scrollX-34;y=r.top+scrollY+Math.min(r.height,46)/2-13;if(x<2){x=2;y=r.top+scrollY-30;if(y<2)y=2}}else{x=p.x/1000*d.scrollWidth-13;y=p.y/1000*d.scrollHeight-13}b.style.left=Math.max(2,x)+"px";b.style.top=Math.max(2,y)+"px";D.body.appendChild(b)})}'
-  + 'addEventListener("message",function(e){var m=e.data||{};if(m.piets==="pick"){on=!!m.on;D.documentElement.classList.toggle("piets-picking",on);if(!on&&hot){hot.classList.remove("piets-hot");hot=null}}if(m.piets==="pins"){pins=m.pins||[];draw()}if(m.piets==="unpick"&&sel0){sel0.classList.remove("piets-sel");sel0=null}if(m.piets==="lift"&&sel0){var q=sel0.getBoundingClientRect();scrollTo({top:Math.max(0,q.top+scrollY-Math.max(8,(innerHeight-q.height)/2)),behavior:"smooth"})}if(m.piets==="scrollto"){mute=Date.now()+250;scrollTo(0,(Number(m.r)||0)*Math.max(0,D.documentElement.scrollHeight-innerHeight))}if(m.piets==="show"){var el=find(m.sel);if(el){var w=el.getBoundingClientRect();scrollTo({top:Math.max(0,w.top+scrollY-Math.max(8,(innerHeight-w.height)/2)),behavior:"smooth"});el.classList.add("piets-hot");setTimeout(function(){el.classList.remove("piets-hot")},1800)}}});'
+  + 'function draw(){Array.prototype.forEach.call(D.querySelectorAll(".piets-pin"),function(p){p.remove()});pins.forEach(function(p){var el=find(p.sel),b=D.createElement("span"),d=D.documentElement,x,y;b.className="piets-pin";b.textContent=p.n;if(el&&(p.ox||p.oy)){var r0=el.getBoundingClientRect();x=r0.left+scrollX+p.ox/1000*r0.width-13;y=r0.top+scrollY+p.oy/1000*r0.height-13}else if(el){var r=el.getBoundingClientRect();x=r.left+scrollX-34;y=r.top+scrollY+Math.min(r.height,46)/2-13;if(x<2){x=2;y=r.top+scrollY-30;if(y<2)y=2}}else{x=p.x/1000*d.scrollWidth-13;y=p.y/1000*d.scrollHeight-13}b.style.left=Math.max(2,x)+"px";b.style.top=Math.max(2,y)+"px";D.body.appendChild(b)})}'
+  + 'addEventListener("message",function(e){var m=e.data||{};if(m.piets==="pick"){on=!!m.on;if(on&&SITE&&!window.htmlToImage&&!D.getElementById("piets-hti")){var sc=D.createElement("script");sc.id="piets-hti";sc.src="/hub/hti.js";sc.setAttribute("data-piets","");D.head.appendChild(sc)}D.documentElement.classList.toggle("piets-picking",on);if(!on&&hot){hot.classList.remove("piets-hot");hot=null}}if(m.piets==="pins"){pins=m.pins||[];draw()}if(m.piets==="unpick"&&sel0){sel0.classList.remove("piets-sel");sel0=null}if(m.piets==="lift"&&sel0){var q=sel0.getBoundingClientRect();scrollTo({top:Math.max(0,q.top+scrollY-Math.max(8,(innerHeight-q.height)/2)),behavior:"smooth"})}if(m.piets==="scrollto"){mute=Date.now()+250;scrollTo(0,(Number(m.r)||0)*Math.max(0,D.documentElement.scrollHeight-innerHeight))}if(m.piets==="show"){var el=find(m.sel);if(el){var w=el.getBoundingClientRect();scrollTo({top:Math.max(0,w.top+scrollY-Math.max(8,(innerHeight-w.height)/2)),behavior:"smooth"});el.classList.add("piets-hot");setTimeout(function(){el.classList.remove("piets-hot")},1800)}}});'
   + 'D.addEventListener("mouseover",over,true);D.addEventListener("click",click,true);D.addEventListener("submit",function(e){e.preventDefault()},true);addEventListener("resize",draw);addEventListener("scroll",function(){if(Date.now()<mute)return;var max=D.documentElement.scrollHeight-innerHeight;say({piets:"scroll",r:max>0?scrollY/max:0})},{passive:true});addEventListener("load",function(){draw();say({piets:"ready",page:PG})});say({piets:"ready",page:PG})})();</script>';
 /**
  * Edit It Myself (Dec 7 2026): the client clicks any words and types, or clicks a photo and picks a new one. Their page is sent
@@ -117,7 +121,7 @@ export function listSites() {
   return [...upSites, ...disk].filter((x) => /^[a-z0-9-]{8,80}$/.test(x.key));
 }
 export async function loadSites(db) {
-  try { upSites = (await db.all("SELECT key, title, start, pages FROM hub_sites WHERE state = 'ready' ORDER BY created_at DESC")).map((r) => ({ key: r.key, title: r.title, start: r.start || 'index.html', pages: JSON.parse(r.pages || '[]'), uploaded: true })); } catch { upSites = []; }
+  try { upSites = (await db.all("SELECT key, title, start, pages, state FROM hub_sites WHERE state IN ('ready', 'archived', 'replaced') ORDER BY created_at DESC")).map((r) => ({ key: r.key, title: r.title, start: r.start || 'index.html', pages: JSON.parse(r.pages || '[]'), uploaded: true, state: r.state })); } catch { upSites = []; }
   return upSites;
 }
 // ---------- the owner uploads any demo website (a folder or a .zip), Dec 7 2026 ----------
@@ -128,8 +132,10 @@ const cleanPath = (p) => { const s = String(p || '').replace(/\\/g, '/').replace
 export async function uploadStart(db, actor, b) {
   const title = clip(b.title, 80); if (!title) return { ok: false, error: 'Give the demo a name.' };
   const key = (title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'demo') + '-' + crypto.randomBytes(10).toString('hex');
-  await db.run("INSERT INTO hub_sites (key, title, start, pages, state, created_at) VALUES (?, ?, 'index.html', '[]', 'uploading', ?)", [key, title, now()]);
-  await log(db, actor.id, null, 'demo website upload started', title);
+  const old = b.replaces ? await db.get("SELECT key, version FROM hub_sites WHERE key = ? AND state IN ('ready', 'archived')", [String(b.replaces)]) : null;
+  if (b.replaces && !old) return { ok: false, error: 'That demo website was not found. Refresh and try again.' };
+  await db.run("INSERT INTO hub_sites (key, title, start, pages, state, created_at, replaces, version) VALUES (?, ?, 'index.html', '[]', 'uploading', ?, ?, ?)", [key, title, now(), old ? old.key : '', old ? (Number(old.version) || 1) + 1 : 1]);
+  await log(db, actor.id, null, old ? 'demo website newer version upload started' : 'demo website upload started', title);
   return { ok: true, key };
 }
 export async function uploadFile(db, key, b) {
@@ -155,6 +161,11 @@ export async function uploadDone(db, actor, key) {
     named.push({ file: f, name: f === 'index.html' || !part || part.length > 40 ? nice(f) : part });
   }
   await db.run("UPDATE hub_sites SET pages = ?, state = 'ready' WHERE key = ?", [JSON.stringify(named), site.key]);
+  if (site.replaces) { // the newer upload takes over every demo on the old one; the old one is kept as a version, never deleted
+    await db.run("UPDATE hub_sites SET state = 'replaced' WHERE key = ?", [site.replaces]);
+    const moved = await db.run('UPDATE demos SET site = ?, updated_at = ? WHERE site = ?', [site.key, now(), site.replaces]);
+    await log(db, actor.id, null, 'demo website replaced by a newer upload', `${site.title}: version ${site.version}, ${moved.changes || 0} demo(s) moved`);
+  }
   await log(db, actor.id, null, 'demo website uploaded', `${site.title}: ${files.length} files, ${pages.length} pages`);
   await loadSites(db);
   return { ok: true, key: site.key, files: files.length, pages: named.length };
@@ -168,7 +179,7 @@ async function fileText(db, key, path) { const b = await fileBytes(db, key, path
 export async function siteFile(db, key, path, range) {
   let p; try { p = cleanPath(decodeURIComponent(String(path || '')).split('?')[0]); } catch { return null; }
   if (!p || /\.html?$/i.test(p)) return null;
-  const ok = await db.get("SELECT key FROM hub_sites WHERE key = ? AND state = 'ready'", [String(key)]); if (!ok) return null;
+  const ok = await db.get("SELECT key FROM hub_sites WHERE key = ? AND state IN ('ready', 'archived', 'replaced')", [String(key)]); if (!ok) return null;
   const parts = await db.all('SELECT seq, bytes FROM hub_site_files WHERE key = ? AND path = ? ORDER BY seq', [ok.key, p]); if (!parts.length) return null;
   const total = parts.reduce((n, x) => n + Number(x.bytes || 0), 0); const mime = mimeOf(p);
   const m = /^bytes=(\d*)-(\d*)$/.exec(String(range || '').trim());
@@ -184,6 +195,39 @@ export async function siteFile(db, key, path, range) {
   return { status: 206, body: buf.subarray(start - first, end - first + 1), mime, total, start, end };
 }
 export const siteOf = (key) => listSites().find((x) => x.key === key) || null;
+/** Manage Demo Sites (Dec 8 2026): every demo website, its versions, which client has it and when they last looked. Nothing is ever deleted. */
+export async function manageSites(db) {
+  await loadSites(db);
+  const rows = await db.all("SELECT s.key, s.title, s.state, s.created_at, s.replaces, s.version, (SELECT COUNT(DISTINCT path) FROM hub_site_files f WHERE f.key = s.key) AS files, (SELECT SUM(bytes) FROM hub_site_files f WHERE f.key = s.key) AS bytes FROM hub_sites s WHERE s.state != 'uploading' ORDER BY s.created_at DESC");
+  const disk = listSites().filter((x) => !x.uploaded).map((x) => ({ key: x.key, title: x.title, state: 'ready', created_at: null, replaces: '', version: 1, files: null, bytes: null, built_in: true }));
+  const out = [];
+  for (const s of [...rows, ...disk]) {
+    const demos = await db.all("SELECT d.id, d.title, d.open_until, d.blocked, d.seen_at, d.sent_at, u.id AS user_id, u.first_name, u.last_name, u.company FROM demos d JOIN users u ON u.id = d.user_id WHERE d.site = ? AND d.archived = 0 ORDER BY d.id DESC", [s.key]);
+    out.push({ ...s, pages: (siteOf(s.key)?.pages || []).length, demos: demos.map((d) => ({ id: d.id, title: d.title, state: demoState(d), state_name: STATE_NAME[demoState(d)], open_until: d.open_until, seen_at: d.seen_at, sent_at: d.sent_at, user_id: d.user_id, client: `${d.first_name || ''} ${d.last_name || ''}`.trim() + (d.company ? `, ${d.company}` : '') })) });
+  }
+  // older versions sit under the site that replaced them
+  const byKey = new Map(out.map((x) => [x.key, x]));
+  for (const x of out) { let k = x.replaces; x.older = []; while (k && byKey.has(k)) { const o = byKey.get(k); x.older.push({ key: o.key, title: o.title, version: o.version, created_at: o.created_at, files: o.files }); k = o.replaces; } }
+  return out.filter((x) => x.state !== 'replaced');
+}
+export async function renameSite(db, actor, key, title) {
+  const t = clip(title, 80); if (!t) return { ok: false, error: 'Give the demo website a name.' };
+  const r = await db.run("UPDATE hub_sites SET title = ? WHERE key = ? AND state != 'uploading'", [t, String(key)]);
+  if (!r.changes) return { ok: false, status: 404, error: 'Built-in demo websites keep their name. Upload it again to rename it.' };
+  await log(db, actor.id, null, 'demo website renamed', t); await loadSites(db); return { ok: true };
+}
+export async function archiveSite(db, actor, key, on) {
+  const r = await db.run(`UPDATE hub_sites SET state = ? WHERE key = ? AND state = ?`, [on ? 'archived' : 'ready', String(key), on ? 'ready' : 'archived']);
+  if (!r.changes) return { ok: false, status: 404, error: 'That demo website was not found.' };
+  await log(db, actor.id, null, on ? 'demo website archived' : 'demo website back in the list', String(key)); await loadSites(db); return { ok: true };
+}
+/** One switch for all of a client's demos (Dec 8 2026). Off blocks every demo of theirs at once; On lets them back in where time is left. */
+export async function clientDemosOnOff(db, actor, userId, on) {
+  await db.run('UPDATE users SET demos_off = ? WHERE id = ?', [on ? 0 : 1, Number(userId)]);
+  const r = await db.run('UPDATE demos SET blocked = ?, updated_at = ? WHERE user_id = ? AND archived = 0', [on ? 0 : 1, now(), Number(userId)]);
+  await log(db, actor.id, Number(userId), on ? 'all demos turned on' : 'all demos turned off', `${r.changes || 0} demo(s)`);
+  return { ok: true, count: r.changes || 0 };
+}
 const siteFiles = (site) => (site.pages || []).map((pg) => pg.file);
 /** A pass for a whole demo site, carried in the page address. c: the client (the review must be open on every page load), o: the office. */
 export function sitePass(c, d, who) {
@@ -239,7 +283,8 @@ export async function addDemo(db, actor, userId, b) {
   if (!site && !looksLikePage(html)) return { ok: false, error: 'Pick a demo site, or a demo page (one .html file).' };
   if (html.length > MAX_HTML) return { ok: false, error: 'That page is too big (3 MB at most). Make its pictures smaller and try again.' };
   const t = now();
-  const r = await db.run('INSERT INTO demos (user_id, title, html, site, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', [userId, title, html, site ? site.key : '', t, t]);
+  const off = (await db.get('SELECT demos_off FROM users WHERE id = ?', [userId]))?.demos_off ? 1 : 0; // the client's demos are switched off: a new one starts blocked too
+  const r = await db.run('INSERT INTO demos (user_id, title, html, site, blocked, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [userId, title, html, site ? site.key : '', off, t, t]);
   await log(db, actor.id, userId, 'demo added', title);
   return { ok: true, id: r.id };
 }
@@ -311,7 +356,8 @@ export async function officeView(db, c, d) {
 const CLOSED = 'This review is closed. Call or text 631-871-5957.';
 export async function clientView(db, c, d) {
   const open = demoState(d) === 'open';
-  const notes = open ? (await demoNotes(db, d.id)).map((n) => ({ id: n.id, kind: n.kind, kind_name: n.kind_name, what: n.what, spot: n.spot, excerpt: n.excerpt, body: n.body, created_at: n.created_at, status: n.state === 'done' ? 'Done' : d.sent_at && n.created_at <= d.sent_at ? 'Submitted' : 'Draft', mine: n.state === 'new' && !(d.sent_at && n.created_at <= d.sent_at) })) : [];
+  if (open) await db.run('UPDATE demos SET seen_at = ? WHERE id = ?', [now(), d.id]); // the office sees when the client last looked
+  const notes = open ? (await demoNotes(db, d.id)).map((n) => ({ id: n.id, kind: n.kind, kind_name: n.kind_name, what: n.what, spot: n.spot, excerpt: n.excerpt, body: n.body, created_at: n.created_at, status: clientStatus(n, d.sent_at), mine: n.state === 'new' && !(d.sent_at && n.created_at <= d.sent_at) })) : [];
   const mine = (await db.get("SELECT COUNT(*) AS n FROM demo_suggestions WHERE demo_id = ? AND state = 'new'", [d.id])).n;
   return { ok: true, demo: forClient(meta(d)), closed: !open, notes, page: open && !d.site ? pagePass(c, d, 'c', 'now') : '', ...(open && d.site ? siteInfo(c, d, 'c') : {}), kinds: NOTE_KINDS, whats: WHATS, my_versions: mine };
 }
@@ -322,9 +368,12 @@ export async function addNote(db, user, d, b) {
   if (body.length < 3) return { ok: false, error: 'Tell us a little more. A few words is enough.' };
   if ((await db.get('SELECT COUNT(*) AS n FROM demo_notes WHERE demo_id = ?', [d.id])).n >= MAX_NOTES) return { ok: false, error: 'That is a lot of notes. Send these first, or call us.' };
   const s = kind === 'spot' && b.spot && typeof b.spot === 'object' ? b.spot : null;
-  const spot = s ? JSON.stringify({ page: clip(s.page, 60), sel: clip(s.sel, 300), x: Math.max(0, Math.min(1000, Math.round(Number(s.x) || 0))), y: Math.max(0, Math.min(1000, Math.round(Number(s.y) || 0))), tag: clip(s.tag, 12) }) : '';
-  const r = await db.run('INSERT INTO demo_notes (demo_id, version, kind, what, spot, excerpt, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    [d.id, d.version, kind, kind === 'spot' ? (WHATS.includes(b.what) ? b.what : 'Something Else') : '', spot, kind === 'spot' ? clip(b.excerpt, 160) : '', body, now()]);
+  const k1 = (v) => Math.max(0, Math.min(1000, Math.round(Number(v) || 0))); const px = (v) => Math.max(0, Math.min(10000, Math.round(Number(v) || 0)));
+  // Dec 8 2026: the pin keeps its spot inside the element (ox, oy per mille of the element), so it stays put on any screen size; the page and the screen it was made on are kept
+  const spot = s ? JSON.stringify({ page: clip(s.page, 60), sel: clip(s.sel, 300), x: k1(s.x), y: k1(s.y), ox: k1(s.ox), oy: k1(s.oy), vw: px(s.vw), vh: px(s.vh), fw: px(s.fw), dev: s.dev === 'phone' ? 'phone' : 'computer', tag: clip(s.tag, 12) }) : '';
+  const shot = kind === 'spot' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(b.shot || '')) && String(b.shot).length <= 400000 ? String(b.shot) : '';
+  const r = await db.run('INSERT INTO demo_notes (demo_id, version, kind, what, spot, excerpt, body, shot, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [d.id, d.version, kind, kind === 'spot' ? (WHATS.includes(b.what) ? b.what : 'Something Else') : '', spot, kind === 'spot' ? clip(b.excerpt, 160) : '', body, shot, now()]);
   await db.run('UPDATE demos SET updated_at = ? WHERE id = ?', [now(), d.id]); // a new note waits for the next Send (it is newer than sent_at)
   return { ok: true, id: r.id };
 }
@@ -386,6 +435,9 @@ export async function sendNotes(db, c, user, d) {
   if (!fresh.length) return { ok: false, error: 'Add at least one note first.' };
   await db.run('UPDATE demos SET sent_at = ?, updated_at = ? WHERE id = ?', [now(), now(), d.id]);
   await log(db, user.id, user.id, 'demo notes sent', `${d.title}: ${fresh.length}`);
-  await tellOffice(db, c, `${`${user.first_name} ${user.last_name}`.trim()} sent ${fresh.length} note${fresh.length === 1 ? '' : 's'} on the demo "${d.title}". Nothing changes until you decide: ${c.base}/hub/office/demos/${d.id}`, 'demo');
+  const who = `${user.first_name} ${user.last_name}`.trim() || 'A client';
+  const list = fresh.map((n, i) => `${i + 1}. ${n.kind === 'spot' ? n.what : n.kind_name}${n.spot && n.spot.page ? ` (${n.spot.page}${n.spot.vw ? `, ${n.spot.dev === 'phone' ? 'phone' : 'computer'} ${n.spot.vw}x${n.spot.vh}` : ''})` : ''}${n.excerpt ? ` at "${n.excerpt}"` : ''}: ${n.body}`).join('\n');
+  const text = `${who} sent ${fresh.length} note${fresh.length === 1 ? '' : 's'} on the demo "${d.title}". Nothing changes until you decide: ${c.base}/hub/office/demos/${d.id}`;
+  await notifyOwner(db, c, `Demo notes from ${who}: ${d.title}`, `${text}\n\n${list}`, text);
   return { ok: true, count: fresh.length };
 }

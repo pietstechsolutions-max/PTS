@@ -90,7 +90,7 @@ export async function handle(req, env = process.env) {
     const origin = req.headers.origin;
     if (origin) { try { if (new URL(origin).host !== req.headers.host) return bad('Not allowed.', 403); } catch { return bad('Not allowed.', 403); } }
     const rawText = req.raw ? req.raw.toString('utf8') : '';
-    const bigOk = /^\/office\/(clients\/\d+\/demos|demos\/\d+\/next|site-uploads\/[a-z0-9-]{8,80}\/file)$/.test(path) || /^\/(office\/)?tickets(\/\d+\/reply)?$/.test(path); // a demo page is one file, up to 3 MB; a ticket can carry 3 photos
+    const bigOk = /^\/office\/(clients\/\d+\/demos|demos\/\d+\/next|site-uploads\/[a-z0-9-]{8,80}\/file)$/.test(path) || /^\/demos\/\d+\/(notes|suggest)$/.test(path) || /^\/(office\/)?tickets(\/\d+\/reply)?$/.test(path); // a demo page is one file, up to 3 MB; a ticket can carry 3 photos
     if (rawText.length > (bigOk ? 3300000 : 65536)) return bad(bigOk ? 'That is too big (3 MB at most). Try fewer or smaller photos.' : 'Too much text.', 413);
     if (rawText) { try { body = JSON.parse(rawText); } catch { return bad('Could not read that.'); } }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return bad('Could not read that.');
@@ -335,7 +335,7 @@ export async function handle(req, env = process.env) {
   // demo review, office side. A tech can look; only the owner opens, blocks and decides.
   if ((x = /^\/office\/clients\/(\d+)\/demos$/.exec(path))) {
     const u = await client(x[1]); if (!u) return bad('Not found.', 404);
-    if (m === 'GET') return json(200, { ok: true, demos: await R.listDemos(db, u.id) });
+    if (m === 'GET') return json(200, { ok: true, demos: await R.listDemos(db, u.id), demos_off: !!u.demos_off });
     if (m === 'POST') {
       const no = ownerOnly(); if (no) return no; const r = await R.addDemo(db, me, u.id, body); if (!r.ok) return json(400, r);
       if (body.share === false) return json(200, r); // one step: add it and share it (the client gets one link; a reminder goes before the time runs out)
@@ -362,7 +362,18 @@ export async function handle(req, env = process.env) {
     const r = x[2] === 'file' ? await R.uploadFile(db, x[1], body) : await R.uploadDone(db, me, x[1]);
     return json(r.status || (r.ok ? 200 : 400), r);
   }
-  if (is('GET', /^\/office\/sites$/)) return json(200, { ok: true, sites: R.listSites().map((x) => ({ key: x.key, title: x.title, pages: (x.pages || []).length })) });
+  if (is('GET', /^\/office\/sites$/)) return json(200, { ok: true, sites: R.listSites().filter((x) => !x.state || x.state === 'ready').map((x) => ({ key: x.key, title: x.title, pages: (x.pages || []).length })) }); // archived and older versions are not offered for new demos
+  // Manage Demo Sites (Dec 8 2026): the list, rename, archive (never delete); a newer upload goes through site-uploads with replaces
+  if (is('GET', /^\/office\/demo-sites$/)) return json(200, { ok: true, sites: await R.manageSites(db) });
+  if ((x = is('POST', /^\/office\/demo-sites\/([a-z0-9-]{8,80})$/))) {
+    const no = ownerOnly(); if (no) return no;
+    const r = 'archive' in body ? await R.archiveSite(db, me, x[1], !!body.archive) : await R.renameSite(db, me, x[1], body.title);
+    return json(r.status || (r.ok ? 200 : 400), r);
+  }
+  if ((x = is('POST', /^\/office\/clients\/(\d+)\/demos-onoff$/))) {
+    const no = ownerOnly(); if (no) return no; const u = await client(x[1]); if (!u) return bad('Not found.', 404);
+    return json(200, await R.clientDemosOnOff(db, me, u.id, !!body.on));
+  }
   if (is('GET', /^\/office\/demos-waiting$/)) return json(200, { ok: true, demos: await R.demosWaiting(db) });
   if (is('GET', /^\/office\/clients$/)) return json(200, { ok: true, clients: (await H.officeClients(db)).map(noMoney), money: isOwner });
   // Asks, referrals and partners (the owner's money side)

@@ -28,6 +28,7 @@ export function config(env = process.env) {
       sdk: env.SQUARE_ENV === 'sandbox' ? 'https://sandbox.web.squarecdn.com/v1/square.js' : 'https://web.squarecdn.com/v1/square.js', sandbox: env.SQUARE_ENV === 'sandbox',
       hook: env.SQUARE_WEBHOOK_SIGNATURE_KEY || '', hookUrl: env.SQUARE_WEBHOOK_URL || (env.HUB_BASE_URL || 'https://pietstechsolutions.com').replace(/\/+$/, '') + '/api/hub?__p=square/webhook' },
     base: (env.HUB_BASE_URL || 'https://pietstechsolutions.com').replace(/\/+$/, ''),
+    notifyEmail: env.HUB_NOTIFY_EMAIL || 'pietstechsolutions@gmail.com', // Dec 8 2026 (Matt): demo notes are emailed here; a text goes too only when a texting service is set up
     pepper: env.HUB_SECRET || 'practice-only-secret', cron: env.CRON_SECRET || '',
     ownerEmail: (env.HUB_OWNER_EMAIL || env.OWNER_EMAIL || 'pietstechsolutions@gmail.com').toLowerCase(), ownerPhone: phoneE164(env.HUB_OWNER_PHONE || ''),
     name: 'Piets Technology Solutions', phone: '631-871-5957', email: 'pietstechsolutions@gmail.com', site: 'pietstechsolutions.com'
@@ -153,6 +154,16 @@ export async function tell(db, c, user, subject, body, kind = '', force = false,
   if (!c.practice) { try { await deliver(c, channel, dest, subject, body); sent = 1; } catch (e) { error = String(e.message || e).slice(0, 200); } }
   await db.run('INSERT INTO outbox (user_id, channel, dest, subject, body, kind, sent, error, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [user.id || null, channel, dest, subject, stored, kind, sent, error, now()]);
   return !!sent || c.practice;
+}
+/** Dec 8 2026 (Matt: "email to pietstechsolutions@gmail.com; text only if a texting service is already connected"). Kept in the outbox either way. */
+export async function notifyOwner(db, c, subject, body, short = body) {
+  const sends = [['email', c.notifyEmail, body]];
+  if (c.twilio) for (const o of await db.all("SELECT phone FROM users WHERE role = 'owner' AND archived = 0 AND phone != ''")) sends.push(['sms', o.phone, short]);
+  for (const [channel, dest, text] of sends) {
+    let sent = 0; let error = '';
+    if (!c.practice) { if (channel === 'email' && !c.smtp) error = 'no email account set up (SMTP_USER, SMTP_PASS)'; else { try { await deliver(c, channel, dest, subject, text); sent = 1; } catch (e) { error = String(e.message || e).slice(0, 200); } } }
+    await db.run('INSERT INTO outbox (user_id, channel, dest, subject, body, kind, sent, error, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [null, channel, dest, subject, text, 'demo', sent, error, now()]);
+  }
 }
 export async function tellOffice(db, c, body, kind = 'office') {
   const owners = await db.all("SELECT * FROM users WHERE role = 'owner' AND archived = 0");

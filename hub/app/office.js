@@ -290,6 +290,7 @@ function meScreen() {
 export async function screen(p) {
   let m;
   if ((m = /^\/office\/demos\/(\d+)$/.exec(p))) return RV.officeScreen(m[1], frame);
+  if (S.me.owner && p === '/office/demo-sites') return RV.sitesScreen(frame);
   if (p === '/office') { const w = await api('/office/demos-waiting'); return today(w.ok ? w.demos : []); }
   if (p === '/office/clients') return clients();
   if (S.me.owner && p === '/office/signin-help') return signinHelp();

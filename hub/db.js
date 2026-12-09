@@ -134,7 +134,10 @@ export const UPGRADES = [
   ['users', 'vault_consent_at', 'TEXT'],
   // job 6: the client's saved card lives in Square; the hub keeps only what to show (brand, last 4, expiry) and the consent
   ['users', 'card_id', "TEXT NOT NULL DEFAULT ''"], ['users', 'card_brand', "TEXT NOT NULL DEFAULT ''"], ['users', 'card_last4', "TEXT NOT NULL DEFAULT ''"],
-  ['users', 'card_exp', "TEXT NOT NULL DEFAULT ''"], ['users', 'card_consent_at', 'TEXT'], ['users', 'card_consent_words', "TEXT NOT NULL DEFAULT ''"]
+  ['users', 'card_exp', "TEXT NOT NULL DEFAULT ''"], ['users', 'card_consent_at', 'TEXT'], ['users', 'card_consent_words', "TEXT NOT NULL DEFAULT ''"],
+  // Dec 8 2026 (Matt's demo asks): one switch for all of a client's demos, when the client last looked, a picture of the spot with each note, demo site versions
+  ['users', 'demos_off', 'INTEGER NOT NULL DEFAULT 0'], ['demos', 'seen_at', 'TEXT'], ['demo_notes', 'shot', "TEXT NOT NULL DEFAULT ''"],
+  ['hub_sites', 'replaces', "TEXT NOT NULL DEFAULT ''"], ['hub_sites', 'version', 'INTEGER NOT NULL DEFAULT 1']
 ];
 
 const clean = (v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v);

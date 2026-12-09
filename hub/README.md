@@ -81,6 +81,16 @@ and sees the demo with a notes panel beside it.
 - Safety: the demo runs in a boxed-in frame with its own empty origin (`sandbox allow-scripts`, no network except pictures and fonts, no forms, no pop-ups). It cannot read the hub's sign-in. The page is served by `/api/hub?__p=demo-page&t=<pass>`; a pass is good for 30 minutes and only for that one page.
 - One file per demo for now. A demo made of many files needs its pictures and styles folded into the one file first.
 
+## Demo review additions (Dec 8 2026, owner's asks)
+
+- On and off: Block Access per demo, and Turn All Off / Turn All On per client (Office > Clients > the client > Demo Review). A new demo for a client whose demos are off starts blocked.
+- "+24 Hours" in one tap on each demo row, and Extend 24 Hours on the demo page.
+- Manage Demo Sites (Office > Clients > a client > Manage Demo Sites, or `/hub/office/demo-sites`): every uploaded demo website, its size and pages, which client has it, when they last looked, when notes were sent. Rename. Replace With a Newer Upload (every demo on it moves to the new upload; the old one is kept as an older version). Archive (kept, not offered for new demos; demos already on it keep working). Nothing is deleted.
+- Highlight: the pin keeps its spot inside the element (selector plus offset), so it stays put on any screen size. Each note keeps the page, the screen size and phone or computer, and a picture of the spot (html-to-image, MIT, `app/hti.js`, loaded inside the demo frame only when Highlight is on). A scene drawn in 3D (WebGL) shows dark in that picture.
+- Phone / Computer switch above the demo, client and office.
+- The client sees each note's status: Not Sent Yet, New, Doing (approved), Done, Not Doing (declined).
+- Send: an email to `HUB_NOTIFY_EMAIL` (default pietstechsolutions@gmail.com) with every note listed. A text goes too only when a texting service is set up (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`). Both are kept in Office > Settings > Sent Messages.
+
 ## Wi-Fi and device logins (job 4, Dec 7 2026)
 
 - Clients see the Wi-Fi name and guest name. The passwords and the join codes (QR codes a phone camera reads) show only after one quick code, for two minutes. Every look is logged.

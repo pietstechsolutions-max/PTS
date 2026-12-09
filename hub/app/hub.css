@@ -806,3 +806,28 @@ main.legal>.head p{max-width:62ch;margin-left:auto;margin-right:auto}
 .rv-code strong{font:700 40px/1.1 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.18em}
 .rv-link{word-break:break-all;font-size:14px}
 @media (max-width:640px){.rv-page{min-height:44px;font-size:13px;padding:0 10px}}
+
+/* ===== Dec 8 2026: demo review additions (phone/computer switch, picture of the spot, status, switches, Demo Sites) ===== */
+.rv-view{display:flex;margin:0 0 0 auto;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)}
+.rv-view button{color:#dbe6ff;padding:6px 16px;min-height:36px;font-size:14px}
+.rv-view button.on{background:var(--btn-bg);color:#fff}
+.panel>.rv-view{margin:0 auto 12px}
+.rv-main.rv-phone .rv-frame{width:390px;max-width:100%;margin:0 auto;border-radius:30px;box-shadow:0 0 0 10px rgba(4,12,54,.85),0 0 0 11px rgba(255,255,255,.22),0 24px 60px rgba(2,6,40,.5)}
+@media (max-width:640px){.rv-view{display:none}}
+.rv-shot-now img,.rv-shot img{display:block;max-width:100%;border-radius:12px;border:1px solid rgba(255,255,255,.2);margin:6px 0}
+.rv-shot-now:empty{display:none}
+.rv-shot summary{list-style:none;cursor:zoom-in;width:max-content;max-width:100%}
+.rv-shot summary::-webkit-details-marker{display:none}
+.rv-shot summary img{max-width:220px;max-height:140px;object-fit:cover}
+.rv-shot[open] summary img{display:none}
+.rv-st{display:inline-block;margin-top:4px;padding:2px 10px;border-radius:999px;font:600 12px var(--b);background:rgba(255,255,255,.1);color:#e3ecff}
+.rv-st-new{background:var(--info-bg);color:var(--info)}.rv-st-doing{background:var(--warn-bg);color:var(--warn)}.rv-st-done{background:var(--good-bg);color:var(--good)}.rv-st-not-doing{background:var(--bad-bg);color:var(--bad)}
+.rv-drow>a{flex:1 1 230px;min-width:0;color:var(--ink);text-decoration:none}
+.rv-drow>a:hover strong{text-decoration:underline}
+.rv-onoff{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;margin:6px 0 10px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14)}
+.rv-onoff small{display:block;color:var(--muted);font-size:13px}
+.rv-site-top{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.rv-site-top strong{display:block;font:700 22px var(--d);color:#fff}.rv-site-top small{color:var(--muted)}
+.rv-site h3{margin:14px 0 4px;font-size:16px}
+.rv-manage{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.rv-manage>summary{cursor:pointer;font-weight:650;color:#8fe3ff}
