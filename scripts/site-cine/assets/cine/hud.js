@@ -178,19 +178,103 @@
   window.__hud = {layer: layer, secs: secs};
 })();
 
-/* v14: "Everything We Do" - the picture follows the row under the pointer or the keyboard (desktop only; phones get the plain list) */
+/* v14: "Everything We Do" - the picture follows the row under the pointer or the keyboard.
+   v22 (Dec 8 2026): the picture is a live monitor (feed bar, channel, clock, pause), a signal line runs from the chosen row into it (desktop),
+   the rows step through by themselves while the section is on screen and nobody is pointing, and phones show the monitor above the list. */
 (function () {
   'use strict';
   var box = document.querySelector('.svc14'); if (!box) return;
+  var wrap = box.querySelector('.wrap'), fig = box.querySelector('.pic14'), fr = fig && fig.querySelector('.fr');
   var rows = [].slice.call(box.querySelectorAll('li a')), pics = {}, cap = box.querySelector('figcaption'), cur = null;
   [].forEach.call(box.querySelectorAll('.pic14 img'), function (im) { pics[im.getAttribute('data-k')] = im; });
+  var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var wide = window.matchMedia ? matchMedia('(min-width: 901px)') : {matches: true};
+  function load(im) { if (im && !im.getAttribute('src') && im.getAttribute('data-src')) im.setAttribute('src', im.getAttribute('data-src')); }
+  var ch, clk, btn, go, svg, pBase, pRun;
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
   function pick(a) {
     if (a === cur) return; cur = a;
     var k = a.getAttribute('data-k'), im = pics[k]; if (!im) return;
-    if (!im.getAttribute('src')) im.setAttribute('src', im.getAttribute('data-src'));
+    load(im);
+    var i = rows.indexOf(a); load(pics[(rows[i + 1] || rows[0]).getAttribute('data-k')]);
     rows.forEach(function (r) { r.classList.toggle('on', r === a); });
     Object.keys(pics).forEach(function (q) { pics[q].classList.toggle('on', q === k); });
     if (cap) cap.textContent = im.getAttribute('data-line') || '';
+    if (ch) ch.textContent = 'CH ' + pad(i + 1) + ' / ' + pad(rows.length);
+    if (go) { go.setAttribute('href', a.getAttribute('href')); go.setAttribute('aria-label', 'See ' + (a.firstChild ? a.firstChild.textContent : 'this service')); }
+    trace();
   }
+  /* the monitor's own parts */
+  if (fr) {
+    var bar = document.createElement('div'); bar.className = 'bar22';
+    bar.innerHTML = '<span class="live"><i></i>Live</span><span class="ch"></span><span class="clk" aria-hidden="true"></span><button type="button" aria-label="Pause the service preview">II</button>';
+    var brk = document.createElement('div'); brk.className = 'brk22'; brk.setAttribute('aria-hidden', 'true');
+    var scan = document.createElement('div'); scan.className = 'scan22'; scan.setAttribute('aria-hidden', 'true');
+    var glare = document.createElement('div'); glare.className = 'glare22'; glare.setAttribute('aria-hidden', 'true');
+    fr.appendChild(brk); fr.appendChild(scan); fr.appendChild(glare); fr.appendChild(bar);
+    fig.removeAttribute('aria-hidden'); fig.setAttribute('aria-label', 'Service preview');
+    [brk, scan, glare].forEach(function (n) { n.setAttribute('aria-hidden', 'true'); });
+    [].forEach.call(fr.querySelectorAll('img,figcaption'), function (n) { n.setAttribute('aria-hidden', 'true'); });
+    go = document.createElement('a'); go.className = 'go22'; go.innerHTML = 'See It <span aria-hidden="true">\u2192</span>'; fr.appendChild(go);
+    ch = bar.querySelector('.ch'); clk = bar.querySelector('.clk'); btn = bar.querySelector('button');
+  }
+  /* the signal line from the chosen row into the monitor (desktop) */
+  if (wrap && fig) {
+    var NS = 'http://www.w3.org/2000/svg';
+    svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'trace22'); svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = '<defs><linearGradient id="t22g" x1="0" x2="1"><stop offset="0" stop-color="#7fe6ff" stop-opacity="0"/><stop offset=".5" stop-color="#7fe6ff"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs><path class="t-base"/><path class="t-run"/>';
+    wrap.appendChild(svg);
+    pBase = svg.querySelector('.t-base'); pRun = svg.querySelector('.t-run');
+  }
+  var tq = 0;
+  function trace() {
+    if (!svg || tq) return;
+    tq = requestAnimationFrame(function () {
+      tq = 0;
+      if (!wide.matches || !cur) { pBase.setAttribute('d', ''); pRun.setAttribute('d', ''); return; }
+      var w = wrap.getBoundingClientRect(), r = cur.getBoundingClientRect(), f = fr.getBoundingClientRect();
+      var vh = window.innerHeight || 800; if (r.bottom < 70 || r.top > vh - 20) { pBase.setAttribute('d', ''); pRun.setAttribute('d', ''); return; }
+      if (cur.firstChild && cur.firstChild.nodeType === 3 && document.createRange) { var rg = document.createRange(); rg.selectNodeContents(cur.firstChild); var rs = rg.getClientRects(); if (rs.length) r = rs[rs.length - 1]; }
+      var x1 = r.right - w.left + 14, y1 = r.top + r.height / 2 - w.top;
+      var x2 = f.left - w.left - 2, y2 = Math.max(f.top + 56, Math.min(f.bottom - 56, r.top + r.height / 2)) - w.top;
+      if (x2 - x1 < 12) { pBase.setAttribute('d', ''); pRun.setAttribute('d', ''); return; }
+      var mx = (x1 + x2) / 2, d = 'M' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' C' + mx.toFixed(1) + ' ' + y1.toFixed(1) + ' ' + mx.toFixed(1) + ' ' + y2.toFixed(1) + ' ' + x2.toFixed(1) + ' ' + y2.toFixed(1);
+      pBase.setAttribute('d', d); pRun.setAttribute('d', d);
+    });
+  }
+  /* rows: pointer and keyboard as before */
+  var hold = false, paused = still, seen = false, timer = 0, tick = 0;
   rows.forEach(function (a) { a.addEventListener('pointerenter', function () { pick(a); }); a.addEventListener('focus', function () { pick(a); }); });
+  if (wrap) {
+    wrap.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') hold = true; });
+    wrap.addEventListener('pointerleave', function () { hold = false; if (fr) { fr.style.setProperty('--rx', '0deg'); fr.style.setProperty('--ry', '0deg'); } });
+    wrap.addEventListener('focusin', function () { hold = true; });
+    wrap.addEventListener('focusout', function () { hold = false; });
+  }
+  /* the monitor leans toward the pointer (desktop, motion allowed) */
+  if (fr && !still) fig.addEventListener('pointermove', function (e) {
+    if (e.pointerType !== 'mouse') return;
+    var b = fr.getBoundingClientRect(), px = (e.clientX - b.left) / b.width, py = (e.clientY - b.top) / b.height;
+    fr.style.setProperty('--ry', ((px - .5) * 9).toFixed(2) + 'deg'); fr.style.setProperty('--rx', ((.5 - py) * 7).toFixed(2) + 'deg');
+    fr.style.setProperty('--gx', (px * 100).toFixed(1) + '%'); fr.style.setProperty('--gy', (py * 100).toFixed(1) + '%');
+  });
+  function setBtn() { if (btn) { btn.textContent = paused ? '▶' : 'II'; btn.setAttribute('aria-label', paused ? 'Play the service preview' : 'Pause the service preview'); } }
+  if (btn) btn.addEventListener('click', function () { paused = !paused; setBtn(); });
+  setBtn();
+  function step() {
+    if (!seen || hold || paused || document.hidden) return;
+    var i = rows.indexOf(cur); pick(rows[(i + 1) % rows.length]);
+  }
+  function clock() { if (clk && seen) { var d = new Date(); clk.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); } }
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (es) {
+      seen = es[0].isIntersecting;
+      if (seen) { clock(); trace(); if (!tick) tick = setInterval(clock, 1000); if (!timer) timer = setInterval(step, 3400); }
+      else { clearInterval(tick); clearInterval(timer); tick = timer = 0; }
+    }, {threshold: .12}).observe(wrap || box);
+  }
+  window.addEventListener('scroll', trace, {passive: true});
+  window.addEventListener('resize', trace);
+  if (wide.addEventListener) wide.addEventListener('change', trace);
+  pick(box.querySelector('li a.on') || rows[0]);
 })();

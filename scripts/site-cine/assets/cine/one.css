@@ -676,11 +676,76 @@ form.form.lead input,form.form.lead select,form.form.lead textarea{text-align:le
 /* between 1081 and 1240 wide the Client Login link is its icon, so the menu words keep their room */
 @media (max-width:1240px) and (min-width:1081px){.top .login21>span{display:none}.top .login21{padding:0;width:40px;justify-content:center}}
 
+/* ================= v22 (Matt, Dec 8 2026: "Our Services" becomes a live signal desk; this section only) =================
+   the picture is a live monitor (feed bar, clock, corner marks, scan light, tilt), a signal line runs from the chosen row into it,
+   the rows step through by themselves while nobody is pointing, and phones get the monitor too (they had only the list). */
+.after>section.svc14>.wrap{background:radial-gradient(60% 46% at 78% 22%,rgba(54,214,255,.16),rgba(54,214,255,0) 70%),radial-gradient(70% 50% at 12% 96%,rgba(69,143,255,.18),rgba(69,143,255,0) 72%),linear-gradient(180deg,rgba(18,46,116,.95),rgba(9,26,72,.97))}
+.svc14 li a{display:block;position:relative;text-align:center;padding-left:4px;padding-right:4px;text-wrap:balance}
+.svc14 li a:hover,.svc14 li a:focus-visible,.svc14 li a.on{padding-left:4px;padding-right:4px}
+.svc14 li a span{display:none}
+.svc14 .go22{position:absolute;left:30px;bottom:28px;z-index:4;display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:99px;font-family:var(--m);font-weight:500;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#fff;text-decoration:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.06)),rgba(7,18,54,.35);box-shadow:inset 0 0 0 1px rgba(255,255,255,.24),0 6px 20px rgba(0,8,30,.35);-webkit-backdrop-filter:blur(12px) saturate(160%);backdrop-filter:blur(12px) saturate(160%)}
+.svc14 .go22:hover,.svc14 .go22:focus-visible{background:linear-gradient(180deg,rgba(127,230,255,.38),rgba(54,214,255,.14)),rgba(7,18,54,.35);outline:none;box-shadow:inset 0 0 0 1px rgba(127,230,255,.7),0 6px 20px rgba(0,8,30,.35)}
+.svc14 .pic14 figcaption{right:30px;left:30px;bottom:78px;text-align:left}
+.svc14 .pic14 .fr::after{background:linear-gradient(0deg,rgba(4,12,38,.9) 0%,rgba(4,12,38,.72) 18%,rgba(4,12,38,.42) 34%,rgba(4,12,38,.16) 48%,rgba(4,12,38,0) 62%)}
+.svc14 .bar22 .ch,.svc14 .bar22 .clk{padding:5px 9px;border-radius:99px;background:rgba(4,12,38,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.svc14 li a.on{color:#fff;text-shadow:0 0 22px rgba(54,214,255,.45)}
+.svc14 li{position:relative}
+.svc14 li:has(a.on)::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,rgba(127,230,255,0),rgba(127,230,255,.9) 60%,#7fe6ff);pointer-events:none}
+.svc14 .trace22{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:0}
+.svc14 .trace22 path{fill:none;stroke-linecap:round}
+.svc14 .trace22 .t-base{stroke:rgba(127,230,255,.28);stroke-width:1.5}
+.svc14 .trace22 .t-run{stroke:url(#t22g);stroke-width:2.5;stroke-dasharray:14 220;animation:t22run 1.6s linear infinite;filter:drop-shadow(0 0 6px rgba(54,214,255,.9))}
+@keyframes t22run{from{stroke-dashoffset:234}to{stroke-dashoffset:0}}
+.svc14 .wrap>div:first-child,.svc14 .wrap>.note14{position:relative;z-index:1}
+.svc14 .wrap>.pic14{z-index:1}
+.svc14 .pic14{perspective:1200px}
+.svc14 .pic14 .fr{transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transform-style:preserve-3d;transition:transform .5s var(--ease),box-shadow .5s var(--ease);
+  box-shadow:0 0 0 1px rgba(127,230,255,.34),0 0 40px rgba(54,214,255,.16),0 30px 90px rgba(0,0,0,.5)}
+.svc14 .pic14 .fr::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(3,8,24,.62) 0%,rgba(3,8,24,0) 22%)}
+.svc14 .bar22{position:absolute;left:16px;right:16px;top:14px;z-index:3;display:flex;align-items:center;gap:12px;font-family:var(--m);font-weight:500;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#e9f0fa}
+.svc14 .bar22 .live{display:inline-flex;align-items:center;gap:7px;padding:5px 9px;border-radius:99px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.svc14 .bar22 .live i{width:7px;height:7px;border-radius:50%;background:#ff4d5e;box-shadow:0 0 8px #ff4d5e;animation:b22 1.2s ease-in-out infinite}
+@keyframes b22{50%{opacity:.25}}
+.svc14 .bar22 .ch{color:var(--hud)}
+.svc14 .bar22 .clk{margin-left:auto;font-variant-numeric:tabular-nums}
+.svc14 .bar22 button{pointer-events:auto;cursor:pointer;display:inline-grid;place-items:center;width:28px;height:28px;margin:-6px -4px -6px 0;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);color:#fff;font-family:var(--m);font-weight:500;font-size:10px;letter-spacing:0}
+.svc14 .bar22 button:focus-visible{outline:2px solid #7fe6ff;outline-offset:2px}
+.svc14 .pic14{pointer-events:auto}
+.svc14 .brk22{position:absolute;inset:12px;z-index:2;pointer-events:none;
+  background:linear-gradient(#7fe6ff,#7fe6ff) 0 44px/18px 1.5px,linear-gradient(#7fe6ff,#7fe6ff) 0 44px/1.5px 18px,
+  linear-gradient(#7fe6ff,#7fe6ff) 100% 44px/18px 1.5px,linear-gradient(#7fe6ff,#7fe6ff) 100% 44px/1.5px 18px,
+  linear-gradient(#7fe6ff,#7fe6ff) 0 100%/18px 1.5px,linear-gradient(#7fe6ff,#7fe6ff) 0 100%/1.5px 18px,
+  linear-gradient(#7fe6ff,#7fe6ff) 100% 100%/18px 1.5px,linear-gradient(#7fe6ff,#7fe6ff) 100% 100%/1.5px 18px;background-repeat:no-repeat;opacity:.75}
+.svc14 .scan22{position:absolute;left:0;right:0;top:0;height:28%;z-index:2;pointer-events:none;background:linear-gradient(180deg,rgba(127,230,255,0),rgba(127,230,255,.05) 60%,rgba(127,230,255,.12) 88%,rgba(127,230,255,0) 100%);animation:s22 4.8s cubic-bezier(.45,0,.55,1) infinite;mix-blend-mode:screen}
+@keyframes s22{from{transform:translateY(-100%)}to{transform:translateY(360%)}}
+.svc14 .glare22{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(40% 30% at var(--gx,70%) var(--gy,20%),rgba(255,255,255,.16),rgba(255,255,255,0) 70%);transition:background .2s}
+.svc14 .pic14 figcaption{z-index:3}
+@media (max-width:900px){
+  .svc14 .wrap{display:flex;flex-direction:column;align-items:stretch;text-align:center}
+  .svc14 .wrap>div:first-child{display:contents}
+  .svc14 .k14{order:1}.svc14 h2{order:2}
+  .svc14 .pic14{order:3;display:block;position:relative;top:auto;align-self:stretch;width:100%;margin:6px 0 22px}
+  .svc14 .pic14 .fr{aspect-ratio:16/11;max-height:none}
+  .svc14 ul{order:4}.svc14 .wrap>.note14{order:5}
+  .svc14 li a,.svc14 li a:hover,.svc14 li a:focus-visible,.svc14 li a.on{padding-left:8px;padding-right:8px}
+  .svc14 .trace22{display:none}
+  .svc14 .pic14 figcaption{font-size:14px;left:30px;right:30px;bottom:76px;text-align:left}
+  .svc14 .go22{right:auto;left:30px;bottom:28px}
+}
+@media (max-width:900px) and (min-width:600px){.svc14 .pic14 .fr{aspect-ratio:16/9}}
+@media (max-width:599px){.svc14 .pic14 .fr{aspect-ratio:4/3.3}.svc14 .pic14 figcaption{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;font-size:13.5px;line-height:1.4;bottom:72px}.svc14 .bar22{font-size:10px;gap:6px;left:12px;right:12px}.svc14 .bar22 .live,.svc14 .bar22 .ch,.svc14 .bar22 .clk{padding:4px 7px}}
+@media (prefers-reduced-motion:reduce){.svc14 .scan22,.svc14 .trace22 .t-run{animation:none}.svc14 .trace22 .t-run{display:none}.svc14 .bar22 .live i{animation:none}.svc14 .pic14 .fr{transform:none}}
+
 /* ================= v22.1 (Matt, Dec 8 2026, 7:34 PM): "heavy blue lower down as I scroll compared to the live v18.2 site" =================
    Lower sections, quote form and footer go back to the live v18.2 dark navy; the big PIETS goes back to the faint v18.2 fill (no outline, so no box on the P).
    Layout from v19-v21 (centred panels, glass bars) is kept. */
-.after>section.band:not(.qband)>.wrap,.after>section.chap>.wrap,.after>section.svc14>.wrap{background:linear-gradient(180deg,rgba(6,15,42,.86),rgba(4,11,32,.92));box-shadow:inset 0 0 0 1px rgba(127,230,255,.12),0 30px 80px rgba(0,3,20,.5)}
+.after>section.band:not(.qband)>.wrap,.after>section.chap>.wrap{background:linear-gradient(180deg,rgba(6,15,42,.86),rgba(4,11,32,.92));box-shadow:inset 0 0 0 1px rgba(127,230,255,.12),0 30px 80px rgba(0,3,20,.5)}
 .fr8{background:linear-gradient(180deg,#081a47,#050d24)!important;box-shadow:inset 0 0 0 1px rgba(127,230,255,.16)}
 .qband form.form{background-image:linear-gradient(180deg,rgba(8,22,60,.94),rgba(4,11,32,.96))!important;box-shadow:inset 0 0 0 1px rgba(127,230,255,.18),0 30px 80px rgba(0,3,20,.5)}
 html body footer.foot,.world-on .foot,.foot{background:linear-gradient(180deg,#040b20 0%,#050d24 60%,#040a1c 100%)!important}
 .foot a.mark span{background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(69,143,255,.06) 55%,rgba(4,13,38,0) 92%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+/* v22.1 (Matt, Dec 8 2026, 7:42 PM: "scrolling is still glitchy under residential and commercial ... as you scroll down it glitches"):
+   newer Chrome (block-layout justify-items) honours the v19.1 "justify-items:center" on the section panels, so the services card grid
+   shrank to 154 px and every card became a thin sliver with one letter per line. The grid fills its panel again. */
+.after>section>.wrap>.svcgrid{justify-self:stretch;width:100%}
