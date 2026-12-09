@@ -139,7 +139,7 @@
     if (o.lenis && window.Lenis && !TOUCH) {
       try { lenis = new Lenis({ autoRaf: false, lerp: 0.12, smoothWheel: true, syncTouch: false }); } catch (e) { lenis = null; }
     }
-    var cur = 0, target = 0, lastDrawn = -1, want = true, active = true, lastT = 0, lastScrollAt = 0, raf = 0;
+    var cur = 0, target = 0, lastDrawn = -1, want = true, active = true, lastT = 0, lastScrollAt = 0, raf = 0, pendStep = false;
     var deltas = [], win = [], all = [];   // all: every frame's time, scrolling or not. Its fastest tenth is the screen's own pace.
     addEventListener('scroll', onScroll, { passive: true });
     function onScroll() { lastScrollAt = performance.now(); want = true; }
@@ -153,6 +153,11 @@
       if (active && t - lastScrollAt < 200 && dt < 500) {
         win.push(dt); if (deltas.length < 4000) deltas.push(Math.round(dt * 10) / 10);
         if (win.length >= 45) { govern(); win.length = 0; }
+      }
+      if (pendStep && t - lastScrollAt > 400) {            // v18.3: page at rest: apply the step-down now
+        pendStep = false;
+        if (st.level >= 2 && lenis) { try { lenis.destroy(); } catch (e) {} lenis = null; st.lenisOff = true; }
+        size(); want = true;
       }
       if (!active && !want) return;
       var y = lenis ? lenis.scroll : (window.scrollY || pageYOffset);
@@ -190,9 +195,8 @@
       if (p90 > limit && st.level < 3) {
         st.level = Math.min(3, st.level + (p90 > limit * 1.67 ? 2 : 1));     // very slow device: step down twice
         doc.classList.add('film-lite');                    // CSS: hide grain/particles/blur layers under .film-lite
-        if (st.level >= 2 && lenis) { try { lenis.destroy(); } catch (e) {} lenis = null; st.lenisOff = true; }
         if (st.level >= 2) { LIMIT.bitmaps = Math.max(8, LIMIT.bitmaps >> 1); LIMIT.radius = Math.max(3, LIMIT.radius - 3); evict(); }
-        size(); want = true;
+        pendStep = true;   // v18.3: the canvas resize and turning the smooth wheel off wait until the page stops moving (doing them mid-scroll was the jump)
       }
     }
     // visibility, resize, cleanup

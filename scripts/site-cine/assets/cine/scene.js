@@ -458,7 +458,7 @@
   }
   window.addEventListener('load', function () { setTimeout(function () { idle(warm); }, 700); });
 
-  var slow = 0, prev = 0, graceTo = performance.now() + 3500, lastY18 = -1;   // v18.2: nothing is judged while the page is still settling
+  var slow = 0, prev = 0, graceTo = performance.now() + 3500, lastY18 = -1, pend18 = false;   // v18.2: nothing is judged while the page is still settling
   function loop(now) {
     var y = window.scrollY || pageYOffset, vh = innerHeight, drew = false;
     if (UPQ.length) { UPQ.shift()(); graceTo = Math.max(graceTo, now + 450); }   // a picture going to the graphics card makes one long frame: that is not a slow screen
@@ -480,8 +480,9 @@
         // v18.2 steps, gentlest first: 1.5 pixels per CSS pixel, then 1, then draw 70% and let the browser scale it, then no soft focus, then stills instead of clips
         var eff18 = Math.min(window.devicePixelRatio || 1, dprMax);
         if (eff18 > 1.5) dprMax = 1.5; else if (eff18 > 1) dprMax = 1; else if (RSCALE === 1) RSCALE = 0.7; else if (!W.noBlur) W.noBlur = true; else W.noClip = true;
-        STAT.level = W.noClip ? 4 : W.noBlur ? 3 : (RSCALE < 1 ? 2 : 1); slow = 0; size(); graceTo = now + 1500;
+        STAT.level = W.noClip ? 4 : W.noBlur ? 3 : (RSCALE < 1 ? 2 : 1); slow = 0; pend18 = true; graceTo = now + 1500;   // v18.3: resize waits for the page to stop
       } }
+    if (pend18 && !moving18 && now - lastScroll > 400) { pend18 = false; size(); if (W.gl && visible) draw(y); }   // v18.3: resize at rest and redraw in the same frame, so the cleared canvas never shows
     prev = now;
     requestAnimationFrame(loop);
   }
