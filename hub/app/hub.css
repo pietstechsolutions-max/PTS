@@ -831,3 +831,36 @@ main.legal>.head p{max-width:62ch;margin-left:auto;margin-right:auto}
 .rv-site h3{margin:14px 0 4px;font-size:16px}
 .rv-manage{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
 .rv-manage>summary{cursor:pointer;font-weight:650;color:#8fe3ff}
+
+/* =====================================================================================================================
+   v23 GLASS (Matt, Dec 8 2026: "make sure that all the boxes are using the glassy things not the bright blue").
+   Rebuilt Dec 10 2026 from the saved recipe (the Dec 8 commit never reached GitHub). The website's v21 glass on every hub
+   box, card, panel, sheet, input and button: a see-through dark tint, a blur of what is behind it, a white sheen at the top
+   and a light edge that runs white to cyan. No solid or bright blue fills. The background and layout approved Dec 7,
+   2:21 AM stay as they are. Bills (.doc, .way) stay white paper on purpose. Values are in hub/DESIGN.md (Glass).
+   ===================================================================================================================== */
+:root{
+  --g-sheen:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.035));
+  --g-edge:linear-gradient(120deg,rgba(255,255,255,.55),rgba(255,255,255,.1) 36%,rgba(2,215,245,.42) 70%,rgba(255,255,255,.32));
+  --g-blur:blur(20px) saturate(170%);
+  --g-shadow:0 18px 48px rgba(1,6,30,.42),inset 0 1px 0 rgba(255,255,255,.3);
+  --g-panel:var(--g-sheen) padding-box,linear-gradient(rgba(6,16,48,.5),rgba(6,16,48,.5)) padding-box,var(--g-edge) border-box;
+  --g-sheet:var(--g-sheen) padding-box,linear-gradient(rgba(6,16,48,.62),rgba(6,16,48,.62)) padding-box,var(--g-edge) border-box;
+  --g-btn:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.04)) padding-box,linear-gradient(rgba(2,150,210,.22),rgba(2,150,210,.22)) padding-box,linear-gradient(rgba(4,12,40,.68),rgba(4,12,40,.68)) padding-box,linear-gradient(120deg,rgba(255,255,255,.75),rgba(2,215,245,.55)) border-box;
+  --g-lit:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.035)) padding-box,linear-gradient(rgba(2,150,210,.24),rgba(2,150,210,.24)) padding-box,linear-gradient(rgba(4,12,40,.7),rgba(4,12,40,.7)) padding-box,linear-gradient(120deg,rgba(255,255,255,.75),rgba(2,215,245,.55)) border-box;
+}
+.panel,.tile,.empty,.device{background:var(--g-panel)!important;border:1px solid transparent!important;box-shadow:var(--g-shadow)!important;-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur)}
+.sheet .panel,.sheet>div,.codebox,.paybox,.qrbox{background:var(--g-sheet);border:1px solid transparent;-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur)}
+.btn:not(.rv-sendnow):not(.on),.panel .btn:not(.ghost):not(.rv-sendnow):not(.on),.device .btn:not(.ghost){background:var(--g-btn)!important;border:1px solid transparent!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,8,40,.55);box-shadow:0 10px 26px rgba(1,6,30,.4),inset 0 1px 0 rgba(255,255,255,.35)!important;-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur)}
+.btn:not(.rv-sendnow):not(.on):hover{filter:brightness(1.14)}
+.btn.ghost,.panel .btn.ghost,.device .btn.ghost{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.03)) padding-box,linear-gradient(rgba(4,12,40,.55),rgba(4,12,40,.55)) padding-box,linear-gradient(120deg,rgba(255,255,255,.6),rgba(255,255,255,.25)) border-box!important;color:#fff!important}
+.tabs a.on,.rv-picks input:checked+span,.rv-switch button.on,.rv-view button.on{background:var(--g-lit)!important;border:1px solid transparent;color:#fff!important;box-shadow:0 8px 22px rgba(1,6,30,.4),inset 0 1px 0 rgba(255,255,255,.3)!important}
+.panel input:not([type=checkbox]):not([type=radio]),.panel select,.panel textarea,.device input:not([type=checkbox]):not([type=radio]){background:rgba(4,10,36,.55)!important;border:1.5px solid rgba(255,255,255,.26)!important;color:#fff!important}
+.panel input::placeholder,.panel textarea::placeholder{color:#b9c8ea}
+.panel input:focus,.panel select:focus,.panel textarea:focus{border-color:#02D7F5!important;outline:3px solid rgba(2,215,245,.28)}
+.tel{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),rgba(6,16,48,.58)!important;-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur)}
+.doc .btn,.way .btn,.doc .btn.ghost{-webkit-backdrop-filter:none;backdrop-filter:none}
+.doc input,.doc select,.doc textarea{background:#fff!important;color:var(--ink)!important;border-color:#c3d2ec!important}
+@media (prefers-reduced-transparency:reduce){.panel,.tile,.empty,.device{background:linear-gradient(rgba(6,16,48,.9),rgba(6,16,48,.9)) padding-box,var(--g-edge) border-box!important;-webkit-backdrop-filter:none;backdrop-filter:none}}
+.fx-lite .panel,.fx-lite .tile,.fx-lite .empty,.fx-lite .device{background:linear-gradient(rgba(6,16,48,.88),rgba(6,16,48,.88)) padding-box,var(--g-edge) border-box!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+.fx-lite .btn:not(.rv-sendnow):not(.on){-webkit-backdrop-filter:none;backdrop-filter:none}

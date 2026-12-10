@@ -27,3 +27,15 @@ Written Dec 7 2026 from the hub as it stands on the preview (artifact FKjcBeEMj2
 - Centered everything. Phone numbers never split across lines (`.nb`).
 - Plain words; every error ends with "Stuck? Call or text 631-871-5957."
 - No new fonts, no stock icons (icons are the hub's own line SVGs in `app/ui.js`), no prices for Piets services.
+
+## Glass (v23, rebuilt Dec 10 2026; the same recipe as the website's v21 bars in one.css)
+Matt, Dec 8 2026: "all the boxes ... glassy, not the bright blue". This replaces the Buttons and Glass panels lines above.
+- Sheen `--g-sheen`: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.035)).
+- Tint: rgba(6,16,48,.5) on panels; .62 on sheets.
+- Edge `--g-edge` (1 px, border-box): linear-gradient(120deg, rgba(255,255,255,.55), rgba(255,255,255,.1) 36%, rgba(2,215,245,.42) 70%, rgba(255,255,255,.32)).
+- Blur `--g-blur`: blur(20px) saturate(170%). Shadow `--g-shadow`: 0 18px 48px rgba(1,6,30,.42), inset top light rgba(255,255,255,.3).
+- Buttons `--g-btn`: white sheen 20% to 4%, cyan tint rgba(2,150,210,.22) over rgba(4,12,40,.68), edge white 75% to cyan. Quiet (ghost) buttons: the same glass with a white edge. White words with a soft shadow.
+- Selected pills, tabs and switches: lit glass `--g-lit`. Inputs: rgba(4,10,36,.55) with a 26% white edge, cyan on focus.
+- No blur on slow screens (`.fx-lite`) or with Reduce Transparency: the tint goes to about .9.
+- Bills (.doc, .way) stay white paper.
+- Checked Dec 10: sign-in at 1440 and 390 only. Signed-in screens NOT CHECKED yet.
