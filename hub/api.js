@@ -7,6 +7,7 @@ import * as R from './review.js';
 import * as A from './auth.js';
 import * as G from './grow.js';
 import * as NET from './net.js';
+import { demoAllowed, hostOf } from './demo.js';
 
 const json = (status, body, headers = {}) => ({ status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers }, body: JSON.stringify(body) });
 const bad = (error, status = 400) => json(status, { ok: false, error });
@@ -104,7 +105,16 @@ export async function handle(req, env = process.env) {
   const signedIn = async (r) => json(200, { ok: true, office: A.isOffice(r.user) }, { 'set-cookie': [cookie('hub_s', r.token, r.user.role === 'owner' ? 12 * 3600 : 30 * 86400), cookie('hub_p', '', 0, 'Strict'), ...(r.device ? [cookie('hub_d', r.device, await rememberAge())] : [])] });
   const halfway = (r, extra = {}) => json(r.status || (r.ok ? 200 : 400), { ...r, pending: undefined, user: undefined, ...extra }, r.pending ? { 'set-cookie': cookie('hub_p', r.pending, 15 * 60, 'Strict') } : {});
 
-  if (is('GET', /^\/public$/)) { const s = await H.settings(db); return json(200, { ok: true, practice: c.practice, signup_open: s.signup_open === '1' && (c.practice || s.pilot_on !== '1'), remember_days: Number(s.remember_days) || 90,
+  // ---- demo login (preview only): straight in as the example client or the example office, no email, code or password ----
+  const demo = env.HUB_DEMO === '1' && c.practice && demoAllowed(env, hostOf(req.headers));
+  if (is('POST', /^\/demo\/enter$/)) {
+    if (!demo) return bad('Not found.', 404);
+    const u = await db.get("SELECT * FROM users WHERE email = ? AND archived = 0", [body.as === 'office' ? 'office@example.com' : 'demo@example.com']);
+    if (!u) return bad('The demo is not ready. Reload the page.', 503);
+    const r = await A.startSession(db, c, u, { ua, notice: false });
+    return json(200, { ok: true, office: A.isOffice(u) }, { 'set-cookie': [cookie('hub_s', r.token, 12 * 3600), cookie('hub_p', '', 0, 'Strict')] });
+  }
+  if (is('GET', /^\/public$/)) { const s = await H.settings(db); return json(200, { ok: true, practice: c.practice, demo, signup_open: s.signup_open === '1' && (c.practice || s.pilot_on !== '1'), remember_days: Number(s.remember_days) || 90,
     // the numbers the Terms page quotes (job 9): always the ones in Settings
     terms: { pause_day: (await H.rules(db)).pauseDay, lock_day: (await H.rules(db)).lockDay, reminders: (await H.rules(db)).reminders, card_pct: Number(s.card_fee_percent) || 0, ach_pct: Number(s.ach_fee_percent) || 0, ach_open: s.ach_open === '1', consent: H.CARD_CONSENT }, needs: H.NEEDS, about: H.ABOUT, phone: c.phone, name: c.name, email: c.email, site: c.site, ...(c.practice ? { practice_password: PRACTICE_PASSWORD } : {}) }); }
   // ---- signing in (bank style: password, then a code only on a device we do not know yet) ----

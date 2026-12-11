@@ -910,3 +910,10 @@ a.tool:hover{transform:translateY(-3px);filter:brightness(1.1)}
 .tool.soon{background:var(--g-panel);opacity:.72}
 @media (max-width:760px){.toolrow{grid-template-columns:1fr}}
 main:not(.narrow)>.panel.tools-panel{flex-basis:100%}
+
+/* Demo login tag (preview only, Dec 11 2026): small glass strip at the top, in the page flow, never over content */
+.strip.demo{background:linear-gradient(90deg,rgba(2,215,245,.2),rgba(122,61,255,.22)),rgba(4,12,40,.7);color:#e8f6ff;border-bottom:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.strip.demo b{color:#fff}
+.demo-as{display:inline-flex;gap:6px}
+.demo-as button{font:700 12.5px var(--b);color:#fff;min-height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);cursor:pointer}
+.demo-as button.on{background:linear-gradient(180deg,rgba(255,255,255,.25),rgba(255,255,255,.06)),rgba(2,180,230,.4);border-color:rgba(255,255,255,.7)}

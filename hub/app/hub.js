@@ -39,6 +39,7 @@ export function strip() {
     const P = window.HUB_PREVIEW; const who = P.who();
     return `<div class="strip"><span><b>Preview.</b> Example data. Nothing here is real.</span><label>See it as <select data-act-change="as">${P.list.map(([k, n]) => `<option value="${k}" ${k === who ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>`;
   }
+  if (S.pub?.demo) return `<div class="strip demo"><span><b>Demo login, preview only.</b> Example data. Nothing is real, sent or charged.</span></div>`;
   return (S.me?.practice || S.pub?.practice) ? '<div class="strip"><span><b>Practice mode.</b> Example data. Nothing is really sent or charged.</span></div>' : '';
 }
 export const closing = () => `<footer class="closing">
@@ -506,7 +507,7 @@ async function accountScreen() {
       <div class="actions"><button class="btn ghost">Save</button></div></form>`}
     ${await peoplePanel()}`, '/account');
 }
-export const fail = (r) => (r.status === 401 ? (S.me = null, signInScreen()) : shell(empty('alert', 'That Did Not Work', r.error || 'Please try again, or call 631-871-5957.'), ''));
+export const fail = (r) => (r.status === 401 ? (S.me = null, S.pub?.demo ? (setTimeout(() => location.reload(), 30), shell('<p class="fine center">Opening the demo again…</p>', '')) : signInScreen()) : shell(empty('alert', 'That Did Not Work', r.error || 'Please try again, or call 631-871-5957.'), ''));
 
 // ---------- which screen ----------
 async function route() {
@@ -582,6 +583,8 @@ const DO = {
   async password(f, d) { const r = await guarded('/account/password', { password: d.password }); if (r.cancelled) return; if (!r.ok) return nope(r); toast('Password changed. Your other devices are signed out.'); route(); }
 };
 const ACT = {
+  async 'demo-login'(el) { el.disabled = true; const r = await demoSignIn(el.dataset.as); if (!r.ok) { el.disabled = false; return toast(r.error); } go(el.dataset.as === 'office' ? '/office' : '/', true); document.documentElement.classList.add('ready'); },
+  async 'demo-as'(el) { hush(); const r = await demoSignIn(el.dataset.as); if (!r.ok) return toast(r.error); go(el.dataset.as === 'office' ? '/office' : '/', true); },
   restart() { S.signin = { id: S.signin.id, step: 'login' }; go('/', true); },
   forgot() { Object.assign(S.signin, { step: 'reset', practice_code: '' }); mount(signInScreen()); },
   'other-way'() { Object.assign(S.signin, { sent_to: '', practice_code: '' }); mount(signInScreen()); },
@@ -738,5 +741,20 @@ document.addEventListener('change', async (e) => {
     S.pub = null;
     return mount(signedOut(`<div class="hero reveal"><span class="pulse">${icon('lock')}</span><h1>Client Login Opens Soon</h1><p>We are still setting it up. Need something now? Call or text us, 24/7.</p><div class="actions"><a class="btn" href="tel:${TEL}">Call 631-871-5957</a></div></div>`));
   }
-  await refresh(); await route(); document.documentElement.classList.add('ready');
+  await refresh();
+  if (S.pub.demo) { // preview only: straight in, no email, code or password (the server refuses this anywhere else)
+    const asked = new URLSearchParams(location.search).get('as');
+    const want = asked === 'office' || asked === 'client' ? asked : (S.me ? (S.me.office ? 'office' : 'client') : (sessionStorage.getItem('hub_demo_as') || 'client'));
+    if (!S.me || !!S.me.office !== (want === 'office')) { // Matt, Dec 11 5:25 PM: ONE Log In button, click it and you are inside
+      document.documentElement.classList.add('ready');
+      return mount(signedOut(`<div class="hero reveal"><span class="pulse">${icon('lock')}</span><h1>${want === 'office' ? 'Office Login' : 'Client Login'}</h1><p>Demo login, preview only. Example data.</p><div class="actions"><button class="btn wide" data-act="demo-login" data-as="${want}">Log In</button></div></div>`));
+    } else if (asked) history.replaceState(null, '', location.pathname);
+  }
+  await route(); document.documentElement.classList.add('ready');
 })();
+
+/** Demo login (preview only): sign in as the example client or the example office. */
+async function demoSignIn(as) {
+  try { sessionStorage.setItem('hub_demo_as', as); } catch {}
+  const r = await api('/demo/enter', { as }); if (r.ok) await refresh(); return r;
+}
