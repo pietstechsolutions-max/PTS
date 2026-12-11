@@ -171,6 +171,23 @@
       var idx = Math.round(cur);
       decodeAround(idx); pump();
       if (o.onProgress) o.onProgress(p, idx / Math.max(1, N - 1));
+      // v22.5 (Dec 10 2026, Matt: "glitchy"): the film has one picture per ~20 px of scroll, so on a 120 Hz screen the picture
+      // moved about 36 times a second while the labels on top of it moved 120 times a second. Now the two neighbouring pictures
+      // are mixed by how far the scroll is between them, so the film moves on every screen frame. Only at full quality (level 0)
+      // and only when both pictures are decoded; otherwise the old single-picture draw below runs. Off with ?blend=0.
+      if (BLEND && st.level === 0 && N > 1) {
+        var b0 = Math.min(N - 2, Math.max(0, Math.floor(cur))), mixK = Math.min(1, Math.max(0, cur - b0));
+        var store = CAN_BMP ? bmp : blobs, fA = store.get(U(b0)), fB = store.get(U(b0 + 1));
+        if (fA && fB) {
+          if (!want && Math.abs(cur - lastCur) < 0.004) return;
+          paint(fA, b0, 1); if (mixK > 0.012) paint(fB, b0 + 1, mixK);
+          var near = Math.round(cur);
+          if (lastDrawn >= 0) st.maxIdxJump = Math.max(st.maxIdxJump, Math.abs(near - lastDrawn));
+          if (lastDrawn < 0) { doc.classList.add('film-ready'); api.ready = true; }
+          lastCur = cur; lastDrawn = near; st.lastDrawn = near; st.target = idx; st.draws++; st.mixed = (st.mixed || 0) + 1; want = false;
+          return;
+        }
+      }
       if (idx === lastDrawn && !want) return;
       var got = frameAt(idx);
       if (!got) { if (lastDrawn >= 0) st.waits++; else st.startWaits++; return; }  // keep the old picture / poster, never clear
@@ -182,6 +199,15 @@
       if (lastDrawn >= 0) st.maxIdxJump = Math.max(st.maxIdxJump, Math.abs(got.i - lastDrawn));
       if (lastDrawn < 0) { doc.classList.add('film-ready'); api.ready = true; }
       lastDrawn = got.i; st.lastDrawn = got.i; st.target = idx; st.draws++; want = got.i !== idx;
+    }
+    var BLEND = !/[?&]blend=0/.test(location.search), lastCur = -9;
+    function paint(f, i, alpha) {                               // one picture of the film, drawn over the whole canvas at this strength
+      var tw = f.width / COLS, th = f.height / ROWS;
+      if (!fit || fit.fw !== tw) { fit = cover(tw, th); fit.fw = tw; }
+      var k = (OFF + i) % T, pad = T > 1 ? 1 : 0;
+      if (alpha < 1) ctx.globalAlpha = alpha;
+      ctx.drawImage(f, (k % COLS) * tw + fit.sx + pad, Math.floor(k / COLS) * th + fit.sy + pad, fit.sw - 2 * pad, fit.sh - 2 * pad, 0, 0, cw, ch);
+      if (alpha < 1) ctx.globalAlpha = 1;
     }
     function govern() {
       var s = win.slice().sort(function (a, b) { return a - b; });
