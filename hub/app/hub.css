@@ -864,3 +864,38 @@ main.legal>.head p{max-width:62ch;margin-left:auto;margin-right:auto}
 @media (prefers-reduced-transparency:reduce){.panel,.tile,.empty,.device{background:linear-gradient(rgba(6,16,48,.9),rgba(6,16,48,.9)) padding-box,var(--g-edge) border-box!important;-webkit-backdrop-filter:none;backdrop-filter:none}}
 .fx-lite .panel,.fx-lite .tile,.fx-lite .empty,.fx-lite .device{background:linear-gradient(rgba(6,16,48,.88),rgba(6,16,48,.88)) padding-box,var(--g-edge) border-box!important;-webkit-backdrop-filter:none;backdrop-filter:none}
 .fx-lite .btn:not(.rv-sendnow):not(.on){-webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* =====================================================================================================================
+   v24 GLASS, EVERY SCREEN (Matt, Dec 11 2026: "everything glassy and the style i like"). Found by opening every hub screen
+   at 1440 and 390: the bill (.doc) had turned see-through but kept its dark navy words, so the bill was hard to read;
+   the three Ways To Pay cards were white boxes; a person's own chat bubbles were solid bright blue; the red "paused" note
+   used dark red words on glass; numbered steps and the avatar were solid blue. All of them now use the v23 glass recipe
+   with light words. A printed bill still prints as white paper with dark ink.
+   ===================================================================================================================== */
+.doc,.panel.doc{--ink:#f4f7ff;--muted:#c3d1f0;--line:rgba(255,255,255,.16);--tint:rgba(255,255,255,.06);--paper:transparent;--link:#8fe3ff;
+  --good:#8ff5c9;--good-bg:rgba(46,229,157,.16);--warn:#ffd98a;--warn-bg:rgba(255,209,102,.16);--bad:#ffb3b9;--bad-bg:rgba(255,90,100,.18);--info:#9fe9ff;--info-bg:rgba(2,215,245,.16);
+  background:var(--g-panel)!important;color:#f4f7ff!important;border:1px solid transparent!important;-webkit-backdrop-filter:var(--g-blur)!important;backdrop-filter:var(--g-blur)!important}
+.doc h1,.doc h2,.doc h3,.doc strong,.doc b,.doc td,.doc th,.doc span,.doc p{color:inherit}
+.doc .brandline strong{color:#fff}
+.doc h1{color:#fff}
+.doc .fine,.doc small,.lines th{color:#c3d1f0!important}
+.doc a:not(.btn){color:#8fe3ff!important}
+.doc .lines .grand td{border-top-color:rgba(255,255,255,.55)}
+.doc .chip{background:rgba(255,255,255,.1);color:#e3ecff}
+.doc .chip.good{background:rgba(46,229,157,.16);color:#8ff5c9}.doc .chip.warn{background:rgba(255,209,102,.16);color:#ffd98a}
+.doc .chip.bad{background:rgba(255,90,100,.18);color:#ffb3b9}.doc .chip.info{background:rgba(2,215,245,.16);color:#9fe9ff}
+.doc input,.doc select,.doc textarea{background:rgba(4,10,36,.55)!important;color:#fff!important;border:1.5px solid rgba(255,255,255,.26)!important}
+.doc .btn,.way .btn{-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur)}
+.way{--ink:#f4f7ff;--muted:#c3d1f0;color:#f4f7ff!important;background:var(--g-lit)!important;border:1px solid transparent!important;box-shadow:0 14px 34px rgba(1,6,30,.4),inset 0 1px 0 rgba(255,255,255,.3)}
+.way strong,.way b{color:#fff}.way small{color:#c3d1f0}
+.msg.mine{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.03)) padding-box,linear-gradient(rgba(2,150,210,.34),rgba(2,150,210,.34)) padding-box,linear-gradient(rgba(4,12,40,.55),rgba(4,12,40,.55)) padding-box,linear-gradient(120deg,rgba(255,255,255,.7),rgba(2,215,245,.55)) border-box;border:1px solid transparent;color:#fff;box-shadow:0 10px 26px rgba(1,6,30,.35)}
+.msg.mine small{color:#d6f6ff;opacity:1}
+.note.bad{background:rgba(255,90,100,.16)!important;border-color:rgba(255,120,130,.5)!important;color:#ffd9dc!important}
+.how li::before{background:var(--g-lit)!important;color:#fff!important;border:1px solid transparent}
+.me{background:var(--g-lit)!important;color:#fff!important;box-shadow:0 6px 18px rgba(1,6,30,.45),inset 0 1px 0 rgba(255,255,255,.3)!important;border:1px solid transparent}
+.inside span{cursor:pointer}
+@media print{
+  .doc,.panel.doc{background:#fff!important;color:#0b1f4d!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important}
+  .doc .fine,.doc small,.lines th{color:#55657f!important}.doc .brandline strong,.doc h1{color:#0b1f4d}
+  .way{background:#fff!important;color:#0b1f4d!important;border:1px solid #c9d8f2!important}.way strong,.way b{color:#0b1f4d}.way small{color:#55657f}
+}

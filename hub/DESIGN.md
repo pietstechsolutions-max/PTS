@@ -37,5 +37,6 @@ Matt, Dec 8 2026: "all the boxes ... glassy, not the bright blue". This replaces
 - Buttons `--g-btn`: white sheen 20% to 4%, cyan tint rgba(2,150,210,.22) over rgba(4,12,40,.68), edge white 75% to cyan. Quiet (ghost) buttons: the same glass with a white edge. White words with a soft shadow.
 - Selected pills, tabs and switches: lit glass `--g-lit`. Inputs: rgba(4,10,36,.55) with a 26% white edge, cyan on focus.
 - No blur on slow screens (`.fx-lite`) or with Reduce Transparency: the tint goes to about .9.
-- Bills (.doc, .way) stay white paper.
-- Checked Dec 10: sign-in at 1440 and 390 only. Signed-in screens NOT CHECKED yet.
+- Bills (.doc, .way): glass with light words since v24 (Dec 11 2026, Matt: "everything glassy"). A printed bill still prints white with dark ink.
+- Checked Dec 10: sign-in at 1440 and 390 only.
+- v24, Dec 11 2026: every client and office screen opened in practice mode at 1440 and 390 (36 screens). Fixed: bill words unreadable on glass, white Ways To Pay cards, solid blue chat bubbles, dark red paused note, solid blue step numbers and avatar. Measured after: 0 solid white or bright blue boxes, 0 dark words on glass. "Coming Soon" on the card and bank price is now a Call 631-871-5957 button (paying in the hub stays off until Square is switched on). The four tiles above the sign-in box now take you to the sign-in box.

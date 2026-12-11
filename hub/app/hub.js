@@ -347,7 +347,7 @@ function waysBlock(i, ways) {
     const bank = w.method === 'ach';
     return `<div class="way"><strong>${esc(w.name)}</strong><b>${money(w.total_cents)}</b><small>${bank ? `Bank transfer price.${save} Counts as paid when your bank confirms it, in a few business days.` : 'Card price. Any debit or credit card.'}</small>${w.online
       ? `<button class="btn" data-act="pay" data-id="${i.id}" data-method="${w.method}">Pay ${money(w.total_cents)} ${bank ? 'From My Bank' : 'By Card'}</button>`
-      : '<span class="chip">Coming Soon</span>'}</div>`;
+      : `<a class="btn ghost" href="tel:${TEL}">Call 631-871-5957 to Pay ${bank ? 'by Bank' : 'by Card'}</a>`}</div>`; // was a "Coming Soon" chip: paying in the hub is off until Square is switched on, so the card shows the real way to pay that price today
   };
   return `<h3>${i.paid_cents ? 'Left To Pay' : 'Ways To Pay'}</h3>${S.me.account?.paused ? '<p class="note">Paying this turns your account back on. A card is right away. A bank transfer takes a few business days.</p>' : ''}<div class="ways">${ways.map(card).join('')}</div>
     <p class="fine">Each price is the full amount you pay that way. Nothing is added at checkout.</p>`;
@@ -722,6 +722,8 @@ document.addEventListener('submit', async (e) => {
   try { await fn(f, formData(f), lastButton && f.contains(lastButton) ? lastButton : null); } finally { btns.forEach((b) => (b.disabled = false)); }
 });
 window.addEventListener('hub:route', route);
+// The four tiles above the sign-in box (Cameras, Website, Billing, Support) looked like buttons and did nothing. Now a tap takes you to the sign-in box.
+document.addEventListener('click', (e) => { const t = e.target.closest('.inside span'); if (!t) return; const box = document.getElementById('identifier') || document.querySelector('main input:not([type=hidden])'); if (box) { box.scrollIntoView({ block: 'center', behavior: 'smooth' }); box.focus({ preventScroll: true }); } });
 // preview only: look at the hub as a different example person
 document.addEventListener('change', async (e) => {
   if (!PREVIEW || e.target.dataset.actChange !== 'as') return;
