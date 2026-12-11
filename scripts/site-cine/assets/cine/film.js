@@ -45,7 +45,7 @@
     }
     function size() {
       var dpr = Math.min(window.devicePixelRatio || 1, dprCaps[st.level]);
-      if (EMBED && st.frameW && cv.clientWidth) dpr = Math.min(dpr, Math.max(1, st.frameW / cv.clientWidth));   // v18.2, inside a frame: as sharp as the film itself is, and not one pixel more (extra pixels cost speed and show nothing)
+      if (st.frameW && cv.clientWidth) dpr = Math.min(dpr, Math.max(1, st.frameW * (EMBED ? 1 : 1.15) / cv.clientWidth));   // v22.6: everywhere, not only in a frame: a 1280 px film drawn into a 2880 px canvas was 4x the work for the same picture, and the extra work showed up as dropped frames while scrolling   // v18.2, inside a frame: as sharp as the film itself is, and not one pixel more (extra pixels cost speed and show nothing)
       var w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
       if (w !== cw || h !== ch) { cw = cv.width = w; ch = cv.height = h; fit = null; lastDrawn = -1; }
     }
@@ -109,7 +109,7 @@
           createImageBitmap(blobs.get(u)).then(function (b) {
             decoding--;
             if (!bmp.has(u) || away(u, Math.round(cur)) > LIMIT.radius * 2) { try { b.close(); } catch (e) {} bmp.delete(u); return; }
-            bmp.set(u, b); var hadW18 = st.frameW; st.frameW = b.width / COLS; st.frameH = b.height / ROWS; if (EMBED && hadW18 !== st.frameW) size(); want = true; evict();
+            bmp.set(u, b); var hadW18 = st.frameW; st.frameW = b.width / COLS; st.frameH = b.height / ROWS; if (hadW18 !== st.frameW) size(); want = true; evict();
           }).catch(function () { decoding--; bmp.delete(u); });
         });
       }
@@ -137,7 +137,7 @@
     // one frame loop, one scroll driver
     var lenis = null;
     if (o.lenis && window.Lenis && !TOUCH) {
-      try { lenis = new Lenis({ autoRaf: false, lerp: 0.12, smoothWheel: true, syncTouch: false }); } catch (e) { lenis = null; }
+      try { lenis = new Lenis({ autoRaf: false, lerp: 0.1, smoothWheel: true, syncTouch: false }); } catch (e) { lenis = null; }
     }
     var cur = 0, target = 0, lastDrawn = -1, want = true, active = true, lastT = 0, lastScrollAt = 0, raf = 0, pendStep = false;
     var deltas = [], win = [], all = [];   // all: every frame's time, scrolling or not. Its fastest tenth is the screen's own pace.
@@ -156,7 +156,8 @@
       }
       if (pendStep && t - lastScrollAt > 400) {            // v18.3: page at rest: apply the step-down now
         pendStep = false;
-        if (st.level >= 2 && lenis) { try { lenis.destroy(); } catch (e) {} lenis = null; st.lenisOff = true; }
+        if (st.level >= 2 && lenis && st.base > 20) {   // v22.6: a 60/120 Hz screen keeps the smooth wheel; one slow moment used to switch it off for the rest of the visit
+          try { lenis.destroy(); } catch (e) {} lenis = null; st.lenisOff = true; }
         size(); want = true;
       }
       if (!active && !want) return;
