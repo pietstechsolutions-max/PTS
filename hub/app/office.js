@@ -1,5 +1,5 @@
 // Piets Client Hub - the office (the owner and techs). Loaded only for staff. Plain words, big rows, nothing hidden in menus.
-import { esc, money, date, dateTime, plural, api, go, query, toast, nope, icon, chip, empty, BASE, TEL, guarded, PREVIEW } from './ui.js';
+import { esc, money, date, dateTime, plural, api, go, query, toast, nope, icon, chip, empty, BASE, TEL, guarded, PREVIEW, toolsPanel } from './ui.js';
 import { S, shell, register, rerender, thread, refresh, photoStrip } from './hub.js';
 import * as RV from './review.js';
 
@@ -47,6 +47,7 @@ async function today(waiting = []) {
       ${tile('/office/clients', 'people', String(r.clients), r.clients === 1 ? 'Client' : 'Clients', 'active accounts')}
     </div>
     ${S.me.owner ? `<div class="actions reveal"><a class="btn ghost" href="${BASE}/office/growth">${icon('people')} Asks, Referrals and Partners</a><a class="btn ghost" href="${BASE}/office/signin-help">${icon('lock')} Help a Client Sign In</a></div>` : ''}
+    ${toolsPanel(true)}
     ${r.tickets.length ? `<section class="panel reveal"><h2>Tickets</h2>${r.tickets.slice(0, 6).map((t) => trow(t)).join('')}<div class="actions"><a class="btn small ghost" href="${BASE}/office/tickets">View All</a></div></section>` : ''}
     ${dev ? `<section class="panel reveal"><h2>Devices to Check</h2>${dev}</section>` : ''}
     ${late ? `<section class="panel reveal"><h2>Past Due</h2>${late}</section>` : ''}

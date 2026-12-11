@@ -899,3 +899,14 @@ main.legal>.head p{max-width:62ch;margin-left:auto;margin-right:auto}
   .doc .fine,.doc small,.lines th{color:#55657f!important}.doc .brandline strong,.doc h1{color:#0b1f4d}
   .way{background:#fff!important;color:#0b1f4d!important;border:1px solid #c9d8f2!important}.way strong,.way b{color:#0b1f4d}.way small{color:#55657f}
 }
+
+/* Piets Tools panel (Dec 11 2026): three glass tool cards, centered, the Lister card dimmed with Coming Soon */
+.toolrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
+.tool{display:flex;flex-direction:column;align-items:center;gap:6px;padding:20px 14px;border-radius:20px;text-align:center;text-decoration:none;color:#f4f7ff;background:var(--g-lit);border:1px solid transparent;box-shadow:0 12px 30px rgba(1,6,30,.38),inset 0 1px 0 rgba(255,255,255,.3);transition:transform .25s,filter .25s}
+a.tool:hover{transform:translateY(-3px);filter:brightness(1.1)}
+.tool .ico{width:50px;height:50px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(140deg,rgba(2,215,245,.3),rgba(122,61,255,.42));color:#c9f5ff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
+.tool .ico svg{width:24px;height:24px}
+.tool h3{color:#fff;margin-top:4px}.tool p{font-size:14px;color:#c3d1f0;margin:0 0 6px;flex:1}
+.tool.soon{background:var(--g-panel);opacity:.72}
+@media (max-width:760px){.toolrow{grid-template-columns:1fr}}
+main:not(.narrow)>.panel.tools-panel{flex-basis:100%}

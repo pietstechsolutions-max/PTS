@@ -1,5 +1,5 @@
 // Piets Client Hub - the app (fresh build, Dec 2026). Client screens live here; the office loads its own file only for staff.
-import { esc, money, date, dateTime, plural, api, go, here, query, toast, nope, hush, icon, chip, empty, formData, BASE, LOGO, TEL, PREVIEW, errBox, pwBox, waysButtons, guarded, stuck } from './ui.js';
+import { esc, money, date, dateTime, plural, api, go, here, query, toast, nope, hush, icon, chip, empty, formData, BASE, LOGO, TEL, PREVIEW, errBox, pwBox, waysButtons, guarded, stuck, toolsPanel } from './ui.js';
 import { qrSvg, wifiText } from './qr.js';
 
 const app = document.getElementById('app');
@@ -380,7 +380,7 @@ async function helpScreen() {
   if (!r.tickets.length) return shell(head('Support', 'Support Tickets') + empty('help', 'No Tickets Yet', 'Camera offline? Wi-Fi slow? Want a change on your website? Open a ticket and we get to work.', `<a class="btn" href="${BASE}/help/new">Open a Ticket</a>`), '/help');
   return shell(head('Support', 'Support Tickets', '', add) + `<section class="panel reveal">${r.tickets.map((t) => `<a class="row" href="${BASE}/help/${t.id}"><span><strong>${esc(t.subject)}</strong>
       <small>${t.number} &middot; ${esc(t.about)} &middot; opened ${date(t.created_at)} &middot; ${plural(t.msgs, 'message')}</small></span><span class="end">${t.urgent ? chip('Urgent', 'bad') : ''}${chip(t.status_name, t.status === 'solved' ? 'good' : t.status === 'waiting' ? 'warn' : 'info')}</span></a>`).join('')}</section>
-    <p class="fine center reveal">An emergency? Do not wait on a ticket. Call <a href="tel:${TEL}">631-871-5957</a>, 24/7.</p>`, '/help');
+    <p class="fine center reveal">An emergency? Do not wait on a ticket. Call <a href="tel:${TEL}">631-871-5957</a>, 24/7. Need help on your computer screen now? <a href="/remote-help">Remote Help</a>.</p>`, '/help');
 }
 /** Job 7: a ticket starts from one of their own things (what Piets installed or runs), then what is wrong, then a photo if they have one.
  *  Anything Piets did not set up becomes an Ask About This, not a ticket. */
@@ -459,7 +459,8 @@ async function moreScreen() {
       <div class="actions"><button class="btn" data-act="ask" data-service="${esc(s.key)}" data-name="${esc(s.name)}">Ask About This</button><a class="btn ghost" href="https://pietstechsolutions.com${esc(s.page)}" target="_blank" rel="noopener">Learn More &nearr;</a></div></article>`;
   const partners = r.partners.map((p) => `<div class="row flat"><span><strong>${esc(p.name)}</strong><small>${esc([p.trade, p.line].filter(Boolean).join(' · '))}</small></span><span class="end"><a class="btn small ghost" href="${PREVIEW ? '#' : '/api/hub?__p=go/' + p.id}" target="_blank" rel="noopener">Visit &nearr;</a></span></div>`).join('');
   return shell(head('More From Piets', 'What Else We Do', r.owned.length ? `You already have ${r.owned.join(', ')} with us. Here is the rest. Tap Ask About This and Piets gets back to you.` : 'Tap Ask About This and Piets gets back to you. No prices here: every job is quoted for your place.') +
-    `<div class="cards">${r.services.map(card).join('')}</div>
+    `${toolsPanel()}
+    <div class="cards">${r.services.map(card).join('')}</div>
     ${partners ? `<section class="panel reveal"><h2>Trusted Partners</h2><p>Other trades Piets sends clients to.</p>${partners}</section>` : ''}
     <section class="panel reveal center"><h2>Know Someone Who Needs Us?</h2><p>Share your own link and get a thank-you when they become a client.</p><div class="actions"><a class="btn" href="${BASE}/refer">Refer a Friend</a></div></section>`, '/more');
 }
