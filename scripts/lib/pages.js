@@ -299,7 +299,7 @@ function locationPage(loc) {
 ${nav('locations')}
 <main id="main">
 ${pageHead({ crumbs: [{ name: 'Home', path: '/' }, { name: 'Locations', path: '/locations/' }, { name: loc.name, path }], h1: c.h1, intro: c.intro })}
-<div class="trust"><div class="wrap"><ul><li>24/7 tech support</li><li>Free demos — in person or video call</li><li>References available</li><li>Licensed &amp; insured</li></ul></div></div>
+<div class="trust"><div class="wrap"><ul><li>24/7 tech support</li><li>Free demos — in person or video call</li><li>References available</li><li>Insured</li></ul></div></div>
 <section class="section">
   <div class="wrap">
     <div class="section-head"><div class="eyebrow">Local tech, local answers</div><h2>Serving ${esc(loc.short)}</h2></div>
@@ -771,7 +771,7 @@ ${footer()}`;
 
 function aboutPage() {
   const title = 'About Us | Owner-Operated Tech Support | Piets Tech';
-  const description = 'Owner-operated and based in Suffolk County — you deal directly with the installer. Licensed & insured, free demos, references available, 24/7 support.';
+  const description = 'Owner-operated and based in Suffolk County — you deal directly with the installer. Insured, free demos, references available, 24/7 support.';
   const ld = [breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'About', path: '/about.html' }])];
 
   const body = `${banner()}
@@ -799,7 +799,7 @@ ${nav('about')}
           <li>Owner-operated: you deal directly with the installer</li>
           <li>Free demos — in person or by video call</li>
           <li>References available on request</li>
-          <li>Licensed &amp; insured</li>
+          <li>Insured</li>
           <li>Every quote tailored to your specific needs</li>
           <li>24/7 support by phone or text</li>
           <li>No required monthly cloud fees for camera systems</li>

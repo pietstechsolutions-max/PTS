@@ -45,7 +45,7 @@
     }
     function size() {
       var dpr = Math.min(window.devicePixelRatio || 1, dprCaps[st.level]);
-      if (EMBED && st.frameW && cv.clientWidth) dpr = Math.min(dpr, Math.max(1, st.frameW / cv.clientWidth));   // v18.2, inside a frame: as sharp as the film itself is, and not one pixel more (extra pixels cost speed and show nothing)
+      if (st.frameW && cv.clientWidth) dpr = Math.min(dpr, Math.max(1, st.frameW * (EMBED ? 1 : 1.15) / cv.clientWidth));   // v22.6: everywhere, not only in a frame: a 1280 px film drawn into a 2880 px canvas was 4x the work for the same picture, and the extra work showed up as dropped frames while scrolling   // v18.2, inside a frame: as sharp as the film itself is, and not one pixel more (extra pixels cost speed and show nothing)
       var w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
       if (w !== cw || h !== ch) { cw = cv.width = w; ch = cv.height = h; fit = null; lastDrawn = -1; }
     }
@@ -109,7 +109,7 @@
           createImageBitmap(blobs.get(u)).then(function (b) {
             decoding--;
             if (!bmp.has(u) || away(u, Math.round(cur)) > LIMIT.radius * 2) { try { b.close(); } catch (e) {} bmp.delete(u); return; }
-            bmp.set(u, b); var hadW18 = st.frameW; st.frameW = b.width / COLS; st.frameH = b.height / ROWS; if (EMBED && hadW18 !== st.frameW) size(); want = true; evict();
+            bmp.set(u, b); var hadW18 = st.frameW; st.frameW = b.width / COLS; st.frameH = b.height / ROWS; if (hadW18 !== st.frameW) size(); want = true; evict();
           }).catch(function () { decoding--; bmp.delete(u); });
         });
       }
@@ -137,9 +137,9 @@
     // one frame loop, one scroll driver
     var lenis = null;
     if (o.lenis && window.Lenis && !TOUCH) {
-      try { lenis = new Lenis({ autoRaf: false, lerp: 0.12, smoothWheel: true, syncTouch: false }); } catch (e) { lenis = null; }
+      try { lenis = new Lenis({ autoRaf: false, lerp: 0.1, smoothWheel: true, syncTouch: false }); } catch (e) { lenis = null; }
     }
-    var cur = 0, target = 0, lastDrawn = -1, want = true, active = true, lastT = 0, lastScrollAt = 0, raf = 0;
+    var cur = 0, target = 0, lastDrawn = -1, want = true, active = true, lastT = 0, lastScrollAt = 0, raf = 0, pendStep = false;
     var deltas = [], win = [], all = [];   // all: every frame's time, scrolling or not. Its fastest tenth is the screen's own pace.
     addEventListener('scroll', onScroll, { passive: true });
     function onScroll() { lastScrollAt = performance.now(); want = true; }
@@ -154,6 +154,12 @@
         win.push(dt); if (deltas.length < 4000) deltas.push(Math.round(dt * 10) / 10);
         if (win.length >= 45) { govern(); win.length = 0; }
       }
+      if (pendStep && t - lastScrollAt > 400) {            // v18.3: page at rest: apply the step-down now
+        pendStep = false;
+        if (st.level >= 2 && lenis && st.base > 20) {   // v22.6: a 60/120 Hz screen keeps the smooth wheel; one slow moment used to switch it off for the rest of the visit
+          try { lenis.destroy(); } catch (e) {} lenis = null; st.lenisOff = true; }
+        size(); want = true;
+      }
       if (!active && !want) return;
       var y = lenis ? lenis.scroll : (window.scrollY || pageYOffset);
       var p = Math.min(1, Math.max(0, (y - top) / span));
@@ -166,6 +172,23 @@
       var idx = Math.round(cur);
       decodeAround(idx); pump();
       if (o.onProgress) o.onProgress(p, idx / Math.max(1, N - 1));
+      // v22.5 (Dec 10 2026, Matt: "glitchy"): the film has one picture per ~20 px of scroll, so on a 120 Hz screen the picture
+      // moved about 36 times a second while the labels on top of it moved 120 times a second. Now the two neighbouring pictures
+      // are mixed by how far the scroll is between them, so the film moves on every screen frame. Only at full quality (level 0)
+      // and only when both pictures are decoded; otherwise the old single-picture draw below runs. Off with ?blend=0.
+      if (BLEND && st.level === 0 && N > 1) {
+        var b0 = Math.min(N - 2, Math.max(0, Math.floor(cur))), mixK = Math.min(1, Math.max(0, cur - b0));
+        var store = CAN_BMP ? bmp : blobs, fA = store.get(U(b0)), fB = store.get(U(b0 + 1));
+        if (fA && fB) {
+          if (!want && Math.abs(cur - lastCur) < 0.004) return;
+          paint(fA, b0, 1); if (mixK > 0.012) paint(fB, b0 + 1, mixK);
+          var near = Math.round(cur);
+          if (lastDrawn >= 0) st.maxIdxJump = Math.max(st.maxIdxJump, Math.abs(near - lastDrawn));
+          if (lastDrawn < 0) { doc.classList.add('film-ready'); api.ready = true; }
+          lastCur = cur; lastDrawn = near; st.lastDrawn = near; st.target = idx; st.draws++; st.mixed = (st.mixed || 0) + 1; want = false;
+          return;
+        }
+      }
       if (idx === lastDrawn && !want) return;
       var got = frameAt(idx);
       if (!got) { if (lastDrawn >= 0) st.waits++; else st.startWaits++; return; }  // keep the old picture / poster, never clear
@@ -177,6 +200,15 @@
       if (lastDrawn >= 0) st.maxIdxJump = Math.max(st.maxIdxJump, Math.abs(got.i - lastDrawn));
       if (lastDrawn < 0) { doc.classList.add('film-ready'); api.ready = true; }
       lastDrawn = got.i; st.lastDrawn = got.i; st.target = idx; st.draws++; want = got.i !== idx;
+    }
+    var BLEND = !/[?&]blend=0/.test(location.search), lastCur = -9;
+    function paint(f, i, alpha) {                               // one picture of the film, drawn over the whole canvas at this strength
+      var tw = f.width / COLS, th = f.height / ROWS;
+      if (!fit || fit.fw !== tw) { fit = cover(tw, th); fit.fw = tw; }
+      var k = (OFF + i) % T, pad = T > 1 ? 1 : 0;
+      if (alpha < 1) ctx.globalAlpha = alpha;
+      ctx.drawImage(f, (k % COLS) * tw + fit.sx + pad, Math.floor(k / COLS) * th + fit.sy + pad, fit.sw - 2 * pad, fit.sh - 2 * pad, 0, 0, cw, ch);
+      if (alpha < 1) ctx.globalAlpha = 1;
     }
     function govern() {
       var s = win.slice().sort(function (a, b) { return a - b; });
@@ -190,9 +222,8 @@
       if (p90 > limit && st.level < 3) {
         st.level = Math.min(3, st.level + (p90 > limit * 1.67 ? 2 : 1));     // very slow device: step down twice
         doc.classList.add('film-lite');                    // CSS: hide grain/particles/blur layers under .film-lite
-        if (st.level >= 2 && lenis) { try { lenis.destroy(); } catch (e) {} lenis = null; st.lenisOff = true; }
         if (st.level >= 2) { LIMIT.bitmaps = Math.max(8, LIMIT.bitmaps >> 1); LIMIT.radius = Math.max(3, LIMIT.radius - 3); evict(); }
-        size(); want = true;
+        pendStep = true;   // v18.3: the canvas resize and turning the smooth wheel off wait until the page stops moving (doing them mid-scroll was the jump)
       }
     }
     // visibility, resize, cleanup

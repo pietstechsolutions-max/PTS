@@ -3,11 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/build-blog.js",
+    "build": "node scripts/build-blog.js && node hub/build.mjs",
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "test": "node --test server/test/*.test.js",
-    "seed:reset": "node server/seed.js --reset"
+    "seed:reset": "node server/seed.js --reset",
+    "hub": "node hub/dev-server.js",
+    "test:hub": "node --test hub/test/*.test.js"
   },
   "dependencies": {
     "marked": "^15",

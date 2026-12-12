@@ -213,13 +213,31 @@ function injectFx(html) {
     console.log('FieldHQ intake URL set');
   }
 }
+/* v21 (Dec 6 2026): no em or en dashes in the wording of any page (Piets writing rule). Styles and page scripts are left alone;
+   the search data blocks (ld+json) are plain wording and get the same rule. One pass at the end of the build covers every page. */
+function noDashes(html) {
+  const D = '[\u2013\u2014]';
+  const title = t => t.replace(new RegExp('\\s+' + D + '\\s+', 'g'), ': ');
+  html = html.replace(/<title>([^<]*)<\/title>/gi, (m, t) => '<title>' + title(t) + '</title>')
+    .replace(/(<meta[^>]+(?:property|name)="(?:og:title|twitter:title)"[^>]+content=")([^"]*)(")/gi, (m, a, t, z) => a + title(t) + z);
+  const fix = t => t
+    .replace(/&mdash;|&#8212;|&#x2014;/gi, '\u2014').replace(/&ndash;|&#8211;|&#x2013;/gi, '\u2013')
+    .replace(new RegExp('>(\\s*)' + D + '(\\s*)<', 'g'), '>$1-$2<')
+    .replace(new RegExp('>(\\s*)' + D + '\\s+', 'g'), '>$1')
+    .replace(new RegExp('(\\d)\\s?' + D + '\\s?(\\$?\\d)', 'g'), '$1 to $2')
+    .replace(new RegExp('\\s+' + D + '\\s+', 'g'), ', ')
+    .replace(/(\w)\u2013(\w)/g, '$1 to $2')
+    .replace(new RegExp(D, 'g'), ', ')
+    .replace(/ ,/g, ',').replace(/,\s*,/g, ',').replace(/, ([.!?])/g, '$1');
+  return html.split(/(<style\b[\s\S]*?<\/style>|<script\b(?![^>]*ld\+json)[\s\S]*?<\/script>)/i).map((part, i) => (i % 2 ? part : fix(part))).join('');
+}
 function walk(dir) {
   for (const f of readdirSync(dir)) {
     const fp = join(dir, f);
     if (statSync(fp).isDirectory()) walk(fp);
     // .html also gets ?v=<hash> on every /assets/*.css|js link (static pages like piet-box.html and
     // websites.html included) because Vercel caches /assets for a year — see versionAssets in lib/site.js.
-    else if (/\.html$/.test(f)) writeFileSync(fp, versionAssets(injectFx(cleanUrls(readFileSync(fp, 'utf8')))));
+    else if (/\.html$/.test(f)) writeFileSync(fp, versionAssets(injectFx(cleanUrls(noDashes(readFileSync(fp, 'utf8'))))));
     else if (/\.xml$/.test(f)) writeFileSync(fp, cleanUrls(readFileSync(fp, 'utf8')));
   }
 }
@@ -233,7 +251,8 @@ if (existsSync(V3)) { cpSync(V3, PUB, { recursive: true, force: true }); console
 const CINE = join(ROOT, 'scripts', 'site-cine');
 /* ---- Dec 5 2026 (v16): every tool page gets a front page of the new site (scripts/site-cine/X.html).
    The working tool itself (register, console, wizard, studio) lives on, unchanged, at X-demo.html. ---- */
-const DEMO16 = ['payments', 'piet-box', 'ghost-kitchen', 'apps', 'websites', 'portal', 'fieldhq', 'design-studio',
+// v21 (Dec 6 2026): 'websites' and 'design-studio' left this list. Their tools were rebuilt into the new pages themselves (assets/cine/tools21).
+const DEMO16 = ['payments', 'piet-box', 'ghost-kitchen', 'apps', 'portal', 'fieldhq',
   'partners', 'fleet', 'financing', 'coverage', 'plan'];   // v16.3 (Dec 5 2026, evening): the last tool pages get fronts of the new site too
 const FRONT16_IDS = new Set(['quote', 'demo', 'inside', 'top', 'main', 'apply', 'partner']);
 if (existsSync(CINE)) for (const n of DEMO16) {

@@ -76,7 +76,7 @@ export function heroSection() {
         <a href="tel:${SITE.phoneE164}" class="btn btn-ghost btn-lg">${ico('phone', 18)} Call ${SITE.phone}</a>
       </div>
       <ul class="hero__promises">
-        <li>${ico('check', 18)} Licensed &amp; insured</li>
+        <li>${ico('check', 18)} Insured</li>
         <li>${ico('check', 18)} Free demos</li>
         <li>${ico('check', 18)} No required cloud fees</li>
       </ul>

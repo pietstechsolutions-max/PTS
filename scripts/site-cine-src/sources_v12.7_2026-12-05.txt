@@ -325,7 +325,7 @@ def footer():
       <div><h4>Contact</h4><a href="{TEL}">Call {PHONE}</a><a href="{SMS}">Text {PHONE}</a><a href="mailto:{EMAIL}">{EMAIL.replace("@", "@<wbr>")}</a><a href="{L('contact.html')}">Contact page</a><a href="{L('links.html')}"{ext('links.html')}>All Piets links</a></div>
     </div>
     <div class="legal">
-      <p>© 2026 Piets Technology Solutions Inc. All rights reserved. Licensed &amp; insured. Questions? We're here 24/7 · {PHONE}</p>
+      <p>© 2026 Piets Technology Solutions Inc. All rights reserved. Insured. Questions? We're here 24/7 · {PHONE}</p>
       <p>Some content on this site was drafted with AI assistance. Spot a mistake or have a suggestion? Tell us at {EMAIL} and we'll fix it. {'The house and business films on this site are AI-generated illustrations, not real homes or businesses.' if REAL else 'The house and room in the film are a 3D illustration, not a real home; the TV and phone show real Piets app screens.' + (' The night drive-by at the bottom of the page is an AI-generated illustration, not a real home.' if vid else '')}</p>
       {'' if REAL else """<p>Film credits: night sky “Moonless Golf”, Poly Haven (CC0). Sofa “Sheen Wood Leather Sofa” and plants “Diffuse Transmission Plant” © 2024 Darmstadt Graphics Group GmbH, CC BY 4.0, via the Khronos glTF Sample Assets. Brick and hardwood textures from the three.js examples (MIT). Grass texture from OpenGameArt.org, listed by three.js as “Dark grass” by qubodup (CC BY 3.0).</p>"""}
     </div>
@@ -566,7 +566,7 @@ def home():
       <h1 class="hero words now">Security, Networks &amp; Building Tech. <em>One Partner for New York.</em></h1>
       <p class="sub rv in">Cameras, lighting, gates, access control, Wi-Fi, cabling, phones, POS and smart home, for homes and businesses. Designed, installed and supported by one local team.</p>
       <div class="cta"><a class="btn pri" href="#quote">Book a Free Demo <span class="arr">→</span></a><a class="btn ghost" href="{TEL}">Call {PHONE}</a></div>
-      <ul class="ticks"><li>Licensed &amp; insured</li><li>Free demos</li><li>No required cloud fees</li></ul>
+      <ul class="ticks"><li>Insured</li><li>Free demos</li><li>No required cloud fees</li></ul>
       <div class="hdeck" aria-label="Some of what we do">
         <a class="hd hd-tv" href="{L('piet-box.html')}"{ext('piet-box.html')}>{tv(A + "img/ph-tv-pietbox.webp", "Digital menu board on a TV")}<span class="hl">Menu boards on any TV</span></a>
         <a class="hd hd-lap" href="{L('it-support.html')}"{ext('it-support.html')}>{laptop(A + "img/ph-it.webp", "IT support dashboard showing every device running")}<span class="hl">IT support, on site or remote</span></a>
@@ -765,7 +765,7 @@ def generic_page(fn, active, name, h1=None, lead=None, extra_top=""):
 
 def services_hub():
     p = C["services.html"]; first, last, fx = hero("services.html")
-    body = mini_act(first, last, f'<a href="{L("index.html")}">Home</a> / <span>Services</span>', "Everything low-voltage, from one local team.", "Every service comes with a free demo, references and a solution tailored to your space.", ["24/7 tech support", "Free demos — in person or video call", "Licensed & insured"])
+    body = mini_act(first, last, f'<a href="{L("index.html")}">Home</a> / <span>Services</span>', "Everything low-voltage, from one local team.", "Every service comes with a free demo, references and a solution tailored to your space.", ["24/7 tech support", "Free demos — in person or video call", "Insured"])
     secs = {s["h2"]: s for s in p["sections"]}
     order = [("Security Camera Systems", 0), ("Networking & Wi-Fi Upgrades", 1), ("IT Support & Computer/Printer Repair", 2), ("Structured Cabling", 3), ("Access Control & Intercoms", 4), ("Smart Home Automation", 5),
              ("Holiday & Permanent Lighting", 6), ("Point of Sale & Merchant Solutions", 7), ("Business Phone Systems (VoIP)", 8), ("Digital Menu Boards", 9), ("Ghost Kitchen Setup", 10), ("Remote Support", 11), ("24/7 Tech Support", 12), ("Managed Services Plans", 13)]
@@ -1320,7 +1320,7 @@ OFFICE_HOME = {"office": ("Computer & printer help", "The Home Office, Working."
 
 def journey(kind):
     res = kind == "res"
-    TICKS = '<ul class="ticks"><li>Licensed &amp; insured</li><li>Free demos</li><li>No required cloud fees</li></ul>'
+    TICKS = '<ul class="ticks"><li>Insured</li><li>Free demos</li><li>No required cloud fees</li></ul>'
     CTA = f'<div class="cta"><a class="btn pri" href="#quote">Book a Free Demo <span class="arr">→</span></a><a class="btn ghost" href="{TEL}">Call {PHONE}</a></div>'
     hd_tv = f'<a class="hd hd-tv" href="{L("piet-box.html")}"{ext("piet-box.html")}>{tv(A + "img/ph-tv-pietbox.webp", "Digital menu board on a TV")}<span class="hl">Menu boards on any TV</span></a>'
     hd_lap = f'<a class="hd hd-lap" href="{L("it-support.html")}"{ext("it-support.html")}>{laptop(A + "img/ph-it.webp", "IT support dashboard showing every device running")}<span class="hl">IT support, on site or remote</span></a>'
@@ -1487,7 +1487,7 @@ FILE: content.json
    "24/7 tech support",
    "Free demos — in person or video call",
    "References available",
-   "Licensed & insured"
+   "Insured"
   ],
   "sections": [
    {
@@ -1641,7 +1641,7 @@ FILE: content.json
    "24/7 tech support",
    "Free demos — in person or video call",
    "References available",
-   "Licensed & insured"
+   "Insured"
   ],
   "sections": [
    {
@@ -1796,7 +1796,7 @@ FILE: content.json
    "24/7 tech support",
    "Free demos — in person or video call",
    "References available",
-   "Licensed & insured"
+   "Insured"
   ],
   "sections": [
    {
@@ -1946,7 +1946,7 @@ FILE: content.json
    "24/7 tech support",
    "Free demos — in person or video call",
    "References available",
-   "Licensed & insured"
+   "Insured"
   ],
   "sections": [
    {
@@ -2097,7 +2097,7 @@ FILE: content.json
    "24/7 tech support",
    "Free demos — in person or video call",
    "References available",
-   "Licensed & insured"
+   "Insured"
   ],
   "sections": [
    {
@@ -2248,7 +2248,7 @@ FILE: content.json
    "24/7 tech support",
    "Free demos — in person or video call",
    "References available",
-   "Licensed & insured"
+   "Insured"
   ],
   "sections": [
    {
@@ -2905,7 +2905,7 @@ FILE: content.json
  "about.html": {
   "file": "about.html",
   "title": "About Us: Owner-Run Local Tech Help | Piets Tech Solutions",
-  "desc": "Owner-operated and based in Suffolk County — you deal directly with the installer. Licensed & insured, free demos, references available, 24/7 support.",
+  "desc": "Owner-operated and based in Suffolk County — you deal directly with the installer. Insured, free demos, references available, 24/7 support.",
   "h1": "About Piets Technology Solutions",
   "lead": "Owner-operated technology company providing reliable, personalized service across Long Island, New York City, the Hudson Valley and the Capital Region.",
   "trust": [],
@@ -2919,7 +2919,7 @@ FILE: content.json
      "Owner-operated: you deal directly with the installer",
      "Free demos — in person or by video call",
      "References available on request",
-     "Licensed & insured",
+     "Insured",
      "Every quote tailored to your specific needs",
      "24/7 support by phone or text",
      "No required monthly cloud fees for camera systems"
@@ -3344,7 +3344,7 @@ FILE: content.json
    "24/7 tech support",
    "Free demos — in person or video call",
    "References available",
-   "Licensed & insured"
+   "Insured"
   ],
   "sections": [
    {
@@ -3377,7 +3377,7 @@ FILE: content.json
   "h1": "Security, Networks & Building Tech. One Partner for New York.",
   "lead": "Cameras, Wi-Fi, cabling, access control, phones, POS and smart home — designed, installed and supported by the person who quotes your job.",
   "trust": [
-   "Licensed & insured",
+   "Insured",
    "Free demos",
    "No required cloud fees"
   ],

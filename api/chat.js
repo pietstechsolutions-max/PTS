@@ -11,7 +11,7 @@ const FACTS = `
 - Phone & text: 631-871-5957 (E.164 +16318715957). Email: pietstechsolutions@gmail.com. Web: https://pietstechsolutions.com
 - Availability line: "Questions? We're here 24/7" — 24/7 support by phone/text.
 - Tagline: "Wi-Fi, Wires, Whatever — Piet Makes It Better"
-- Licensed & insured.
+- Insured.
 - Free demos — in person or by video call. References available on request.
 - Every quote is tailored to the site — no one-size packages.
 - Cameras: no single brand. We install professional IP camera systems (4K options, night vision, phone viewing) picked for each property, and we work on all cameras, Wi-Fi or hardwired, any brand (for example Hikvision, Lorex, Uniview, Reolink and Ubiquiti).
