@@ -26,7 +26,7 @@ export function shell(inner, active, tabs = CLIENT_TABS, tag = 'CLIENT HUB', qui
   return `${strip()}<header class="top"><div class="in">
       <a class="brand" href="${BASE}${me.office ? '/office' : '/'}" aria-label="Piets hub home"><img src="${LOGO}" alt=""><span>PIETS<small>${tag}</small></span></a>
       <span class="grow"></span>
-      <a class="tel" href="tel:${TEL}">631-871-5957</a>
+      <a class="tel" href="tel:${TEL}"><span>24/7 </span>631-871-5957</a>
       ${me.review_demo ? `<button class="btn small ghost" data-act="signout">Done</button>` : `<a class="me" href="${BASE}${me.owner ? '/office/settings' : me.office ? '/office/me' : '/account'}" aria-label="${me.owner ? 'Settings' : 'My account'}">${esc(initials.toUpperCase() || 'ME')}</a>`}
     </div></header>
     ${links ? `<nav class="tabs" aria-label="Hub sections"><div class="in">${links}</div></nav>` : ''}
@@ -43,7 +43,7 @@ export function strip() {
   return (S.me?.practice || S.pub?.practice) ? '<div class="strip"><span><b>Practice mode.</b> Example data. Nothing is really sent or charged.</span></div>' : '';
 }
 export const closing = () => `<footer class="closing">
-    <img src="${LOGO}" alt=""><h2>Questions? <span>Call or Text Us.</span></h2>
+    <img src="${LOGO}" alt=""><h2>Questions? <span>We're Here 24/7.</span></h2>
     <a class="bigtel" href="tel:${TEL}">631-871-5957</a>
     <div class="actions"><a class="btn" href="tel:${TEL}">Call Us</a><a class="btn ghost" href="sms:${TEL}">Text Us</a><a class="btn ghost" href="mailto:pietstechsolutions@gmail.com">Email Us</a></div>
     <p>Piets Technology Solutions &middot; <a href="https://pietstechsolutions.com">pietstechsolutions.com</a></p>
@@ -87,7 +87,7 @@ function legalBody(which) {
 
 // ---------- signed out ----------
 function signedOut(inner, wide = false) {
-  return `${strip()}<header class="top"><div class="in"><a class="brand" href="${BASE}/" aria-label="Piets hub home"><img src="${LOGO}" alt=""><span>PIETS<small>CLIENT HUB</small></span></a><span class="grow"></span><a class="tel" href="tel:${TEL}">631-871-5957</a></div></header><main id="view" class="${wide ? 'legal' : 'narrow'}">${inner}</main>${closing()}`;
+  return `${strip()}<header class="top"><div class="in"><a class="brand" href="${BASE}/" aria-label="Piets hub home"><img src="${LOGO}" alt=""><span>PIETS<small>CLIENT HUB</small></span></a><span class="grow"></span><a class="tel" href="tel:${TEL}"><span>24/7 </span>631-871-5957</a></div></header><main id="view" class="${wide ? 'legal' : 'narrow'}">${inner}</main>${closing()}`;
 }
 /** What is inside the hub, as four small moving tiles: the first screen shows it instead of only saying it. */
 const inside = () => `<div class="inside" aria-hidden="true">${[['camera', 'Cameras'], ['globe', 'Website'], ['card', 'Billing'], ['help', 'Support']].map(([ic, t], i) => `<span style="--i:${i}">${icon(ic)}<b>${t}</b></span>`).join('')}</div>`;
@@ -381,7 +381,7 @@ async function helpScreen() {
   if (!r.tickets.length) return shell(head('Support', 'Support Tickets') + empty('help', 'No Tickets Yet', 'Camera offline? Wi-Fi slow? Want a change on your website? Open a ticket and we get to work.', `<a class="btn" href="${BASE}/help/new">Open a Ticket</a>`), '/help');
   return shell(head('Support', 'Support Tickets', '', add) + `<section class="panel reveal">${r.tickets.map((t) => `<a class="row" href="${BASE}/help/${t.id}"><span><strong>${esc(t.subject)}</strong>
       <small>${t.number} &middot; ${esc(t.about)} &middot; opened ${date(t.created_at)} &middot; ${plural(t.msgs, 'message')}</small></span><span class="end">${t.urgent ? chip('Urgent', 'bad') : ''}${chip(t.status_name, t.status === 'solved' ? 'good' : t.status === 'waiting' ? 'warn' : 'info')}</span></a>`).join('')}</section>
-    <p class="fine center reveal">An emergency? Do not wait on a ticket. Call or text <a href="tel:${TEL}">631-871-5957</a>. Need help on your computer screen now? <a href="/remote-help">Remote Help</a>.</p>`, '/help');
+    <p class="fine center reveal">An emergency? Do not wait on a ticket. Call or text <a href="tel:${TEL}">631-871-5957</a>, 24/7. Need help on your computer screen now? <a href="/remote-help">Remote Help</a>.</p>`, '/help');
 }
 /** Job 7: a ticket starts from one of their own things (what Piets installed or runs), then what is wrong, then a photo if they have one.
  *  Anything Piets did not set up becomes an Ask About This, not a ticket. */
@@ -739,7 +739,7 @@ document.addEventListener('change', async (e) => {
   S.pub = await api('/public');
   if (!S.pub.ok) { // the hub is not switched on (or the internet is down): say so plainly, with the phone number
     S.pub = null;
-    return mount(signedOut(`<div class="hero reveal"><span class="pulse">${icon('lock')}</span><h1>Client Login Opens Soon</h1><p>We are still setting it up. Need something now? Call or text 631-871-5957.</p><div class="actions"><a class="btn" href="tel:${TEL}">Call 631-871-5957</a></div></div>`));
+    return mount(signedOut(`<div class="hero reveal"><span class="pulse">${icon('lock')}</span><h1>Client Login Opens Soon</h1><p>We are still setting it up. Need something now? Call or text 631-871-5957, 24/7.</p><div class="actions"><a class="btn" href="tel:${TEL}">Call 631-871-5957</a></div></div>`));
   }
   await refresh();
   if (S.pub.demo) { // preview only: straight in, no email, code or password (the server refuses this anywhere else)
