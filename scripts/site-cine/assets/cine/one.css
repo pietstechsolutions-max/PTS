@@ -822,3 +822,18 @@ html body footer.foot,.world-on .foot,.foot{background:linear-gradient(180deg,#0
 @media (max-width:380px){.hero14 .scn-head .label{font-size:9.5px;letter-spacing:.06em}}   /* one line on small phones too */
 /* v22.9: short laptop screens (about 700 px tall): the headline shrinks a little with the screen height, so the small line's chip never runs into the Residential/Commercial switch */
 @media (min-width:761px){.hero14 .scn-head h1{font-size:clamp(40px,min(6.3vw,11.5vh),118px)}}
+/* v22.11 (Matt, Dec 12: "no lifeless solid blue backgrounds"): on the home page the Services, FAQ and Quote bands sit on the site's own
+   dusk pictures (living-room TV showing the cameras, the hallway screen, the house from the air), dimmed so the glass panels still read.
+   Plain CSS pictures: nothing moves, so scrolling costs nothing extra. */
+.svc14,.faqband,.qband{background-size:cover;background-position:center;background-repeat:no-repeat}
+.svc14{background-image:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.6) 18%,rgba(5,13,36,.6) 82%,rgba(5,13,36,.92) 100%),url(/assets/cine/sc/tv-m.webp)}
+.faqband{background-image:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.62) 18%,rgba(5,13,36,.62) 82%,rgba(5,13,36,.92) 100%),url(/assets/cine/sc/tablet-m.webp)}
+.after>section.qband.qband{background:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.6) 18%,rgba(5,13,36,.6) 82%,rgba(5,13,36,.95) 100%),url(/assets/cine/sc/aerial-m.webp) center/cover no-repeat!important}
+@media (max-width:760px){
+  .svc14{background-image:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.66) 18%,rgba(5,13,36,.66) 82%,rgba(5,13,36,.92) 100%),url(/assets/cine/sc/tv-p.webp)}
+  .faqband{background-image:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.68) 18%,rgba(5,13,36,.68) 82%,rgba(5,13,36,.92) 100%),url(/assets/cine/sc/tablet-p.webp)}
+  .after>section.qband.qband{background:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.66) 18%,rgba(5,13,36,.66) 82%,rgba(5,13,36,.95) 100%),url(/assets/cine/sc/aerial-p.webp) center/cover no-repeat!important}
+}
+/* v22.11: the Services panel was a flat bright-blue box; it is now dark glass over the living-room picture, same glow accents */
+.after>section.svc14>.wrap{background:radial-gradient(60% 46% at 78% 22%,rgba(54,214,255,.14),rgba(54,214,255,0) 70%),radial-gradient(70% 50% at 12% 96%,rgba(69,143,255,.14),rgba(69,143,255,0) 72%),linear-gradient(180deg,rgba(10,28,74,.72),rgba(6,18,52,.8));
+  -webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15)}
