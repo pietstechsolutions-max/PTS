@@ -861,3 +861,12 @@ html body footer.foot,.world-on .foot,.foot{background:linear-gradient(180deg,#0
 .after>section#ch-c-ind{--bgp:url(/assets/cine/sc/kitchen-m.webp)}
 /* reduced motion shows the brand marquee as a plain list: show it once, not twice */
 .rm .mq .brands[aria-hidden="true"]{display:none}
+/* v22.16 scroll cost (Emil Kowalski's animation-performance check, Dec 12): a frosted-glass blur over a big panel is redrawn on
+   every scroll frame. Phones and tablets (no mouse) and slow computers (film-lite) get the same panels without the live blur;
+   the panels are already 72-80% dark, so they look the same. Small glass chips keep their blur. */
+@media (hover:none),(max-width:900px){
+  .after>section.svc14>.wrap,.rq23{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .after>section.svc14>.wrap{background-color:rgba(6,18,52,.55)}
+  .rq23{background:linear-gradient(160deg,rgba(18,32,70,.92),rgba(10,22,54,.9))!important}
+}
+.film-lite .after>section.svc14>.wrap,.film-lite .rq23{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
