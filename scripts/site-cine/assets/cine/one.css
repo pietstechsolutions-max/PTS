@@ -837,3 +837,27 @@ html body footer.foot,.world-on .foot,.foot{background:linear-gradient(180deg,#0
 /* v22.11: the Services panel was a flat bright-blue box; it is now dark glass over the living-room picture, same glow accents */
 .after>section.svc14>.wrap{background:radial-gradient(60% 46% at 78% 22%,rgba(54,214,255,.14),rgba(54,214,255,0) 70%),radial-gradient(70% 50% at 12% 96%,rgba(69,143,255,.14),rgba(69,143,255,0) 72%),linear-gradient(180deg,rgba(10,28,74,.72),rgba(6,18,52,.8));
   -webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15)}
+/* v22.15 (Matt, Dec 12: "no flat solid blue backgrounds ... anywhere down the page"): every story chapter and plain band on every
+   page now sits on one of the site's own dusk pictures, heavily dimmed so the text and glass still read. Topic sections get their own
+   picture; the rest cycle through six. Plain CSS pictures, nothing moves with the scroll, so it costs nothing per frame. */
+.after>section.chap,.after>section.band:not(.faqband):not(.qband):not(.tool21){
+  --bgp:url(/assets/cine/sc/aerial-m.webp);
+  background:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.64) 16%,rgba(5,13,36,.64) 84%,rgba(5,13,36,.92) 100%),var(--bgp) center/cover no-repeat}
+.after>section.chap:nth-of-type(6n+1),.after>section.band:nth-of-type(6n+1){--bgp:url(/assets/cine/sc/tv-m.webp)}
+.after>section.chap:nth-of-type(6n+2),.after>section.band:nth-of-type(6n+2){--bgp:url(/assets/cine/sc/aerial-m.webp)}
+.after>section.chap:nth-of-type(6n+3),.after>section.band:nth-of-type(6n+3){--bgp:url(/assets/cine/sc/tablet-m.webp)}
+.after>section.chap:nth-of-type(6n+4),.after>section.band:nth-of-type(6n+4){--bgp:url(/assets/cine/sc/lperm-m.webp)}
+.after>section.chap:nth-of-type(6n+5),.after>section.band:nth-of-type(6n+5){--bgp:url(/assets/cine/sc/smscene-m.webp)}
+.after>section.chap:nth-of-type(6n),.after>section.band:nth-of-type(6n){--bgp:url(/assets/cine/sc/rack-m.webp)}
+.after>section#tour{--bgp:url(/assets/cine/sc/aerial-m.webp)}
+.after>section#ch-lights{--bgp:url(/assets/cine/sc/lperm-m.webp)}
+.after>section#ch-cams{--bgp:url(/assets/cine/sc/mountc-m.webp)}
+.after>section#ch-door{--bgp:url(/assets/cine/sc/door-m.webp)}
+.after>section#ch-inside{--bgp:url(/assets/cine/sc/smscene-m.webp)}
+.after>section#ch-net{--bgp:url(/assets/cine/sc/ap2-m.webp)}
+.after>section#services{--bgp:url(/assets/cine/sc/tv-m.webp)}
+.after>section#software{--bgp:url(/assets/cine/sc/tablet-m.webp)}
+.after>section#ch-c-sys{--bgp:url(/assets/cine/sc/rack-m.webp)}
+.after>section#ch-c-ind{--bgp:url(/assets/cine/sc/kitchen-m.webp)}
+/* reduced motion shows the brand marquee as a plain list: show it once, not twice */
+.rm .mq .brands[aria-hidden="true"]{display:none}
