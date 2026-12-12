@@ -885,3 +885,5 @@ b[data-count]{display:inline-block;font-variant-numeric:tabular-nums;min-width:v
 }
 .faqband .faqcall{max-width:none;margin:18px auto 0;text-align:center}
 html{overflow-x:clip}   /* v22.19 hallmark audit: html and body both clip sideways overflow (body already did) */
+/* v22.23 design review: links that already carry their own arrow showed two ("Access Control → →") */
+.card .more:has(.arr)::after,.tile .go:has(.arr)::after{content:none}
