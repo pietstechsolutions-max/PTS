@@ -300,7 +300,7 @@
     c.used = performance.now(); clipFetch(c);
     var u = Math.floor(f / 4);
     if (c.sheet === u) return;
-    if (c.bm[u]) { if (!c.upq) { c.upq = true; UPQ.push(function () { clipUpload(c, u); }); } return; }
+    if (c.bm[u]) { if (!c.upq) { c.upq = true; var fq = function () { clipUpload(c, u); }; fq.k = c.id; fq.t = performance.now(); UPQ.push(fq); } return; }
     if (c.dec[u] || !c.blobs[u]) return;
     c.dec[u] = true;
     createImageBitmap(c.blobs[u]).then(function (b) {
@@ -347,7 +347,7 @@
     [0, 1].forEach(function (j) {
       // decode off the main thread (createImageBitmap), then upload at most one texture per frame
       var url = BASE + id + suf[j] + '.webp';
-      var put = function (im) { UPQ.push(function () { upload(im); }); };
+      var put = function (im) { var fq = function () { upload(im); }; fq.k = id; fq.t = performance.now(); UPQ.push(fq); };
       if (CAN_BMP) fetch(url).then(function (r) { return r.blob(); }).then(function (bl) { return createImageBitmap(bl); }).then(put, function () { viaImg(); });
       else viaImg();
       function viaImg() { var im = new Image(); im.onload = function () { if (im.decode) im.decode().then(function () { put(im); }, function () { put(im); }); else put(im); }; im.src = url; }
@@ -394,7 +394,7 @@
   function draw(y) {
     var gl = W.gl, u = W.u, st = worldAt(y);
     var A = st.a, B = st.b, idA = A[0].ids[A[1]], idB = B ? B[0].ids[B[1]] : null;
-    var keep = [idA]; if (idB) keep.push(idB);
+    var keep = [idA]; if (idB) keep.push(idB); W.cur = keep.slice();
     upcoming(y).forEach(function (id) { if (keep.indexOf(id) < 0) keep.push(id); });
     keep.forEach(load); trim(keep);
     keep.forEach(function (id) { var c = clipOf(id); if (c) clipFetch(c); }); clipFree(keep);
@@ -468,7 +468,15 @@
   var slow = 0, prev = 0, graceTo = performance.now() + 3500, lastY18 = -1, pend18 = false;   // v18.2: nothing is judged while the page is still settling
   function loop(now) {
     var y = window.scrollY || pageYOffset, vh = innerHeight, drew = false;
-    if (UPQ.length) { UPQ.shift()(); graceTo = Math.max(graceTo, now + 450); }   // a picture going to the graphics card makes one long frame: that is not a slow screen
+    // v22.18 (scroll lag, named cause: one big picture going to the graphics card mid-scroll = one long frame): while the page is
+    // moving, only the picture on screen now goes up; the ones prepared for later wait for a pause in the scroll (or 1.2 s at most)
+    if (UPQ.length) {
+      var qi = -1, cur = W.cur || [];
+      if (quiet(140)) qi = 0;
+      else { for (var q = 0; q < UPQ.length; q++) if (cur.indexOf(UPQ[q].k) >= 0) { qi = q; break; } }
+      if (qi < 0 && now - (UPQ[0].t || 0) > 1200) qi = 0;
+      if (qi >= 0) { UPQ.splice(qi, 1)[0](); graceTo = Math.max(graceTo, now + 450); }   // a picture going to the graphics card makes one long frame: that is not a slow screen
+    }
     var fb = W.failed;
     for (var k = 0; k < S.length; k++) { var s = S[k]; if (y + vh * 1.5 > s.top && y < s.end + vh) s.captions(y, fb); }
     // v14: once the sheet has reached the top, the film behind it is fully covered: take it out of the picture (it was costing a
