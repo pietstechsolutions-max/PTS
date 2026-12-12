@@ -484,12 +484,89 @@ kbd{display:inline-block;min-width:26px;padding:1px 7px;border-radius:8px;backgr
 @media (max-width:999px){.tipgrid{grid-template-columns:1fr 1fr}}@media (max-width:620px){.tipgrid{grid-template-columns:1fr}}
 @media (max-width:999px){.symgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.upgrid{grid-template-columns:1fr 1fr}}
 @media (max-width:620px){.upgrid{grid-template-columns:1fr}.sym{font-size:14px;padding:10px 12px}.fixstep{grid-template-columns:44px minmax(0,1fr);padding:12px}}
+
+/* ===== v9 (Dec 11): Command Center warm glass kept; real install photo; instrument dial; less reading ===== */
+h1{font-weight:700;letter-spacing:-.02em}
+.hero h1 span{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#FFB066;text-shadow:0 2px 18px rgba(0,0,0,.55)}
+.hero{padding:36px 40px;grid-template-columns:1.1fr .9fr}
+.hero h1{font-size:clamp(32px,4vw,50px);line-height:1.04}
+.startrow{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.btn.big{min-height:60px;padding:0 38px;font-size:18px;font-weight:700}
+.more{color:var(--muted);font-size:15px}
+.linkbtn{background:none;border:0;padding:8px 2px;min-height:44px;color:#FFCB94;font:600 15px var(--b);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.linkbtn:disabled{opacity:.5;cursor:default}
+.datanote{margin-top:14px}.datanote summary{cursor:pointer;min-height:40px;display:inline-flex;align-items:center;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+/* instrument dial */
+.gauge{max-width:420px}
+.gauge svg{filter:drop-shadow(0 10px 30px rgba(0,0,0,.45))}
+.readout{position:absolute;left:0;right:0;top:69%;text-align:center;line-height:1}
+.g-val{font:700 52px/1 var(--h);letter-spacing:-.02em;font-feature-settings:'tnum'}
+#gUnit{font-size:14px!important;margin-top:4px}
+#gPhase{font-size:14px;color:#FFCB94}
+#gNeedle{transition:transform .08s linear}
+.live{grid-template-columns:repeat(3,1fr);gap:0;margin-top:14px;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2)}
+.live div{background:none!important;border:0!important;box-shadow:none!important;border-radius:0;padding:10px 4px}
+.live div+div{border-left:1px solid var(--line2)!important}
+.live b{font-size:26px;font-feature-settings:'tnum'}
+/* quick fix rows + real photo */
+.quick{margin-top:16px}
+.qlist{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.qrow{display:flex;align-items:center;gap:14px;min-height:68px;padding:12px 14px;border-radius:20px;background:rgba(255,255,255,.05);border:1px solid var(--line2);color:#fff;text-decoration:none;transition:background .15s,border-color .15s,transform .15s}
+.qrow:hover{background:rgba(255,176,102,.1);border-color:rgba(255,176,102,.4);transform:translateY(-1px)}
+.qrow b{display:block;font:600 15.5px/1.25 var(--h)}
+.qrow small{display:block;font-size:13.5px;color:var(--muted);margin-top:2px}
+.qrow>span:nth-child(2){flex:1}
+.qi{flex:none;width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:rgba(255,176,102,.14);color:#FFB066}
+.qi.bad{background:var(--badbg);color:var(--bad)}
+.qi svg{width:21px;height:21px}
+.chev{flex:none;width:18px;height:18px;color:var(--muted)}
+.proof{position:relative;overflow:hidden;border-radius:28px;min-height:420px;padding:0}
+.proof img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%}
+.proof::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,8,6,0) 30%,rgba(10,8,6,.55) 58%,rgba(10,8,6,.92) 100%);pointer-events:none}
+.pcap{position:absolute;left:0;right:0;bottom:0;z-index:1;padding:22px 24px}
+.pcap h3{font:700 24px/1.15 var(--h);margin:10px 0 6px}
+.pcap p{margin:0 0 14px;color:rgba(255,255,255,.86);font-size:15px}
+.ptag{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.22);font:600 12px var(--b);letter-spacing:.04em}
+.ptag::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--good)}
+/* result tiles */
+.kpi .k{font:600 15px var(--b);color:#fff}
+.kpi .v{font-weight:700;font-feature-settings:'tnum'}
+.bars5{display:flex;align-items:flex-end;gap:4px;height:28px;margin-top:10px}
+.bars5 i{width:9px;border-radius:3px;background:rgba(255,255,255,.16)}
+.kpi.st-good .bars5 i.on{background:var(--good)}.kpi.st-watch .bars5 i.on{background:var(--warn)}.kpi.st-bad .bars5 i.on{background:var(--bad)}
+.kpi.first .bars5 i{background:rgba(42,20,4,.25)}.kpi.first .bars5 i.on{background:#2A1404}
+.moredet{grid-column:span 12}
+.moredet>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;padding:0 22px;border-radius:24px;font:600 16px var(--h);color:#fff}
+.moredet>summary::-webkit-details-marker{display:none}
+.moredet>summary::after{content:"Show";font:600 13px var(--b);padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.1)}
+.moredet[open]>summary::after{content:"Hide"}
+.moredet>.grid{margin-top:16px}
+@media (max-width:999px){
+ .hero{padding:24px 20px;grid-template-columns:1fr}
+ .hero>div:last-child{order:-1}
+ .gauge{max-width:320px}
+ .btn.big{width:100%}
+ .more{flex:1 1 100%;text-align:center}
+ .qlist{grid-template-columns:1fr}
+ .proof{min-height:380px}
+ .g-val{font-size:46px}
+}
+#lagVerdict>div>div:first-child{flex:none}
+@media (max-width:999px){.g-val{font-size:42px!important}.readout{top:71%}}
+.spark:empty{display:none}
+@media (max-width:999px){.gauge{max-width:280px!important}}
+
+/* website build (Dec 12 2026): one H1 per page; the other tab titles are h2.ph with the same look as the h1 */
+h2.ph.ph{font-family:var(--h);font-weight:700;font-size:clamp(28px,3.6vw,42px);line-height:1.1;letter-spacing:-.02em;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.55)}
+.hero h2.ph.ph{font-size:clamp(32px,4vw,50px);line-height:1.04}
+.hero h2.ph.ph span{color:#FFB066;text-shadow:0 2px 18px rgba(0,0,0,.55)}
 </style>
 </head>
 <body data-view="speed">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
  <linearGradient id="sg" x1="0" x2="1"><stop offset="0" stop-color="#FFBE7A"/><stop offset=".55" stop-color="#F2923F"/><stop offset="1" stop-color="#E0742A"/></linearGradient>
  <linearGradient id="gg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FFBE7A"/><stop offset=".55" stop-color="#F2923F"/><stop offset="1" stop-color="#E0742A"/></linearGradient>
+ <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
  <symbol id="i-speed" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0M12 13l4-4M12 13h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
  <symbol id="i-scan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></symbol>
  <symbol id="i-report" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -519,14 +596,14 @@ kbd{display:inline-block;min-width:26px;padding:1px 7px;border-radius:8px;backgr
   <span class="grp">Fix</span>
   <a class="r" href="#book" data-tab="book"><svg><use href="#i-wrench"/></svg>Fix it</a>
   <span class="sp"></span>
-  <a class="r callr" href="tel:6318715957" aria-label="Call 631-871-5957"><svg><use href="#i-phone"/></svg>Call</a>
+  <a class="r callr" href="tel:+16318715957" aria-label="Call 631-871-5957"><svg><use href="#i-phone"/></svg>Call</a>
 </nav>
 
 <div class="shell">
 <header class="topbar"><div class="wrap">
   <a class="crumb g" href="#speed"><svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="22" fill="#011F5D"/><rect x="12" y="10" width="5" height="24" rx="2" fill="#fff"/><rect x="19.5" y="10" width="13" height="4.6" rx="2.3" fill="url(#sg)"/><rect x="19.5" y="17" width="10.5" height="4.6" rx="2.3" fill="url(#sg)"/><rect x="19.5" y="24" width="7" height="4.6" rx="2.3" fill="url(#sg)"/></svg><span>Piets<small>Network Tools</small></span></a>
   <div class="ttl" id="ttl">Speed test<small id="ttlSub">How fast and how steady is your internet</small></div>
-  <a class="callb" href="tel:6318715957"><svg><use href="#i-phone"/></svg><span>Call 631-871-5957</span></a>
+  <a class="callb" href="tel:+16318715957"><svg><use href="#i-phone"/></svg><span>Call 631-871-5957</span></a>
 </div></header>
 
 <main>
@@ -543,16 +620,15 @@ kbd{display:inline-block;min-width:26px;padding:1px 7px;border-radius:8px;backgr
 <section class="view" id="v-speed" aria-labelledby="speedH">
   <div class="g hero">
     <div>
-      <div class="kicker">Speed test + slowdown report</div>
-      <h1 id="speedH" style="margin:12px 0 14px">Is your internet <span>really</span> working for you?</h1>
-      <p class="lead" style="margin:0 0 22px">One test. Then a plain-English report on what is slowing you down and how to fix it.</p>
-      <div style="display:flex;gap:12px;flex-wrap:wrap">
-        <button class="btn primary" id="startQuick">Start test</button>
-        <button class="btn" id="startFull">Full test</button>
+      <div class="kicker">Piets internet check</div>
+      <h1 id="speedH" style="margin:12px 0 14px">How good is your internet, <span>really?</span></h1>
+      <p class="lead" style="margin:0 0 24px">Press Start. In about 30 seconds you get a grade, your real numbers, and plain words on what to fix.</p>
+      <div class="startrow">
+        <button class="btn primary big" id="startQuick">Start test</button>
         <button class="btn" id="stopBtn" hidden>Stop</button>
-        <a class="btn" href="#tools" id="toCheckup">Full checkup</a>
+        <span class="more">or <button class="linkbtn" id="startFull">Full test</button> · <a class="linkbtn" href="#tools" id="toCheckup">Full checkup</a></span>
       </div>
-      <p class="fine" style="margin:14px 0 0" id="dataNote">Start test uses up to about 115 MB of data. Full test can use up to about 1.2 GB on a fast line. The test talks to Cloudflare's servers; Cloudflare can see your internet address. The part that reports your results back to Cloudflare is turned off.</p>
+      <details class="fine datanote"><summary>Data use and privacy</summary><p style="margin:8px 0 0" id="dataNote">Start test uses up to about 115 MB of data. Full test can use up to about 1.2 GB on a fast line. The test talks to Cloudflare's servers; Cloudflare can see your internet address. The part that reports your results back to Cloudflare is turned off.</p></details>
       <div class="runmsg" id="runMsg" role="status" aria-live="polite" hidden></div>
       <ul class="steps" id="steps" aria-label="Test steps"><li data-s="lat">Delay</li><li data-s="down">Download</li><li data-s="up">Upload</li><li data-s="busy">Lag when busy</li><li data-s="score">Scores</li></ul>
     </div>
@@ -561,9 +637,11 @@ kbd{display:inline-block;min-width:26px;padding:1px 7px;border-radius:8px;backgr
         <svg viewBox="0 0 300 250" role="img" aria-label="Speed gauge">
           <path id="gTrack" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="18" stroke-linecap="round"/>
           <path id="gVal" style="opacity:0" fill="none" stroke="url(#gg)" stroke-width="18" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
-          <g id="gTicks" style="font:500 12px 'Poppins',sans-serif" fill="#C9C1B8" text-anchor="middle"></g>
+          <g id="gMinor" stroke="rgba(255,236,220,.38)" stroke-linecap="round"></g>
+          <g id="gTicks" style="font:600 12.5px 'Poppins',sans-serif" fill="#E9DED3" text-anchor="middle"></g>
+          <g id="gNeedle" style="transform-origin:150px 140px;transform:rotate(135deg)"><path d="M150 136.5 L246 139.2 L246 140.8 L150 143.5 Z" fill="#FFE3C4"/><circle cx="150" cy="140" r="9" fill="#2A1A10" stroke="#FFB066" stroke-width="3"/></g>
         </svg>
-        <div style="position:absolute;left:0;right:0;top:92px;text-align:center">
+        <div class="readout">
           <div class="g-val" id="gNum">0</div>
           <div class="muted" id="gUnit" style="font-size:17px">Mbps</div>
           <div id="gPhase" aria-live="polite" style="font-weight:600;margin-top:4px">Ready</div>
@@ -581,38 +659,25 @@ kbd{display:inline-block;min-width:26px;padding:1px 7px;border-radius:8px;backgr
     <div class="fine" id="runMeta" style="margin:10px 4px 0"></div>
 
     <div class="grid fadein">
-      <section class="g sec s6" aria-labelledby="h-grade">
-        <div class="sh"><span class="sic or"><svg width="20" height="20"><use href="#i-grade"/></svg></span><h2 id="h-grade">1. Your grade</h2></div>
-        <div class="grade-row">
-          <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="12"/><circle id="ringArc" cx="60" cy="60" r="52" fill="none" stroke-width="12" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg><div class="letter" id="gradeLetter">A</div></div>
-          <div><h2 id="gradeHead" style="font-size:24px;margin:0 0 6px">-</h2><p id="gradeSub" class="muted" style="margin:0"></p></div>
-        </div>
-        <div class="cause" id="cause"></div>
-        <p class="fine" style="margin:0">How the Piets grade works: start at 100, take off 14 for each problem and 6 for each thing to watch. A is 90 and up. One problem caps the grade at C. The lag letter uses the published Waveform scale.</p>
-      </section>
-      <section class="g sec s6" aria-labelledby="h-lag">
-        <div class="sh"><span class="sic"><svg width="20" height="20"><use href="#i-report"/></svg></span><h2 id="h-lag">2. Lag when busy</h2></div>
+      <section class="g sec s12" aria-labelledby="h-lag">
+        <div class="sh"><span class="sic"><svg width="20" height="20"><use href="#i-report"/></svg></span><h2 id="h-lag">1. Lag when busy</h2></div>
         <p class="muted" style="margin:0">Delay with nothing running, then while the line is full. A tall jump means one download or backup slows everyone.</p>
         <div class="vbars" id="lagBars"></div>
         <div id="lagVerdict"></div>
       </section>
 
-      <section class="g sec s12" aria-labelledby="h-six">
-        <div class="sh"><span class="sic"><svg width="20" height="20"><use href="#i-list"/></svg></span><h2 id="h-six">3. The six checks, in plain words</h2><span class="ct">dot = your number</span></div>
-        <div class="grid3 fadein" id="metrics"></div>
-      </section>
 
       <section class="g sec s12" aria-labelledby="h-slow">
-        <div class="sh"><span class="sic or"><svg width="20" height="20"><use href="#i-wrench"/></svg></span><h2 id="h-slow">4. What is slowing you down</h2><span class="ct">worst first</span></div>
+        <div class="sh"><span class="sic or"><svg width="20" height="20"><use href="#i-wrench"/></svg></span><h2 id="h-slow">2. What is slowing you down</h2><span class="ct">worst first</span></div>
         <div class="stack" id="findings"></div>
       </section>
 
       <section class="g sec s6" aria-labelledby="h-can">
-        <div class="sh"><span class="sic"><svg width="20" height="20"><use href="#i-speed"/></svg></span><h2 id="h-can">5. What your internet can do</h2></div>
+        <div class="sh"><span class="sic"><svg width="20" height="20"><use href="#i-speed"/></svg></span><h2 id="h-can">3. What your internet can do</h2></div>
         <div id="acts"></div>
       </section>
       <section class="g sec s6" aria-labelledby="h-cam">
-        <div class="sh"><span class="sic"><svg width="20" height="20"><use href="#i-cam"/></svg></span><h2 id="h-cam">6. Camera check</h2></div>
+        <div class="sh"><span class="sic"><svg width="20" height="20"><use href="#i-cam"/></svg></span><h2 id="h-cam">4. Camera check</h2></div>
         <p class="muted" style="margin:0">Watching cameras from outside your home uses upload speed. How many can you watch at once?</p>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <div class="field"><label for="camN">Streams at once</label><input id="camN" type="number" min="1" max="64" value="4"></div>
@@ -622,8 +687,25 @@ kbd{display:inline-block;min-width:26px;padding:1px 7px;border-radius:8px;backgr
         <p class="fine" style="margin:0">Starting numbers are estimates: phone view is often 1 to 2 Mbps per camera, full quality 4 to 8. Check your recorder's setting. Recording at the recorder inside your home uses no upload. 30% is kept spare on purpose.</p>
       </section>
 
+      <details class="s12 moredet"><summary class="g">More detail: your grade explained and all six checks</summary>
+        <div class="grid">
+      <section class="g sec s5" aria-labelledby="h-grade">
+        <div class="sh"><span class="sic or"><svg width="20" height="20"><use href="#i-grade"/></svg></span><h2 id="h-grade">Your grade, explained</h2></div>
+        <div class="grade-row">
+          <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="12"/><circle id="ringArc" cx="60" cy="60" r="52" fill="none" stroke-width="12" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg><div class="letter" id="gradeLetter">A</div></div>
+          <div><h2 id="gradeHead" style="font-size:24px;margin:0 0 6px">-</h2><p id="gradeSub" class="muted" style="margin:0"></p></div>
+        </div>
+        <div class="cause" id="cause"></div>
+        <p class="fine" style="margin:0">How the Piets grade works: start at 100, take off 14 for each problem and 6 for each thing to watch. A is 90 and up. One problem caps the grade at C. The lag letter uses the published Waveform scale.</p>
+      </section>
+      <section class="g sec s7" aria-labelledby="h-six">
+        <div class="sh"><span class="sic"><svg width="20" height="20"><use href="#i-list"/></svg></span><h2 id="h-six">All six checks</h2><span class="ct">dot = your number</span></div>
+        <div class="grid3 fadein" id="metrics"></div>
+      </section>
+        </div>
+      </details>
       <section class="g sec s12" aria-labelledby="h-keep">
-        <div class="sh"><span class="sic"><svg width="20" height="20"><use href="#i-save"/></svg></span><h2 id="h-keep">7. Keep this result</h2></div>
+        <div class="sh"><span class="sic"><svg width="20" height="20"><use href="#i-save"/></svg></span><h2 id="h-keep">5. Keep this result</h2></div>
         <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between">
           <div class="muted">Saved only in this browser. Use it for a before and after.</div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
@@ -635,6 +717,29 @@ kbd{display:inline-block;min-width:26px;padding:1px 7px;border-radius:8px;backgr
       </section>
     </div>
   </div>
+
+  <div class="grid quick">
+    <section class="g sec s7 qfix" aria-labelledby="h-qfix">
+      <div class="sh"><span class="sic or"><svg width="20" height="20"><use href="#i-wrench"/></svg></span><h2 id="h-qfix">Something wrong right now?</h2><span class="ct">step-by-step fix, no tech words</span></div>
+      <div class="qlist">
+        <a class="qrow" href="#book" data-goguide="slow"><span class="qi"><svg><use href="#i-speed"/></svg></span><span><b>Everything is slow</b><small>Videos buffer, pages crawl</small></span><svg class="chev"><use href="#i-chev"/></svg></a>
+        <a class="qrow" href="#book" data-goguide="drops"><span class="qi"><svg><use href="#i-wifi"/></svg></span><span><b>Wi-Fi keeps dropping</b><small>Connects, then cuts out</small></span><svg class="chev"><use href="#i-chev"/></svg></a>
+        <a class="qrow" href="#book" data-goguide="lag"><span class="qi"><svg><use href="#i-report"/></svg></span><span><b>Calls freeze, games lag</b><small>Zoom, FaceTime, Xbox</small></span><svg class="chev"><use href="#i-chev"/></svg></a>
+        <a class="qrow" href="#book" data-goguide="dead"><span class="qi"><svg><use href="#i-map"/></svg></span><span><b>One room is weak or dead</b><small>Bedroom, garage, backyard</small></span><svg class="chev"><use href="#i-chev"/></svg></a>
+        <a class="qrow" href="#book" data-goguide="cams"><span class="qi"><svg><use href="#i-cam"/></svg></span><span><b>Cameras won't load away from home</b><small>Phone app spins or says offline</small></span><svg class="chev"><use href="#i-chev"/></svg></a>
+        <a class="qrow" href="#book" data-goguide="down"><span class="qi bad"><svg><use href="#i-scan"/></svg></span><span><b>No internet at all</b><small>Nothing loads on any device</small></span><svg class="chev"><use href="#i-chev"/></svg></a>
+      </div>
+    </section>
+    <aside class="g s5 proof" aria-label="A real Piets install">
+      <img src="/assets/nettools/photo-rack.webp" alt="Network rack and wiring Piets installed on a real job" width="1200" height="1500" loading="lazy">
+      <div class="pcap">
+        <span class="ptag">Real Piets job</span>
+        <h3>Wired right, it stays fast.</h3>
+        <p>This rack is one of ours. If your internet is slow, dropping or dead in a room, Piets finds why and fixes it.</p>
+        <a class="btn primary small" href="tel:+16318715957">Call 631-871-5957</a>
+      </div>
+    </aside>
+  </div>
 </section>
 
 <!-- ================= TOOLS ================= -->
@@ -642,7 +747,7 @@ kbd{display:inline-block;min-width:26px;padding:1px 7px;border-radius:8px;backgr
   <div class="g hero" style="grid-template-columns:1fr">
     <div>
       <div class="kicker">More tests</div>
-      <h1 id="toolsH" style="margin:12px 0 14px">Find <span>why</span> it feels slow</h1>
+      <h2 class="ph" id="toolsH" style="margin:12px 0 14px">Find <span>why</span> it feels slow</h2>
       <p class="lead">Six quick checks that run right in your browser. Each one says what it found in plain words.</p>
       <div class="modechip" id="toolsMode" hidden></div>
       <div class="row" style="margin-top:20px"><button class="btn primary" id="ckRun">Run the full checkup (about 2 minutes)</button><span class="muted" id="ckStep">Speed test, delay check and a 30-second stability test in one tap.</span></div>
@@ -720,7 +825,7 @@ kbd{display:inline-block;min-width:26px;padding:1px 7px;border-radius:8px;backgr
   <div class="g hero" style="grid-template-columns:1fr">
     <div>
       <div class="kicker">Coverage map</div>
-      <h1 id="coverH" style="margin:12px 0 14px">Find the <span>dead spots</span></h1>
+      <h2 class="ph" id="coverH" style="margin:12px 0 14px">Find the <span>dead spots</span></h2>
       <p class="lead">A web page can't read Wi-Fi signal bars, so this measures what you actually feel: real speed and delay at each spot. Walk room to room, tap where you are standing, and a 5-second test runs there.</p>
       <div class="modechip" id="covMode" hidden></div>
     </div>
@@ -774,7 +879,7 @@ kbd{display:inline-block;min-width:26px;padding:1px 7px;border-radius:8px;backgr
   <div class="g hero" style="grid-template-columns:1fr">
     <div>
       <div class="kicker">Network scan</div>
-      <h1 id="scanH" style="margin:12px 0 14px">See <span>everything</span> on your network</h1>
+      <h2 class="ph" id="scanH" style="margin:12px 0 14px">See <span>everything</span> on your network</h2>
       <p class="lead">A web page is not allowed to look around your network, so a small free program does the looking on one computer at the place. 3 steps, about 2 minutes.</p>
     </div>
     <div class="row" role="group" aria-label="Computer type"><span class="muted">This computer is a</span><button class="chip" data-os="mac" aria-pressed="true">Mac</button><button class="chip" data-os="win" aria-pressed="false">Windows PC</button></div>
@@ -821,7 +926,7 @@ kbd{display:inline-block;min-width:26px;padding:1px 7px;border-radius:8px;backgr
 <!-- ================= REPORTS ================= -->
 <section class="view" id="v-reports" aria-labelledby="repH">
   <div class="g hero" style="grid-template-columns:1fr">
-    <div><div class="kicker">Reports</div><h1 id="repH" style="margin:12px 0 14px">Before, after, <span>proof</span></h1>
+    <div><div class="kicker">Reports</div><h2 class="ph" id="repH" style="margin:12px 0 14px">Before, after, <span>proof</span></h2>
     <p class="lead">Save speed runs, compare two of them, and print a clean one-page report with the Piets name on it.</p></div>
   </div>
   <div class="grid">
@@ -848,7 +953,7 @@ kbd{display:inline-block;min-width:26px;padding:1px 7px;border-radius:8px;backgr
 <!-- ================= BOOK / FIX IT ================= -->
 <section class="view" id="v-book" aria-labelledby="bookH">
   <div class="g hero" style="grid-template-columns:1fr">
-    <div><div class="kicker">Fix it yourself</div><h1 id="bookH" style="margin:12px 0 14px">Most problems take <span>5 minutes</span> to fix</h1>
+    <div><div class="kicker">Fix it yourself</div><h2 class="ph" id="bookH" style="margin:12px 0 14px">Most problems take <span>5 minutes</span> to fix</h2>
     <p class="lead" style="margin-bottom:18px">Tap what is wrong. Follow the steps in order and tick each one. If it is still broken, one tap sends Piets everything needed to fix it.</p>
     <div class="symgrid" id="symGrid"></div></div>
   </div>
@@ -869,7 +974,7 @@ kbd{display:inline-block;min-width:26px;padding:1px 7px;border-radius:8px;backgr
       <div class="field"><label for="rpWhat">What is wrong</label><select id="rpWhat"></select></div>
       <div class="field"><label for="rpNote">Anything else (optional)</label><textarea id="rpNote" rows="2" style="padding:10px 14px"></textarea></div>
       <label class="chk"><input type="checkbox" id="rpTest" checked> Add my last test results</label>
-      <div class="row"><a class="btn primary small" id="rpSms" href="sms:+16318715957">Text it to Piets</a><button class="btn small" id="rpCopy">Copy</button><a class="btn small" href="tel:6318715957">Call 631-871-5957</a></div>
+      <div class="row"><a class="btn primary small" id="rpSms" href="sms:+16318715957">Text it to Piets</a><button class="btn small" id="rpCopy">Copy</button><a class="btn small" href="tel:+16318715957">Call 631-871-5957</a></div>
       <p class="fine" style="margin:0">Nothing is sent until you press Send in your own Messages app. If the Text button doesn't open, press Copy and text it to 631-871-5957.</p>
     </section>
     <section class="g sec s12" aria-labelledby="h-tips">
@@ -887,7 +992,7 @@ kbd{display:inline-block;min-width:26px;padding:1px 7px;border-radius:8px;backgr
 
 <footer><div class="g fin">
   <div class="tag">Wi-Fi, Wires, Whatever - Piet Makes It Better</div>
-  <div>Piets Technology Solutions Inc &middot; <a href="tel:6318715957">631-871-5957</a> &middot; <a href="https://pietstechsolutions.com">pietstechsolutions.com</a></div>
+  <div>Piets Technology Solutions Inc &middot; <a href="tel:+16318715957">631-871-5957</a> &middot; <a href="https://pietstechsolutions.com">pietstechsolutions.com</a></div>
   <div class="ai">Much of this was prepared with AI. Matt does his best to keep it right. Tell him about any mistake or idea at 631-871-5957 so it gets fixed.</div>
 </div></footer>
 </div>
@@ -944,7 +1049,9 @@ const fracOf = v => clamp(Math.log10(1 + Math.max(0, v)) / Math.log10(1001), 0, 
   const [x0, y0] = pol(G.a0), [x1, y1] = pol(G.a1 - .01);
   const d = `M${x0.toFixed(1)} ${y0.toFixed(1)} A${G.r} ${G.r} 0 1 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
   $('#gTrack').setAttribute('d', d); $('#gVal').setAttribute('d', d);
-  $('#gTicks').innerHTML = [1, 10, 100, 1000].map(v => { const a = G.a0 + (G.a1 - G.a0) * fracOf(v), [x, y] = pol(a, G.r + 26); return `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}">${v}</text>`; }).join('');
+  $('#gTicks').innerHTML = [1, 5, 10, 50, 100, 500].map(v => { const a = G.a0 + (G.a1 - G.a0) * fracOf(v), [x, y] = pol(a, G.r - 30); return `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}">${v}</text>`; }).join('');
+  const mk = []; for (const dec of [1, 10, 100]) for (const m of [1, 2, 3, 4, 5, 6, 7, 8, 9]) mk.push(dec * m); mk.push(1000); mk.unshift(0);
+  $('#gMinor').innerHTML = mk.map(v => { const major = [0, 1, 10, 100, 1000].includes(v), a = G.a0 + (G.a1 - G.a0) * fracOf(v), [x0, y0] = pol(a, G.r - (major ? 16 : 11)), [x1, y1] = pol(a, G.r - 4); return `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke-width="${major ? 2.6 : 1.4}"${major ? ' stroke="rgba(255,236,220,.8)"' : ''}/>`; }).join('');
 })();
 let gShown = 0, gTarget = 0, gRaf = 0;
 function setGauge(v, unit = 'Mbps') { gTarget = v; $('#gUnit').textContent = unit; if (!gRaf) gRaf = requestAnimationFrame(gStep); }
@@ -952,6 +1059,7 @@ function gStep() {
   gShown += (gTarget - gShown) * .18; if (Math.abs(gTarget - gShown) < .02) gShown = gTarget;
   $('#gVal').setAttribute('stroke-dashoffset', (100 - 100 * fracOf(gShown)).toFixed(2));
   $('#gVal').style.opacity = gShown > .05 ? 1 : 0; // no stray cap dot on an empty gauge
+  $('#gNeedle').style.transform = `rotate(${(G.a0 + (G.a1 - G.a0) * fracOf(gShown)).toFixed(2)}deg)`;
   $('#gNum').textContent = gShown < 1 && gShown > 0 ? gShown.toFixed(2) : gShown >= 100 ? gShown.toFixed(0) : gShown.toFixed(1).replace(/\.0$/, '');
   gRaf = gShown === gTarget ? 0 : requestAnimationFrame(gStep);
 }
@@ -1026,7 +1134,7 @@ let cur = null, speedWaiter = null;
 function renderRun(r) {
   cur = r; const g = grade(r), F = findings(r);
   $('#results').hidden = false;
-  $('#runMeta').innerHTML = `${r.mode === 'demo' ? '<span class="demotag">DEMO</span> Sample numbers, not measured' : 'Measured live'} · ${esc(new Date(r.t).toLocaleString())}`;
+  $('#runMeta').innerHTML = `${r.mode === 'demo' ? '<span class="demotag">DEMO</span> Sample numbers, not measured' : 'Measured live'} · ${esc(new Date(r.t).toLocaleString())}${r.idleChecked ? ` · delay checked against ${esc(r.idleChecked)} (this browser reported ${fmt(r.idleEngine)} ms, too low to be real)` : ''}`;
   $('#gradeLetter').textContent = g.letter; $('#gradeLetter').style.color = GCOL[g.letter];
   const arc = $('#ringArc'); arc.setAttribute('stroke', GCOL[g.letter]); arc.setAttribute('stroke-dashoffset', 100 - g.score);
   $('#gradeHead').textContent = { A: 'Healthy connection', B: 'Good, with small issues', C: 'Works, but it will annoy you', D: 'Real problems', F: 'Needs fixing' }[g.letter];
@@ -1036,7 +1144,7 @@ function renderRun(r) {
   const a = added(r), lg = lagGrade(a), mx = Math.max(r.idle, r.ld ?? 0, r.lu ?? 0, 1);
   const lag = (name, v, st) => `<div class="vb"><div class="bw"><div class="bf ${st}" style="height:${clamp(v / mx * 100, 6, 100).toFixed(0)}%"><span class="bv">${fmt(v)} ms</span></div></div><small>${name}</small></div>`;
   $('#lagBars').innerHTML = lag('Nothing running', r.idle, 'good') + (r.ld != null ? lag('While downloading', r.ld, status('lag', { idle: r.idle, ld: r.ld })) : '') + (r.lu != null ? lag('While uploading', r.lu, status('lag', { idle: r.idle, lu: r.lu })) : '');
-  const kp = (k, v, u, st) => `<div class="kpi st-${st}"><div class="k">${k}</div><div class="v">${v}<small>${u}</small></div><span class="s">${SICON[st]} ${SWORD[st]}</span></div>`;
+  const kp = (k, v, u, st) => { const n = { good: 5, watch: 3, bad: 1 }[st] || 0; return `<div class="kpi st-${st}"><div class="k">${k}</div><div class="v">${v}<small>${u}</small></div><div class="bars5" role="img" aria-label="${n} of 5 bars">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}" style="height:${6 + i * 4}px"></i>`).join('')}</div><span class="s">${SICON[st]} ${SWORD[st]}</span></div>`; };
   $('#kpis').innerHTML = kp('Download', fmt(r.dl), 'Mbps', status('dl', r)) + kp('Upload', fmt(r.ul), 'Mbps', status('ul', r)) + kp('Delay (ping)', fmt(r.idle), 'ms', status('idle', r)) + kp('Lag when busy', '+' + fmt(a), 'ms · ' + lg, status('lag', r));
   renderReport(r, g, F);
   $('#lagVerdict').innerHTML = `<div style="display:flex;align-items:center;gap:14px"><div style="font:600 46px var(--h);color:${GCOL[lg[0]]}">${lg}</div><div><b>Lag grade (Waveform scale)</b><div class="muted" style="font-size:16px">+${fmt(a)} ms when busy. A+ is under 5, A under 30, B under 60, C under 200, D under 400, F 400 or more.</div></div></div>`;
@@ -1047,7 +1155,7 @@ function renderRun(r) {
     const dot = st === 'na' ? '' : `<b class="${st}" style="left:${(zpos(k, v) * 100).toFixed(1)}%"></b>`;
     return `<div class="metric${st === 'na' ? '' : ' st-' + st}"><div class="top"><span class="name">${d.name}</span>${pill(st)}</div><div class="val">${val}</div><div class="zone" role="img" aria-label="${d.name}: ${SWORD[st]}"><i></i><i></i><i></i>${dot}</div><div class="zl"><span>${d.zl[0]}</span><span>${d.zl[1]}</span></div><p>${esc(help)}</p></div>`;
   }).join('');
-  $('#findings').innerHTML = F.map((f, i) => `<article class="finding st-${f.rank >= 4 ? 'bad' : f.rank >= 2 ? 'watch' : 'good'}"><div class="n ${f.rank >= 4 ? 'bg-bad' : f.rank >= 2 ? 'bg-watch' : 'bg-good'}">${F.length === 1 && !f.rank ? '✓' : i + 1}</div><div><h3>${esc(f.title)}</h3><dl><dt>What we saw</dt><dd>${esc(f.saw)}</dd><dt>Why it matters</dt><dd>${esc(f.why)}</dd><dt>What to try</dt><dd>${esc(f.fix)}</dd></dl>${f.rank ? '<div style="margin-top:14px"><a class="btn small" href="tel:6318715957">Piets can fix this: 631-871-5957</a></div>' : ''}</div></article>`).join('');
+  $('#findings').innerHTML = F.map((f, i) => `<article class="finding st-${f.rank >= 4 ? 'bad' : f.rank >= 2 ? 'watch' : 'good'}"><div class="n ${f.rank >= 4 ? 'bg-bad' : f.rank >= 2 ? 'bg-watch' : 'bg-good'}">${F.length === 1 && !f.rank ? '✓' : i + 1}</div><div><h3>${esc(f.title)}</h3><dl><dt>What we saw</dt><dd>${esc(f.saw)}</dd><dt>Why it matters</dt><dd>${esc(f.why)}</dd><dt>What to try</dt><dd>${esc(f.fix)}</dd></dl>${f.rank ? '<div style="margin-top:14px"><a class="btn small" href="tel:+16318715957">Piets can fix this: 631-871-5957</a></div>' : ''}</div></article>`).join('');
   $('#acts').innerHTML = AIMS.map(([k, name]) => { const n = r.aim?.[k]; const st = aimStatus(n); return `<div class="act"><span>${name}</span>${pill(st).replace(SWORD[st], aimWord(n))}</div>`; }).join('') + `<p class="fine" style="margin:12px 0 0">${r.mode === 'demo' ? 'Sample ratings.' : 'Ratings come from Cloudflare\'s AIM scoring of this run.'}</p>`;
   renderCam();
   // replay the fade-in for every new result
@@ -1069,7 +1177,7 @@ function renderReport(r, g, F) {
     <div class="muted" style="font-size:16px">${esc(fmt(r.dl))} Mbps down · ${esc(fmt(r.ul))} Mbps up · ${esc(fmt(r.idle))} ms delay · lag when busy ${lagGrade(added(r))}</div>
     <div class="counts">${n('good') ? `<span class="cnt good">✓ ${n('good')} good</span>` : ''}${n('watch') ? `<span class="cnt watch">! ${n('watch')} to watch</span>` : ''}${n('bad') ? `<span class="cnt bad">✕ ${n('bad')} problem${n('bad') > 1 ? 's' : ''}</span>` : ''}</div>
     ${fixes.length ? `<ol>${fixes.map(f => `<li><b>${esc(f.title)}.</b> <span class="muted">${esc(f.fix.split('. ')[0])}.</span></li>`).join('')}</ol>` : '<p class="muted" style="margin:12px 0 0">Nothing needs fixing. Save this run as your "before" for later.</p>'}</div>
-   <div class="acts"><button class="btn primary small" data-go="save">Save this run</button><button class="btn small" data-go="pic">Save result picture</button><a class="btn small" href="#reports" data-go="report">Make a report</a>${fixes.length ? '<a class="btn small" href="#book">Fix it myself</a>' : ''}<a class="btn small" href="tel:6318715957">Call Piets</a></div>`;
+   <div class="acts"><button class="btn primary small" data-go="save">Save this run</button><button class="btn small" data-go="pic">Save result picture</button><a class="btn small" href="#reports" data-go="report">Make a report</a>${fixes.length ? '<a class="btn small" href="#book">Fix it myself</a>' : ''}<a class="btn small" href="tel:+16318715957">Call Piets</a></div>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go="save"]'); if (b) { $('#saveRun').click(); b.textContent = 'Saved ✓'; setTimeout(() => b.textContent = 'Save this run', 1800); } });
 function renderCam() {
@@ -1152,7 +1260,12 @@ async function startLive(kind) {
       ['lat', 'down', 'up', 'busy', 'score'].forEach(x => setStep(x, 'done'));
       ui(false); btn.classList.remove('busy'); $('.gauge').classList.remove('pulse'); runMsg('<span class="dot" style="animation:none;background:var(--good)"></span><span><b>Done. Measured live.</b> Your report is below.</span>'); setPhase('Done'); setGauge(run.dl ?? 0); $('#lDown').textContent = fmt(run.dl); $('#lUp').textContent = fmt(run.ul); $('#lDelay').textContent = fmt(run.idle);
       if (run.dl == null || run.idle == null) { notice('<h3>The test finished but did not get enough numbers</h3><p class="muted">Try again, or call 631-871-5957.</p>'); return; }
-      renderRun(run);
+      // Safari's timing can report the idle delay far too low (2 ms on a 13 ms line, seen Dec 11 2026).
+      // Cross-check against the quickest-answering big server; only a clearly impossible low number is replaced.
+      (async () => {
+        try { const best = await pickStabHost(); if (best && run.idle != null && run.idle < best.m * 0.4) { run.idleEngine = run.idle; run.idle = best.m; run.idleChecked = best.n; } } catch {}
+        $('#lDelay').textContent = fmt(run.idle); renderRun(run);
+      })();
     };
     setPhase('Starting'); engine.play();
   } catch (e) { fail('The test engine could not start.'); }
@@ -1170,7 +1283,8 @@ function runDemo(name, keepMsg) {
   }, 800);
   setPhase('DEMO: checking delay'); setStep('lat', 'on'); $('#lDelay').textContent = fmt(s.idle); step = 1;
 }
-$('#startQuick').onclick = () => startLive('quick'); $('#startFull').onclick = () => startLive('full');
+$('#startQuick').onclick = () => startLive('quick');
+document.addEventListener('click', e => { const c = e.target.closest('[data-goguide]'); if (!c) return; e.preventDefault(); try { history.replaceState(null, '', '#book'); } catch {} route(); setTimeout(() => openGuide(c.dataset.goguide), 80); }); $('#startFull').onclick = () => startLive('full');
 $('#stopBtn').onclick = () => { if (speedWaiter) { const f = speedWaiter; speedWaiter = null; f(null); } try { engine?.pause(); } catch {} clearInterval(demoTimer); ui(false); $$('.btn.busy').forEach(b => b.classList.remove('busy')); $('.gauge').classList.remove('pulse'); runMsg('<span class="dot" style="animation:none"></span><span><b>Stopped.</b> Press Start test to run again.</span>'); setPhase('Stopped'); };
 document.addEventListener('click', e => { const b = e.target.closest('[data-demo]'); if (b) { if (location.hash !== '#speed' && location.hash) location.hash = '#speed'; runDemo(b.dataset.demo); } });
 
@@ -1295,7 +1409,7 @@ function renderScan() {
   if (D.some(d => d.flags.some(f => f.level === 'high'))) tips.push('<b>Something has an old, open login (Telnet).</b> That should be turned off or isolated.');
   if (cnt('Unknown')) tips.push(`<b>${cnt('Unknown')} device${cnt('Unknown') > 1 ? 's' : ''} could not be identified.</b> If you do not recognize them, check the router's device list.`);
   renderScanExtras();
-  $('#netAdvice').innerHTML = `<h3>What to do next</h3>${tips.length ? '<ul style="margin:10px 0 0;padding-left:22px;display:grid;gap:8px">' + tips.map(t => `<li>${t}</li>`).join('') + '</ul>' : '<p class="muted" style="margin:8px 0 0">Nothing stands out. Run the scan again after any change.</p>'}<div style="margin-top:16px"><a class="btn small" href="tel:6318715957">Ask Piets: 631-871-5957</a></div>`;
+  $('#netAdvice').innerHTML = `<h3>What to do next</h3>${tips.length ? '<ul style="margin:10px 0 0;padding-left:22px;display:grid;gap:8px">' + tips.map(t => `<li>${t}</li>`).join('') + '</ul>' : '<p class="muted" style="margin:8px 0 0">Nothing stands out. Run the scan again after any change.</p>'}<div style="margin-top:16px"><a class="btn small" href="tel:+16318715957">Ask Piets: 631-871-5957</a></div>`;
 }
 function renderRows() {
   const q = $('#q').value.trim().toLowerCase();
@@ -1339,6 +1453,11 @@ async function timeFetch(url, timeout = 3000) {
     return { ms, dns };
   } catch { return null; } finally { clearTimeout(t); }
 }
+async function pickStabHost() { // the server that answers fastest, so only the line is measured, not one server's slow moments
+  let best = null;
+  for (const [n, u] of HOSTS) { const w = []; for (let i = 0; i < 3; i++) { const r = await timeFetch(u, 2000); if (r) w.push(r.ms); } const m = median(w); if (m != null && (!best || m < best.m)) best = { n, u, m }; }
+  return best;
+}
 const latSt = ms => ms == null ? 'bad' : ms < 40 ? 'good' : ms < 100 ? 'watch' : 'bad';
 const dnsSt = ms => ms < 60 ? 'good' : ms < 150 ? 'watch' : 'bad';
 let latBusy = false;
@@ -1379,11 +1498,12 @@ let lastStab = null;
 async function runStab(n = 120) {
   if (stab) return; const live = await liveOk(); const S = stab = { pts: [], t0: Date.now(), stop: false, live, n };
   $('#stabRun').hidden = true; $('#stabStop').hidden = false; $('#stabRun').textContent = 'Run again';
+  if (live) { $('#stabClock').textContent = 'Finding the quickest server...'; S.host = await pickStabHost(); }
   for (let i = 0; i < n && !S.stop; i++) {
     const t = performance.now(); let v;
-    if (live) { const r = await timeFetch(HOSTS[0][1], 2000); v = r ? r.ms : null; }
+    if (live) { const r = S.host ? await timeFetch(S.host.u, 2000) : null; v = r ? r.ms : null; }
     else { v = Math.random() < .012 ? null : 17 + Math.random() * 7 + (Math.random() < .06 ? 80 + Math.random() * 160 : 0); await sleep(30); }
-    S.pts.push(v); drawStab(S); $('#stabClock').textContent = `${Math.round((i + 1) / 2)} of ${n / 2} seconds${live ? '' : ' (DEMO)'}`;
+    S.pts.push(v); drawStab(S); $('#stabClock').textContent = `${Math.round((i + 1) / 2)} of ${n / 2} seconds${live ? (S.host ? ' · timing ' + S.host.n : '') : ' (DEMO)'}`;
     const wait = 500 - (performance.now() - t); if (wait > 0 && live) await sleep(wait); else if (!live) await sleep(50);
   }
   $('#stabRun').hidden = false; $('#stabStop').hidden = true; $('#stabClock').textContent = (S.stop ? 'Stopped. ' : 'Done. ') + S.pts.length / 2 + ' seconds measured' + (live ? '' : ' (DEMO)'); stab = null; return S;
@@ -1570,7 +1690,7 @@ function renderCovLists() {
   $('#covCount').textContent = `${cov.spots.length} spot${cov.spots.length === 1 ? '' : 's'}${cov.sample ? ' · SAMPLE' : ''}`;
   const done = cov.spots.filter(s => s.dl != null), weak = done.filter(s => spotSt(s) !== 'good').sort((a, b) => spotScore(a) - spotScore(b));
   $('#deadList').innerHTML = !done.length ? '<div class="empty">Test a few spots to see them here.</div>' : !weak.length ? `<div class="verdict st-good"><b>No dead spots.</b><span>Every tested spot is good. Test the rooms you use most to be sure.</span></div>`
-    : weak.map(s => { const st = spotSt(s); return `<article class="finding st-${st}"><div class="n ${st === 'bad' ? 'bg-bad' : 'bg-watch'}">${cov.spots.indexOf(s) + 1}</div><div><h3>${esc(s.name)} <span class="pill ${st}" style="margin-left:6px">${st === 'bad' ? '✕ ' + badName(s) : '! Weak'}</span></h3><div class="muted" style="margin-top:6px">${fmt(s.dl)} Mbps · ${Math.round(s.lat)} ms delay${s.mode === 'demo' ? ' · DEMO' : ''}</div><dl><dt>Suggestion</dt><dd>${esc(suggestion(s))}</dd></dl></div></article>`; }).join('') + (weak.some(s => spotSt(s) === 'bad') ? '<div><a class="btn small" href="tel:6318715957">Piets can fix dead spots: 631-871-5957</a></div>' : '');
+    : weak.map(s => { const st = spotSt(s); return `<article class="finding st-${st}"><div class="n ${st === 'bad' ? 'bg-bad' : 'bg-watch'}">${cov.spots.indexOf(s) + 1}</div><div><h3>${esc(s.name)} <span class="pill ${st}" style="margin-left:6px">${st === 'bad' ? '✕ ' + badName(s) : '! Weak'}</span></h3><div class="muted" style="margin-top:6px">${fmt(s.dl)} Mbps · ${Math.round(s.lat)} ms delay${s.mode === 'demo' ? ' · DEMO' : ''}</div><dl><dt>Suggestion</dt><dd>${esc(suggestion(s))}</dd></dl></div></article>`; }).join('') + (weak.some(s => spotSt(s) === 'bad') ? '<div><a class="btn small" href="tel:+16318715957">Piets can fix dead spots: 631-871-5957</a></div>' : '');
   $('#spotList').innerHTML = cov.spots.length ? `<div class="splist">${cov.spots.map((s, i) => { const st = s.dl == null ? 'na' : spotSt(s); return `<div class="sprow"><span class="sdot ${st}">${i + 1}</span><span class="spn">${esc(s.name)}</span><span class="spv">${s.dl == null ? (s === testing ? 'testing...' : 'not tested') : fmt(s.dl) + ' Mbps · ' + Math.round(s.lat) + ' ms'}</span><span class="sbtns"><button class="chip" data-retest="${i}" aria-label="Test ${esc(s.name)} again">Again</button><button class="chip" data-rmspot="${i}" aria-label="Remove ${esc(s.name)}">✕</button></span></div>`; }).join('')}</div>` : '<div class="empty">No spots yet.</div>';
 }
 $('#spotList').addEventListener('click', e => { const b = e.target.closest('[data-rmspot]'); if (!b || testing) return; cov.spots.splice(+b.dataset.rmspot, 1); saveCov(); drawCov(); renderCovLists(); });
@@ -1698,7 +1818,7 @@ function renderCheckup(r) {
   $('#ckOut').innerHTML = `<div class="big">${g.letter}</div><div><div class="kicker">Full checkup${demo ? ' <span class="demotag">DEMO</span>' : ''}</div><h2>${{ good: 'Everything checks out', watch: 'Mostly fine, a few things to watch', bad: 'We found what is slowing you down' }[ov]}</h2>
     <div class="cklist">${line('Speed', gst, `${fmt(r.dl)} / ${fmt(r.ul)} Mbps`, `down / up, grade ${g.letter}`)}${line('Delay to big services', worstLat == null ? 'na' : lst, worstLat == null ? '-' : Math.round(worstLat) + ' ms', 'slowest of 5')}${line('Stability', sst, lastStab ? (lastStab.spikes + ' spikes, ' + fmt(lastStab.dropPct) + '% dropped') : '-', `over ${lastStab ? lastStab.secs : 30} seconds`)}${line('Your plan', pst, pp == null ? 'not entered' : Math.round(pp) + '%', pp == null ? 'type your plan below to check' : 'of the download you pay for')}</div>
     ${fixes.length ? `<ol>${fixes.map(f => `<li><b>${esc(f)}</b></li>`).join('')}</ol>` : ''}</div>
-    <div class="acts"><button class="btn primary small" data-go="pic">Save result picture</button><button class="btn small" data-go="save">Save this run</button><a class="btn small" href="#reports">Make a report</a><a class="btn small" href="tel:6318715957">Call Piets</a></div>`;
+    <div class="acts"><button class="btn primary small" data-go="pic">Save result picture</button><button class="btn small" data-go="save">Save this run</button><a class="btn small" href="#reports">Make a report</a><a class="btn small" href="tel:+16318715957">Call Piets</a></div>`;
 }
 
 /* branded result picture (PNG) */
@@ -1847,9 +1967,9 @@ $('#tipGrid').innerHTML = TIPS.map(([t, d], i) => `<div class="tip"><span class=
 // router brand finder
 $('#brandChips').innerHTML = Object.entries(BRANDS).map(([k, b]) => `<button class="chip" data-brand="${k}" aria-pressed="false">${esc(b[0])}</button>`).join('');
 $('#brandChips').addEventListener('click', e => { const b = e.target.closest('[data-brand]'); if (!b) return; $$('[data-brand]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); const [name, where, note, src] = BRANDS[b.dataset.brand];
-  $('#brandOut').innerHTML = `<div class="brandbox"><div class="kicker">${esc(name)}</div><p class="bwhere">${esc(where)}</p><p class="muted" style="margin:6px 0 0">${esc(note)}</p>${src ? `<p class="fine" style="margin:8px 0 0">From the maker's own help page: <a href="${src}" target="_blank" rel="noopener">${esc(new URL(src).hostname)}</a></p>` : ''}<p style="margin:10px 0 0"><b>Not sure, or don't want to touch it?</b> Piets sets this up in one visit: <a href="tel:6318715957">631-871-5957</a>.</p></div>`; });
+  $('#brandOut').innerHTML = `<div class="brandbox"><div class="kicker">${esc(name)}</div><p class="bwhere">${esc(where)}</p><p class="muted" style="margin:6px 0 0">${esc(note)}</p>${src ? `<p class="fine" style="margin:8px 0 0">From the maker's own help page: <a href="${src}" target="_blank" rel="noopener">${esc(new URL(src).hostname)}</a></p>` : ''}<p style="margin:10px 0 0"><b>Not sure, or don't want to touch it?</b> Piets sets this up in one visit: <a href="tel:+16318715957">631-871-5957</a>.</p></div>`; });
 // upgrades
-$('#upGrid').innerHTML = UPGRADES.map(([t, d, ic]) => `<div class="upcard"><span class="sic or"><svg width="20" height="20"><use href="#${ic}"/></svg></span><h3>${esc(t)}</h3><p>${esc(d)}</p><div class="row"><a class="btn primary small" href="tel:6318715957">Call to install</a><button class="btn small" data-wantup="${esc(t)}">Ask by text</button></div></div>`).join('');
+$('#upGrid').innerHTML = UPGRADES.map(([t, d, ic]) => `<div class="upcard"><span class="sic or"><svg width="20" height="20"><use href="#${ic}"/></svg></span><h3>${esc(t)}</h3><p>${esc(d)}</p><div class="row"><a class="btn primary small" href="tel:+16318715957">Call to install</a><button class="btn small" data-wantup="${esc(t)}">Ask by text</button></div></div>`).join('');
 $('#upGrid').addEventListener('click', e => { const b = e.target.closest('[data-wantup]'); if (!b) return; $('#rpWhat').value = 'install'; $('#rpNote').value = 'Interested in: ' + b.dataset.wantup; updateReport(); $('#h-report').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
 // report text
 function reportText() {
