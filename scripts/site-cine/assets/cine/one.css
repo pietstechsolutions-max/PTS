@@ -870,3 +870,17 @@ html body footer.foot,.world-on .foot,.foot{background:linear-gradient(180deg,#0
   .rq23{background:linear-gradient(160deg,rgba(18,32,70,.92),rgba(10,22,54,.9))!important}
 }
 .film-lite .after>section.svc14>.wrap,.film-lite .rq23{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* v22.17 layout shift: the counting numbers (0 -> 14) changed width while counting and nudged the line; fixed width now */
+b[data-count]{display:inline-block;font-variant-numeric:tabular-nums;min-width:var(--cw,1ch)}
+/* v22.17 FAQ (Matt: "FAQ smooth with sharp visuals"): answers slide open instead of snapping (Chrome/Edge; others open as before),
+   and wide screens get the full-size picture behind the questions instead of the half-size one */
+@supports (interpolate-size:allow-keywords){
+  .faq{interpolate-size:allow-keywords}
+  .faq details::details-content{block-size:0;overflow:hidden;opacity:0;transition:block-size .38s cubic-bezier(.2,.8,.2,1),opacity .28s ease,content-visibility .38s allow-discrete}
+  .faq details[open]::details-content{block-size:auto;opacity:1}
+}
+@media (prefers-reduced-motion:reduce){.faq details::details-content{transition:none}}
+@media (min-width:1100px){
+  .faqband{background-image:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.62) 18%,rgba(5,13,36,.62) 82%,rgba(5,13,36,.92) 100%),url(/assets/cine/sc/tablet.webp)}
+}
+.faqband .faqcall{max-width:none;margin:18px auto 0;text-align:center}
