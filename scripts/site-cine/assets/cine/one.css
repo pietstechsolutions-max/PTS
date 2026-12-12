@@ -795,3 +795,18 @@ html body footer.foot,.world-on .foot,.foot{background:linear-gradient(180deg,#0
 .svc14 .pic14 figcaption{text-shadow:0 1px 3px rgba(2,8,28,.85),0 0 18px rgba(2,8,28,.7)}
 /* v22.4: when a real (brighter) photo is showing, the caption gets a deeper navy fade */
 .svc14 .pic14 .fr:has(img.on[src*="/cine/real/"])::after{background:linear-gradient(0deg,rgba(4,12,38,.97) 0%,rgba(4,12,38,.88) 20%,rgba(4,12,38,.6) 38%,rgba(4,12,38,.2) 54%,rgba(4,12,38,0) 68%)}
+/* v22.7 (Dec 12 2026, Matt): "Commercial" left the top menu, so the Residential/Commercial switch is the one selector.
+   On computers it now sits centred under the menu pill (it hung off the menu's right end). */
+@media (min-width:1081px){.navwrap .aud{left:50%;right:auto;transform:translateX(-50%)}}
+/* phones: a little more air between the menu pill and the switch */
+@media (max-width:1080px){.navwrap .aud{top:calc(100% + 10px)}}
+/* phones: with Commercial gone from the menu, the switch shows on every page (it hid on all but the two journey pages); it still fades out once you scroll */
+@media (max-width:760px){.top:not(.jr) .aud{display:flex}}
+/* v22.7: home hero words stay readable over the bright roof trim and lit windows: the centred shade behind the opening words is darker and wider on computers
+   (phones keep their own v16 dark band; it only gets the text shadow and a one-line label) */
+@media (min-width:761px){
+  .hero14 .scn-head::before{width:min(1180px,108%);height:calc(100% + 220px);
+    background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(2,8,28,.76) 0%,rgba(2,8,28,.6) 45%,rgba(2,8,28,.3) 72%,rgba(2,8,28,0) 100%)}
+}
+.hero14 .scn-head .label,.hero14 .scn-head .lead14,.hero14 .scn-head .cue14{text-shadow:0 1px 2px rgba(2,6,20,.9),0 0 18px rgba(2,6,20,.75)}
+@media (max-width:760px){.hero14 .scn-head .label{font-size:10.5px;letter-spacing:.1em}}   /* one line on phones, not two */
