@@ -852,7 +852,7 @@ html body footer.foot,.world-on .foot,.foot{background:linear-gradient(180deg,#0
 .after>section#tour{--bgp:url(/assets/cine/sc/aerialc-m.webp)}
 .after>section#ch-lights{--bgp:url(/assets/cine/sc/lperm-m.webp)}
 .after>section#ch-cams{--bgp:url(/assets/cine/sc/mountc-m.webp)}
-.after>section#ch-door{--bgp:url(/assets/cine/sc/door-m.webp)}
+.after>section#ch-door{--bgp:url(/assets/cine/sc/doorc-m.webp)}
 .after>section#ch-inside{--bgp:url(/assets/cine/sc/smscene-m.webp)}
 .after>section#ch-net{--bgp:url(/assets/cine/sc/ap2-m.webp)}
 .after>section#services{--bgp:url(/assets/cine/sc/tv-m.webp)}
@@ -887,3 +887,12 @@ b[data-count]{display:inline-block;font-variant-numeric:tabular-nums;min-width:v
 html{overflow-x:clip}   /* v22.19 hallmark audit: html and body both clip sideways overflow (body already did) */
 /* v22.23 design review: links that already carry their own arrow showed two ("Access Control → →") */
 .card .more:has(.arr)::after,.tile .go:has(.arr)::after{content:none}
+/* v22.24 (audit Dec 12 + Matt's rule 'everything centered'): the Residential and Commercial openings are centered like the
+   home page, and the dark fade behind the words is lighter so the house film reads */
+.act.home .open-c{align-items:center;text-align:center}
+.act.home .open-c h1.hero,.act.home .open-c .sub{margin-left:auto;margin-right:auto}
+.act.home .open-c .cta,.act.home .open-c .ticks,.act.home .open-c .where{justify-content:center}
+.act.home .open-c .hdeck{margin-left:auto;margin-right:auto}
+@media(min-width:1024px){.act.home .open-c::before{height:70%;background:linear-gradient(0deg,rgba(3,10,30,.8),rgba(3,10,30,.42) 55%,rgba(3,10,30,0))}}
+@media(min-width:1024px){.act.home .open-c h1.hero{max-width:min(60vw,900px)}.act.home .open-c .sub{max-width:min(46vw,620px)}.act.home .open-c .hdeck{max-width:min(40vw,520px)}}
+.act.home .open-c h1.hero{text-shadow:0 2px 34px rgba(2,6,20,.6)}.act.home .open-c .where{text-shadow:0 1px 10px rgba(2,6,20,.8)}
