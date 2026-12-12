@@ -884,3 +884,4 @@ b[data-count]{display:inline-block;font-variant-numeric:tabular-nums;min-width:v
   .faqband{background-image:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.62) 18%,rgba(5,13,36,.62) 82%,rgba(5,13,36,.92) 100%),url(/assets/cine/sc/tablet.webp)}
 }
 .faqband .faqcall{max-width:none;margin:18px auto 0;text-align:center}
+html{overflow-x:clip}   /* v22.19 hallmark audit: html and body both clip sideways overflow (body already did) */
