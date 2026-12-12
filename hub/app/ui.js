@@ -156,7 +156,7 @@ export function formData(form) {
 }
 
 /** Piets tools in the hub (Dec 11 2026, Matt: "my tools in the hub"). Network Check and Remote Help are real pages on the
- *  website that anyone can use today. Piets Lister shows Coming Soon until it is deployed (nothing to tap). */
+ *  website that anyone can use today. Piets Lister: clients see the reselling service page, the office opens the team's Lister board. */
 export function toolsPanel(office = false) {
   const t = (href, ic, name, line, cta) => `<a class="tool reveal" href="${href}"><span class="ico">${icon(ic)}</span><h3>${name}</h3><p>${line}</p><span class="btn small">${cta}</span></a>`;
   return `<section class="panel reveal tools-panel"><h2>${office ? 'Piets Tools' : 'Piets Tools for You'}</h2>
@@ -164,6 +164,8 @@ export function toolsPanel(office = false) {
     <div class="toolrow">
       ${t('/network-tools', 'network', 'Network Check', 'Speed test, why it feels slow, Wi-Fi dead spots and a report you can send us.', 'Open Network Check')}
       ${t('/remote-help', 'help', 'Remote Help', 'Get the free remote help app, then call or text us the ID on your screen.', 'Open Remote Help')}
-      <div class="tool soon reveal" aria-disabled="true"><span class="ico">${icon('card')}</span><h3>Piets Lister</h3><p>Sell your old equipment on several sites at once.</p><span class="chip">Coming Soon</span></div>
+      ${office
+        ? `<a class="tool reveal" href="https://claude.ai/artifact/Y9ZMQYj4oTospGXfpHBMTZ" target="_blank" rel="noopener"><span class="ico">${icon('card')}</span><h3>Piets Lister</h3><p>The team's listing board: photos, ads for every site, price check, sold and shipped.</p><span class="btn small">Open Piets Lister</span></a>`
+        : t('/lister', 'card', 'Piets Lister', 'We list and sell your old gear for you on eBay, Marketplace and more.', 'See How It Works')}
     </div></section>`;
 }

@@ -22,11 +22,11 @@ That covers:
 
 The systems we install are PoE, so there's one cable per camera and no new electrical work. That keeps the job simple and keeps you out of the permit office.
 
-## When a permit or licensed trade might come up
+## When a permit or another trade might come up
 
 There are a handful of situations where the answer changes:
 
-- **New electrical outlets.** If a camera location needs a new 120-volt outlet, that part is electrical work. In Suffolk County that calls for a licensed electrician, and your town may want a permit for it.
+- **New electrical outlets.** If a camera location needs a new 120-volt outlet, that part is electrical work. In Suffolk County that calls for an electrician, and your town may want a permit for it.
 - **Exterior conduit or trenching.** Running cable underground to a detached garage, a gate, or a barn can involve digging. Call 811 before any dig, and check with your town if you're crossing a property line or a public right-of-way.
 - **Poles and structures.** A camera on a new pole or a tall mast in the yard may count as a structure in some towns, especially in villages with tighter zoning.
 - **Historic districts and villages.** Some incorporated villages have architectural review rules for anything visible from the street. Rare for cameras, but worth a quick call.
