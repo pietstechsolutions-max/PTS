@@ -828,11 +828,11 @@ html body footer.foot,.world-on .foot,.foot{background:linear-gradient(180deg,#0
 .svc14,.faqband,.qband{background-size:cover;background-position:center;background-repeat:no-repeat}
 .svc14{background-image:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.6) 18%,rgba(5,13,36,.6) 82%,rgba(5,13,36,.92) 100%),url(/assets/cine/sc/tv-m.webp)}
 .faqband{background-image:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.62) 18%,rgba(5,13,36,.62) 82%,rgba(5,13,36,.92) 100%),url(/assets/cine/sc/tablet-m.webp)}
-.after>section.qband.qband{background:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.6) 18%,rgba(5,13,36,.6) 82%,rgba(5,13,36,.95) 100%),url(/assets/cine/sc/aerial-m.webp) center/cover no-repeat!important}
+.after>section.qband.qband{background:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.6) 18%,rgba(5,13,36,.6) 82%,rgba(5,13,36,.95) 100%),url(/assets/cine/sc/aerialc-m.webp) center/cover no-repeat!important}
 @media (max-width:760px){
   .svc14{background-image:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.66) 18%,rgba(5,13,36,.66) 82%,rgba(5,13,36,.92) 100%),url(/assets/cine/sc/tv-p.webp)}
   .faqband{background-image:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.68) 18%,rgba(5,13,36,.68) 82%,rgba(5,13,36,.92) 100%),url(/assets/cine/sc/tablet-p.webp)}
-  .after>section.qband.qband{background:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.66) 18%,rgba(5,13,36,.66) 82%,rgba(5,13,36,.95) 100%),url(/assets/cine/sc/aerial-p.webp) center/cover no-repeat!important}
+  .after>section.qband.qband{background:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.66) 18%,rgba(5,13,36,.66) 82%,rgba(5,13,36,.95) 100%),url(/assets/cine/sc/aerialc-p.webp) center/cover no-repeat!important}
 }
 /* v22.11: the Services panel was a flat bright-blue box; it is now dark glass over the living-room picture, same glow accents */
 .after>section.svc14>.wrap{background:radial-gradient(60% 46% at 78% 22%,rgba(54,214,255,.14),rgba(54,214,255,0) 70%),radial-gradient(70% 50% at 12% 96%,rgba(69,143,255,.14),rgba(69,143,255,0) 72%),linear-gradient(180deg,rgba(10,28,74,.72),rgba(6,18,52,.8));
@@ -841,15 +841,15 @@ html body footer.foot,.world-on .foot,.foot{background:linear-gradient(180deg,#0
    page now sits on one of the site's own dusk pictures, heavily dimmed so the text and glass still read. Topic sections get their own
    picture; the rest cycle through six. Plain CSS pictures, nothing moves with the scroll, so it costs nothing per frame. */
 .after>section.chap,.after>section.band:not(.faqband):not(.qband):not(.tool21){
-  --bgp:url(/assets/cine/sc/aerial-m.webp);
+  --bgp:url(/assets/cine/sc/aerialc-m.webp);
   background:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.64) 16%,rgba(5,13,36,.64) 84%,rgba(5,13,36,.92) 100%),var(--bgp) center/cover no-repeat}
 .after>section.chap:nth-of-type(6n+1),.after>section.band:nth-of-type(6n+1){--bgp:url(/assets/cine/sc/tv-m.webp)}
-.after>section.chap:nth-of-type(6n+2),.after>section.band:nth-of-type(6n+2){--bgp:url(/assets/cine/sc/aerial-m.webp)}
+.after>section.chap:nth-of-type(6n+2),.after>section.band:nth-of-type(6n+2){--bgp:url(/assets/cine/sc/aerialc-m.webp)}
 .after>section.chap:nth-of-type(6n+3),.after>section.band:nth-of-type(6n+3){--bgp:url(/assets/cine/sc/tablet-m.webp)}
 .after>section.chap:nth-of-type(6n+4),.after>section.band:nth-of-type(6n+4){--bgp:url(/assets/cine/sc/lperm-m.webp)}
 .after>section.chap:nth-of-type(6n+5),.after>section.band:nth-of-type(6n+5){--bgp:url(/assets/cine/sc/smscene-m.webp)}
 .after>section.chap:nth-of-type(6n),.after>section.band:nth-of-type(6n){--bgp:url(/assets/cine/sc/rack-m.webp)}
-.after>section#tour{--bgp:url(/assets/cine/sc/aerial-m.webp)}
+.after>section#tour{--bgp:url(/assets/cine/sc/aerialc-m.webp)}
 .after>section#ch-lights{--bgp:url(/assets/cine/sc/lperm-m.webp)}
 .after>section#ch-cams{--bgp:url(/assets/cine/sc/mountc-m.webp)}
 .after>section#ch-door{--bgp:url(/assets/cine/sc/door-m.webp)}

@@ -552,7 +552,7 @@ main:not(.narrow)>.status{min-height:clamp(320px,54vh,580px);display:flex;flex-d
 .tiles a[href$="/cameras"]{--tpic:url(/assets/cine/sc/turret-m.webp)}
 .tiles a[href$="/website"]{--tpic:url(/assets/cine/sc/lbiz-m.webp)}
 .tiles a[href$="/billing"]{--tpic:url(/assets/cine/sc/fin_desk-m.webp)}
-.tiles a[href$="/help"]{--tpic:url(/assets/cine/sc/mount-m.webp)}
+.tiles a[href$="/help"]{--tpic:url(/assets/cine/sc/mountc-m.webp)}
 .tiles a[href$="/office/tickets"]{--tpic:url(/assets/cine/sc/nf_cable-m.webp)}
 .tiles a[href$="/office/clients"]{--tpic:url(/assets/cine/sc/turret-m.webp)}
 .tiles a[href$="/office/clients"]:nth-child(4){--tpic:url(/assets/cine/sc/apt-m.webp)}
