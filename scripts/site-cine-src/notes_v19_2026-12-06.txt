@@ -1,0 +1,24 @@
+v19 - Dec 6 2026 (Matt, 6:54 AM: "based on all my new skills, connectors, pluggins please review this website, revamp it and make it the best
+you can and make sure its better, higher quality and more eye catching compare to what is currently published"; 6:59 AM: "make this a new version,
+use your common sense and best judgement in order to make everything better than what it is")
+
+THE PICK (piets-site-picker, tech / IT / security business; Higgsfield balance read at 7:15 AM: 0 credits, Plus plan)
+ - kept: photo-real gear-in-use scenes with live labels (kind H). It is what the reviewer said to keep.
+ - added: a procedural river of signal light as the glue behind the sections. Won because it costs no files and no credits and is the picker's own
+   suggestion for tech sites. Drawn in the same picture pass (no second canvas); moves with the scroll only.
+ - skipped: new clips (0 credits), template libraries (one-mechanic rule; nothing needed), React/Blender (picker says skip).
+
+WHAT THE REVIEW OF THE PUBLISHED SITE FOUND
+ under the opening scenes every page sat on a blurred, fogged copy of its last picture with small words straight on the fog; a blur seam into the
+ home page's closing scene; its buttons at the left; its heading on the lit house; near-black form and footer; the big PIETS almost invisible.
+
+WHAT CHANGED
+ scene.js  - no soft focus behind sections; picture only lightly dimmed (.33, was .58); river of light (uniform rp); behind the sections the picture
+             CHANGES from section to section (the page's own pictures), on the clock (700 ms).
+ one.css   - v19 + v19.1 blocks: each section's words in one solid, lighter panel (max 1120 px) with a light top edge; less empty space; .chap
+             sections, steps and FAQ in one centred column; blog list last row centred; closing scene buttons centred, shade behind the words,
+             stranded label and ring gone; quote form card and footer lighter; big PIETS fits the screen and is bright; old thin line removed.
+ site.js   - the AI-pictures note sits under the bar at any width (--barb), right of the corner logo on phones.
+ v14parts  - the nine questions from the published home page are back on the home page (published wording; its questions block for search is
+             carried again); the brand line and the AI line are two lines.
+ NOT changed: wording, pictures, menu, the inside of the 13 tools.

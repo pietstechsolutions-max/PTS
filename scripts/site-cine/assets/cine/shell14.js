@@ -21,6 +21,11 @@ var host = document.getElementById("p14-top"), R = host && host.shadowRoot; if (
 const $ = (s, r) => (r || R).querySelector(s);
 const $$ = (s, r) => Array.from((r || R).querySelectorAll(s));
 const top = $(".top");
+/* v21: a named element is a backdrop root, so the glass could not blur the page. Keep the page-change name only while a page change runs. */
+(function () { if (!top) return; const off = () => { top.style.viewTransitionName = "none"; }, on = () => { top.style.viewTransitionName = ""; }; let t = setTimeout(off, 900);
+  addEventListener("pagereveal", e => { clearTimeout(t); if (e.viewTransition) e.viewTransition.finished.then(off, off); else off(); });
+  addEventListener("pageswap", e => { if (e.viewTransition) on(); });
+  addEventListener("pageshow", e => { if (e.persisted) t = setTimeout(off, 900); }); })();
 const lazyPics = scope => { if (scope) $$("img[data-src]", scope).forEach(im => { im.src = im.dataset.src; im.removeAttribute("data-src"); }); };
 /* computers: drop-down panels. Hover or tap a tab with a caret; arrow keys, Esc and Tab all work. */
 const megaMQ = matchMedia("(min-width:1081px)");

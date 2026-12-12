@@ -43,6 +43,9 @@ document.addEventListener("click", e => {
 
 /* ---------- header: interactive menu (v12.6) + phone menu sheet ---------- */
 const top = $(".top"), menuBtn = $(".menu"), drawer = $("#drawer");
+/* v19: how far down the bar reaches at this width, so the small AI-pictures note can sit just under it (it sat partly under the menu at about 620 px) */
+const barb19 = () => { if (!top) return; let b = 0; for (const c of top.children) { const r = c.getBoundingClientRect(); if (r.height && getComputedStyle(c).visibility !== "hidden") b = Math.max(b, r.bottom); } const au19 = top.querySelector(".aud"); if (au19) { const ra = au19.getBoundingClientRect(); if (ra.height && getComputedStyle(au19).visibility !== "hidden" && +getComputedStyle(au19).opacity > 0.5) b = Math.max(b, ra.bottom); } if (b > 0 && scrollY < 4) root.style.setProperty("--barb", Math.round(b) + "px"); };
+addEventListener("load", () => setTimeout(barb19, 1200)); addEventListener("resize", () => setTimeout(barb19, 250), { passive: true });
 const lazyPics = scope => { if (scope) $$("img[data-src]", scope).forEach(im => { im.src = im.dataset.src; im.removeAttribute("data-src"); }); };
 function setMenu(on) {
   if (!drawer || on === document.body.classList.contains("open")) return;   // v12.7: the phone sheet is gone; the bar is the menu at every size
@@ -663,3 +666,13 @@ document.addEventListener("click", e => {
 
 /* ---------- v16.3: on a phone the six groups at the bottom of the page start closed (tap a group to open it); without this script they are all open */
 if (window.matchMedia && matchMedia("(max-width: 620px)").matches) document.querySelectorAll("details.fg16").forEach(d => d.removeAttribute("open"));
+
+/* ---------- v21: the bar keeps its page-change name only while a page change runs. An element with a view-transition-name is a backdrop root, so with the name always on, the glass menu could not blur the page behind it (found Dec 6 2026 in real Chrome). */
+(function () {
+  const bars = Array.prototype.slice.call(document.querySelectorAll(".top")); if (!bars.length) return;
+  const off = () => bars.forEach(b => { b.style.viewTransitionName = "none"; }), on = () => bars.forEach(b => { b.style.viewTransitionName = ""; });
+  let t = setTimeout(off, 900);
+  addEventListener("pagereveal", e => { clearTimeout(t); if (e.viewTransition) e.viewTransition.finished.then(off, off); else off(); });
+  addEventListener("pageswap", e => { if (e.viewTransition) on(); });
+  addEventListener("pageshow", e => { if (e.persisted) t = setTimeout(off, 900); });
+})();

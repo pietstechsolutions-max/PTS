@@ -287,7 +287,7 @@ export function footer() {
       </div>
     </div>
     <div class="site-footer__legal">
-      <p>© <span data-year>2026</span> ${esc(SITE.legalName)}. All rights reserved. Licensed &amp; insured.</p>
+      <p>© <span data-year>2026</span> ${esc(SITE.legalName)}. All rights reserved. Insured.</p>
       <p class="site-footer__ai">Some content on this site was drafted with AI assistance. Spot a mistake or have a suggestion? Tell us at ${SITE.email} and we'll fix it.</p>
     </div>
   </div>

@@ -15,7 +15,14 @@
     },
     "api/not-found.js": {
       "maxDuration": 10,
-      "includeFiles": "public/404.html"
+      "includeFiles": "{public/404.html,public/hub/index.html}"
+    },
+    "api/hub.js": {
+      "maxDuration": 30,
+      "includeFiles": "hub/sites/**/*.html"
+    },
+    "api/hub-daily.js": {
+      "maxDuration": 60
     }
   },
   "headers": [
@@ -52,6 +59,57 @@
           "value": "public, max-age=31536000, immutable"
         }
       ]
+    },
+    {
+      "source": "/hub",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' https://web.squarecdn.com https://sandbox.web.squarecdn.com https://cdn.plaid.com; style-src 'self' 'unsafe-inline' https://web.squarecdn.com https://sandbox.web.squarecdn.com; img-src 'self' data: https://*.squarecdn.com; font-src 'self' https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net; connect-src 'self' https://web.squarecdn.com https://sandbox.web.squarecdn.com https://pci-connect.squareup.com https://pci-connect.squareupsandbox.com https://o160250.ingest.sentry.io https://*.plaid.com https://*.cardinalcommerce.com; frame-src 'self' https:; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/hub/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' https://web.squarecdn.com https://sandbox.web.squarecdn.com https://cdn.plaid.com; style-src 'self' 'unsafe-inline' https://web.squarecdn.com https://sandbox.web.squarecdn.com; img-src 'self' data: https://*.squarecdn.com; font-src 'self' https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net; connect-src 'self' https://web.squarecdn.com https://sandbox.web.squarecdn.com https://pci-connect.squareup.com https://pci-connect.squareupsandbox.com https://o160250.ingest.sentry.io https://*.plaid.com https://*.cardinalcommerce.com; frame-src 'self' https:; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/hub-sites/(.*)",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400"
+        }
+      ]
     }
   ],
   "redirects": [
@@ -67,25 +125,49 @@
       "permanent": true
     },
     {
-      "source": "/coverage",
-      "destination": "/design-studio?mode=coverage",
-      "permanent": true
-    },
-    {
-      "source": "/coverage.html",
-      "destination": "/design-studio?mode=coverage",
-      "permanent": true
-    },
-    {
       "source": "/contact-us",
       "destination": "/contact",
       "permanent": true
+    },
+    {
+      "source": "/websites-demo",
+      "destination": "/websites#build",
+      "permanent": false
+    },
+    {
+      "source": "/websites-demo.html",
+      "destination": "/websites#build",
+      "permanent": false
+    },
+    {
+      "source": "/design-studio-demo",
+      "destination": "/design-studio#studio",
+      "permanent": false
+    },
+    {
+      "source": "/design-studio-demo.html",
+      "destination": "/design-studio#studio",
+      "permanent": false
     }
   ],
   "rewrites": [
     {
+      "source": "/hub-files/:key/:path*",
+      "destination": "/api/hub?__p=sitefile/:key/:path*"
+    },
+    {
+      "source": "/hub/:path*",
+      "destination": "/hub/index.html"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/api/not-found"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/hub-daily",
+      "schedule": "30 13 * * *"
     }
   ]
 }

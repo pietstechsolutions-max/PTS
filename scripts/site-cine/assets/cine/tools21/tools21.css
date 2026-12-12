@@ -1,0 +1,117 @@
+/* Piets tools v21 (Dec 6 2026): the Design Studio and the Website Builder, built into the site's own pages.
+   Uses the site's tokens (site.css / one.css). Only transform and opacity move. Nothing here blurs a moving picture. */
+.tool21 .wrap{text-align:center}
+.tool21 .label{justify-content:center}
+.tool21 .h2,.tool21 .lede{margin-inline:auto}
+.t21{margin-top:34px;border-radius:26px;background:linear-gradient(180deg,rgba(12,24,58,.96),rgba(5,13,36,.96));box-shadow:inset 0 0 0 1px var(--line2),0 40px 120px -60px rgba(2,215,245,.45);padding:clamp(14px,2vw,26px);color:var(--ink);text-align:center}
+.t21 *,.t21 *::before{box-sizing:border-box}
+.t21 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-action:manipulation}
+.t21 [hidden]{display:none!important}
+.t21-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center}
+.t21-seg{display:inline-flex;padding:4px;border-radius:99px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px var(--line)}
+.t21-seg button{min-height:44px;padding:0 20px;border-radius:99px;font-weight:600;font-size:15px;color:#cfd9ea;transition:background .2s,color .2s,transform .12s}
+.t21-seg button[aria-pressed=true]{background:var(--grad);color:#fff}
+.t21-chip{min-height:44px;padding:0 16px;border-radius:99px;font-weight:600;font-size:14.5px;color:#e6edf8;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line2);transition:background .2s,transform .12s,box-shadow .2s}
+.t21-chip:hover{background:rgba(255,255,255,.11)}
+.t21-chip[aria-pressed=true]{background:rgba(2,215,245,.16);box-shadow:inset 0 0 0 1.5px #02D7F5;color:#fff}
+.t21 button:active{transform:scale(.97)}
+.t21 :focus-visible{outline:2px solid #02D7F5;outline-offset:2px}
+.t21-hint{margin:12px auto 0;max-width:62ch;color:var(--mute);font-size:15px;line-height:1.5}
+.t21-fine{margin:10px auto 0;max-width:70ch;color:#93a3bf;font-size:13px;line-height:1.5}
+.t21-h{margin:0 0 10px;font:700 19px/1.2 var(--d);letter-spacing:-.01em}
+.t21-k{display:block;margin:0 0 8px;font:500 11.5px/1 var(--m);letter-spacing:.1em;text-transform:uppercase;color:#9fb4d6}
+/* ---------- Design Studio ---------- */
+.ds21-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;margin-top:14px;align-items:start}
+.ds21-stage{position:relative;border-radius:18px;overflow:hidden;background:#030a1e;box-shadow:inset 0 0 0 1px var(--line2)}
+.ds21-stage canvas{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
+.ds21-tag{position:absolute;left:10px;top:10px;padding:6px 10px;border-radius:99px;background:rgba(3,10,30,.78);font:500 11px/1 var(--m);letter-spacing:.08em;text-transform:uppercase;color:#cfe6ff;pointer-events:none}
+.ds21-side{display:flex;flex-direction:column;gap:14px}
+.ds21-card{padding:16px;border-radius:18px;background:rgba(255,255,255,.045);box-shadow:inset 0 0 0 1px var(--line)}
+.ds21-card p{margin:0;color:var(--mute);font-size:14.5px;line-height:1.5}
+.ds21-list{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.ds21-item{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 6px 0 14px;border-radius:12px;background:rgba(255,255,255,.05);font-size:14.5px;text-align:left}
+.ds21-item[aria-current=true]{box-shadow:inset 0 0 0 1.5px #02D7F5}
+.ds21-item button{min-width:44px;min-height:44px;color:#ffb4b4;font-size:13.5px;font-weight:600}
+.ds21-count{font:800 34px/1 var(--d);letter-spacing:-.02em}
+.ds21-range{width:100%;accent-color:#02D7F5;min-height:32px}
+.ds21-ends{display:flex;justify-content:space-between;font-size:12.5px;color:#93a3bf}
+.ds21-color{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:99px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line2);font-size:14.5px;font-weight:600}
+.ds21-color input{width:30px;height:30px;padding:0;border:0;background:none}
+.ds21-actions{margin-top:16px}
+.ds21-actions .btn{min-height:50px}
+.ds21-shot{margin:14px auto 0;max-width:420px}
+.ds21-shot img{display:block;width:100%;border-radius:14px;box-shadow:0 0 0 1px var(--line2)}
+.t21-form{margin:16px auto 0;max-width:720px;text-align:left;padding:clamp(16px,2.4vw,26px);border-radius:20px;background:rgba(255,255,255,.045);box-shadow:inset 0 0 0 1px var(--line2)}
+.t21-form h3{margin:0 0 6px;font:700 22px/1.15 var(--d);text-align:center}
+.t21-form .note{margin:0 0 16px;text-align:center;color:var(--mute);font-size:14.5px}
+.t21-form .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.t21-form .field.full{grid-column:1/-1}
+.t21-form .field label{display:block;font-size:14px;color:#cfd6e0;margin:0 0 7px}
+.t21-form .field input,.t21-form .field select,.t21-form .field textarea{width:100%;min-height:52px;padding:13px 16px;border-radius:14px;border:0;background:rgba(3,10,30,.6);box-shadow:inset 0 0 0 1px var(--line2);font:inherit;font-size:16px;color:#fff}
+.t21-form .field input:focus,.t21-form .field select:focus,.t21-form .field textarea:focus{outline:0;box-shadow:inset 0 0 0 2px #02D7F5}
+.t21-form .field input[aria-invalid=true]{box-shadow:inset 0 0 0 2px #ff8f8f}
+.t21-form .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.t21-form .consent{margin:14px 0 0;color:#93a3bf;font-size:12.5px;line-height:1.5;text-align:center}
+.t21-form .btn{width:100%;margin-top:16px}
+.t21-msg{margin:12px 0 0;min-height:1.4em;text-align:center;font-weight:600;font-size:15px}
+.t21-msg.ok{color:#7ff0c2}.t21-msg.bad{color:#ffb4b4}
+.t21-done{padding:22px;border-radius:18px;background:rgba(46,229,157,.1);box-shadow:inset 0 0 0 1px rgba(46,229,157,.45)}
+.t21-done h3{margin:0 0 6px;font:700 22px/1.2 var(--d)}
+.t21-done p{margin:0;color:#d5f5e8}
+/* ---------- Website Builder ---------- */
+.wb21-steps{display:flex;justify-content:center;gap:8px;margin:0 0 18px;padding:0;list-style:none}
+.wb21-steps li{display:flex;align-items:center;gap:8px;font:500 12px/1 var(--m);letter-spacing:.08em;text-transform:uppercase;color:#8ea0be}
+.wb21-steps li i{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font:700 13px/1 var(--f);font-style:normal;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px var(--line2);color:#cfd9ea}
+.wb21-steps li[aria-current=step]{color:#fff}.wb21-steps li[aria-current=step] i{background:var(--grad);color:#fff;box-shadow:none}
+.wb21-steps li.done i{background:rgba(46,229,157,.22);box-shadow:inset 0 0 0 1px rgba(46,229,157,.6);color:#bff7df}
+.wb21-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.wb21-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:120px;padding:16px;border-radius:16px;border:1.5px dashed rgba(255,255,255,.28);background:rgba(3,10,30,.45);text-align:center;color:#cfd9ea;font-size:15px;cursor:pointer}
+.t21-form .field label.wb21-drop{display:flex;margin:0;font-size:15px}
+.wb21-drop strong{color:#fff}.wb21-drop small{color:#93a3bf;font-size:13px}
+.wb21-drop input{position:absolute;opacity:0;width:1px;height:1px}
+.wb21-thumbs{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
+.wb21-thumbs figure{position:relative;margin:0;width:92px;height:68px;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px var(--line2)}
+.wb21-thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.wb21-thumbs button{position:absolute;right:0;top:0;width:44px;height:44px;display:grid;place-items:start end;padding:4px;color:#fff;font-weight:700;text-shadow:0 1px 3px #000}
+.wb21-nav{display:flex;gap:10px;justify-content:center;margin-top:18px}
+.wb21-nav .btn{min-width:150px}
+.wb21-tick{display:flex;gap:10px;align-items:flex-start;justify-content:center;margin-top:14px;font-size:14px;color:#cfd6e0;text-align:left}
+.wb21-tick input{width:22px;height:22px;margin-top:1px;accent-color:#02D7F5;flex:none}
+.wb21-busy{padding:40px 10px}
+.wb21-busy ol{display:inline-flex;flex-direction:column;gap:10px;margin:18px 0 0;padding:0;list-style:none;text-align:left}
+.wb21-busy li{display:flex;gap:10px;align-items:center;color:#8ea0be;font-size:15.5px}
+.wb21-busy li::before{content:"";width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,.18)}
+.wb21-busy li.on{color:#fff}.wb21-busy li.on::before{background:#2EE59D}
+.wb21-view{margin-top:16px}
+.wb21-frame{margin:14px auto 0;border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 0 0 1px var(--line2),0 40px 100px -50px rgba(2,215,245,.5);transition:max-width .3s var(--ease)}
+.wb21-frame iframe{display:block;width:100%;height:min(78vh,820px);border:0;background:#fff;max-width:none}
+.wb21-frame.phone{max-width:400px}
+.wb21-full{position:fixed;inset:0;z-index:2147483000;background:#030a1e;display:flex;flex-direction:column}
+.wb21-full iframe{flex:1;width:100%;border:0;background:#fff}
+.wb21-full .t21-row{padding:8px;background:#061230}
+.wb21-tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px;text-align:left}
+.wb21-tier{display:flex;flex-direction:column;gap:8px;padding:18px;border-radius:18px;background:rgba(255,255,255,.045);box-shadow:inset 0 0 0 1px var(--line)}
+.wb21-tier h4{margin:0;font:700 19px/1.2 var(--d)}
+.wb21-tier small{color:#9fb4d6;font:500 11.5px/1.3 var(--m);letter-spacing:.08em;text-transform:uppercase}
+.wb21-tier ul{margin:4px 0 8px;padding:0 0 0 18px;color:var(--mute);font-size:14px;line-height:1.5}
+.wb21-tier .btn{margin-top:auto;width:100%;min-height:46px;font-size:15px;white-space:normal;line-height:1.2;padding:10px 14px;text-align:center}
+@media (max-width:980px){.ds21-grid{grid-template-columns:1fr}.ds21-side{flex-direction:column}}
+@media (max-width:640px){.t21{padding:12px;border-radius:20px;margin-inline:-8px}.t21-form .fgrid{grid-template-columns:1fr}.t21-seg button{padding:0 16px}.wb21-steps li span{display:none}.wb21-nav .btn{min-width:0;flex:1}.ds21-stage canvas{max-height:64svh;object-fit:contain}}
+@media (prefers-reduced-motion:reduce){.t21 *{transition:none!important}}
+
+/* v21 review round: plan cards centered, the tool stops below the menu when the page jumps to it */
+.t21{scroll-margin-top:104px}
+@media (max-width:760px){.t21{scroll-margin-top:156px}}
+.wb21-tiers{text-align:center}
+.wb21-tier{align-items:center}
+.wb21-tier ul{list-style:none;padding:0;text-align:center}
+.wb21-tier ul li+li{margin-top:6px}
+.t21-done{scroll-margin-top:140px}
+
+/* v21 pass 2 (Matt, Dec 6 2026, 9:06 PM: "reread everything fix any mistakes make improvements and test everything") */
+.t21-nb{white-space:nowrap}
+.t21-form .field label,.t21-form .t21-k{text-align:center}
+.t21-form .field label.wb21-drop{text-align:center}
+.t21-form input,.t21-form select,.t21-form textarea{text-align:left}
+.wb21-drop::before{content:"+";display:grid;place-items:center;width:38px;height:38px;border-radius:50%;font:500 24px/1 var(--f);color:#7fe6ff;background:rgba(2,215,245,.12);box-shadow:inset 0 0 0 1px rgba(2,215,245,.5)}
+@media (min-width:981px){.ds21-main{position:sticky;top:104px;align-self:start}}

@@ -1,0 +1,925 @@
+// Tests for the fresh Piets Client Hub. Runs the real API on a random port in practice mode (example data, nothing sent or charged).
+//   node --test hub/test/
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+
+delete process.env.HUB_DB_URL;
+process.env.HUB_BASE_URL = 'http://hub.test';
+const { createServer } = await import('../dev-server.js');
+const { openDb, closeDb } = await import('../db.js');
+const H = await import('../core.js');
+
+let server; let base; let db;
+before(async () => {
+  server = createServer();
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+  db = await openDb();
+  await fetch(base + '/api/hub/health'); // boots the hub and loads the example data
+});
+after(async () => { await new Promise((r) => server.close(r)); await closeDb(); });
+
+const PW = 'Practice-2026'; // the example people's practice password (hub/seed.js)
+function person() {
+  const jar = {};
+  const call = async (method, path, body, headers = {}) => {
+    const h = { ...headers }; const ck = Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; '); if (ck) h.cookie = ck;
+    if (method !== 'GET') { h['content-type'] = 'application/json'; if (!('x-hub' in headers)) h['x-hub'] = '1'; }
+    for (const k of Object.keys(h)) if (h[k] === null) delete h[k];
+    const r = await fetch(base + '/api/hub' + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
+    for (const sc of r.headers.getSetCookie?.() || []) { const [kv] = sc.split(';'); const i = kv.indexOf('='); const k = kv.slice(0, i); const v = kv.slice(i + 1); if (!v || /Max-Age=0/.test(sc)) delete jar[k]; else jar[k] = v; }
+    let j = null; try { j = await r.json(); } catch { /* not json */ }
+    return { status: r.status, j };
+  };
+  const signIn = async (id, { remember = false, password = PW } = {}) => {
+    const l = await call('POST', '/auth/login', { identifier: id, password });
+    assert.equal(l.status, 200, JSON.stringify(l.j));
+    if (!l.j.need_code) return l.j;
+    const s = await call('POST', '/auth/code/send', { channel: 'sms' }); assert.ok(s.j.practice_code, 'practice mode shows the code');
+    const v = await call('POST', '/auth/code/check', { code: s.j.practice_code, remember }); assert.equal(v.status, 200, JSON.stringify(v.j)); return v.j;
+  };
+  /** An office invite, the way a client takes it: open the link, get a code, pick a password. */
+  const acceptInvite = async (link, password = 'Fresh-Client-Pass-1') => {
+    const t = link.split('/').pop(); const s = await call('POST', '/auth/invite', { t, channel: 'sms' }); assert.ok(s.j.practice_code, JSON.stringify(s.j));
+    const f = await call('POST', '/auth/reset/finish', { code: s.j.practice_code, password }); assert.equal(f.status, 200, JSON.stringify(f.j)); return f.j;
+  };
+  return { jar, get: (p) => call('GET', p), post: (p, b = {}, h) => call('POST', p, b, h), signIn, acceptInvite };
+}
+const daysAgo = (n) => H.day(new Date(Date.now() - n * 86400000)); // the business's own calendar day
+
+test('health and public facts; the hub starts in practice mode with example people', async () => {
+  const r = await (await fetch(base + '/api/hub/health')).json();
+  assert.deepEqual({ ok: r.ok, practice: r.practice, database: r.database, cards: r.cards, texts: r.texts, email: r.email }, { ok: true, practice: true, database: 'local', cards: false, texts: false, email: false });
+  const p = await person().get('/public');
+  assert.equal(p.j.phone, '631-871-5957');
+  assert.equal(p.j.signup_open, true);
+});
+
+test('sign-in, the bank way: password, one code on a new device, remember the device, owner gives a code every time, plain errors', async () => {
+  const a = person();
+  assert.equal((await a.get('/me')).status, 401);
+  assert.equal((await a.post('/auth/login', { identifier: 'not a phone', password: PW })).status, 400);
+  // a stranger and a wrong password get the same answer, and every error says what to do next
+  const ghost = await a.post('/auth/login', { identifier: '631-555-0999', password: PW });
+  const wrong = await a.post('/auth/login', { identifier: '631-555-0100', password: 'Not-The-One-1' });
+  assert.deepEqual([ghost.status, wrong.status], [401, 401]); assert.equal(ghost.j.error, wrong.j.error);
+  assert.match(wrong.j.error, /First Time or Forgot Password/); assert.match(wrong.j.error, /Stuck\? Call or text 631-871-5957\.$/);
+  // right password, new device: one code, their pick of text, call or email, addresses hidden but the end
+  const l = await a.post('/auth/login', { identifier: '631-555-0100', password: PW });
+  assert.equal(l.j.need_code, true); assert.equal(l.j.pending, undefined, 'the half-done sign-in rides in a cookie, never in the page');
+  assert.deepEqual(l.j.ways.map((w) => [w.channel, w.to]), [['sms', '•••-•••-0100'], ['call', '•••-•••-0100'], ['email', 'd•••@example.com']]);
+  assert.equal((await a.get('/me')).status, 401, 'not signed in until the code');
+  const s1 = await a.post('/auth/code/send', { channel: 'call' }); assert.equal(s1.j.channel, 'call'); assert.ok(s1.j.practice_code);
+  const bad = s1.j.practice_code === '111111' ? '222222' : '111111';
+  for (let i = 0; i < 5; i++) assert.equal((await a.post('/auth/code/check', { code: bad })).status, 401);
+  assert.equal((await a.post('/auth/code/check', { code: s1.j.practice_code })).status, 401, 'right code is dead after five wrong ones');
+  const s2 = await a.post('/auth/code/send', { channel: 'sms' });
+  const v = await a.post('/auth/code/check', { code: s2.j.practice_code, remember: true });
+  assert.equal(v.status, 200); assert.equal(v.j.office, false); assert.ok(a.jar.hub_d, 'Remember This Device leaves a device cookie');
+  assert.equal((await a.get('/me')).j.user.name, 'Demo Customer');
+  // the same device next time: password only, no code
+  const again = person(); again.jar.hub_d = a.jar.hub_d;
+  const quick = await again.post('/auth/login', { identifier: 'demo@example.com', password: PW });
+  assert.equal(quick.status, 200); assert.equal(quick.j.need_code, undefined); assert.equal((await again.get('/me')).status, 200);
+  // a different device asks for a code, and the client hears about the new sign-in
+  const before = (await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'security'")).n;
+  const other = person(); await other.signIn('demo@example.com');
+  assert.equal((await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'security'")).n, before + 1, 'a notice about the new device');
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'security' ORDER BY id DESC LIMIT 1")).body, /new sign-in to your account on/);
+  // the owner's sign-in is the master key: a code every time, even on a remembered device
+  const o = person(); await o.signIn('office@example.com', { remember: true });
+  const o2 = person(); o2.jar.hub_d = o.jar.hub_d || 'none';
+  assert.equal((await o2.post('/auth/login', { identifier: 'office@example.com', password: PW })).j.need_code, true);
+  // nothing secret is kept in plain words: not the codes, not the passwords
+  for (const k of await db.all("SELECT body FROM outbox WHERE kind = 'code'")) assert.doesNotMatch(k.body, /\d{6}/);
+  assert.equal((await db.all('SELECT code_hash FROM login_codes')).every((r) => /^[0-9a-f]{64}$/.test(r.code_hash)), true);
+  for (const u of await db.all("SELECT pw_hash FROM users WHERE pw_hash != ''")) { assert.match(u.pw_hash, /^s1\$131072\$8\$1\$/); assert.doesNotMatch(u.pw_hash, /Practice/); }
+  // writes need our own header and our own address
+  assert.equal((await a.post('/account', { first_name: 'X' }, { 'x-hub': null })).status, 403);
+  assert.equal((await a.post('/account', { first_name: 'X' }, { origin: 'https://evil.example' })).status, 403);
+  await a.post('/auth/signout');
+  assert.equal((await a.get('/me')).status, 401);
+});
+
+test('5 wrong passwords lock it for 15 minutes; forgot password unlocks it with one code; strangers learn nothing', async () => {
+  const p = person();
+  for (let i = 0; i < 4; i++) assert.equal((await p.post('/auth/login', { identifier: 'pat@example.com', password: 'Wrong-Guess-' + i })).status, 401);
+  const fifth = await p.post('/auth/login', { identifier: 'pat@example.com', password: 'Wrong-Guess-5' });
+  assert.equal(fifth.status, 423); assert.match(fifth.j.error, /locked for 15 more minutes/);
+  assert.equal((await p.post('/auth/login', { identifier: 'pat@example.com', password: PW })).status, 423, 'even the right password waits');
+  // forgot password: same calm answer for a number nobody has
+  const ghost = await person().post('/auth/reset/start', { identifier: '631-555-0999', channel: 'sms' });
+  assert.equal(ghost.status, 200); assert.equal(ghost.j.practice_code, undefined); assert.equal(ghost.j.sent_to, '•••-•••-0999');
+  const r = await p.post('/auth/reset/start', { identifier: '631-555-0104', channel: 'sms' });
+  assert.equal(r.j.sent_to, '•••-•••-0104'); assert.ok(r.j.practice_code);
+  assert.equal((await p.post('/auth/reset/finish', { code: r.j.practice_code, password: 'short' })).status, 400, '8 or more characters');
+  assert.equal((await p.post('/auth/reset/finish', { code: r.j.practice_code, password: 'password123' })).status, 400, 'too easy');
+  const done = await p.post('/auth/reset/finish', { code: r.j.practice_code, password: 'Corner-Market-77', remember: true });
+  assert.equal(done.status, 200); assert.equal((await p.get('/me')).j.user.first_name, 'Pat');
+  assert.equal((await person().post('/auth/login', { identifier: 'pat@example.com', password: PW })).status, 401, 'old password is gone');
+  assert.equal((await db.get("SELECT locked_until FROM users WHERE email = 'pat@example.com'")).locked_until, null);
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'security' ORDER BY id DESC LIMIT 1")).body, /password was just changed/);
+  // put the example password back for the rest of the tests
+  const back = await p.post('/auth/reset/start', { identifier: 'pat@example.com', channel: 'email' });
+  assert.equal(back.j.sent_to, 'p•••@example.com');
+  assert.equal((await p.post('/auth/reset/finish', { code: back.j.practice_code, password: PW })).status, 200);
+});
+
+test('sign-up and invites: a new client is in within one form and one code; an office invite is one link, one code, one password', async () => {
+  const a = person();
+  assert.equal((await a.post('/auth/signup', { first_name: 'Nina', phone: '631-555-0211', agree: true })).status, 400, 'needs a password');
+  assert.equal((await a.post('/auth/signup', { first_name: 'Nina', phone: '631-555-0211', password: 'Bakery-Sayville-1' })).status, 400, 'must agree to get codes');
+  assert.equal((await a.post('/auth/signup', { first_name: 'Nina', agree: true, password: 'Bakery-Sayville-1' })).status, 400);
+  const bot = await a.post('/auth/signup', { first_name: 'Bot', phone: '631-555-0666', agree: true, password: 'Spam-Spam-Spam-1', website: 'http://spam.example' });
+  assert.equal(bot.status, 200); assert.equal(await db.get("SELECT id FROM users WHERE phone = '+16315550666'"), null);
+  const before = (await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'office'")).n;
+  const r = await a.post('/auth/signup', { first_name: 'Nina', last_name: 'Park', company: 'Example Bakery', phone: '631-555-0211', email: 'nina@example.com', town: 'Sayville', need: 'Website', password: 'Bakery-Sayville-1', agree: true });
+  assert.equal(r.status, 200); assert.ok(r.j.practice_code); assert.equal(r.j.channel, 'sms');
+  const u = await db.get("SELECT * FROM users WHERE phone = '+16315550211'");
+  assert.deepEqual([u.role, u.company, u.email, u.need, u.status, !!u.verified_at], ['client', 'Example Bakery', 'nina@example.com', 'Website', 'active', false]);
+  assert.equal((await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'office'")).n, before + 1, 'office gets one notice');
+  assert.equal((await a.post('/auth/code/check', { code: r.j.practice_code, remember: true })).status, 200);
+  const home = await a.get('/home');
+  assert.deepEqual([home.j.devices.length, home.j.websites.length, home.j.invoices.length, home.j.tickets.length], [0, 0, 0, 0]);
+  const dup = await person().post('/auth/signup', { first_name: 'Nina', phone: '6315550211', agree: true, password: 'Another-One-22' });
+  assert.equal(dup.status, 409); assert.equal((await db.get("SELECT COUNT(*) AS n FROM users WHERE phone = '+16315550211'")).n, 1, 'same number never makes a second account');
+  // the office adds a client; the client gets one link, picks text or email, types the code and a password, and is in
+  const office = person(); await office.signIn('office@example.com');
+  const add = await office.post('/office/clients', { first_name: 'Kim', last_name: 'Lopez', phone: '631-555-0233', email: 'kim@example.com' });
+  assert.equal(add.status, 200); assert.match(add.j.invite, /\/hub\/welcome\/[\w-]{20,}$/);
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'invite' ORDER BY id DESC LIMIT 1")).body, /account is ready\. Tap to finish setting it up/);
+  const t = add.j.invite.split('/').pop(); const lee = person();
+  assert.equal((await lee.post('/auth/login', { identifier: '631-555-0233', password: 'Anything-At-All' })).status, 401, 'no password yet');
+  const info = await lee.get('/auth/invite?t=' + t); assert.equal(info.j.first_name, 'Kim'); assert.equal(info.j.ways.length, 3);
+  const sent = await lee.post('/auth/invite', { t, channel: 'email' }); assert.ok(sent.j.practice_code); assert.equal(sent.j.channel, 'email');
+  assert.equal((await lee.post('/auth/reset/finish', { code: sent.j.practice_code, password: 'Kim-Lopez-Home-9', remember: true })).status, 200);
+  assert.equal((await lee.get('/me')).j.user.name, 'Kim Lopez');
+  assert.equal((await person().get('/auth/invite?t=' + t)).status, 404, 'an invite works once');
+  // help a client sign in: the owner sees where they stand and can unlock, forget devices, or send a fresh link
+  const help = await office.get(`/office/clients/${add.j.id}/signin`);
+  assert.deepEqual([help.j.info.has_password, help.j.info.locked, help.j.info.devices.length], [true, false, 1]);
+  const fresh = await office.post(`/office/clients/${add.j.id}/signin`, { do: 'link' }); assert.match(fresh.j.link, /\/hub\/welcome\//);
+  await office.post(`/office/clients/${add.j.id}/signin`, { do: 'forget' });
+  assert.equal((await office.get(`/office/clients/${add.j.id}/signin`)).j.info.devices.length, 0);
+  assert.equal((await lee.get('/me')).status, 401, 'forgetting their devices signs them out too');
+  const tech = person(); await tech.signIn('tech@example.com');
+  assert.equal((await tech.get(`/office/clients/${add.j.id}/signin`)).status, 403, 'only the owner resets people');
+  assert.ok((await office.get('/office/signin-help')).j.clients.some((x) => x.name === 'Kim Lopez' && x.has_password));
+});
+
+test('the risky things need one more code; saved device logins are scrambled, logged, and only ever shown to their own client', async () => {
+  const a = person(); await a.signIn('631-555-0100', { remember: true });
+  const quiet = person(); quiet.jar.hub_d = a.jar.hub_d; await quiet.signIn('631-555-0100'); // remembered device: no code, so no fresh-code window either
+  const devs = (await quiet.get('/devices')).j.devices; const cams = devs.find((d) => d.has_login);
+  assert.deepEqual([cams.label, cams.login_user, cams.login_qr], ['Shop cameras', 'shopviewer', 'N00000004417']);
+  assert.doesNotMatch(JSON.stringify(devs), /Example-Cam-Pass-1|login_secret|password/);
+  const blocked = await quiet.post(`/devices/${cams.id}/reveal`);
+  assert.equal(blocked.status, 428); assert.equal(blocked.j.need_code, true); assert.equal(blocked.j.ways.length, 3);
+  const sc = await quiet.post('/step/send', { channel: 'sms' }); assert.ok(sc.j.practice_code);
+  assert.equal((await quiet.post('/step/check', { code: '000000' === sc.j.practice_code ? '111111' : '000000' })).status, 401);
+  assert.equal((await quiet.post('/step/check', { code: sc.j.practice_code })).status, 200);
+  const seen = await quiet.post(`/devices/${cams.id}/reveal`);
+  assert.equal(seen.status, 200); assert.equal(seen.j.password, 'Example-Cam-Pass-1');
+  const look = await db.get("SELECT actor_id, detail FROM log WHERE what = 'saw a device password' ORDER BY id DESC LIMIT 1");
+  assert.equal(look.detail, 'Shop cameras'); assert.ok(look.actor_id);
+  // in the database the password is scrambled, and tied to its own row
+  const row = await db.get('SELECT * FROM devices WHERE id = ?', [cams.id]);
+  assert.doesNotMatch(row.login_secret, /Example-Cam/); assert.match(row.login_secret, /^v1\./);
+  const c = H.config(process.env);
+  assert.equal(H.unseal(c, row.login_secret, 'device:' + cams.id), 'Example-Cam-Pass-1'); assert.equal(H.unseal(c, row.login_secret, 'device:' + (cams.id + 1)), null);
+  // client B never reaches client A's things
+  const sam = person(); await sam.signIn('631-555-0103');
+  assert.equal((await sam.post('/step/send', { channel: 'sms' })).status, 200);
+  assert.equal((await sam.post(`/devices/${cams.id}/reveal`)).status, 404);
+  assert.equal((await sam.get('/devices')).j.devices.some((d) => d.id === cams.id), false);
+  // changing the password needs the code too, and signs out every other device
+  const pw = await quiet.post('/account/password', { password: 'New-Deli-Pass-55' }); assert.equal(pw.status, 200, 'fresh code window still open');
+  assert.equal((await a.get('/me')).status, 401, 'other devices are signed out');
+  await quiet.post('/account/password', { password: PW });
+  // the office keeps the logins: factory passwords and missing consent are refused
+  const owner = person(); await owner.signIn('office@example.com');
+  const recId = devs.find((d) => d.label === 'Home cameras').id;
+  assert.match((await owner.post(`/office/devices/${recId}`, { label: 'Home cameras', kind: 'recorder', login_user: 'admin', login_pass: '123456', login_consent: true })).j.error, /factory password/);
+  assert.match((await owner.post(`/office/devices/${recId}`, { label: 'Home cameras', kind: 'recorder', login_user: 'homeviewer', login_pass: 'Home-Cam-Pass-2' })).j.error, /agree in writing/);
+  assert.equal((await owner.post(`/office/devices/${recId}`, { label: 'Home cameras', kind: 'recorder', maker: 'ens', cameras: 4, status: 'look', bad_cams: '3', login_user: 'homeviewer', login_pass: 'Home-Cam-Pass-2', login_qr: 'N00000008820', login_consent: true })).status, 200);
+  assert.equal((await owner.post(`/office/devices/${recId}/reveal`)).j.password, 'Home-Cam-Pass-2', 'the owner just gave a code at sign-in');
+  assert.equal((await owner.get(`/office/clients/${(await quiet.get('/me')).j.user.id}`)).j.devices.some((d) => 'login_secret' in d), false, 'the office list never carries the scrambled value either');
+});
+
+test('cameras: both makers, own sign-in, masked serials, live view only where a streamer is set, no password stored anywhere', async () => {
+  const a = person(); await a.signIn('631-555-0100');
+  const d = (await a.get('/devices')).j.devices;
+  const shop = d.find((x) => x.label === 'Shop cameras'); const home = d.find((x) => x.label === 'Home cameras');
+  // job 8: View My Cameras opens the maker's own page: InVid's Paramont CMS portal (the QR code page as the other way in); ENS's QR code page
+  assert.deepEqual([shop.maker, shop.app, shop.web, shop.qr_web, shop.account_web, shop.serial_end, shop.cameras, shop.live], ['InVid Tech Paramont', 'Paramont CMS', 'https://paramontcms.invidtech.com/', 'https://www.autonat.com/', true, '4417', 8, false]);
+  assert.deepEqual([home.maker, home.app, home.web, home.qr_web, home.account_web, home.status_name], ['ENS Titanium', 'ENS Ti', 'https://www.autonat.com/', '', false, 'Needs a look']);
+  assert.doesNotMatch(JSON.stringify(d), /EXAMPLE0000004417|notes_private|Paramount/);
+  // the office adds a streamer address: the client now gets live view inside the hub
+  const office = person(); await office.signIn('office@example.com');
+  const full = (await office.get('/office/clients/' + (await db.get("SELECT id FROM users WHERE email = 'demo@example.com'")).id)).j.devices.find((x) => x.label === 'Shop cameras');
+  assert.equal(full.serial, 'EXAMPLE0000004417', 'the office sees the full serial');
+  assert.deepEqual(home.bad, [3], 'the client sees which camera has the problem');
+  await office.post('/office/devices/' + full.id, { ...full, status: 'look', bad_cams: '5, 2, 99, x, 2' });
+  assert.deepEqual((await a.get('/devices')).j.devices.find((x) => x.label === 'Shop cameras').bad, [2, 5]);
+  await office.post('/office/devices/' + full.id, { ...full, live_url: 'https://stream.example.com/shop', status: 'ok' });
+  assert.deepEqual((await a.get('/devices')).j.devices.find((x) => x.label === 'Shop cameras').bad, [], 'a working device lists no problem cameras');
+  const again = (await a.get('/devices')).j.devices.find((x) => x.label === 'Shop cameras');
+  assert.deepEqual([again.live, again.live_url], [true, 'https://stream.example.com/shop']);
+  await office.post('/office/devices/' + full.id, { ...full, live_url: 'javascript:alert(1)' });
+  assert.equal((await a.get('/devices')).j.devices.find((x) => x.label === 'Shop cameras').live, false, 'unsafe address is dropped');
+  // a saved camera password never rides along with the device list (the vault test covers how it is kept)
+  assert.doesNotMatch(JSON.stringify((await a.get('/devices')).j), /login_secret|v1\.[\w-]{10,}/);
+  // another client sees only their own
+  const sam = person(); await sam.signIn('631-555-0103');
+  assert.deepEqual((await sam.get('/devices')).j.devices.map((x) => x.site), ['Shop']);
+});
+
+test('tickets: client opens, office is told, office replies, client is told, private notes stay private, others are locked out, floods are capped', async () => {
+  const a = person(); await a.signIn('631-555-0100');
+  const office = person(); await office.signIn('office@example.com');
+  assert.equal((await a.post('/tickets', { about: 'Cameras', subject: '', body: '' })).status, 400);
+  const dev = (await a.get('/devices')).j.devices.find((x) => x.label === 'Shop cameras');
+  const foreign = await db.get("SELECT id FROM devices WHERE user_id = (SELECT id FROM users WHERE email = 'sam@example.com')");
+  const n0 = (await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'office'")).n;
+  const made = await a.post('/tickets', { about: 'Cameras', subject: 'Front door camera is blurry', body: 'It got blurry after the storm.', device_id: dev.id, urgent: true });
+  assert.equal(made.status, 200);
+  const note = await db.get("SELECT body FROM outbox WHERE kind = 'office' ORDER BY id DESC LIMIT 1");
+  assert.equal((await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'office'")).n, n0 + 1); assert.match(note.body, /URGENT/); assert.match(note.body, /TKT-\d{4}/);
+  const sneaky = await a.post('/tickets', { about: 'Cameras', subject: 'Sneaky', body: 'x', device_id: foreign.id });
+  assert.equal(sneaky.j.not_ours, true, 'cannot open a ticket on someone else\'s device (job 7: it is not theirs, so it is not a ticket)');
+  // office queue: urgent first
+  const q = (await office.get('/office/tickets')).j.tickets;
+  assert.equal(q[0].subject, 'Front door camera is blurry'); assert.equal(q[0].client, 'Demo Customer');
+  await office.post(`/office/tickets/${made.j.id}/reply`, { body: 'Check the cable behind the recorder first.', private: true });
+  const told0 = (await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'ticket'")).n;
+  await office.post(`/office/tickets/${made.j.id}/reply`, { body: 'We cleaned the lens cover from here. Please look again.', status: 'waiting', owner_name: 'Field Tech' });
+  assert.equal((await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'ticket'")).n, told0 + 1, 'client told once; the private note sent nothing');
+  const seen = (await a.get('/tickets/' + made.j.id)).j.ticket;
+  assert.equal(seen.status, 'waiting'); assert.equal(seen.messages.length, 2); assert.doesNotMatch(JSON.stringify(seen), /Check the cable/);
+  assert.equal((await office.get('/office/tickets/' + made.j.id)).j.ticket.messages.length, 3);
+  await a.post(`/tickets/${made.j.id}/reply`, { body: 'Looks sharp now.' });
+  assert.equal((await a.get('/tickets/' + made.j.id)).j.ticket.status, 'open');
+  await a.post(`/tickets/${made.j.id}/reply`, { solved: true });
+  const done = (await a.get('/tickets/' + made.j.id)).j.ticket; assert.equal(done.status, 'solved'); assert.ok(done.closed_at);
+  const sam = person(); await sam.signIn('631-555-0103');
+  assert.equal((await sam.get('/tickets/' + made.j.id)).status, 404);
+  assert.equal((await sam.post(`/tickets/${made.j.id}/reply`, { body: 'not mine' })).status, 404);
+  for (let i = 0; i < 10; i++) assert.equal((await sam.post('/tickets', { about: 'Billing', subject: 'Flood ' + i, body: 'x' })).status, 200);
+  assert.equal((await sam.post('/tickets', { about: 'Billing', subject: 'Flood 11', body: 'x' })).status, 429);
+});
+
+test('late payments: reminders once per step, pause on the set day, paused client can still pay and get help, paying turns it back on at once', async () => {
+  const office = person(); await office.signIn('office@example.com');
+  const made = await office.post('/office/clients', { first_name: 'Lee', last_name: 'Brooks', phone: '631-555-0222', email: 'lee@example.com' });
+  const id = made.j.id;
+  assert.equal((await office.post('/office/clients', { first_name: 'Dup', phone: '631-555-0222' })).status, 400);
+  await office.post(`/office/clients/${id}/devices`, { label: 'Office cameras', site: 'Office', kind: 'recorder', maker: 'invid', cameras: 4, status: 'ok' });
+  await office.post(`/office/clients/${id}/websites`, { name: 'Lee site', domain: 'https://lee.example/', status: 'live', owner: 'client' });
+  assert.equal((await office.post(`/office/clients/${id}/invoices`, { title: 'Nothing', items: [] })).status, 400);
+  const inv = await office.post(`/office/clients/${id}/invoices`, { title: 'Monthly managed services', items: [{ what: 'Managed services', amount: 99 }], send: true });
+  const invId = inv.j.id;
+  const age = async (n) => { await db.run('UPDATE invoices SET due_date = ? WHERE id = ?', [daysAgo(n), invId]); return (await (await fetch(base + '/api/hub/cron/billing')).json()); };
+  const reminders = async () => (await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'reminder' AND user_id = ?", [id])).n;
+  const status = async () => (await db.get('SELECT status FROM users WHERE id = ?', [id])).status;
+  const lee = person(); await lee.acceptInvite(made.j.invite, 'Lee-Brooks-Shop-4');
+
+  await age(0); assert.equal(await status(), 'active'); assert.equal(await reminders(), 0);
+  await age(2); assert.equal(await status(), 'past_due'); assert.equal(await reminders(), 0, 'no reminder before day 3');
+  await age(3); assert.equal(await reminders(), 1);
+  await age(3); await age(4); assert.equal(await reminders(), 1, 'same step never sent twice');
+  await age(8); assert.equal(await reminders(), 2);
+  await age(13); assert.equal(await reminders(), 3); assert.equal(await status(), 'past_due');
+  let home = (await lee.get('/home')).j;
+  assert.deepEqual([home.account.late_days, home.account.days_left, home.account.paused, home.devices[0].web], [13, 1, false, 'https://paramontcms.invidtech.com/']);
+  // extra time holds the shut-off back
+  await office.post(`/office/clients/${id}/hold`, { days: 7 });
+  assert.equal((await age(15)).paused, 0); assert.equal(await status(), 'past_due');
+  await office.post(`/office/clients/${id}/hold`, { days: 0 });
+  const r = await age(15); assert.equal(r.paused, 1); assert.equal(await status(), 'paused');
+  assert.equal((await age(16)).paused, 0, 'never paused twice');
+  assert.equal((await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'paused' AND user_id = ?", [id])).n, 1, 'client is told');
+  // paused: cameras and website are locked, billing and help stay open
+  const locked = (await lee.get('/devices')).j;
+  assert.deepEqual([locked.locked, locked.devices[0].web, locked.devices[0].live], [true, '', false]);
+  assert.equal((await lee.get('/websites')).j.websites[0].status, 'paused');
+  assert.equal((await lee.get('/invoices')).status, 200);
+  assert.equal((await lee.post('/tickets', { about: 'Billing', subject: 'Can I pay Friday?', body: 'Short this week.' })).status, 200);
+  const board = (await office.get('/office/billing')).j;
+  assert.equal(board.rows[0].name === 'Lee Brooks' || board.rows.some((x) => x.name === 'Lee Brooks' && x.account.paused), true);
+  assert.deepEqual(board.rules, { pauseDay: 14, lockDay: 30, reminders: [3, 7, 12] });
+  // pay by card (practice checkout): back on at once
+  // dual pricing: one bill, three full prices. Cash price, bank transfer +2%, card +4% (any card). Discounts are counted off the card price.
+  const bill = (await lee.get('/invoices/' + invId)).j; const ways = bill.ways;
+  assert.deepEqual(ways.map((w) => [w.method, w.fee_cents, w.total_cents, w.save_cents, w.online]), [['offline', 0, 9900, 396, false], ['ach', 198, 10098, 198, true], ['card', 396, 10296, 0, true]]);
+  assert.deepEqual([bill.invoice.total_cents, bill.invoice.total_card_cents, bill.invoice.left_card_cents, bill.invoice.items.reduce((n, x) => n + x.card_cents, 0)], [9900, 10296, 10296, 10296], 'the bill lists the card price next to the cash price, line by line');
+  const odd = H.cardPrices({ items: [{ what: 'a', cents: 333 }, { what: 'b', cents: 333 }, { what: 'c', cents: 334 }], total_cents: 1000, left_cents: 1000 }, '4');
+  assert.deepEqual([odd.total_card_cents, odd.items.map((x) => x.card_cents)], [1040, [346, 346, 348]], 'card prices of the lines always add up to the card total');
+  const link = (await lee.post(`/invoices/${invId}/pay`, { method: 'card' })).j;
+  assert.deepEqual([link.practice, link.method, link.fee_cents, link.total_cents], [true, 'card', 396, 10296]);
+  const ref = new URL(link.url).pathname.split('/').pop(); assert.equal(new URL(link.url).searchParams.get('method'), 'card');
+  const page = (await person().get('/practice/pay/' + ref + '?method=card')).j;
+  assert.deepEqual([page.invoice.left_cents, page.way.total_cents], [9900, 10296]);
+  assert.equal((await person().get('/practice/pay/' + ref + '?method=ach')).j.way.total_cents, 10098);
+  assert.equal((await person().post('/practice/pay/' + ref, { method: 'card' })).status, 200);
+  assert.equal(await status(), 'active', 'paying turns the account back on straight away');
+  const after = (await lee.get('/home')).j;
+  assert.deepEqual([after.account.paused, after.account.late_days, after.websites[0].status, after.devices[0].web], [false, 0, 'live', 'https://paramontcms.invidtech.com/']);
+  assert.equal((await lee.get('/invoices/' + invId)).j.invoice.state, 'paid');
+  await person().post('/practice/pay/' + ref, { method: 'card' });
+  assert.equal((await db.get('SELECT COUNT(*) AS n FROM payments WHERE invoice_id = ?', [invId])).n, 1, 'paying twice does not double count');
+  assert.deepEqual(await db.get('SELECT amount_cents, fee_cents, method FROM payments WHERE invoice_id = ?', [invId]), { amount_cents: 9900, fee_cents: 396, method: 'Card (practice)' }, 'the bill is paid in full and the price difference is kept apart');
+  assert.equal((await lee.get('/invoices/' + invId)).j.invoice.payments[0].fee_cents, 396);
+  // a pause for another reason is not undone by the daily check
+  await office.post(`/office/clients/${id}/pause`, { reason: 'contract ended' });
+  await fetch(base + '/api/hub/cron/billing'); assert.equal(await status(), 'paused');
+  await office.post(`/office/clients/${id}/unpause`); assert.equal(await status(), 'active');
+  // a payment typed in by the office counts the same way
+  const inv2 = (await office.post(`/office/clients/${id}/invoices`, { title: 'Cable repair', items: [{ what: 'Repair', amount: 50 }], send: true })).j.id;
+  await db.run('UPDATE invoices SET due_date = ? WHERE id = ?', [daysAgo(20), inv2]); await fetch(base + '/api/hub/cron/billing'); assert.equal(await status(), 'paused');
+  await office.post(`/office/invoices/${inv2}/payment`, { amount: 50, method: 'Check', reference: '1042' }); assert.equal(await status(), 'active');
+  assert.equal((await db.get('SELECT fee_cents FROM payments WHERE invoice_id = ?', [inv2])).fee_cents, 0, 'a check is the cash price');
+  // bank transfer: its own price (+2%); the owner can stop offering it
+  const inv3 = (await office.post(`/office/clients/${id}/invoices`, { title: 'Bank test', items: [{ what: 'Visit', amount: 200 }], send: true })).j.id;
+  const bank = (await lee.post(`/invoices/${inv3}/pay`, { method: 'ach' })).j;
+  assert.deepEqual([bank.method, bank.fee_cents, bank.total_cents], ['ach', 400, 20400]);
+  await person().post('/practice/pay/' + new URL(bank.url).pathname.split('/').pop(), { method: 'ach' });
+  assert.deepEqual(await db.get('SELECT amount_cents, fee_cents, method FROM payments WHERE invoice_id = ?', [inv3]), { amount_cents: 20000, fee_cents: 400, method: 'Bank transfer (practice)' });
+  const inv4 = (await office.post(`/office/clients/${id}/invoices`, { title: 'No bank', items: [{ what: 'Visit', amount: 10 }], send: true })).j.id;
+  await office.post('/office/settings', { ach_open: false });
+  assert.deepEqual((await lee.get('/invoices/' + inv4)).j.ways.map((w) => w.method), ['offline', 'card']);
+  assert.equal((await lee.post(`/invoices/${inv4}/pay`, { method: 'ach' })).status, 400, 'a way that is switched off cannot be used');
+  await office.post('/office/settings', { ach_open: true }); await office.post(`/office/invoices/${inv4}/void`);
+});
+
+test('job 1: the full lock on day 30 keeps Billing and Support open; one more person per account; pick a client from Square', async () => {
+  const office = person(); await office.signIn('office@example.com');
+  // Square: the owner's customer list, read only (example people in practice mode)
+  const sq = await office.get('/office/square/customers?q=maria');
+  assert.equal(sq.status, 200); assert.deepEqual(sq.j.customers.map((x) => [x.first_name, x.company, x.in_hub]), [['Maria', 'Example Pizza Shop', false]]);
+  assert.equal((await office.get('/office/square/customers?q=deli')).j.customers[0].in_hub, true, 'someone already in the hub is marked');
+  const tech = person(); await tech.signIn('tech@example.com'); assert.equal((await tech.get('/office/square/customers?q=a')).status, 403);
+  const made = await office.post('/office/clients', { first_name: 'Maria', last_name: 'Lopez', company: 'Example Pizza Shop', phone: '631-555-0301', email: 'maria@example.com', square_id: 'EXAMPLE-SQ-1' });
+  assert.equal(made.status, 200); const id = made.j.id;
+  assert.equal((await db.get('SELECT square_id FROM users WHERE id = ?', [id])).square_id, 'EXAMPLE-SQ-1');
+  // the settings hold both numbers; the lock always comes after the pause
+  const set = await office.post('/office/settings', { pause_day: '14', lock_day: '30' }); assert.deepEqual([set.j.settings.pause_day, set.j.settings.lock_day], ['14', '30']);
+  await office.post(`/office/clients/${id}/devices`, { label: 'Shop cameras', kind: 'recorder', maker: 'invid', cameras: 4, status: 'ok' });
+  await office.post(`/office/clients/${id}/websites`, { name: 'Pizza site', domain: 'pizza.example', status: 'live', owner: 'piets' });
+  const maria = person(); await maria.acceptInvite(made.j.invite, 'Pizza-Shop-Oven-8');
+  // one more person: the account holder adds a manager; Piets is told; the manager sees the same account
+  const before = (await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'office' AND body LIKE '%added%'")).n;
+  const add = await maria.post('/account/people', { first_name: 'Joe', last_name: 'Lopez', phone: '631-555-0302' });
+  assert.equal(add.status, 200); assert.equal((await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'office' AND body LIKE '%added%'")).n, before + 1);
+  assert.match((await maria.post('/account/people', { first_name: 'Ann', phone: '631-555-0303' })).j.error, /One more person is the limit/);
+  const link = (await db.get("SELECT body FROM outbox WHERE kind = 'invite' AND user_id = ? ORDER BY id DESC LIMIT 1", [add.j.id])).body.match(/\/hub\/welcome\/[\w-]+/)[0];
+  const joe = person(); await joe.acceptInvite(link, 'Joe-Manager-Pass-3');
+  assert.deepEqual((await joe.get('/devices')).j.devices.map((d) => d.label), ['Shop cameras']);
+  assert.equal((await joe.get('/me')).j.holder, 'Maria Lopez');
+  assert.equal((await joe.post('/account/people', { first_name: 'Zed', phone: '631-555-0304' })).status, 403, 'only the account holder adds people');
+  assert.equal((await office.get('/office/clients')).j.clients.some((x) => x.name === 'Joe Lopez'), false, 'the extra person is not a separate client');
+  // the bill goes unpaid: pause on day 14, full lock on day 30
+  const inv = await office.post(`/office/clients/${id}/invoices`, { title: 'Monthly service', items: [{ what: 'Monthly service', amount: 150 }], send: true });
+  const age = async (n) => { await db.run('UPDATE invoices SET due_date = ? WHERE id = ?', [daysAgo(n), inv.j.id]); return (await (await fetch(base + '/api/hub/cron/billing')).json()); };
+  await age(14); assert.equal((await maria.get('/me')).j.account.paused, true); assert.equal((await maria.get('/me')).j.account.days_to_lock, 16);
+  assert.equal((await maria.get('/devices')).j.devices.length, 1, 'paused: devices still listed, greyed out');
+  const run = await age(30); assert.equal(run.locked, 1);
+  const me = (await maria.get('/me')).j.account; assert.deepEqual([me.paused, me.locked], [true, true]);
+  for (const p of ['/devices', '/websites']) assert.equal((await maria.get(p)).j.full_lock, true, p + ' is locked');
+  assert.deepEqual((await maria.get('/home')).j.devices, []);
+  assert.equal((await joe.get('/devices')).j.full_lock, true, 'the extra person is locked too');
+  assert.equal((await maria.get('/invoices')).status, 200, 'Billing never locks');
+  assert.equal((await maria.post('/tickets', { about: 'Billing', subject: 'Paying Friday', body: 'Check is in the mail.' })).status, 200, 'Support never locks');
+  const alert = (await db.get("SELECT body FROM outbox WHERE kind = 'office' AND body LIKE 'Account LOCKED%' ORDER BY id DESC LIMIT 1")).body;
+  assert.match(alert, /Pizza site/); assert.match(alert, /Equipment they own is never touched/);
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'locked' ORDER BY id DESC LIMIT 1")).body, /Billing and support stay open/);
+  // paying turns everything back on at once
+  await office.post(`/office/invoices/${inv.j.id}/payment`, { amount: 150, method: 'Check', reference: '501' });
+  const back = (await maria.get('/me')).j.account; assert.deepEqual([back.paused, back.locked], [false, false]);
+  assert.equal((await maria.get('/devices')).j.full_lock, undefined);
+  // the account holder removes the extra person: they are signed out
+  assert.equal((await maria.post(`/account/people/${add.j.id}/remove`)).status, 200); assert.equal((await joe.get('/me')).status, 401);
+});
+
+test('job 2: only what they bought, More From Piets with Ask About This, Refer a Friend, tracked partner links', async () => {
+  const a = person(); await a.signIn('631-555-0100');
+  const me = (await a.get('/me')).j;
+  assert.deepEqual([me.has.cameras, me.has.devices > 0, me.has.websites], [true, true, 1]);
+  const more = (await a.get('/more')).j;
+  assert.ok(more.owned.includes('Security Cameras') && more.owned.includes('Websites'), 'what they have is named');
+  assert.equal(more.services.some((x) => x.key === 'cameras' || x.key === 'websites' || x.key === 'wifi' || x.key === 'access' || x.key === 'menu'), false, 'what they bought is not offered again');
+  assert.ok(more.services.some((x) => x.key === 'lighting'));
+  assert.doesNotMatch(JSON.stringify(more), /\$\d|deal|10%/, 'no prices, and the owner\'s private partner deal never reaches a client');
+  const before = (await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'ask'")).n;
+  const ask = await a.post('/asks', { service: 'lighting', note: 'Roofline for the shop' });
+  assert.equal(ask.status, 200); assert.equal((await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'ask'")).n, before + 1, 'Piets is told');
+  // a brand-new client with nothing yet sees no Cameras and no Website tab
+  const pat = person(); await pat.signIn('631-555-0104');
+  // refer a friend: their own link, a sign-up through it is counted, the owner sees the reward due once they pay
+  const ref = (await a.get('/refer')).j; assert.match(ref.link, /\/hub\/signup\?ref=\w{4,12}$/);
+  const code = ref.link.split('ref=')[1];
+  const f = person(); const su = await f.post('/auth/signup', { first_name: 'Rita', last_name: 'Gomez', phone: '631-555-0501', password: 'Rita-Bakery-Pass-6', agree: true, ref: code });
+  assert.equal(su.status, 200); await f.post('/auth/code/check', { code: su.j.practice_code });
+  assert.deepEqual((await a.get('/refer')).j.friends.map((x) => [x.name, x.paying]), [['Rita G.', false]]);
+  const office = person(); await office.signIn('office@example.com');
+  let g = (await office.get('/office/growth')).j;
+  assert.ok(g.asks.some((x) => x.about === 'Holiday and Permanent Lighting' && x.client === 'Demo Customer'));
+  const row = g.referrals.rows.find((x) => x.friend === 'Rita Gomez'); assert.deepEqual([row.paying, row.due], [false, false]);
+  const rita = (await db.get("SELECT id FROM users WHERE phone = '+16315550501'")).id;
+  const inv = await office.post(`/office/clients/${rita}/invoices`, { title: 'Setup', items: [{ what: 'Setup', amount: 80 }], send: true });
+  await office.post(`/office/invoices/${inv.j.id}/payment`, { amount: 80, method: 'Cash' });
+  g = (await office.get('/office/growth')).j; assert.equal(g.referrals.rows.find((x) => x.friend === 'Rita Gomez').due, true, 'reward due once the friend pays');
+  assert.equal((await office.post('/office/referrals/' + row.id, { note: '$50 credit' })).status, 200);
+  assert.equal((await office.get('/office/growth')).j.referrals.rows.find((x) => x.friend === 'Rita Gomez').due, false);
+  assert.equal((await db.get("SELECT COUNT(*) AS n FROM payments WHERE method LIKE '%reward%'")).n, 0, 'the hub never pays anyone by itself');
+  // partners: the owner keeps the list; a client's Visit goes through the tracked link
+  const pid = (await a.get('/more')).j.partners[0].id;
+  const go = await fetch(base + '/api/hub/go/' + pid, { redirect: 'manual', headers: { cookie: Object.entries(a.jar).map(([k, v]) => `${k}=${v}`).join('; ') } });
+  assert.equal(go.status, 302); assert.equal(go.headers.get('location'), 'https://example.com/electric');
+  const p1 = (await office.get('/office/growth')).j.partners.find((x) => x.id === pid); assert.equal(p1.clicks, 1);
+  assert.equal((await db.get('SELECT user_id FROM partner_clicks ORDER BY id DESC LIMIT 1')).user_id, me.user.id, 'the click is counted for that client');
+  assert.equal((await office.post('/office/partners', { name: 'Bad', url: 'javascript:alert(1)' })).status, 400, 'only real web addresses');
+  const tech = person(); await tech.signIn('tech@example.com'); assert.equal((await tech.get('/office/growth')).status, 403, 'money side is the owner\'s');
+});
+
+test('monthly plans make one invoice a month; settings hold the rules; roles keep money and settings to the owner', async () => {
+  const office = person(); await office.signIn('office@example.com');
+  const lee = await db.get("SELECT id FROM users WHERE email = 'lee@example.com'");
+  await office.post(`/office/clients/${lee.id}/plans`, { name: 'Managed website', amount: 49, bill_day: 1 });
+  const n0 = (await db.get('SELECT COUNT(*) AS n FROM invoices WHERE user_id = ?', [lee.id])).n;
+  const r1 = await (await fetch(base + '/api/hub/cron/billing')).json(); const r2 = await (await fetch(base + '/api/hub/cron/billing')).json();
+  assert.deepEqual([r1.invoices_made, r2.invoices_made], [1, 0]);
+  assert.equal((await db.get('SELECT COUNT(*) AS n FROM invoices WHERE user_id = ?', [lee.id])).n, n0 + 1);
+  const s = await office.post('/office/settings', { pause_day: '10', remind_days: '5, 2, x, 30', ens_web: 'ens.example.com/login', card_fee_percent: '99', ach_fee_percent: '-3' });
+  assert.deepEqual([s.j.settings.pause_day, s.j.settings.remind_days, s.j.settings.ens_web, s.j.settings.card_fee_percent, s.j.settings.ach_fee_percent], ['10', '2,5,30', 'https://ens.example.com/login', '10', '0']);
+  assert.deepEqual(await H.rules(db), { pauseDay: 10, lockDay: 30, reminders: [2, 5] });
+  await office.post('/office/settings', { pause_day: '14', remind_days: '3,7,12', ens_web: '', card_fee_percent: '4', ach_fee_percent: '2' });
+  assert.deepEqual(s.j.connected, { cards: false, square: false, square_notices: false, codes: false, texts: false, email: false, practice: true });
+  // a tech: sees clients, devices and tickets; never money, billing or settings
+  const tech = person(); const me = await tech.signIn('tech@example.com'); assert.equal(me.office, true);
+  const list = (await tech.get('/office/clients')).j;
+  assert.equal(list.money, false); assert.equal(list.clients.every((c) => c.account.owes_cents === 0), true);
+  assert.equal((await tech.get('/office/billing')).status, 403); assert.equal((await tech.get('/office/settings')).status, 403);
+  assert.equal((await tech.post(`/office/clients/${lee.id}/invoices`, { items: [{ what: 'x', amount: 1 }] })).status, 403);
+  assert.equal((await tech.post(`/office/clients/${lee.id}/pause`)).status, 403);
+  assert.equal((await tech.get('/office/clients/' + lee.id)).j.invoices.length, 0);
+  assert.equal((await tech.post(`/office/clients/${lee.id}/devices`, { label: 'New switch', kind: 'network' })).status, 200);
+  // a client can never reach the office
+  const a = person(); await a.signIn('631-555-0100');
+  for (const p of ['/office/summary', '/office/clients', '/office/tickets', '/office/billing', '/office/settings', '/office/outbox']) assert.equal((await a.get(p)).status, 404, p);
+  assert.equal((await a.post(`/office/clients/${lee.id}/pause`)).status, 404);
+  // the owner adds a tech; that person can then sign in
+  const alex = await office.post('/office/team', { first_name: 'Alex', phone: '631-555-0303' });
+  assert.equal(alex.status, 200); assert.equal((await person().acceptInvite(alex.j.invite)).office, true);
+});
+
+test('the live hub refuses to run half set up, and the daily check needs its secret', async () => {
+  assert.deepEqual(H.liveProblems({}), []);
+  assert.equal(H.liveProblems({ HUB_DB_URL: 'libsql://x' }).length, 2, 'a database key and a way to send codes; the hub makes its own secret keys');
+  const set = { HUB_DB_URL: 'libsql://x', HUB_DB_TOKEN: 't', HUB_SECRET: 'x'.repeat(40), HUB_OWNER_EMAIL: 'o@example.com', HUB_VAULT_KEY: 'v'.repeat(40) };
+  assert.equal(H.liveProblems(set).length, 1, 'a live hub needs a way to send sign-in codes');
+  assert.match(H.liveProblems({ ...set, HUB_VAULT_KEY: 'short' })[0], /HUB_VAULT_KEY/, 'saved device passwords need their own long key');
+  assert.deepEqual(H.liveProblems({ ...set, SMTP_USER: 'u', SMTP_PASS: 'p' }), []);
+  assert.deepEqual(H.liveProblems({ ...set, TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 't', TWILIO_VERIFY_SID: 'VA1' }), [], 'Twilio Verify alone is enough for texts and calls');
+  const { handle } = await import('../api.js');
+  const res = await handle({ method: 'GET', path: '/me', query: {}, headers: {}, raw: null, ip: '' }, { HUB_DB_URL: 'libsql://x' });
+  assert.equal(res.status, 503);
+  const c = H.config({ HUB_DB_URL: 'libsql://x', HUB_DB_TOKEN: 't', HUB_SECRET: 'x'.repeat(40), CRON_SECRET: 'abc', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_x' });
+  assert.deepEqual([c.practice, !!c.stripe, c.cron], [false, true, 'abc']);
+  assert.equal(H.config({}).practice, true);
+  assert.equal(H.phoneE164('(631) 555-0100'), '+16315550100'); assert.equal(H.phoneE164('555-0100'), '');
+  assert.equal(H.safeUrl('javascript:alert(1)'), ''); assert.equal(H.safeUrl('example.com/x'), 'https://example.com/x');
+  // no example hub can show up on the website's host by accident, and practice mode can never sit on a real database
+  assert.equal(H.liveProblems({ VERCEL: '1' }).length, 1); assert.deepEqual(H.liveProblems({ VERCEL: '1', HUB_PRACTICE: '1' }), []);
+  assert.equal((await handle({ method: 'GET', path: '/public', query: {}, headers: {}, raw: null, ip: '' }, { VERCEL: '1' })).status, 503);
+  assert.equal(H.config({ HUB_DB_URL: 'libsql://x', HUB_PRACTICE: '1' }).practice, false);
+  // the backup daily check runs once per day, never twice
+  const first = await H.dailyOnce(db, H.config({}), '2031-01-05'); const second = await H.dailyOnce(db, H.config({}), '2031-01-05');
+  assert.ok(first && typeof first.paused === 'number'); assert.equal(second, null);
+  assert.equal((await H.settings(db)).last_check_day, undefined, 'the day marker is not an office setting');
+});
+
+test('demo review: 24 hours, point-and-note, send, the owner decides, block shuts it at once, before and after', async () => {
+  const owner = person(); await owner.signIn('office@example.com');
+  const tech = person(); await tech.signIn('tech@example.com');
+  const late = person(); await late.signIn('631-555-0103'); // another client, with no demo
+  const nina = (await db.get("SELECT id FROM users WHERE email = 'sam@example.com'")).id;
+  const page = '<!doctype html><html><head><title>t</title></head><body><h1 id="t">Old Headline</h1><a href="other.html">x</a></body></html>';
+
+  // the office adds a demo: owner only, one page, not a stray file
+  assert.equal((await tech.post(`/office/clients/${nina}/demos`, { title: 'First Look', html: page })).status, 403);
+  assert.equal((await owner.post(`/office/clients/${nina}/demos`, { title: 'First Look', html: 'just words' })).status, 400);
+  const made = await owner.post(`/office/clients/${nina}/demos`, { title: 'First Look', html: page, share: false }); // added, not shared yet
+  assert.equal(made.status, 200); const id = made.j.id;
+
+  // not opened yet: the client sees it listed but closed, and cannot add notes
+  let mine = await late.get('/demos'); assert.equal(mine.j.demos.length, 1); assert.equal(mine.j.demos[0].state, 'closed');
+  assert.equal('has_next' in mine.j.demos[0], false, 'the client never learns about a waiting version');
+  let view = await late.get('/demos/' + id); assert.equal(view.j.closed, true); assert.equal(view.j.page, '');
+  assert.equal((await late.post(`/demos/${id}/notes`, { kind: 'change', body: 'Make it blue please' })).status, 403);
+
+  // open for 24 hours: the client is told, and the time is about a day away
+  const opened = await owner.post(`/office/demos/${id}/open`, { hours: 24 });
+  const left = new Date(opened.j.open_until).getTime() - Date.now(); assert.ok(left > 23.9 * 3600000 && left <= 24 * 3600000);
+  assert.match(opened.j.link, /\/hub\/review\/[\w-]{20,}$/); assert.match(opened.j.code, /^\d{6}$/, 'the owner gets the link and a 6-digit code to send himself');
+  assert.ok(!(await db.get("SELECT id FROM outbox WHERE kind = 'demo' AND user_id = ?", [nina])), 'nothing is texted or emailed to the client');
+  assert.equal((await owner.post(`/office/demos/${id}/open`, { hours: 24 })).j.code, undefined, 'opening again keeps the same link and code');
+
+  // the page rides on a pass, boxed in, with the pointing helper; a bad pass gets nothing
+  view = await late.get('/demos/' + id); assert.equal(view.j.closed, false); assert.ok(view.j.page);
+  const pg = await fetch(`${base}/api/hub/demo-page?t=${encodeURIComponent(view.j.page)}`);
+  const html = await pg.text(); assert.equal(pg.status, 200);
+  assert.match(pg.headers.get('content-security-policy'), /^sandbox allow-scripts;/); assert.ok(html.includes('Old Headline') && html.includes('piets-rv'));
+  assert.equal((await fetch(`${base}/api/hub/demo-page?t=${encodeURIComponent(view.j.page.replace(/.$/, '0'))}x`)).status, 404);
+
+  // notes: on the page and general; too short is refused; another client cannot see or touch this demo
+  assert.equal((await late.post(`/demos/${id}/notes`, { kind: 'spot', what: 'Text', spot: { sel: '#t', x: 100, y: 50, tag: 'h1' }, excerpt: 'Old Headline', body: 'Say what we do best' })).status, 200);
+  assert.equal((await late.post(`/demos/${id}/notes`, { kind: 'missing', body: 'Our hours are missing' })).status, 200);
+  const extra = await late.post(`/demos/${id}/notes`, { kind: 'add', body: 'Add a map' });
+  assert.equal((await late.post(`/demos/${id}/notes`, { kind: 'add', body: 'x' })).status, 400);
+  assert.equal((await late.post(`/demos/${id}/notes/${extra.j.id}/remove`)).status, 200);
+  const other = person(); await other.signIn('631-555-0100');
+  assert.equal((await other.get('/demos/' + id)).status, 404); assert.equal((await other.post(`/demos/${id}/notes`, { kind: 'add', body: 'not mine' })).status, 404);
+
+  // send: the office is told; the notes wait as New for the owner's call
+  const before = (await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'demo'")).n;
+  assert.equal((await late.post(`/demos/${id}/send`)).j.count, 2);
+  assert.ok((await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'demo'")).n > before);
+  let off = await owner.get('/office/demos/' + id);
+  assert.deepEqual(off.j.notes.map((n) => n.state), ['new', 'new']); assert.equal(off.j.notes.length, 2, 'the removed note is not shown');
+  assert.ok((await owner.get('/office/demos-waiting')).j.demos.some((d) => d.id === id));
+  // once sent, a note is the owner's call: the client cannot take it back; a note added later is a draft until the next Send
+  assert.equal((await late.post(`/demos/${id}/notes/${off.j.notes[0].id}/remove`)).status, 404);
+  assert.ok(off.j.notes.every((n) => n.sent));
+  await new Promise((r) => setTimeout(r, 5));
+  const draft = await late.post(`/demos/${id}/notes`, { kind: 'change', body: 'One more thought' });
+  const mid = await owner.get('/office/demos/' + id);
+  assert.equal(mid.j.notes.find((n) => n.id === draft.j.id).sent, false);
+  assert.equal((await owner.get('/office/demos-waiting')).j.demos.find((d) => d.id === id).notes_new, 2, 'a draft does not count as waiting');
+  assert.equal((await late.get('/demos/' + id)).j.notes.find((n) => n.id === draft.j.id).status, 'Draft');
+  assert.equal((await late.post(`/demos/${id}/notes/${draft.j.id}/remove`)).status, 200);
+
+  // the owner decides each note; a tech can look but not decide
+  assert.equal((await tech.get('/office/demos/' + id)).status, 200);
+  assert.equal((await tech.post(`/office/demo-notes/${off.j.notes[0].id}`, { state: 'approved' })).status, 403);
+  assert.equal((await owner.post(`/office/demo-notes/${off.j.notes[0].id}`, { state: 'approved' })).status, 200);
+  assert.equal((await owner.post(`/office/demo-notes/${off.j.notes[1].id}`, { state: 'declined' })).status, 200);
+
+  // before and after: the fixed page waits; the client still gets the old page until the owner says so
+  const fixed = page.replace('Old Headline', 'New Headline');
+  assert.equal((await owner.post(`/office/demos/${id}/next`, { html: fixed, note: 'New headline' })).status, 200);
+  off = await owner.get('/office/demos/' + id); assert.ok(off.j.demo.has_next && off.j.next_page);
+  assert.ok((await (await fetch(`${base}/api/hub/demo-page?t=${encodeURIComponent(off.j.next_page)}`)).text()).includes('New Headline'));
+  view = await late.get('/demos/' + id);
+  assert.ok((await (await fetch(`${base}/api/hub/demo-page?t=${encodeURIComponent(view.j.page)}`)).text()).includes('Old Headline'));
+  assert.equal((await owner.post(`/office/demos/${id}/decide`, { use: true })).status, 200);
+  view = await late.get('/demos/' + id); assert.equal(view.j.demo.version, 2);
+  assert.ok((await (await fetch(`${base}/api/hub/demo-page?t=${encodeURIComponent(view.j.page)}`)).text()).includes('New Headline'));
+  assert.equal((await db.get('SELECT COUNT(*) AS n FROM demo_old WHERE demo_id = ?', [id])).n, 1, 'the old page is kept, not thrown away');
+  assert.equal((await owner.get('/office/demos/' + id)).j.notes[0].state, 'done');
+
+  // block: the pass the client already holds stops working at once, and so does everything else; allow again brings it back
+  const pass = view.j.page;
+  assert.equal((await owner.post(`/office/demos/${id}/block`, { on: true })).status, 200);
+  assert.equal((await fetch(`${base}/api/hub/demo-page?t=${encodeURIComponent(pass)}`)).status, 404);
+  view = await late.get('/demos/' + id); assert.equal(view.j.closed, true); assert.equal(view.j.demo.state, 'blocked');
+  assert.equal((await late.post(`/demos/${id}/notes`, { kind: 'add', body: 'Let me back in' })).status, 403);
+  assert.equal((await owner.post(`/office/demos/${id}/block`, { on: false })).status, 200);
+  assert.equal((await late.get('/demos/' + id)).j.closed, false);
+
+  // the 24 hours run out: closed without anyone doing anything
+  await db.run('UPDATE demos SET open_until = ? WHERE id = ?', [new Date(Date.now() - 60000).toISOString(), id]);
+  view = await late.get('/demos/' + id); assert.equal(view.j.closed, true); assert.equal(view.j.demo.state, 'ended');
+  assert.equal((await fetch(`${base}/api/hub/demo-page?t=${encodeURIComponent(pass)}`)).status, 404);
+});
+
+test('jobs 3 and 5: one step to add and share a demo; the link opens that demo with one code and nothing else; Edit It Myself waits for the owner', async () => {
+  const owner = person(); await owner.signIn('office@example.com');
+  const pat = (await db.get("SELECT id FROM users WHERE email = 'demo@example.com'")).id; // a client in good standing
+  const page = '<!doctype html><html><head><title>Shop</title></head><body><h1 id="h">Corner Market</h1><img id="logo" src="data:image/png;base64,iVBORw0KGgo=" alt="logo"><p>Open daily</p></body></html>';
+  const made = await owner.post(`/office/clients/${pat}/demos`, { title: 'Market Site', html: page, hours: 24 });
+  assert.equal(made.status, 200); assert.match(made.j.link, /\/hub\/review\/[\w-]{20,}$/, 'one step: added and shared'); assert.match(made.j.code, /^\d{6}$/);
+  // the reviewer: link, the 6-digit code the owner sent, no password, then only that demo
+  const t = made.j.link.split('/').pop(); const v = person();
+  const info = await v.get('/auth/review?t=' + t); assert.deepEqual([info.j.title, info.j.first_name, info.j.open, info.j.code], ['Market Site', 'Demo', true, true]);
+  const ok = await v.post('/auth/review/code', { t, code: made.j.code }); assert.equal(ok.status, 200); assert.equal(ok.j.demo_id, made.j.id);
+  assert.equal((await v.get('/me')).j.review_demo, made.j.id);
+  assert.equal((await v.get('/demos/' + made.j.id)).status, 200);
+  for (const p of ['/home', '/devices', '/invoices', '/tickets', '/account/security', '/demos']) assert.equal((await v.get(p)).status, 403, p + ' is out of reach on a review pass');
+  assert.equal((await v.post('/devices/1/reveal')).status, 403);
+  assert.equal((await person().get('/auth/review?t=' + 'x'.repeat(24))).status, 404, 'a made-up link opens nothing');
+  // Edit It Myself: the client's own version is kept as a suggestion; the demo does not change
+  const edited = page.replace('Corner Market', 'Demo\'s Corner Market').replace('Open daily', 'Open 7 days, 6am to 10pm');
+  const sug = await v.post(`/demos/${made.j.id}/suggest`, { html: edited }); assert.equal(sug.status, 200);
+  assert.equal((await db.get('SELECT html FROM demos WHERE id = ?', [made.j.id])).html, page, 'nothing changes until the owner approves');
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'demo' ORDER BY id DESC LIMIT 1")).body, /made their own changes/);
+  assert.equal((await v.post(`/demos/${made.j.id}/suggest`, { html: 'not a page' })).status, 400);
+  const ov = (await owner.get('/office/demos/' + made.j.id)).j; assert.equal(ov.suggestions.length, 1);
+  const shown = await (await fetch(base + '/api/hub/demo-page?t=' + encodeURIComponent(ov.suggestions[0].page))).text(); assert.match(shown, /Open 7 days/);
+  // the owner uses it: it becomes the waiting After version; the client still sees Before until Publish
+  assert.equal((await owner.post(`/office/demos/${made.j.id}/suggestions/${ov.suggestions[0].id}`, { use: true })).status, 200);
+  const d = await db.get('SELECT * FROM demos WHERE id = ?', [made.j.id]); assert.match(d.next_html, /Open 7 days/); assert.equal(d.html, page);
+  // the framed page carries our helpers marked, so an edited page comes back clean
+  const R = await import('../review.js'); const f = R.framed(page);
+  assert.equal((f.match(/<script data-piets>/g) || []).length, 3); assert.match(f, /piets-ed/);
+  // a reminder goes out once when 3 hours or less are left
+  await db.run('UPDATE demos SET open_until = ?, reminded_at = NULL WHERE id = ?', [new Date(Date.now() + 2 * 3600000).toISOString(), made.j.id]);
+  const c = H.config(process.env); assert.equal(await R.remindDemos(db, c), 1); assert.equal(await R.remindDemos(db, c), 0, 'only once');
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'demo' ORDER BY id DESC LIMIT 1")).body, /closes in about 2 hours/);
+});
+
+test('job 4: Wi-Fi names show, passwords and join codes only after a code; changes are gated, warned, logged and told to both sides', async () => {
+  // earlier tests may have paused the example client; start from an account in good standing (unpaid bills set aside on hold)
+  await db.run("UPDATE users SET status = 'active', paused_at = NULL, locked_at = NULL, pause_reason = '', hold_until = '2099-12-31' WHERE phone = '+16315550100'");
+  const a = person(); await a.signIn('631-555-0100', { remember: true });
+  const quiet = person(); quiet.jar.hub_d = a.jar.hub_d; await quiet.signIn('631-555-0100');
+  const net = (await quiet.get('/devices')).j.devices.find((d) => d.kind === 'network');
+  assert.deepEqual([net.wifi_ssid, net.guest_ssid, net.guest_on, net.has_wifi, net.brand, net.can_change], ['Example Deli WiFi', 'Example Deli Guest', true, true, 'TP-Link Omada', true]);
+  assert.doesNotMatch(JSON.stringify(net), /Example-WiFi-Pass-1|Guest-Pass-2026|wifi_secret|net_conn|example\.invalid/);
+  assert.equal((await quiet.post(`/devices/${net.id}/wifi`)).status, 428, 'a code first');
+  const sc = await quiet.post('/step/send', { channel: 'sms' }); await quiet.post('/step/check', { code: sc.j.practice_code });
+  const w = await quiet.post(`/devices/${net.id}/wifi`);
+  assert.deepEqual([w.j.ssid, w.j.password, w.j.guest_password, w.j.security], ['Example Deli WiFi', 'Example-WiFi-Pass-1', 'Guest-Pass-2026', 'WPA']);
+  assert.ok(await db.get("SELECT 1 FROM log WHERE what = 'saw the wifi password' AND detail = 'Shop Wi-Fi and network'"));
+  // changes: plain errors, then practice mode touches nothing and tells both sides
+  assert.match((await quiet.post(`/devices/${net.id}/wifi/change`, { what: 'password', value: 'short' })).j.error, /8 or more/);
+  assert.match((await quiet.post(`/devices/${net.id}/wifi/change`, { what: 'name', value: 'x'.repeat(33) })).j.error, /32 characters/);
+  assert.match((await quiet.post(`/devices/${net.id}/wifi/change`, { what: 'delete-everything' })).j.error, /Pick what to change/);
+  const before = (await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'office'")).n;
+  const ch = await quiet.post(`/devices/${net.id}/wifi/change`, { what: 'password', value: 'New-Deli-WiFi-9' });
+  assert.equal(ch.status, 200); assert.equal(ch.j.practice, true); assert.equal(ch.j.said, 'Wi-Fi password changed');
+  assert.equal((await quiet.post(`/devices/${net.id}/wifi`)).j.password, 'New-Deli-WiFi-9');
+  assert.equal((await quiet.post(`/devices/${net.id}/wifi/change`, { what: 'guest', value: false })).j.said, 'guest Wi-Fi turned off');
+  assert.equal((await quiet.get('/devices')).j.devices.find((d) => d.id === net.id).guest_on, false);
+  assert.ok((await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'office'")).n >= before + 2, 'Piets hears about every change');
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'security' ORDER BY id DESC LIMIT 1")).body, /guest Wi-Fi turned off/);
+  assert.match((await db.get("SELECT detail FROM log WHERE what = 'wifi changed' ORDER BY id DESC LIMIT 1")).detail, /\(practice\)/);
+  // another client never reaches it; a device Piets has not allowed says so
+  const sam = person(); await sam.signIn('631-555-0103'); await sam.post('/step/send', { channel: 'sms' });
+  assert.equal((await sam.post(`/devices/${net.id}/wifi`)).status, 404);
+  await db.run('UPDATE devices SET net_allow = 0 WHERE id = ?', [net.id]);
+  const no = await quiet.post(`/devices/${net.id}/wifi/change`, { what: 'restart' }); assert.equal(no.status, 403); assert.match(no.j.error, /631-871-5957/);
+  assert.equal((await quiet.get('/devices')).j.devices.find((d) => d.id === net.id).can_change, false);
+  // the office: saving keeps the secrets scrambled; only the owner can allow changes; consent given in the hub covers saved logins
+  const owner = person(); await owner.signIn('office@example.com');
+  const me = (await quiet.get('/me')).j.user.id;
+  assert.equal((await owner.post(`/office/devices/${net.id}`, { label: 'Shop Wi-Fi and network', kind: 'network', wifi_ssid: 'Example Deli WiFi', wifi_pass: '', guest_ssid: 'Example Deli Guest', net_brand: 'unifi', conn_base: 'https://unifi.example.invalid/proxy/network/integration', conn_siteId: 'site-1', conn_wifiId: 'w-1', conn_apiKey: 'Example-Api-Key-123', net_allow: true })).status, 200);
+  const row = await db.get('SELECT * FROM devices WHERE id = ?', [net.id]);
+  assert.equal(row.net_allow, 1); assert.equal(row.net_brand, 'unifi'); assert.doesNotMatch(row.net_conn, /Example-Api-Key/);
+  assert.equal(H.unseal(H.config(process.env), row.wifi_secret, 'wifi:' + net.id), 'New-Deli-WiFi-9', 'an empty password box keeps the saved one');
+  const office = (await owner.get(`/office/clients/${me}`)).j; const od = office.devices.find((d) => d.id === net.id);
+  assert.equal(od.conn.siteId, 'site-1'); assert.equal('apiKey' in od.conn, false); assert.equal('wifi_secret' in od, false);
+  const tech = person(); await tech.signIn('tech@example.com');
+  await tech.post(`/office/devices/${net.id}`, { label: 'Shop Wi-Fi and network', kind: 'network', wifi_ssid: 'Example Deli WiFi', net_brand: 'unifi', conn_base: 'https://unifi.example.invalid', net_allow: false });
+  assert.equal((await db.get('SELECT net_allow FROM devices WHERE id = ?', [net.id])).net_allow, 1, 'a tech cannot switch it off or on; only the owner');
+  assert.equal((await quiet.post('/account/vault-consent', { agree: true })).status, 200);
+  const home = (await quiet.get('/devices')).j.devices.find((d) => d.label === 'Home cameras');
+  assert.equal((await owner.post(`/office/devices/${home.id}`, { label: 'Home cameras', kind: 'recorder', login_user: 'homeviewer', login_pass: 'Home-Cam-Pass-3' })).status, 200, 'the hub yes covers it');
+  // the join code the phone reads
+  const Q = await import('../app/qr.js');
+  assert.equal(Q.wifiText('Cafe; "Guest"', 'p:a,ss'), 'WIFI:T:WPA;S:Cafe\\; \\"Guest\\";P:p\\:a\\,ss;;');
+  assert.equal(Q.wifiText('Open Net', ''), 'WIFI:T:nopass;S:Open Net;;');
+  assert.match(Q.qrSvg('WIFI:T:WPA;S:x;P:12345678;;'), /^<svg class="qr"/);
+  const N = await import('../net.js'); assert.equal(N.ssidProblem(''), 'Type a Wi-Fi name.'); assert.equal(N.passProblem('ok-pass-1'), '');
+  assert.equal((await N.change('netgear', {}, 'restart')).ok, false, 'no official way: nothing is tried');
+});
+
+test('job 6: pay in the card box, save a card only with the exact consent words and a code, holder only; Square path against a stand-in Square', async () => {
+  await db.run("UPDATE users SET status = 'active', paused_at = NULL, locked_at = NULL, pause_reason = '', hold_until = '2099-12-31' WHERE phone = '+16315550100'");
+  const a = person(); await a.signIn('631-555-0100', { remember: true });
+  const quiet = person(); quiet.jar.hub_d = a.jar.hub_d; await quiet.signIn('631-555-0100');
+  const card0 = (await quiet.get('/account/card')).j;
+  assert.deepEqual([card0.open, card0.holder, card0.box.kind, card0.saved], [true, true, 'practice', null]);
+  assert.match(card0.consent, /may save this card with Square/);
+  // a fresh bill to pay
+  const owner = person(); await owner.signIn('office@example.com');
+  const me = (await quiet.get('/me')).j.user.id;
+  const made = await owner.post(`/office/clients/${me}/invoices`, { title: 'Router swap', items: [{ what: 'Router swap', amount: 200 }], send: true });
+  const id = made.j.id;
+  const start = (await quiet.post(`/invoices/${id}/pay`, { method: 'card' })).j;
+  assert.deepEqual([start.box, start.total_cents, start.fee_cents, start.can_save, start.saved], ['practice', 20800, 800, true, null]);
+  assert.match((await quiet.post(`/invoices/${id}/pay/now`, { method: 'card', token: 'practice-token-card', save_card: true })).j.error, /Tick the box/);
+  assert.match((await quiet.post(`/invoices/${id}/pay/now`, { method: 'card' })).j.error, /card box did not finish/);
+  const paid = await quiet.post(`/invoices/${id}/pay/now`, { method: 'card', token: 'practice-token-card', save_card: true, consent: true });
+  assert.equal(paid.status, 200); assert.equal(paid.j.paid, true); assert.equal(paid.j.saved.last4, '1111');
+  assert.deepEqual(await db.get('SELECT amount_cents, fee_cents FROM payments WHERE invoice_id = ?', [id]), { amount_cents: 20000, fee_cents: 800 });
+  const u = await db.get('SELECT * FROM users WHERE id = ?', [me]); assert.equal(u.card_consent_words, H.CARD_CONSENT); assert.ok(u.card_consent_at);
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'security' ORDER BY id DESC LIMIT 1")).body, /Visa ending 1111 was saved/);
+  // the saved card pays the next bill in one tap
+  const id2 = (await owner.post(`/office/clients/${me}/invoices`, { title: 'Cable run', items: [{ what: 'Cable run', amount: 50 }], send: true })).j.id;
+  assert.equal((await quiet.post(`/invoices/${id2}/pay`, { method: 'card' })).j.saved.last4, '1111');
+  assert.equal((await quiet.post(`/invoices/${id2}/pay/now`, { method: 'card', use_saved: true })).j.paid, true);
+  // changing or removing it takes a code; the consent stays on file after removal; the office sees it
+  assert.equal((await quiet.post('/account/card/remove')).status, 428);
+  const sc = await quiet.post('/step/send', { channel: 'sms' }); await quiet.post('/step/check', { code: sc.j.practice_code });
+  assert.equal((await quiet.post('/step/ready')).status, 200);
+  assert.match((await quiet.post('/account/card', { token: 'practice-token-card' })).j.error, /Tick the box/);
+  assert.equal((await quiet.post('/account/card', { token: 'practice-token-card', consent: true })).j.saved.brand, 'Visa');
+  assert.equal((await owner.get(`/office/clients/${me}`)).j.saved_card.last4, '1111');
+  assert.equal((await quiet.post('/account/card/remove')).status, 200);
+  assert.equal((await quiet.get('/account/card')).j.saved, null); assert.ok((await db.get('SELECT card_consent_at FROM users WHERE id = ?', [me])).card_consent_at);
+  // a second person on the account can pay but never saves or changes the card
+  const sam = person(); await sam.signIn('631-555-0103');
+  assert.equal((await sam.get('/account/card')).j.holder, true, 'Sam holds his own account');
+  // ---- the Square path, against a stand-in Square on this computer (no real account is touched) ----
+  const http = await import('node:http'); const seen = [];
+  const fake = http.createServer(async (req, res) => {
+    const ch = []; for await (const x of req) ch.push(x); const b = ch.length ? JSON.parse(Buffer.concat(ch).toString()) : {}; seen.push({ path: req.url, auth: req.headers.authorization, b });
+    const send = (code, j) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(j)); };
+    if (req.url === '/v2/payments') return b.source_id === 'cnon:decline' ? send(402, { errors: [{ code: 'CARD_DECLINED', detail: 'no' }] })
+      : send(200, { payment: { id: 'pay_' + seen.length, status: b.source_id.startsWith('bauth:') ? 'PENDING' : 'COMPLETED', amount_money: b.amount_money } });
+    if (req.url === '/v2/customers') return send(200, { customer: { id: 'CUST_1' } });
+    if (req.url === '/v2/cards') return send(200, { card: { id: 'ccof:new', card_brand: 'MASTERCARD', last_4: '4444', exp_month: 3, exp_year: 2031 } });
+    if (/^\/v2\/cards\/.+\/disable$/.test(req.url)) return send(200, { card: { enabled: false } });
+    send(404, { errors: [{ code: 'NOT_FOUND' }] });
+  });
+  await new Promise((r) => fake.listen(0, '127.0.0.1', r));
+  const c = { ...H.config(process.env), practice: false, square: { token: 'sq-test', base: `http://127.0.0.1:${fake.address().port}`, location: 'LOC1', app: 'sq0idp-test', sdk: 'x', hook: 'hook-key', hookUrl: 'https://hub.example/api/hub?__p=square/webhook' } };
+  try {
+    await H.saveSettings(db, { square_pay: '0', ach_open: '1' });
+    const acc = await db.get('SELECT * FROM users WHERE id = ?', [me]);
+    const inv3 = await H.getInvoice(db, (await owner.post(`/office/clients/${me}/invoices`, { title: 'Camera fix', items: [{ what: 'Camera fix', amount: 100 }], send: true })).j.id);
+    assert.equal(H.payWay(c, await H.settings(db)), '', 'Square stays off until the owner switches it on');
+    assert.match((await H.payNow(db, c, acc, acc, inv3, { method: 'card', token: 'cnon:card-ok' })).error, /not open/);
+    await H.saveSettings(db, { square_pay: '1' });
+    assert.equal(H.payWay(c, await H.settings(db)), 'square');
+    const link = await H.payLink(db, c, inv3, acc, 'card'); assert.deepEqual([link.box, link.app_id, link.location_id, link.total_cents], ['square', 'sq0idp-test', 'LOC1', 10400]);
+    const no = await H.payNow(db, c, acc, acc, inv3, { method: 'card', token: 'cnon:decline' });
+    assert.match(no.error, /bank said no.*Nothing was charged/); assert.equal((await db.get('SELECT COUNT(*) AS n FROM payments WHERE invoice_id = ?', [inv3.id])).n, 0);
+    const ok = await H.payNow(db, c, acc, acc, inv3, { method: 'card', token: 'cnon:card-ok', save_card: true, consent: true });
+    assert.equal(ok.paid, true, JSON.stringify(ok)); assert.equal(ok.saved.last4, '4444');
+    const pay = seen.find((x) => x.path === '/v2/payments' && x.b.source_id === 'cnon:card-ok').b;
+    assert.deepEqual([pay.amount_money, pay.location_id, pay.autocomplete], [{ amount: 10400, currency: 'USD' }, 'LOC1', true], 'one amount at the card price, nothing added');
+    assert.match(pay.note, /\(card price\)$/); assert.ok(pay.idempotency_key.length <= 45);
+    assert.equal(seen.every((x) => x.auth === 'Bearer sq-test'), true);
+    assert.match(seen.find((x) => x.path === '/v2/cards').b.source_id, /^pay_\d+$/, 'the paid payment becomes the saved card');
+    assert.equal((await db.get('SELECT square_id FROM users WHERE id = ?', [me])).square_id, 'CUST_1', 'a Square customer is made the first time a card is saved');
+    // a bank transfer waits for Square's signed notice
+    const inv4 = await H.getInvoice(db, (await owner.post(`/office/clients/${me}/invoices`, { title: 'Wi-Fi visit', items: [{ what: 'Wi-Fi visit', amount: 100 }], send: true })).j.id);
+    const acc2 = await db.get('SELECT * FROM users WHERE id = ?', [me]);
+    const bank = await H.payNow(db, c, acc2, acc2, inv4, { method: 'ach', token: 'bauth:ok' });
+    assert.equal(bank.ok, true, JSON.stringify(bank)); {
+      assert.equal(bank.pending, true); assert.equal((await H.getInvoice(db, inv4.id)).left_cents, 10000, 'not paid until the bank confirms');
+      const pid = (await db.get('SELECT provider_id FROM pay_pending WHERE invoice_id = ?', [inv4.id])).provider_id;
+      const raw = JSON.stringify({ type: 'payment.updated', data: { object: { payment: { id: pid, status: 'COMPLETED' } } } });
+      const sig = (await import('node:crypto')).createHmac('sha256', 'hook-key').update(c.square.hookUrl + raw).digest('base64');
+      await assert.rejects(H.squareEvent(db, c, raw, 'bad' + sig.slice(3)));
+      assert.equal(await H.squareEvent(db, c, Buffer.from(raw), sig), 'payment.updated');
+      assert.equal((await H.getInvoice(db, inv4.id)).left_cents, 0); assert.equal((await db.get('SELECT fee_cents FROM payments WHERE provider_id = ?', [pid])).fee_cents, 200);
+      await H.squareEvent(db, c, raw, sig); assert.equal((await db.get('SELECT COUNT(*) AS n FROM payments WHERE provider_id = ?', [pid])).n, 1, 'a repeated notice counts once');
+    }
+    // removing the saved card switches it off in Square too
+    const acc3 = await db.get('SELECT * FROM users WHERE id = ?', [me]);
+    assert.equal((await H.removeCard(db, c, acc3, acc3)).ok, true); assert.ok(seen.some((x) => x.path === '/v2/cards/ccof%3Anew/disable'));
+  } finally { fake.close(); await H.saveSettings(db, { square_pay: '0' }); }
+});
+
+test('job 7: a ticket starts from their own system; anything else is an Ask; photos are real pictures, 3 at most; status changes are told', async () => {
+  await db.run("UPDATE users SET status = 'active', paused_at = NULL, locked_at = NULL, pause_reason = '', hold_until = '2099-12-31' WHERE phone = '+16315550100'");
+  const a = person(); await a.signIn('631-555-0100');
+  const devs = (await a.get('/devices')).j.devices; const cams = devs.find((d) => d.label === 'Shop cameras'); const net = devs.find((d) => d.kind === 'network');
+  // nothing picked, or someone else's device: not a ticket
+  const loose = await a.post('/tickets', { about: 'Cameras', subject: 'My own printer is jammed' });
+  assert.equal(loose.status, 400); assert.equal(loose.j.not_ours, true); assert.match(loose.j.error, /Ask Piets About It/);
+  const samDev = (await db.get("SELECT d.id FROM devices d JOIN users u ON u.id = d.user_id WHERE u.phone = '+16315550103' LIMIT 1"));
+  if (samDev) assert.equal((await a.post('/tickets', { device_id: samDev.id, subject: 'Not mine' })).j.not_ours, true);
+  // their own device: the topic comes from the device itself
+  const jpg = 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300, 7)]).toString('base64');
+  const t = await a.post('/tickets', { device_id: net.id, about: 'Billing', subject: 'Wi-Fi is slow or down', body: 'Since this morning.', photos: [jpg] });
+  assert.equal(t.status, 200);
+  const got = (await a.get('/tickets/' + t.j.id)).j.ticket;
+  assert.deepEqual([got.about, got.device.label, got.photos.length, got.photos[0].who], ['Wi-Fi and network', 'Shop Wi-Fi and network', 1, 'client']);
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'office' ORDER BY id DESC LIMIT 1")).body, /1 photo attached/);
+  // a bill and the sign-in are always theirs
+  assert.equal((await a.post('/tickets', { about: 'Billing', subject: 'Question about a bill' })).status, 200);
+  assert.equal((await a.post('/tickets', { about: 'Sign-in and account', subject: 'Add or remove a person' })).status, 200);
+  // photos: fakes and too many are refused with plain words
+  const fake = 'data:image/jpeg;base64,' + Buffer.from('<script>alert(1)</script>').toString('base64');
+  assert.match((await a.post('/tickets', { device_id: cams.id, subject: 'x', photos: [fake] })).j.error, /could not be read/);
+  assert.match((await a.post('/tickets', { device_id: cams.id, subject: 'x', photos: [jpg, jpg, jpg, jpg] })).j.error, /3 photos at most/);
+  assert.match((await a.post('/tickets', { device_id: cams.id, subject: 'x', photos: ['data:image/svg+xml;base64,PHN2Zz4='] })).j.error, /could not be read/);
+  // a photo in a reply; the office sees photos; a status change is told in plain words
+  assert.equal((await a.post(`/tickets/${t.j.id}/reply`, { body: '', photos: [jpg] })).status, 200);
+  const owner = person(); await owner.signIn('office@example.com');
+  assert.equal((await owner.get('/office/tickets/' + t.j.id)).j.ticket.photos.length, 2);
+  await owner.post(`/office/tickets/${t.j.id}/reply`, { body: '', status: 'waiting' });
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'ticket' ORDER BY id DESC LIMIT 1")).body, /is now "Waiting on you"/);
+  // something Piets did not set up becomes an Ask About This
+  const ask = await a.post('/asks', { about: 'Help with something Piets did not set up: my own printer', note: 'It jams.' });
+  assert.equal(ask.status, 200); assert.match((await db.get('SELECT about FROM asks ORDER BY id DESC LIMIT 1')).about, /my own printer/);
+});
+
+test('job 9: a backup restores into a new database row for row; a changed backup is refused; the pilot holds messages; terms quote the settings', async () => {
+  const { openFresh } = await import('../db.js');
+  const b = await H.backup(db);
+  assert.equal(b.kind, 'piets-hub-backup'); assert.ok(b.rows > 50);
+  for (const t of ['users', 'devices', 'invoices', 'payments', 'tickets', 'settings', 'ticket_photos']) assert.ok(t in b.tables, t + ' is in the backup');
+  for (const t of ['sessions', 'login_codes', 'pending_auth', 'limits']) assert.equal(t in b.tables, false, t + ' is left out');
+  assert.doesNotMatch(JSON.stringify(b.tables.devices), /Example-Cam-Pass-1|Example-WiFi-Pass-1/, 'saved passwords stay scrambled in the backup');
+  // restore into a brand-new database: every table comes back the same, row for row
+  const fresh = await openFresh({});
+  const r = await H.restore(fresh, JSON.parse(JSON.stringify(b)));
+  assert.equal(r.ok, true); assert.equal(r.rows, b.rows);
+  for (const t of Object.keys(b.tables)) assert.deepEqual(await fresh.all(`SELECT * FROM "${t}" ORDER BY rowid`), b.tables[t], t + ' matches');
+  const c = H.config(process.env); const shop = b.tables.devices.find((d) => d.login_secret);
+  assert.equal(H.unseal(c, shop.login_secret, 'device:' + shop.id), 'Example-Cam-Pass-1', 'with the same vault key, saved logins still open after a restore');
+  assert.match((await H.restore(fresh, b)).error, /already has people/);
+  const bad = JSON.parse(JSON.stringify(b)); bad.tables.users[0].first_name = 'Changed';
+  assert.match((await H.restore(await openFresh({}), bad)).error, /changed or is not complete/);
+  await fresh.close();
+  // the owner downloads it after a code; a tech cannot
+  const tech = person(); await tech.signIn('tech@example.com'); assert.equal((await tech.post('/office/backup')).status, 403);
+  const owner = person(); await owner.signIn('office@example.com');
+  const dl = await owner.post('/office/backup'); assert.equal(dl.status, 200); assert.equal(dl.j.backup.kind, 'piets-hub-backup');
+  assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'security' ORDER BY id DESC LIMIT 1")).body, /backup of the whole hub/);
+  // the pilot (live mode only): clients not on the list get nothing; staff always do; the account holder's listing covers their extra person
+  const live = { ...c, practice: false };
+  const demo = await db.get("SELECT * FROM users WHERE phone = '+16315550100'"); const office = await db.get("SELECT * FROM users WHERE role = 'owner'");
+  assert.equal(await H.pilotBlocks(db, c, demo), false, 'practice mode never holds anything');
+  assert.equal(await H.pilotBlocks(db, live, demo), true); assert.equal(await H.pilotBlocks(db, live, office), false);
+  assert.equal(await H.tell(db, live, demo, 'Test', 'Hello', 'test', true), false);
+  assert.deepEqual(await db.get("SELECT channel, sent FROM outbox WHERE kind = 'test' ORDER BY id DESC LIMIT 1"), { channel: 'held', sent: 0 });
+  await H.saveSettings(db, { pilot_people: '631-555-0100' }); assert.equal((await H.settings(db)).pilot_people, '+16315550100');
+  assert.equal(await H.pilotBlocks(db, live, demo), false);
+  const extra = await db.get('SELECT * FROM users WHERE account_of = ?', [demo.id]); if (extra) assert.equal(await H.pilotBlocks(db, live, extra), false);
+  await H.saveSettings(db, { pilot_people: '' });
+  // the Terms page quotes the numbers in Settings
+  const pub = (await person().get('/public')).j;
+  assert.deepEqual([pub.terms.pause_day, pub.terms.lock_day, pub.terms.card_pct, pub.terms.ach_pct], [14, 30, 4, 2]); assert.equal(pub.terms.consent, H.CARD_CONSENT);
+});
+
+test('demo sites (Dec 7): a whole site, every page, one link and a 6-digit code from the owner, 5 wrong codes lock the link, a block shuts every page at once', async () => {
+  const R = await import('../review.js');
+  const site = R.listSites()[0]; assert.ok(site, 'a demo site is installed'); assert.ok(site.pages.length >= 2);
+  const owner = person(); await owner.signIn('office@example.com');
+  const sam = (await db.get("SELECT id FROM users WHERE email = 'sam@example.com'")).id;
+  assert.ok((await owner.get('/office/sites')).j.sites.some((x) => x.key === site.key), 'the office can pick it from a list');
+  assert.equal((await owner.post(`/office/clients/${sam}/demos`, { site: 'no-such-site-here' })).status, 400);
+  const made = await owner.post(`/office/clients/${sam}/demos`, { site: site.key, hours: 24 }); assert.equal(made.status, 200, JSON.stringify(made.j));
+  const id = made.j.id; const t = made.j.link.split('/').pop();
+  assert.equal((await db.get('SELECT code_hash FROM demo_links WHERE demo_id = ? AND revoked = 0', [id])).code_hash.includes(made.j.code), false, 'the code is never kept as typed');
+  // wrong codes count down, then the link locks; a new link and code from the owner works and the old link is dead
+  const guess = person();
+  for (let i = 0; i < 5; i++) assert.equal((await guess.post('/auth/review/code', { t, code: made.j.code === '000000' ? '111111' : '000000' })).status, 401);
+  assert.equal((await guess.post('/auth/review/code', { t, code: made.j.code })).status, 429, 'five wrong codes lock that link, even for the right code');
+  const fresh = await owner.post(`/office/demos/${id}/code`); assert.match(fresh.j.code, /^\d{6}$/);
+  assert.equal((await person().post('/auth/review/code', { t, code: made.j.code })).status, 404, 'the old link stops working');
+  const v = person(); const t2 = fresh.j.link.split('/').pop();
+  const ok = await v.post('/auth/review/code', { t: t2, code: fresh.j.code }); assert.equal(ok.status, 200); assert.equal(ok.j.demo_id, id);
+  for (const p of ['/home', '/devices', '/invoices', '/demos']) assert.equal((await v.get(p)).status, 403, p + ' stays out of reach');
+  // every page of the site comes through the pass, with the pointing helper; nothing outside the site's own pages does
+  const view = await v.get('/demos/' + id); assert.ok(view.j.site_url); assert.equal(view.j.site_pages.length, site.pages.length);
+  const gate = base + view.j.site_url.replace('/api/hub?__p=', '/api/hub/');
+  for (const pg of site.pages) {
+    const r = await fetch(gate + pg.file); const html = await r.text();
+    assert.equal(r.status, 200, pg.file); assert.match(r.headers.get('content-security-policy'), /^sandbox allow-scripts;/);
+    assert.ok(html.includes(`<base href="/hub-sites/${site.key}/">`) && html.includes('piets-rv'), pg.file + ' carries the helper and finds its own pictures');
+  }
+  assert.equal((await fetch(gate + 'secret.html')).status, 404); const up = await fetch(gate + '..%2Fsites.json'); assert.notEqual(up.status, 200); assert.ok(!(await up.text()).includes(site.key), 'no way up out of the site');
+  assert.equal((await fetch(gate.replace(/\.[0-9a-f]{40}\//, '.' + '0'.repeat(40) + '/') + 'index.html')).status, 404, 'a forged pass opens nothing');
+  // a note on page two keeps its page; Send reaches the office
+  assert.equal((await v.post(`/demos/${id}/notes`, { kind: 'spot', what: 'Text', spot: { sel: 'h1', x: 50, y: 50, tag: 'h1', page: site.pages[1].file }, excerpt: 'x', body: 'Change this headline please' })).status, 200);
+  assert.equal((await v.post(`/demos/${id}/notes`, { kind: 'missing', body: 'Our office hours are missing' })).status, 200);
+  assert.equal((await v.post(`/demos/${id}/send`)).j.count, 2);
+  const off = (await owner.get('/office/demos/' + id)).j; assert.equal(off.notes.length, 2); assert.equal(off.notes.find((n) => n.kind === 'spot').spot.page, site.pages[1].file);
+  assert.ok(off.site_url, 'the office sees the same site'); assert.equal((await fetch(base + off.site_url.replace('/api/hub?__p=', '/api/hub/') + 'index.html')).status, 200, 'the office pass opens the site too');
+  // block: every page and the notes stop at once
+  assert.equal((await owner.post(`/office/demos/${id}/block`, { on: true })).status, 200);
+  assert.equal((await fetch(gate + 'index.html')).status, 404); assert.equal((await v.post(`/demos/${id}/notes`, { kind: 'add', body: 'Let me back in' })).status, 403);
+  assert.equal((await person().post('/auth/review/code', { t: t2, code: fresh.j.code })).status, 403, 'the link and code do nothing while blocked');
+  assert.equal((await db.get('SELECT html FROM demos WHERE id = ?', [id])).html, '', 'the site files themselves are never changed by the hub');
+});
+
+test('upload any demo site (Dec 7): owner only, pages only through the pass, files by piece, videos play in pieces, bad names refused', async () => {
+  const owner = person(); await owner.signIn('office@example.com');
+  const sam = (await db.get("SELECT id FROM users WHERE email = 'sam@example.com'")).id;
+  const client = person(); await client.signIn('sam@example.com');
+  assert.ok([403, 404].includes((await client.post('/office/site-uploads', { title: 'Nope' })).status), 'a client cannot upload'); assert.equal((await db.get("SELECT COUNT(*) n FROM hub_sites WHERE title = 'Nope'")).n, 0);
+  assert.equal((await owner.post('/office/site-uploads', { title: '' })).status, 400, 'it needs a name');
+  const st = await owner.post('/office/site-uploads', { title: 'Test Bakery' }); assert.equal(st.status, 200); const key = st.j.key;
+  const put = (path, text, seq = 0) => owner.post(`/office/site-uploads/${key}/file`, { path, seq, data: Buffer.from(text).toString('base64') });
+  assert.equal((await put('index.html', '<html><head><title>Test Bakery | Home</title></head><body><h1>Fresh Bread</h1><img src="img/a.svg"></body></html>')).status, 200);
+  assert.equal((await put('menu.html', '<html><head><title>Menu | Test Bakery</title></head><body><h1>Menu</h1></body></html>')).status, 200);
+  assert.equal((await put('img/a.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>')).status, 200);
+  for (const bad of ['../x.png', 'a/../../x.png', 'a//b.png', 'ok/<x>.png', '']) assert.equal((await put(bad, 'x')).status, 400, 'refused: ' + bad);
+  const vid = Buffer.alloc(1200000, 7); // a 1.2 MB "video" in three pieces
+  for (let i = 0; i < 3; i++) assert.equal((await owner.post(`/office/site-uploads/${key}/file`, { path: 'film/clip.mp4', seq: i, data: vid.subarray(i * 500000, (i + 1) * 500000).toString('base64') })).status, 200);
+  assert.equal((await owner.post(`/office/site-uploads/${key}/file`, { path: 'big.png', seq: 9, data: 'AA==' })).status, 400, 'a picture over 4 MB is refused');
+  assert.equal((await fetch(base + `/api/hub/sitefile/${key}/img/a.svg`)).status, 404, 'nothing is served until the upload is finished');
+  const done = await owner.post(`/office/site-uploads/${key}/done`); assert.equal(done.status, 200, JSON.stringify(done.j)); assert.equal(done.j.pages, 2);
+  const sites = (await owner.get('/office/sites')).j.sites; assert.ok(sites.some((x) => x.key === key && x.title === 'Test Bakery' && x.pages === 2), 'it shows in the office list');
+  const svg = await fetch(base + `/api/hub/sitefile/${key}/img/a.svg`); assert.equal(svg.status, 200); assert.match(svg.headers.get('content-type'), /svg/);
+  assert.equal((await fetch(base + `/api/hub/sitefile/${key}/index.html`)).status, 404, 'a page never comes as a plain file');
+  assert.equal((await fetch(base + `/api/hub/sitefile/${key}/..%2F..%2Fpackage.json`)).status, 404);
+  const whole = await fetch(base + `/api/hub/sitefile/${key}/film/clip.mp4`); assert.equal(whole.status, 200); assert.equal((await whole.arrayBuffer()).byteLength, 1200000);
+  const part = await fetch(base + `/api/hub/sitefile/${key}/film/clip.mp4`, { headers: { range: 'bytes=600000-' } });
+  assert.equal(part.status, 206); assert.equal(part.headers.get('content-range'), 'bytes 600000-1199999/1200000'); assert.equal((await part.arrayBuffer()).byteLength, 600000);
+  assert.equal((await fetch(base + `/api/hub/sitefile/${key}/film/clip.mp4`, { headers: { range: 'bytes=5000000-' } })).status, 416);
+  // add it as a demo: every page through the pass, pictures from the uploaded files
+  const made = await owner.post(`/office/clients/${sam}/demos`, { site: key, hours: 24 }); assert.equal(made.status, 200, JSON.stringify(made.j));
+  const v = person(); const ok = await v.post('/auth/review/code', { t: made.j.link.split('/').pop(), code: made.j.code }); assert.equal(ok.status, 200);
+  const view = (await v.get('/demos/' + made.j.id)).j; assert.equal(view.site_pages.length, 2);
+  const gate = base + view.site_url.replace('/api/hub?__p=', '/api/hub/');
+  const home = await (await fetch(gate + 'index.html')).text(); assert.ok(home.includes(`<base href="/hub-files/${key}/">`) && home.includes('Fresh Bread') && home.includes('piets-rv'));
+  assert.equal((await fetch(gate + 'menu.html')).status, 200); assert.equal((await fetch(gate + 'nope.html')).status, 404);
+  assert.equal((await owner.post(`/office/site-uploads/${key}/file`, { path: 'late.png', data: 'AA==' })).status, 404, 'a finished site takes no more files');
+});

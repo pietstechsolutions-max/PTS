@@ -8,6 +8,8 @@ import { screenLead } from './_lead-screen.js';
 
 const OWNER_EMAIL = process.env.OWNER_EMAIL || 'pietstechsolutions@gmail.com';
 const PHONE = '631-871-5957';
+// A design made in the Design Studio comes with its picture (a small JPEG the visitor's own browser made).
+export const config = { api: { bodyParser: { sizeLimit: '3mb' } } };
 
 const SERVICES = {
   'security-cameras': 'Security cameras', 'it-support': 'IT support',
@@ -56,7 +58,7 @@ async function readBody(req) {
   if (req.body && typeof req.body === 'object') return req.body;
   const raw = await new Promise((resolve, reject) => {
     let d = '';
-    req.on('data', (c) => { d += c; if (d.length > 100000) req.destroy(); });
+    req.on('data', (c) => { d += c; if (d.length > 3200000) req.destroy(); });
     req.on('end', () => resolve(d));
     req.on('error', reject);
   });
@@ -89,6 +91,10 @@ export default async function handler(req, res) {
   if (!lead.name || !lead.phone) {
     return res.status(400).json({ ok: false, error: 'Name and phone are required.' });
   }
+  // optional picture: only a JPEG or PNG the page itself made, never a link, and never over about 2 MB
+  let picture = null;
+  const pm = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(typeof body.image === 'string' && body.image.length < 2900000 ? body.image : '');
+  if (pm) picture = { filename: 'design.' + (pm[1] === 'png' ? 'png' : 'jpg'), content: Buffer.from(pm[2], 'base64'), cid: 'design@piets' };
 
   const inFieldHQ = await forwardToFieldHQ(lead);
   const user = process.env.SMTP_USER;
@@ -109,7 +115,8 @@ export default async function handler(req, res) {
     ['Screen', screen.junk
       ? 'Looks like sales or spam (score ' + screen.score + '). No auto-reply sent.'
       : 'Looks real (score ' + screen.score + '). ' + (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email)
-        ? 'Auto-reply sent with 4 quick questions.' : 'No email given, so no auto-reply.')]
+        ? 'Auto-reply sent with 4 quick questions.' : 'No email given, so no auto-reply.')],
+    ['Picture', picture ? 'attached (' + picture.filename + ')' : '-']
   ];
   const text = rows.map(([k, v]) => k + ': ' + v).join('\n');
   const html = '<div style="font-family:Arial,Helvetica,sans-serif;max-width:640px">'
@@ -121,6 +128,7 @@ export default async function handler(req, res) {
       + '<td style="padding:8px 12px;background:#f6f8fb;border-bottom:1px solid #e3e8ef;width:130px;color:#011F5D"><strong>' + esc(k) + '</strong></td>'
       + '<td style="padding:8px 12px;border-bottom:1px solid #e3e8ef">' + esc(v).replace(/\n/g, '<br>') + '</td></tr>').join('')
     + '</table>'
+    + (picture ? '<p style="margin:14px 0 0"><img src="cid:design@piets" alt="The design the visitor made" style="max-width:100%;border-radius:8px;border:1px solid #e3e8ef"></p>' : '')
     + '<p style="margin:14px 0 0"><a href="tel:' + esc(lead.phone) + '" style="background:#01A2E8;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">Call ' + esc(lead.phone) + '</a></p>'
     + '</div>';
 
@@ -144,7 +152,8 @@ export default async function handler(req, res) {
          ? 'Filtered, looks like sales: ' + lead.name + ' - ' + serviceLabel
          : priorityPrefix + 'New lead: ' + lead.name + ' - ' + serviceLabel + (lead.town ? ' (' + lead.town + ')' : ''),
        text,
-       html
+       html,
+       attachments: picture ? [picture] : undefined
      });
      
      // Send auto-reply to customer if they provided a valid email

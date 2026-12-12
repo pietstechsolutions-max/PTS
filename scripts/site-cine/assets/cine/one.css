@@ -9,6 +9,9 @@ html,body{background:#050d24}
 
 /* ---------- giant captions on every scene ---------- */
 .g14 .scn-stage::after{background:linear-gradient(180deg,rgba(3,8,24,.62) 0,rgba(3,8,24,.2) 16%,rgba(3,8,24,0) 34%,rgba(3,8,24,0) 46%,rgba(3,8,24,.42) 66%,rgba(3,8,24,.9) 100%)}
+/* v22.3: with the 3D world on, the same scrim is one fixed layer over the picture (scene.js fades it with the picture), not part of the moving stage */
+.world-scrim{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-1;pointer-events:none;opacity:0;background:linear-gradient(180deg,rgba(3,8,24,.62) 0,rgba(3,8,24,.2) 16%,rgba(3,8,24,0) 34%,rgba(3,8,24,0) 46%,rgba(3,8,24,.42) 66%,rgba(3,8,24,.9) 100%)}
+.world-on .g14 .scn-stage::after{display:none}
 .g14 .scn-head{top:max(92px,11vh);max-width:none}
 .g14 .scn-head .label{margin:0}
 .g14:not(.hero14) .scn-head .h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -505,3 +508,380 @@ button.rc16{font:inherit;border:0;cursor:pointer;width:100%;color:#fff;-webkit-a
 .foot a.mark{display:block;pointer-events:auto;cursor:pointer;text-decoration:none;color:inherit}
 .foot a.mark span{transition:filter .4s var(--ease)}
 .foot a.mark:hover span{filter:brightness(1.9)}
+
+/* ================= v19 (Matt, Dec 6 2026, 6:54 AM) ================= "review this website, revamp it ... better, higher quality and more eye catching" */
+/* What the review found on the published site: under the opening scenes every page sat on a blurred, fogged copy of its last picture, with small
+   words straight on the fog. v19: the picture behind stays sharp (scene.js), a river of signal light runs through it, and each section's words
+   sit in one solid panel. Less empty space between sections. */
+.after>section.band,.after>section.chap{padding-top:clamp(48px,8vh,104px);padding-bottom:clamp(48px,8vh,104px)}
+.after>section.band:not(.qband)>.wrap,.after>section.chap>.wrap,.after>section.svc14>.wrap{position:relative;width:min(var(--wrap),calc(100% - 2*var(--pad)));max-width:none;box-sizing:border-box;
+  padding:clamp(26px,4.4vw,70px) clamp(20px,4.4vw,70px);border-radius:clamp(20px,2.4vw,34px);
+  background:linear-gradient(180deg,rgba(10,26,68,.94),rgba(5,14,40,.96));box-shadow:inset 0 0 0 1px rgba(127,230,255,.15),0 34px 90px rgba(0,3,20,.5)}
+.after>section.band:not(.qband)>.wrap::before,.after>section.chap>.wrap::before,.after>section.svc14>.wrap::before{content:"";position:absolute;left:14%;right:14%;top:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(127,230,255,.85),transparent);pointer-events:none}
+/* closing scene: buttons in the middle like everything else; a soft shade holds the words on the bright house */
+.end14 .cta14{justify-content:center}
+.end14 .scn-cap{isolation:isolate}
+.end14 .scn-cap::before{content:"";position:absolute;inset:-10% 6% -6%;z-index:-1;pointer-events:none;background:radial-gradient(52% 58% at 50% 52%,rgba(3,9,28,.66),rgba(3,9,28,.34) 55%,rgba(3,9,28,0) 78%)}
+/* the big PIETS at the very bottom reads as the last word of the page */
+.foot a.mark span{background:linear-gradient(180deg,rgba(127,230,255,.42),rgba(79,155,255,.16) 58%,rgba(79,155,255,0) 96%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+/* phones and small tablets: the AI-pictures note sits just under the bar, however tall the bar is at that width */
+@media (max-width:760px){.g14 .scn-ai{top:calc(var(--barb,116px) + 8px)}}
+/* the thin line down the left of the sections goes: the river of light behind the panels is the thread now */
+.after>section.band::before,.after>section.chap::before{display:none}
+
+/* ================= v19.1 (same morning, after the fresh blind review said "fix") ================= */
+/* panels: lighter and narrower so the sharp picture shows around them; every section centred */
+.after>section.band:not(.qband)>.wrap,.after>section.chap>.wrap,.after>section.svc14>.wrap{width:min(1120px,calc(100% - 2*var(--pad)));
+  background:linear-gradient(180deg,rgba(18,46,116,.95),rgba(9,26,72,.97));box-shadow:inset 0 0 0 1px rgba(150,220,255,.24),0 34px 90px rgba(0,3,20,.42)}
+.after>section.chap>.wrap{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}
+.after>section.chap>.wrap>*{max-width:100%;min-width:0}
+.after>section.chap>.wrap p{margin-left:auto;margin-right:auto}
+.after>section.chap h2,.after>section.band h2,.after>section.svc14 h2{text-align:center;margin-left:auto;margin-right:auto}
+.after>section.band .inc{max-width:780px;margin-left:auto;margin-right:auto}
+/* questions: one centred column, no small phone beside them */
+.faqband .faqg{display:block;text-align:center}
+.faqband .faqside{position:static;max-width:none;width:auto}
+.faqband .faqdev{display:none}
+.faqband .faq{max-width:880px;margin:clamp(18px,3vw,36px) auto 0;text-align:left}
+/* steps: heading on top, steps in one centred column */
+.after>section.band>.wrap.steps{display:block;text-align:center}
+.after>section.band>.wrap.steps .sticky{position:static}
+.after>section.band>.wrap.steps .steplist{max-width:760px;margin:clamp(18px,3vw,34px) auto 0;text-align:left}
+/* blog list: a short last row sits in the middle */
+.pcs16{display:flex;flex-wrap:wrap;justify-content:center}
+.pcs16>.pc16{flex:0 1 calc((100% - 2*var(--g19,24px))/3);min-width:0}
+@media (max-width:1020px){.pcs16>.pc16{flex-basis:calc((100% - var(--g19,24px))/2)}}
+@media (max-width:640px){.pcs16>.pc16{flex-basis:100%}}
+/* closing scene: the label that sat alone in the sky goes; a deeper shade holds the words */
+.end14 .scn-head{opacity:0;pointer-events:none}
+.end14 .scn-cap::before{inset:-14% 2% -8%;background:radial-gradient(56% 60% at 50% 50%,rgba(3,9,28,.78),rgba(3,9,28,.46) 52%,rgba(3,9,28,0) 80%)}
+/* quote form and the bottom of the page: lighter */
+.fr8{background:linear-gradient(180deg,#143478,#0c245c)!important;box-shadow:inset 0 0 0 1px rgba(150,220,255,.22)}
+.fr8 input,.fr8 select,.fr8 textarea{background:rgba(255,255,255,.08)!important;box-shadow:inset 0 0 0 1px rgba(150,220,255,.3)}
+.foot{background:linear-gradient(180deg,#0a2054 0%,#081a47 50%,#06133a 100%)}
+/* the big PIETS fits the screen: whole letters, edge to edge */
+.foot a.mark{height:clamp(64px,21.5vw,420px)}
+.foot a.mark span{font-size:min(25vw,500px);line-height:.9}
+/* phones: the AI-pictures note keeps to the right of the corner logo */
+@media (max-width:760px){.g14 .scn-ai{left:64px;right:12px;width:auto;max-width:none;text-align:right}}
+/* the quote form card was near-black (form.form.lead): the same lighter panel as the sections */
+.qband form.form{background-image:linear-gradient(180deg,rgba(20,52,124,.96),rgba(10,30,82,.97))!important;box-shadow:inset 0 0 0 1px rgba(150,220,255,.26),0 30px 80px rgba(0,3,20,.45)}
+.qband form.form input,.qband form.form select,.qband form.form textarea{background-color:rgba(255,255,255,.09)!important;box-shadow:inset 0 0 0 1px rgba(170,228,255,.34)!important}
+
+/* ================= v19.2 (second fresh review, same morning) ================= */
+/* bottom of the page: lighter, and the big PIETS shows whole letters (it faded out at the bottom and read as cut) */
+.foot{background:linear-gradient(180deg,#0f2c6e 0%,#0b2259 48%,#081a47 100%)}
+.foot a.mark{height:auto;overflow:hidden;padding:0 0 .5vw}
+.foot a.mark span{position:static;transform:none;display:block;text-align:center;font-size:min(25vw,500px);line-height:.92;
+  background:linear-gradient(180deg,rgba(150,232,255,.62),rgba(96,168,255,.34));-webkit-background-clip:text;background-clip:text}
+/* closing scene: the tag line that ran across the lit roof goes (it is in the footer); on phones the number and buttons clear the bottom bar */
+.end14 .scn-cap small{display:none}
+@media (max-width:760px){.end14 .scn-cap{bottom:calc(max(60px,10vh) + 76px)}}   /* v19.3: the corner logo keeps its 42 px size on phones (38 px was under the tap-target floor and failed the logo test) */
+/* a soft shade behind every scene's words, so they hold on bright screens and lit windows */
+.g14:not(.end14) .scn-cap{isolation:isolate}
+.g14:not(.end14) .scn-cap::before{content:"";position:absolute;inset:-14% -3% -12%;z-index:-1;pointer-events:none;background:radial-gradient(58% 60% at 50% 58%,rgba(3,9,28,.46),rgba(3,9,28,.2) 55%,rgba(3,9,28,0) 78%)}
+/* home services: names centred; the two small lines run full width under the list and the picture */
+.svc14 .wrap>div:first-child{text-align:center}
+.svc14 .wrap>div:first-child a{justify-content:center;text-align:center}
+.svc14 .note14{grid-column:1/-1;text-align:center;max-width:none}
+/* home services: the picture stays beside the list only, so the two small lines sit clear below both */
+.svc14 .wrap>div:first-child{grid-row:1;grid-column:1}
+.svc14 .wrap>.pic14{grid-row:1;grid-column:2;align-self:start}
+@media (max-width:900px){.svc14 .wrap>div:first-child,.svc14 .wrap>.pic14{grid-row:auto;grid-column:auto}}
+.svc14 .wrap>.note14{grid-column:1;min-width:0;max-width:100%;overflow:hidden;text-align:center}
+@media (max-width:900px){.svc14 .wrap>.note14{grid-column:auto}}
+
+/* ================= v20 (Matt, Dec 6 2026, 12:50 PM) ================= the bottom of the page joins the blue signal-field world; phone closing buttons clear the bar */
+.foot{background:linear-gradient(180deg,#12347e 0%,#0d2868 50%,#0a2058 100%)}
+@media (max-width:760px){.end14 .scn-cap{bottom:calc(max(60px,10vh) + 132px)}}
+@media (max-width:760px){.end14 .cta14 a:nth-child(n+2){display:none}}   /* phones: one button here; Homes and Businesses are in the menu, Call / Text / Quote in the bottom bar */
+/* v20 (Matt, Dec 6 2026, 1:00 PM: "why do you have the note of that everything is ai generated get rid of that"): the note on the pictures is gone on every page.
+   The one small line at the very bottom of the page stays (Matt's standing low-key AI line). */
+.scn-ai{display:none!important}
+/* v20, after the fresh review: the quote form sits on the dot field like every other section (its own dimmed picture read as a grey blur);
+   the footer really is the lighter blue now (an older rule was winning); the faint box on the P of the big PIETS is gone */
+.after>section.qband .qbg,.qband .qbg{display:none!important}
+.after>section.qband,.qband{background:transparent!important}
+html body footer.foot{background:linear-gradient(180deg,#12347e 0%,#0d2868 50%,#0a2058 100%)!important}
+.foot a.mark::before,.foot a.mark::after,.foot a.mark span::before,.foot a.mark span::after{display:none!important;content:none!important}
+.foot a.mark span{-webkit-text-stroke:0!important;text-stroke:0!important;text-shadow:none!important}   /* the outline stroke drew the P's inner contour as a small box */
+
+/* ================= v21 (Matt, Dec 6 2026, 7:37 PM): "i want my menu and task bar to be glassy instead of that solid blue color" =================
+   Glass = a see-through tint, a blur of what is behind it and a light edge. Only on the bars and the open menu (small areas), so scrolling stays smooth.
+   No "html" in these selectors: the same rules also dress the bar inside the shadow root on the tool pages.
+   On a slow device (film-lite), or when the visitor asks the system for less transparency, the blur is dropped and the tint gets denser. */
+.top .nav.nav,.navwrap .nav.nav,.top.air16 .nav.nav,.top .aud.aud,.navwrap .aud.aud,.mbar.mbar{
+  background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.05)) padding-box,linear-gradient(rgba(6,16,48,.34),rgba(6,16,48,.34)) padding-box,linear-gradient(120deg,rgba(255,255,255,.62),rgba(255,255,255,.1) 36%,rgba(2,215,245,.42) 70%,rgba(255,255,255,.36)) border-box;
+  border:1px solid transparent;-webkit-backdrop-filter:blur(18px) saturate(175%);backdrop-filter:blur(18px) saturate(175%);
+  box-shadow:0 10px 34px rgba(1,8,30,.3),inset 0 1px 0 rgba(255,255,255,.32),inset 0 -1px 0 rgba(255,255,255,.06)}
+.top .nav.nav a,.top .nav.nav button,.mbar.mbar a{text-shadow:0 1px 2px rgba(0,8,30,.4)}
+.mbar.mbar a.q{text-shadow:none}
+.mm-in.mm-in{background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.03)),rgba(7,16,50,.5);-webkit-backdrop-filter:blur(30px) saturate(180%) brightness(.8);backdrop-filter:blur(30px) saturate(180%) brightness(.8);
+  box-shadow:0 34px 70px rgba(0,4,20,.5),inset 0 0 0 1px rgba(255,255,255,.2),inset 0 1px 0 rgba(255,255,255,.36)}
+.top.solid:not(.air16):not(.mm-open)::before{opacity:1!important;inset:0!important;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.02)),rgba(7,18,54,.42)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(175%);backdrop-filter:blur(18px) saturate(175%);box-shadow:inset 0 -1px 0 rgba(255,255,255,.16),0 12px 30px rgba(1,8,30,.22)}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
+  .top .nav.nav,.navwrap .nav.nav,.top.air16 .nav.nav,.top .aud.aud,.navwrap .aud.aud,.mbar.mbar{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)) padding-box,linear-gradient(rgba(6,16,48,.86),rgba(6,16,48,.86)) padding-box,linear-gradient(120deg,rgba(255,255,255,.5),rgba(2,215,245,.4)) border-box}
+  .mm-in.mm-in{background:rgba(7,16,50,.95)}.top.solid:not(.air16):not(.mm-open)::before{background:rgba(7,18,54,.92)!important}}
+.film-lite .top .nav.nav,.film-lite .navwrap .nav.nav,.film-lite .top .aud.aud,.film-lite .mbar.mbar,.film-lite .mm-in.mm-in,.film-lite .top.solid::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background-color:rgba(7,16,50,.82)}
+@media (prefers-reduced-transparency:reduce){.top .nav.nav,.navwrap .nav.nav,.top .aud.aud,.mbar.mbar,.mm-in.mm-in,.top.solid::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background-color:rgba(7,16,50,.9)}}
+
+/* v21 review round (Dec 6 2026, 9 PM): the open menu and the scrolled band let more of the page through (shapes stay visible), with words kept readable over a bright photo */
+.mm-in.mm-in{background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.04)),rgba(8,20,60,.42);-webkit-backdrop-filter:blur(22px) saturate(190%) brightness(.88);backdrop-filter:blur(22px) saturate(190%) brightness(.88)}
+.mm-in.mm-in a,.mm-in.mm-in p,.mm-in.mm-in small{text-shadow:0 1px 3px rgba(0,6,28,.6)}
+.top.solid:not(.air16):not(.mm-open)::before{background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.03)),rgba(7,18,54,.34)!important}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){.mm-in.mm-in{background:rgba(7,16,50,.95)}.top.solid:not(.air16):not(.mm-open)::before{background:rgba(7,18,54,.92)!important}}
+.film-lite .mm-in.mm-in{background:rgba(7,16,50,.9)}.film-lite .top.solid:not(.air16):not(.mm-open)::before{background:rgba(7,16,50,.9)!important}
+@media (prefers-reduced-transparency:reduce){.mm-in.mm-in{background:rgba(7,16,50,.94)}.top.solid:not(.air16):not(.mm-open)::before{background:rgba(7,16,50,.94)!important}}
+/* the closing block's words keep the moving dots off them */
+.qband .wrap.quote>div:first-child{position:relative}
+.qband .wrap.quote>div:first-child::before{content:"";position:absolute;inset:-26px -34px;z-index:-1;border-radius:36px;background:radial-gradient(closest-side,rgba(5,14,44,.92),rgba(5,14,44,.78) 62%,rgba(5,14,44,0))}
+
+/* v21 after review round 2 (Dec 6 2026): the band stays glass while the menu is open (the blur sits on the band's own layer, never on the bar itself, so the menu can still blur the page), and the menu words carry a stronger shadow over bright photos */
+.top.mm-open,.top.air16.mm-open{background:transparent!important;border-color:rgba(255,255,255,.14)!important}
+.top.mm-open::before,.top.air16.mm-open::before{content:"";position:absolute;z-index:-1;pointer-events:none;opacity:1!important;inset:0!important;background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.03)),rgba(7,18,54,.4)!important;-webkit-backdrop-filter:blur(18px) saturate(175%);backdrop-filter:blur(18px) saturate(175%);box-shadow:inset 0 -1px 0 rgba(255,255,255,.16)}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){.top.mm-open::before,.top.air16.mm-open::before{background:rgba(5,10,31,.97)!important}}
+.film-lite .top.mm-open::before,.film-lite .top.air16.mm-open::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(5,10,31,.95)!important}
+@media (prefers-reduced-transparency:reduce){.top.mm-open::before,.top.air16.mm-open::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(5,10,31,.97)!important}}
+.top .nav.nav a,.top .nav.nav button{text-shadow:0 1px 3px rgba(0,8,30,.7)}
+
+/* v21 pass 2 (Dec 6 2026, 9:06 PM): everything centered includes the form labels; the closing block's words sit on a solid card so the moving dots never cross them; small picture labels stay readable over a light photo */
+form.form.lead{text-align:center}
+form.form.lead .field label,form.form.lead h3,form.form.lead .note,form.form.lead .fine{text-align:center}
+form.form.lead input,form.form.lead select,form.form.lead textarea{text-align:left}
+.qband .wrap.quote>div:first-child::before{inset:-22px -28px;border-radius:28px;background:rgba(6,16,48,.92);box-shadow:inset 0 0 0 1px rgba(150,220,255,.14)}
+@media (max-width:760px){.qband .wrap.quote>div:first-child::before{inset:-14px -8px;border-radius:22px}}
+.scn-cap small{text-shadow:0 1px 3px rgba(0,8,30,.9),0 0 14px rgba(0,8,30,.65)}
+
+/* v21 pass 2 (Matt, Dec 6 2026, 9:14 PM: "there should also be a login for clients on the top of the site"): Client Login in the top bar on every page */
+.top .login21{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border-radius:999px;font:600 14px/1 var(--f);color:#fff;white-space:nowrap;text-decoration:none;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05));box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);-webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%);text-shadow:0 1px 2px rgba(0,8,30,.55);transition:background .2s}
+.top .login21:hover,.top .login21:focus-visible{background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.1))}
+.top .login21 svg{width:15px;height:15px;flex:none}
+@media (max-width:1400px){.top .login21 .w{display:none}}
+@media (max-width:1240px) and (min-width:1081px){.top .tel span{display:none}}
+@media (max-width:1080px){.top .login21{margin-left:auto;min-height:38px;padding:0 12px;font-size:13.5px}.top .btn.pri{margin-left:8px!important}}
+@media (max-width:360px){.top .login21 svg{display:none}.top .login21{padding:0 10px}}
+
+/* v21 pass 2, after the third blind review (Dec 6 2026, about 9:50 PM) */
+/* the bar slides in at full strength instead of fading: while a bar is part-faded nothing inside it can blur the page, so the glass showed the page sharp for a moment each time the bar came back */
+.top{transition:transform .5s var(--ease),opacity 0s,background .5s var(--ease),border-color .5s}
+.top.hide18{transition:transform .5s var(--ease),opacity 0s .5s,background .5s var(--ease),border-color .5s}
+.top .navwrap{transition:transform .3s var(--ease),visibility 0s,opacity 0s}
+.top.bar-off .navwrap{transition:transform .3s var(--ease),visibility 0s .3s,opacity 0s .3s}
+/* more frost, less paint on the band */
+.top.solid:not(.air16):not(.mm-open)::before{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04)),rgba(7,18,54,.24)!important;-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}
+.top.mm-open::before,.top.air16.mm-open::before{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04)),rgba(7,18,54,.3)!important;-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){.top.solid:not(.air16):not(.mm-open)::before{background:rgba(7,18,54,.92)!important}.top.mm-open::before,.top.air16.mm-open::before{background:rgba(5,10,31,.97)!important}}
+.film-lite .top.solid:not(.air16):not(.mm-open)::before,.film-lite .top.mm-open::before,.film-lite .top.air16.mm-open::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(7,16,50,.92)!important}
+@media (prefers-reduced-transparency:reduce){.top.solid:not(.air16):not(.mm-open)::before,.top.mm-open::before,.top.air16.mm-open::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(7,16,50,.95)!important}}
+.top .tel{text-shadow:0 1px 3px rgba(0,8,30,.7)}
+/* between 1081 and 1240 wide the Client Login link is its icon, so the menu words keep their room */
+@media (max-width:1240px) and (min-width:1081px){.top .login21>span{display:none}.top .login21{padding:0;width:40px;justify-content:center}}
+
+/* ================= v22 (Matt, Dec 8 2026: "Our Services" becomes a live signal desk; this section only) =================
+   the picture is a live monitor (feed bar, clock, corner marks, scan light, tilt), a signal line runs from the chosen row into it,
+   the rows step through by themselves while nobody is pointing, and phones get the monitor too (they had only the list). */
+.after>section.svc14>.wrap{background:radial-gradient(60% 46% at 78% 22%,rgba(54,214,255,.16),rgba(54,214,255,0) 70%),radial-gradient(70% 50% at 12% 96%,rgba(69,143,255,.18),rgba(69,143,255,0) 72%),linear-gradient(180deg,rgba(18,46,116,.95),rgba(9,26,72,.97))}
+.svc14 li a{display:block;position:relative;text-align:center;padding-left:4px;padding-right:4px;text-wrap:balance}
+.svc14 li a:hover,.svc14 li a:focus-visible,.svc14 li a.on{padding-left:4px;padding-right:4px}
+.svc14 li a span{display:none}
+.svc14 .go22{position:absolute;left:30px;bottom:28px;z-index:4;display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:99px;font-family:var(--m);font-weight:500;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#fff;text-decoration:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.06)),rgba(7,18,54,.35);box-shadow:inset 0 0 0 1px rgba(255,255,255,.24),0 6px 20px rgba(0,8,30,.35);-webkit-backdrop-filter:blur(12px) saturate(160%);backdrop-filter:blur(12px) saturate(160%)}
+.svc14 .go22:hover,.svc14 .go22:focus-visible{background:linear-gradient(180deg,rgba(127,230,255,.38),rgba(54,214,255,.14)),rgba(7,18,54,.35);outline:none;box-shadow:inset 0 0 0 1px rgba(127,230,255,.7),0 6px 20px rgba(0,8,30,.35)}
+.svc14 .pic14 figcaption{right:30px;left:30px;bottom:78px;text-align:left}
+.svc14 .pic14 .fr::after{background:linear-gradient(0deg,rgba(4,12,38,.9) 0%,rgba(4,12,38,.72) 18%,rgba(4,12,38,.42) 34%,rgba(4,12,38,.16) 48%,rgba(4,12,38,0) 62%)}
+.svc14 .bar22 .ch,.svc14 .bar22 .clk{padding:5px 9px;border-radius:99px;background:rgba(4,12,38,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.svc14 li a.on{color:#fff;text-shadow:0 0 22px rgba(54,214,255,.45)}
+.svc14 li{position:relative}
+.svc14 li:has(a.on)::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,rgba(127,230,255,0),rgba(127,230,255,.9) 60%,#7fe6ff);pointer-events:none}
+.svc14 .trace22{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:0}
+.svc14 .trace22 path{fill:none;stroke-linecap:round}
+.svc14 .trace22 .t-base{stroke:rgba(127,230,255,.28);stroke-width:1.5}
+.svc14 .trace22 .t-run{stroke:url(#t22g);stroke-width:2.5;stroke-dasharray:14 220;animation:t22run 1.6s linear infinite;filter:drop-shadow(0 0 6px rgba(54,214,255,.9))}
+@keyframes t22run{from{stroke-dashoffset:234}to{stroke-dashoffset:0}}
+.svc14 .wrap>div:first-child,.svc14 .wrap>.note14{position:relative;z-index:1}
+.svc14 .wrap>.pic14{z-index:1}
+.svc14 .pic14{perspective:1200px}
+.svc14 .pic14 .fr{transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transform-style:preserve-3d;transition:transform .5s var(--ease),box-shadow .5s var(--ease);
+  box-shadow:0 0 0 1px rgba(127,230,255,.34),0 0 40px rgba(54,214,255,.16),0 30px 90px rgba(0,0,0,.5)}
+.svc14 .pic14 .fr::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(3,8,24,.62) 0%,rgba(3,8,24,0) 22%)}
+.svc14 .bar22{position:absolute;left:16px;right:16px;top:14px;z-index:3;display:flex;align-items:center;gap:12px;font-family:var(--m);font-weight:500;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#e9f0fa}
+.svc14 .bar22 .live{display:inline-flex;align-items:center;gap:7px;padding:5px 9px;border-radius:99px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.svc14 .bar22 .live i{width:7px;height:7px;border-radius:50%;background:#ff4d5e;box-shadow:0 0 8px #ff4d5e;animation:b22 1.2s ease-in-out infinite}
+@keyframes b22{50%{opacity:.25}}
+.svc14 .bar22 .ch{color:var(--hud)}
+.svc14 .bar22 .clk{margin-left:auto;font-variant-numeric:tabular-nums}
+.svc14 .bar22 button{pointer-events:auto;cursor:pointer;display:inline-grid;place-items:center;width:28px;height:28px;margin:-6px -4px -6px 0;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);color:#fff;font-family:var(--m);font-weight:500;font-size:10px;letter-spacing:0}
+.svc14 .bar22 button:focus-visible{outline:2px solid #7fe6ff;outline-offset:2px}
+.svc14 .pic14{pointer-events:auto}
+.svc14 .brk22{position:absolute;inset:12px;z-index:2;pointer-events:none;
+  background:linear-gradient(#7fe6ff,#7fe6ff) 0 44px/18px 1.5px,linear-gradient(#7fe6ff,#7fe6ff) 0 44px/1.5px 18px,
+  linear-gradient(#7fe6ff,#7fe6ff) 100% 44px/18px 1.5px,linear-gradient(#7fe6ff,#7fe6ff) 100% 44px/1.5px 18px,
+  linear-gradient(#7fe6ff,#7fe6ff) 0 100%/18px 1.5px,linear-gradient(#7fe6ff,#7fe6ff) 0 100%/1.5px 18px,
+  linear-gradient(#7fe6ff,#7fe6ff) 100% 100%/18px 1.5px,linear-gradient(#7fe6ff,#7fe6ff) 100% 100%/1.5px 18px;background-repeat:no-repeat;opacity:.75}
+.svc14 .scan22{position:absolute;left:0;right:0;top:0;height:28%;z-index:2;pointer-events:none;background:linear-gradient(180deg,rgba(127,230,255,0),rgba(127,230,255,.05) 60%,rgba(127,230,255,.12) 88%,rgba(127,230,255,0) 100%);animation:s22 4.8s cubic-bezier(.45,0,.55,1) infinite;mix-blend-mode:screen}
+@keyframes s22{from{transform:translateY(-100%)}to{transform:translateY(360%)}}
+.svc14 .glare22{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(40% 30% at var(--gx,70%) var(--gy,20%),rgba(255,255,255,.16),rgba(255,255,255,0) 70%);transition:background .2s}
+.svc14 .pic14 figcaption{z-index:3}
+@media (max-width:900px){
+  .svc14 .wrap{display:flex;flex-direction:column;align-items:stretch;text-align:center}
+  .svc14 .wrap>div:first-child{display:contents}
+  .svc14 .k14{order:1}.svc14 h2{order:2}
+  .svc14 .pic14{order:3;display:block;position:relative;top:auto;align-self:stretch;width:100%;margin:6px 0 22px}
+  .svc14 .pic14 .fr{aspect-ratio:16/11;max-height:none}
+  .svc14 ul{order:4}.svc14 .wrap>.note14{order:5}
+  .svc14 li a,.svc14 li a:hover,.svc14 li a:focus-visible,.svc14 li a.on{padding-left:8px;padding-right:8px}
+  .svc14 .trace22{display:none}
+  .svc14 .pic14 figcaption{font-size:14px;left:30px;right:30px;bottom:76px;text-align:left}
+  .svc14 .go22{right:auto;left:30px;bottom:28px}
+}
+@media (max-width:900px) and (min-width:600px){.svc14 .pic14 .fr{aspect-ratio:16/9}}
+@media (max-width:599px){.svc14 .pic14 .fr{aspect-ratio:4/3.3}.svc14 .pic14 figcaption{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;font-size:13.5px;line-height:1.4;bottom:72px}.svc14 .bar22{font-size:10px;gap:6px;left:12px;right:12px}.svc14 .bar22 .live,.svc14 .bar22 .ch,.svc14 .bar22 .clk{padding:4px 7px}}
+@media (prefers-reduced-motion:reduce){.svc14 .scan22,.svc14 .trace22 .t-run{animation:none}.svc14 .trace22 .t-run{display:none}.svc14 .bar22 .live i{animation:none}.svc14 .pic14 .fr{transform:none}}
+
+/* ================= v22.1 (Matt, Dec 8 2026, 7:34 PM): "heavy blue lower down as I scroll compared to the live v18.2 site" =================
+   Lower sections, quote form and footer go back to the live v18.2 dark navy; the big PIETS goes back to the faint v18.2 fill (no outline, so no box on the P).
+   Layout from v19-v21 (centred panels, glass bars) is kept. */
+.after>section.band:not(.qband)>.wrap,.after>section.chap>.wrap{background:linear-gradient(180deg,rgba(6,15,42,.86),rgba(4,11,32,.92));box-shadow:inset 0 0 0 1px rgba(127,230,255,.12),0 30px 80px rgba(0,3,20,.5)}
+.fr8{background:linear-gradient(180deg,#081a47,#050d24)!important;box-shadow:inset 0 0 0 1px rgba(127,230,255,.16)}
+.qband form.form{background-image:linear-gradient(180deg,rgba(8,22,60,.94),rgba(4,11,32,.96))!important;box-shadow:inset 0 0 0 1px rgba(127,230,255,.18),0 30px 80px rgba(0,3,20,.5)}
+html body footer.foot,.world-on .foot,.foot{background:linear-gradient(180deg,#040b20 0%,#050d24 60%,#040a1c 100%)!important}
+.foot a.mark span{background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(69,143,255,.06) 55%,rgba(4,13,38,0) 92%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+/* v22.1 (Matt, Dec 8 2026, 7:42 PM: "scrolling is still glitchy under residential and commercial ... as you scroll down it glitches"):
+   newer Chrome (block-layout justify-items) honours the v19.1 "justify-items:center" on the section panels, so the services card grid
+   shrank to 154 px and every card became a thin sliver with one letter per line. The grid fills its panel again. */
+.after>section>.wrap>.svcgrid{justify-self:stretch;width:100%}
+
+/* v22.4 (Matt, Dec 10 2026: "AI-generated labels replaced by my real job photos and my 8 Facebook reviews"):
+   Real jobs, real reviews band on the home page. Photos are Matt's own job photos; reviews are the 8 on the Piets Facebook Page. */
+.rr23{position:relative;padding:clamp(72px,9vw,140px) 0;background:linear-gradient(180deg,rgba(5,13,36,0) 0%,rgba(7,18,46,.78) 14%,rgba(7,18,46,.78) 86%,rgba(5,13,36,0) 100%)}
+.rr23-head{text-align:center;display:flex;flex-direction:column;align-items:center;margin-bottom:clamp(28px,4vw,52px)}
+.rr23-head .label{justify-content:center}
+.rr23-head .h2{max-width:none;margin:0 auto}
+.rr23-stat{margin:18px 0 0;display:inline-flex;flex-wrap:wrap;justify-content:center;gap:6px 12px;align-items:baseline;padding:10px 22px;border-radius:999px;background:linear-gradient(180deg,rgba(12,28,76,.72),rgba(5,13,36,.82));box-shadow:inset 0 0 0 1px rgba(127,230,255,.38),0 10px 40px rgba(0,0,0,.35);font:500 14px/1.3 var(--m);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.rr23-stat span{white-space:nowrap}
+.rr23-stat b{margin-right:6px;font:800 clamp(20px,2vw,26px)/1 var(--d);letter-spacing:-.01em;color:#fff;text-transform:none}
+.rr23-stat i{font-style:normal;color:#7fe6ff}
+.rr23-head .lede{margin:16px auto 0;max-width:46ch;color:var(--mute)}
+.rj23-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(10px,1.4vw,18px)}
+.rj23{margin:0;display:flex;flex-direction:column;gap:10px}
+.rj23 img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;border-radius:18px;background:#07122e;box-shadow:inset 0 0 0 1px var(--line2),0 24px 60px rgba(0,0,0,.4)}
+.rj23 figcaption{font:500 12px/1.2 var(--m);letter-spacing:.12em;text-transform:uppercase;color:#9fdcf0;text-align:center}
+.rq23-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(10px,1.4vw,18px);margin-top:clamp(18px,2.4vw,30px)}
+.rq23{margin:0;display:flex;flex-direction:column;justify-content:space-between;gap:18px;padding:24px 22px 20px;border-radius:20px;background:linear-gradient(160deg,rgba(255,255,255,.085),rgba(255,255,255,.025));box-shadow:inset 0 0 0 1px var(--line2),0 18px 50px rgba(0,0,0,.28);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.rq23 p{margin:0;font:400 15.5px/1.55 var(--f);color:#eaf1fb;overflow-wrap:anywhere}
+.rq23 footer{display:flex;flex-direction:column;gap:2px;padding-top:14px;border-top:1px solid var(--line)}
+.rq23 footer b{font:700 16px/1.2 var(--d);color:#fff}
+.rq23 footer span{font:500 11.5px/1.3 var(--m);letter-spacing:.1em;text-transform:uppercase;color:#7fe6ff}
+.rr23-more{margin:clamp(26px,3.4vw,42px) 0 0;display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.rr23-btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 26px;border-radius:999px;font:600 15px/1 var(--f);color:#eaf9ff;text-decoration:none;background:linear-gradient(180deg,rgba(12,28,76,.72),rgba(5,13,36,.82));box-shadow:inset 0 0 0 1px rgba(127,230,255,.5),0 10px 30px rgba(0,0,0,.3);transition:box-shadow .3s var(--ease),transform .3s var(--ease)}
+.rr23-btn:hover,.rr23-btn:focus-visible{box-shadow:inset 0 0 0 1px #7fe6ff,0 0 0 4px rgba(54,214,255,.2),0 10px 30px rgba(0,0,0,.3);transform:translateY(-1px)}
+.rr23-btn-solid{background:#f2faff;color:#06143a;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.rr23-btn-solid:hover,.rr23-btn-solid:focus-visible{box-shadow:0 0 0 4px rgba(54,214,255,.3),0 10px 30px rgba(0,0,0,.3)}
+@media (max-width:1000px){.rj23-grid,.rq23-grid{grid-template-columns:repeat(2,1fr)}}
+.rr23-swipe{display:none}
+@media (max-width:640px){
+ .rr23-swipe{display:block;margin:2px 0 0;text-align:center;font:500 11px/1 var(--m);letter-spacing:.14em;text-transform:uppercase;color:#7fe6ff}
+ .rr23-stat{flex-direction:column;align-items:center;border-radius:22px;padding:12px 20px}.rr23-stat i{display:none}
+ .rj23-grid{gap:10px}.rj23 figcaption{font-size:10.5px}
+ .rq23-grid{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;margin-left:-20px;margin-right:-20px;padding:4px 20px 14px;scroll-padding:0 20px;scrollbar-width:none}
+ .rq23-grid::-webkit-scrollbar{display:none}
+ .rq23{flex:0 0 84%;scroll-snap-align:center;padding:20px 18px 18px}.rq23 p{font-size:15px}
+ .rr23-btn{width:100%;justify-content:center}
+}
+@media (prefers-reduced-motion:reduce){.rr23-btn{transition:none}}
+/* v22.4: real photos are brighter than the AI renders, so the services caption gets a soft shadow for contrast */
+.svc14 .pic14 figcaption{text-shadow:0 1px 3px rgba(2,8,28,.85),0 0 18px rgba(2,8,28,.7)}
+/* v22.4: when a real (brighter) photo is showing, the caption gets a deeper navy fade */
+.svc14 .pic14 .fr:has(img.on[src*="/cine/real/"])::after{background:linear-gradient(0deg,rgba(4,12,38,.97) 0%,rgba(4,12,38,.88) 20%,rgba(4,12,38,.6) 38%,rgba(4,12,38,.2) 54%,rgba(4,12,38,0) 68%)}
+/* v22.7 (Dec 12 2026, Matt): "Commercial" left the top menu, so the Residential/Commercial switch is the one selector.
+   On computers it now sits centred under the menu pill (it hung off the menu's right end). */
+@media (min-width:1081px){.navwrap .aud{left:50%;right:auto;transform:translateX(-50%)}}
+/* phones: a little more air between the menu pill and the switch */
+@media (max-width:1080px){.navwrap .aud{top:calc(100% + 10px)}}
+/* phones: with Commercial gone from the menu, the switch shows on every page (it hid on all but the two journey pages); it still fades out once you scroll */
+@media (max-width:760px){.top:not(.jr) .aud{display:flex}}
+/* v22.7: home hero words stay readable over the bright roof trim and lit windows: the centred shade behind the opening words is darker and wider on computers
+   (phones keep their own v16 dark band; it only gets the text shadow and a one-line label) */
+@media (min-width:761px){
+  .hero14 .scn-head::before{width:min(1180px,108%);height:calc(100% + 220px);
+    background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(2,8,28,.76) 0%,rgba(2,8,28,.6) 45%,rgba(2,8,28,.3) 72%,rgba(2,8,28,0) 100%)}
+}
+.hero14 .scn-head .label,.hero14 .scn-head .lead14,.hero14 .scn-head .cue14{text-shadow:0 1px 2px rgba(2,6,20,.9),0 0 18px rgba(2,6,20,.75)}
+@media (max-width:760px){.hero14 .scn-head .label{font-size:10.5px;letter-spacing:.1em}}   /* one line on phones, not two */
+/* v22.7: "24/7" stays next to the phone number at every computer width (it hid between 1081 and 1240 px) */
+@media (max-width:1240px) and (min-width:1081px){.top .tel span{display:inline}.top .tel{font-size:14px}}
+/* v22.9: the small "LONG ISLAND, NEW YORK CITY AND BEYOND" line sits on a dark glass chip on computers and tablets, so it reads even where the
+   bright roof trim runs right behind it (measured 2.4:1 at 790 px wide before this, needs 4.5:1) */
+@media (min-width:761px){
+  .hero14 .scn-head .label{width:max-content;max-width:100%;margin-left:auto;margin-right:auto;padding:7px 14px 7px 12px;border-radius:999px;
+    background:rgba(2,8,28,.62);box-shadow:inset 0 0 0 1px rgba(255,255,255,.10),0 6px 24px rgba(2,6,20,.35);
+    -webkit-backdrop-filter:blur(8px) saturate(1.2);backdrop-filter:blur(8px) saturate(1.2)}
+}
+@media (max-width:380px){.hero14 .scn-head .label{font-size:9.5px;letter-spacing:.06em}}   /* one line on small phones too */
+/* v22.9: short laptop screens (about 700 px tall): the headline shrinks a little with the screen height, so the small line's chip never runs into the Residential/Commercial switch */
+@media (min-width:761px){.hero14 .scn-head h1{font-size:clamp(40px,min(6.3vw,11.5vh),118px)}}
+/* v22.11 (Matt, Dec 12: "no lifeless solid blue backgrounds"): on the home page the Services, FAQ and Quote bands sit on the site's own
+   dusk pictures (living-room TV showing the cameras, the hallway screen, the house from the air), dimmed so the glass panels still read.
+   Plain CSS pictures: nothing moves, so scrolling costs nothing extra. */
+.svc14,.faqband,.qband{background-size:cover;background-position:center;background-repeat:no-repeat}
+.svc14{background-image:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.6) 18%,rgba(5,13,36,.6) 82%,rgba(5,13,36,.92) 100%),url(/assets/cine/sc/tv-m.webp)}
+.faqband{background-image:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.62) 18%,rgba(5,13,36,.62) 82%,rgba(5,13,36,.92) 100%),url(/assets/cine/sc/tablet-m.webp)}
+.after>section.qband.qband{background:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.6) 18%,rgba(5,13,36,.6) 82%,rgba(5,13,36,.95) 100%),url(/assets/cine/sc/aerialc-m.webp) center/cover no-repeat!important}
+@media (max-width:760px){
+  .svc14{background-image:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.66) 18%,rgba(5,13,36,.66) 82%,rgba(5,13,36,.92) 100%),url(/assets/cine/sc/tv-p.webp)}
+  .faqband{background-image:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.68) 18%,rgba(5,13,36,.68) 82%,rgba(5,13,36,.92) 100%),url(/assets/cine/sc/tablet-p.webp)}
+  .after>section.qband.qband{background:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.66) 18%,rgba(5,13,36,.66) 82%,rgba(5,13,36,.95) 100%),url(/assets/cine/sc/aerialc-p.webp) center/cover no-repeat!important}
+}
+/* v22.11: the Services panel was a flat bright-blue box; it is now dark glass over the living-room picture, same glow accents */
+.after>section.svc14>.wrap{background:radial-gradient(60% 46% at 78% 22%,rgba(54,214,255,.14),rgba(54,214,255,0) 70%),radial-gradient(70% 50% at 12% 96%,rgba(69,143,255,.14),rgba(69,143,255,0) 72%),linear-gradient(180deg,rgba(10,28,74,.72),rgba(6,18,52,.8));
+  -webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15)}
+/* v22.15 (Matt, Dec 12: "no flat solid blue backgrounds ... anywhere down the page"): every story chapter and plain band on every
+   page now sits on one of the site's own dusk pictures, heavily dimmed so the text and glass still read. Topic sections get their own
+   picture; the rest cycle through six. Plain CSS pictures, nothing moves with the scroll, so it costs nothing per frame. */
+.after>section.chap,.after>section.band:not(.faqband):not(.qband):not(.tool21){
+  --bgp:url(/assets/cine/sc/aerialc-m.webp);
+  background:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.64) 16%,rgba(5,13,36,.64) 84%,rgba(5,13,36,.92) 100%),var(--bgp) center/cover no-repeat}
+.after>section.chap:nth-of-type(6n+1),.after>section.band:nth-of-type(6n+1){--bgp:url(/assets/cine/sc/tv-m.webp)}
+.after>section.chap:nth-of-type(6n+2),.after>section.band:nth-of-type(6n+2){--bgp:url(/assets/cine/sc/aerialc-m.webp)}
+.after>section.chap:nth-of-type(6n+3),.after>section.band:nth-of-type(6n+3){--bgp:url(/assets/cine/sc/tablet-m.webp)}
+.after>section.chap:nth-of-type(6n+4),.after>section.band:nth-of-type(6n+4){--bgp:url(/assets/cine/sc/lperm-m.webp)}
+.after>section.chap:nth-of-type(6n+5),.after>section.band:nth-of-type(6n+5){--bgp:url(/assets/cine/sc/smscene-m.webp)}
+.after>section.chap:nth-of-type(6n),.after>section.band:nth-of-type(6n){--bgp:url(/assets/cine/sc/rack-m.webp)}
+.after>section#tour{--bgp:url(/assets/cine/sc/aerialc-m.webp)}
+.after>section#ch-lights{--bgp:url(/assets/cine/sc/lperm-m.webp)}
+.after>section#ch-cams{--bgp:url(/assets/cine/sc/mountc-m.webp)}
+.after>section#ch-door{--bgp:url(/assets/cine/sc/door-m.webp)}
+.after>section#ch-inside{--bgp:url(/assets/cine/sc/smscene-m.webp)}
+.after>section#ch-net{--bgp:url(/assets/cine/sc/ap2-m.webp)}
+.after>section#services{--bgp:url(/assets/cine/sc/tv-m.webp)}
+.after>section#software{--bgp:url(/assets/cine/sc/tablet-m.webp)}
+.after>section#ch-c-sys{--bgp:url(/assets/cine/sc/rack-m.webp)}
+.after>section#ch-c-ind{--bgp:url(/assets/cine/sc/kitchen-m.webp)}
+/* reduced motion shows the brand marquee as a plain list: show it once, not twice */
+.rm .mq .brands[aria-hidden="true"]{display:none}
+/* v22.16 scroll cost (Emil Kowalski's animation-performance check, Dec 12): a frosted-glass blur over a big panel is redrawn on
+   every scroll frame. Phones and tablets (no mouse) and slow computers (film-lite) get the same panels without the live blur;
+   the panels are already 72-80% dark, so they look the same. Small glass chips keep their blur. */
+@media (hover:none),(max-width:900px){
+  .after>section.svc14>.wrap,.rq23{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .after>section.svc14>.wrap{background-color:rgba(6,18,52,.55)}
+  .rq23{background:linear-gradient(160deg,rgba(18,32,70,.92),rgba(10,22,54,.9))!important}
+}
+.film-lite .after>section.svc14>.wrap,.film-lite .rq23{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* v22.17 layout shift: the counting numbers (0 -> 14) changed width while counting and nudged the line; fixed width now */
+b[data-count]{display:inline-block;font-variant-numeric:tabular-nums;min-width:var(--cw,1ch)}
+/* v22.17 FAQ (Matt: "FAQ smooth with sharp visuals"): answers slide open instead of snapping (Chrome/Edge; others open as before),
+   and wide screens get the full-size picture behind the questions instead of the half-size one */
+@supports (interpolate-size:allow-keywords){
+  .faq{interpolate-size:allow-keywords}
+  .faq details::details-content{block-size:0;overflow:hidden;opacity:0;transition:block-size .38s cubic-bezier(.2,.8,.2,1),opacity .28s ease,content-visibility .38s allow-discrete}
+  .faq details[open]::details-content{block-size:auto;opacity:1}
+}
+@media (prefers-reduced-motion:reduce){.faq details::details-content{transition:none}}
+@media (min-width:1100px){
+  .faqband{background-image:linear-gradient(180deg,rgba(5,13,36,.92) 0%,rgba(5,13,36,.62) 18%,rgba(5,13,36,.62) 82%,rgba(5,13,36,.92) 100%),url(/assets/cine/sc/tablet.webp)}
+}
+.faqband .faqcall{max-width:none;margin:18px auto 0;text-align:center}
+html{overflow-x:clip}   /* v22.19 hallmark audit: html and body both clip sideways overflow (body already did) */

@@ -1,0 +1,17 @@
+v20 - Dec 6 2026 (Matt, 12:50 PM: "please recheck what i said and why are you still only using higgsfield when i gave a bunch of other options
+in the clean up chat"; 1:00 PM: "why do you have the note of that everything is ai generated get rid of that")
+
+RECHECK: v19 used two things from Matt's new list (site picker, blind review) and skipped the free 3D options the picker names for a tech company.
+v20 uses one mechanic from the list: the free GetLayers "Flow Wave" 3D scene (free layer, commercial licence), looked at in Matt's Chrome and
+rebuilt from its preview in Piets blue. No files, no credits, no account, no vendor code copied.
+
+WHAT CHANGED
+ scene.js   - flow(): a real-time 3D field of signal dots (22 rows in perspective, moving with the scroll) is the world behind every ordinary
+              section; it rises from the bottom edge with the first section (sharp seam). The soft close-up photos are no longer used there.
+ one.css    - footer in the same lighter blue (an older rule was winning before); quote form section sits on the dot field; phone closing scene
+              shows one button; outline stroke off the big PIETS; .scn-ai hidden.
+ v18post.py - noai20(): every AI note on or beside a picture is taken out of the built pages (106 in the pages + the menu note at its source).
+ build.py   - the one small line at the bottom of each page now reads "The pictures on this site are AI-generated examples, not real homes,
+              businesses or people." (Matt's standing low-key AI line; kept on purpose.)
+ v14parts   - home services: the AI line removed.
+ vidIQ balance read: 130 credits, a picture costs 12 to 28. Not spent (needs Matt's yes).

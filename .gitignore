@@ -4,3 +4,9 @@ server/data/
 server/.env
 templates/out/*.pdf
 templates/out/*.jpg
+
+# the hub screens are copied here when the site is built (source: hub/app)
+public/hub/
+
+# demo site files are copied here when the site is built (source: hub/sites)
+public/hub-sites/

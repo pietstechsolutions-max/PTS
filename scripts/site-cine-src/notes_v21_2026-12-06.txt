@@ -1,0 +1,149 @@
+v21 - Dec 6 2026 (Matt, 6:51 PM: "go look over my website make improvements, improve the website builder and design studios for the
+cameras and lighting based of all the new skills i gave you and make everything real and also test and confirm everything works from
+start to finish and make sure its just not a test demo"; 7:37 PM: "i want my menu and task bar to be glassy instead of that solid blue
+color ... check all my other saved videos")
+
+WHAT CHANGED
+ Design Studio  - design-studio.html and lighting.html now hold the real tool (assets/cine/tools21/studio21.js): the visitor's own photo
+                  (or one of two sample pictures), cameras placed and aimed by hand, roofline lights drawn point by point, Save The Picture,
+                  Send It To Piets (POST /api/leads with the picture attached as design.jpg). The old "open the demo" band and the page
+                  design-studio-demo.html are retired (copy kept in the cloud workspace archive; /design-studio-demo redirects to /design-studio#studio).
+ Website Builder- websites.html holds the real builder (assets/cine/tools21/builder21.js): 4 steps, the visitor's logo and photos, the demo
+                  site built on the page by the existing Site Studio engine, sent to the office through /api/site-demo and /api/site-intake.
+                  websites-demo.html is retired (/websites-demo redirects to /websites#build).
+ api/leads.js   - takes an optional picture (JPEG or PNG data URL under 2.9 MB) and attaches it to the office email.
+ vercel.json    - the two redirects above; /coverage no longer points at the retired studio mode.
+ Glass menu     - one.css v21 block: the menu pill, the Residential / Commercial tabs, the scrolled top band, the open menu and the phone
+                  bottom bar are frosted glass (backdrop blur + light edge) instead of solid blue. Falls back to the solid look where a
+                  browser has no backdrop blur, on slow screens (film-lite) and for people who ask for less transparency.
+ Glass bug found in real Chrome - the bar had view-transition-name always on (site.css). An element with that name is a backdrop root, so
+                  nothing inside the bar could blur the page behind it: the "glass" was only a tint. site.js and shell14.js (from
+                  mkshell15.py) now keep the name only while a page change runs. Proof: scripts/site-cine-src/v21/vt21.py.
+
+TESTS (cloud workspace, headless Chrome, local copy of the site with the real /api code and a local mail catcher - nothing left the machine)
+ t_studio21.py   /design-studio 1440 and 768, /lighting 390 : ALL PASS (first tap to the office email with the picture attached)
+ t_builder21.py  1440, 390, 390 with the office API cut off  : ALL PASS (demo built, two office emails, honest failure text)
+ t_forms21.py    55 pages with a quote form                  : 55 said sent, 55 emails arrived
+ Real Chrome (Matt's): glass menu, open menu, Design Studio (place and remove a camera, Lighting mode), Website Builder first step: looked at.
+
+NOT TESTED
+ The new tools on the real host (the Vercel preview asks for a Vercel login). Real iPhone, Safari on a Mac, Firefox.
+ Whether the page-change fade still keeps the bar still in real Chrome was checked by script only (name comes back at pageswap), not by eye.
+
+Sources for this round: scripts/site-cine-src/v21/.
+
+AFTER THE FIRST BLIND REVIEW (verdict "fix", 8 items)
+ builder21.js   - the demo shows only what the owner typed or uploaded: the engine's sample overlays (live camera badge, job card, counters,
+                  claim chips) are hidden by a style block added to the demo page; its header fits a phone. Error lines clear the moment
+                  the field is right. Business-type chips in Title Case.
+ studio21.js    - after Send the "Sent. We Have Your Design." box is brought into view (on a phone the screen was left on an empty stretch).
+ tools21.css    - plan cards centered; the page stops below the menu when it jumps to a tool.
+ Wording        - one Title Case style (small words lower: "Save the Picture", "Send It to Piets").
+ build-blog.js  - noDashes(): one pass at the end of the build takes em and en dashes out of the wording of every page (styles and page
+                  scripts left alone, search data blocks included). Checked: 0 left on 69 pages, 212 search data blocks still parse.
+ one.css        - open menu and scrolled band a little lighter so the page's shapes show through; a soft dark backing keeps the moving
+                  dots off the words of the closing block.
+ Not changed    - form labels stay left-aligned above their boxes, the same as the quote form on the live site. The look of the generated
+                  demo site itself (the Site Studio engine's own layout) is not rebuilt in this round.
+
+AFTER THE SECOND BLIND REVIEW (verdict "fix": 4 of 8 resolved, 4 partial; the loop stops at two rounds)
+ one.css        - the top band stays frosted glass while the menu is open (blur on the band's own layer, never on the bar itself, so the
+                  open menu can still blur the page); stronger shadow under the menu words. NOT re-reviewed.
+ Still open     - form labels left-aligned (same as the live quote form; owner's call); the moving dots still touch the small label of
+                  the closing block at 1440; the generated demo keeps the engine's own layout and sentence-case buttons ("Free quote");
+                  phone numbers can wrap in the Sent box on a phone; small cyan labels over light parts of a photo.
+
+PASS 2 (Matt, 9:06 PM: "GO MAKE SURE TO REREAD EVERYTHING FIX ANY MISTAKES MAKE IMPROVEMENTS AND TEST EVERYTHING"; 9:14 PM: "THERE SHOULD
+ALSO BE A LOGIN FOR CLIENTS ON THE TOP OF THE SITE...")
+ Client Login   - a glass "Client Login" link in the top bar of every page (build.py header), computer and phone, opening /hub (the client
+                  hub sign-in). In the demo copy it opens the hub preview. Tested at 20 window widths on 3 kinds of page: nothing overlaps
+                  or leaves the window (scripts/site-cine-src/v21/login21.py). While the hub is shut on the host, signing in says
+                  "Client sign-in is not open yet. Call or text 631-871-5957 and we will help you right now." (hub/api.js).
+ Open items from the second review, fixed: form labels centered (tools and the quote form on every page); the closing block's words sit
+                  on a solid card so the moving dots never cross them; phone numbers never wrap in the Sent messages; the demo site's
+                  buttons and menu in Title Case; small picture labels readable over a light photo; the studio picture stays in view
+                  while the controls scroll; upload boxes have an icon.
+ Third blind review (verdict "fix"): found the glass going see-through-sharp for a moment each time the bar came back. Cause: the bar
+                  faded in (opacity), and a part-faded bar cannot blur the page. Now it slides in at full strength (one.css). Also: lighter
+                  band, Client Login is its icon between 1081 and 1240 wide, "Free estimates" and other unasked claims removed from the
+                  demo ticker, the hub sign-in has a glass bar and a centered label. Phone menu open at 390 looked at: glass, readable.
+ Still open     - the generated demo keeps the Site Studio engine's own layout; empty space under the studio picture on a wide screen;
+                  on a phone the bar plus the bottom dock take about a quarter of the screen while a tool is in use.
+
+ Demo Review (hub, Dec 6 2026 night; owner's ask at 10:09 PM and 10:10 PM)
+                - New: hub/review.js (rules), hub/app/review.js (screens), three tables (demos, demo_notes, demo_old), hub test 10.
+                - A client signs in, opens the demo for 24 hours, points at any part of the page and says what is wrong, adds
+                  Add This / Change This / This Is Missing notes, sends them. Every sent note waits for the owner (Approve,
+                  Decline, Mark Done). A fixed page waits as After next to Before; the owner picks. Block Access Now shuts it at once.
+                - The demo runs in a boxed-in frame served from /api/hub?__p=demo-page&t=<pass> (30 minute pass). The hub page rule
+                  in vercel.json and hub/dev-server.js now allows framing its own address (frame-src 'self' https:).
+                - Mistakes found by the browser test and fixed: the frame was refused by the hub's own page rule; hidden choice
+                  inputs made the page 2,516 px wide at 1440; Send did not say it went; a sent note could still be taken back.
+                - Tests: scripts/site-cine-src/v21/t_review21.py (practice hub) and t_reviewprev21.py (click-through preview),
+                  1440, 768 and 390. Never run on the website host: the hub is shut there until its database is connected.
+ Demo Review, blind review round 1 (verdict "fix", 8 items) and what changed
+                - Phone and tablet: the pointed-at form is a sheet at the bottom of the screen, the picked part is scrolled into view
+                  above it and outlined; the frame is as tall as the screen allows and says it scrolls.
+                - Pins sit beside their part (never on words) in the brand purple; the picked part is outlined until the note is saved.
+                - Before and After scroll together; on phone and tablet a Before / After switch flips them in place, the two
+                  decision buttons stay in view. Approved notes box grows with its text and has Copy The Notes.
+                - Little messages show in the top bar (they sat on Send and Approve). Top bar is a deeper navy glass (it went grey
+                  over white cards); the phone bottom bar is glass; a cyan-to-purple bar under every small label and status headline.
+                - One instruction on the client screen; blocked shows one clear way back in; See The Client's Page; status card centered.
+                - Your Demo is first on the client home; Today counts the demo notes and shows them first.
+                - Cause worth remembering: a parent with an entrance move (transform) pins a fixed sheet to itself, not to the screen.
+                  A frame that is off screen does not report its scrolling (the test scrolls it into view first).
+ Demo Review, blind review round 2 (verdict "fix": 6 of the 8 round 1 items resolved, 2 partial) and what changed after it
+                - A tool bar (Point At Something, and Send N Notes while notes are unsent) stays in view under the top bar.
+                - On phone and tablet the page box shrinks to end above the form sheet, so the picked part is never under it.
+                - Top bar and phone bar hold their navy over white cards. The little message lies exactly over the top bar.
+                - Status headlines in Title Case, "pick" in place of "tap", Approve and Decline at the right on wide screens,
+                  demo cards as wide as the tiles on tablet, purple rule on the sign-in page.
+                - These last changes were tested (three sizes) and looked at, but not seen by a third reviewer (two rounds is the limit).
+                - Cause worth remembering: scrollIntoView inside a frame also scrolls the page around the frame.
+
+ Client Hub LOOK v2 "Control Room" (Dec 7 2026, 12:10 AM). The owner rejected the first look ("background, layout, no automation or 3d").
+                - Call: FRESH on the look only. The hub is an app with real logic, so its markup and rules stay; the look was redone.
+                - New world: deep navy to navy-purple with a live 3D signal field (hub/app/field.js, one WebGL draw call of points in real
+                  perspective, leans with the pointer and the scroll, about 30 pictures a second, steps itself down on slow screens,
+                  still picture when 3D is off). Glass panels, tiles that lean in 3D toward the pointer, a rotating ring on the status
+                  ball, blocks swing in, tile numbers count up, signature cyan-blue-purple on every action. Bills stay white paper.
+                - Layout: 1,180 px wide, panels sit two across on a computer, floating glass dock on the phone.
+                - Three directions on paper: A Control Room (built), B glass over a real job photo, C light studio with a 3D device hero.
+                - Blind review (old against new): "better: yes", verdict "fix" (8 items). All 8 worked on and looked at; not re-reviewed.
+                - Tests on the new look: hub 10 pass; t_review21 at 1440, 768, 390; t_reviewprev21 at 1440, 390. Captures: cap_hub22.py.
+
+ Client Hub LOOK v3 "the website's own pictures" (Dec 7 2026, after midnight). The owner rejected look v2 too ("use things that are closer
+                to my website or completely redesign it"), then said of v3: "that is way better i can work this".
+                - Every screen sits on one of the website's own scene pictures (/assets/cine/sc) in 2.5D: the picture's depth copy moves
+                  near things more than far things with the pointer or the scroll (hub/app/field.js, drawn only when something changes,
+                  pictures cross-fade between screens, plain picture when 3D is off). Giant white centered words on the picture.
+                - The four home tiles are pictures. Frosted glass cards. The sign-in card is real see-through glass (his ask).
+                - The "See it as" / practice note moved from the top of the page to the bottom (his ask).
+                - New wording on every screen (his ask): Client Login, 1 Item Needs Attention, Today's Priorities, Support Tickets,
+                  Pin a Note, Submit Feedback, Draft / Submitted, Publish New Version, and so on. Server labels and tests follow.
+                - Blind review of v3 (old looks against new): "better: yes", verdict "fix" (8 items: words on top of pictured screen text,
+                  faint menu and small text, dark sign-in, grey rooms, picture mismatches). Worked on: pictures with plain middles
+                  (track, lbiz, sup_van, door, ds_laptop, apt, fhq_van, office), solid menu back, lighter dimming. Not re-reviewed.
+                - A rectangle seen over the demo frame in test-browser captures does not show in the owner's real Chrome.
+
+Dec 7 2026, 1:15 AM  Client Hub look v3.1 (owner, 12:54 AM: the van picture has to go, "the phone was better", top bar glassy or flowing with the website)
+                - No van pictures left in the hub. Sign-in is back on the phone picture (`phone`). Support sits on `mount`
+                  (a camera going up under a lit roofline). Office tickets sits on `bench` (a repair on the bench).
+                  Tried first and dropped: `sup_night`, `fhq_office` (pictured monitor text behind the headline).
+                - Top bar, tab pill and the phone dock are clear glass with the website bar's own recipe (LOOK v3.1 at the end of
+                  hub.css), with solid fallbacks for no backdrop-filter, reduced transparency and slow devices (fx-lite).
+                - A deeper shade sits behind the sign-in words, because they lie on the pictured phone screen.
+                - Menu tab "Help" is now "Support", the same word as its page. Sign-in chips: Billing, Support.
+                - New script: v21/cap_signin25.py (sign-in screen on candidate pictures, wide and phone).
+                - Blind review round 1 of v3.1 (against v3): "better: yes", verdict "fix" (8). Worked on: the top bar is now clear
+                  at the top of a page and smoked glass once content scrolls under it (html.scrolled, set in field.js), so white
+                  bills under it keep the logo and phone readable; deeper shade behind phone headlines; list rows centered on
+                  phones; long headlines wrap in even lines; office tickets on `nf_cable` (the bench photo had a smear), demo
+                  review and the home demo card on `ds_tablet` (brighter and sharper than `ds_laptop`); sign-in words get a
+                  soft masked blur behind them; code step labels centered. The box over the demo frame is a test-browser
+                  capture fault: it is not there in the owner's real Chrome (checked 1:32 AM on the published preview).
+                - Blind review round 2: "better: yes", verdict "fix" (6 of the 8 resolved, 2 partial, 8 new notes). The loop stops at
+                  two rounds. Worked on after it, not reviewed again: demo review on `loc_cap` (a sharp main-street picture, the
+                  tablet photo hid its only sharp part behind the words); the home demo card is plain frosted glass; device rows
+                  centered on phones; phone numbers never break across lines; the sign-in picture is dimmed less.
