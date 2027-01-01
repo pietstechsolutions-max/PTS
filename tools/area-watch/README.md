@@ -43,6 +43,19 @@ None of them proves the real link works. For that, open the real link in a real 
 - Local live cams (`LOCAL`, `#localwrap`): 11 beach, harbor and village cams in Matt's towns run by Hamptons.com (they are links: each opens their page with their own live player). The list was read from hamptons.com/all-live-cameras on Jan 1 2027.
 - Seeing the page with real data without Vercel: the GitHub repo is public, so `https://html-preview.github.io/?url=https://github.com/pietstechsolutions-max/PTS/blob/<commit>/public/area-watch.html` shows any commit. The cloud browser has no 3D graphics, so it shows the flat map there.
 
+## The black map on Jan 1 2027, and the rule it left behind
+- What happened: from v6 (10:37 AM) until 12:35 PM the real link showed a black map with dots. The site build (`scripts/build-blog.js`, `cleanUrls()`) runs over every page in `public/`, scripts included, and removes a "/" that ends an address right before a quote, `?` or `#`. It turned `".../ArcGIS/rest/services/"` into `".../ArcGIS/rest/services"`, so every satellite picture address was wrong. The un-built file (and the GitHub mirror, and every test here) was fine, so nothing caught it.
+- The fix: no address in the page ends with "/" before a quote (`ESRI` has no trailing slash; the paths start with one).
+- The rule: **the page must come out of the site build unchanged.** `node tools/area-watch/check_build.mjs` runs the site's own `cleanUrls()` and `noDashes()` over the page and fails if they would change anything. Run it before every push. The build also adds one line to the head (`/assets/js/fieldhq-intake.js`); that is expected.
+- `test_mock.py` now checks every map picture address the page asks for (`TILE_OK`), and `AW_PAGE=/path/to/built/area-watch.html` runs any of the three test files against the page as the build leaves it.
+
+## Radio areas (v8, Jan 1 2027, after Matt's 12:27 PM note)
+- His words: "circle in different colors for the radio and where the radio covers ... search which ever area or click on what ever area and only listen to the coverage in that specific area".
+- What is drawn (`areaList()`, `areasDraw()`): one circle for each of the 19 towns, at the town's centre, about 2.1 km around it. One colour for each police radio that covers it: Riverhead Town Police blue, Suffolk Police 7th Precinct lilac, Southampton Town Police green (`AREA`). A big dashed circle with a name tag shows each radio's whole area; it is the smallest circle around that radio's towns plus a margin. **These are not official borders**, and the page says so.
+- What a click does (`pickArea()`, `areaAt()`): a click on a town circle leaves only that town on the scanner. A click on an area's name (on the map, or under the Listen button) leaves only that area's towns. "+ All my towns" brings them all back. Typing one of the 19 towns, or pressing its "+" chip, now narrows to it too (it used to be added next to "All my towns", which changed nothing).
+- Towns added by search get a plain circle (no colour) where the map search found them.
+- Not done yet: real borders (precinct and fire district shapes), the other 130 Suffolk places (they need coordinates), other counties.
+
 ## Where the live cameras come from (checked Jan 1 2027)
 - Road cameras: New York State's own 511 map feed, `api-511x-nysdot.carsprogram.org/cameras/map-features` (2,902 cameras statewide, no key). NYSDOT ones play live video (HLS), NYC DOT ones send a fresh picture.
   The documented 511NY developer API (`511ny.org/api/getcameras?key=`) needs a free key. A key cannot sit in a public page, so using it would need a small server.

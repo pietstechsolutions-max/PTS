@@ -14,7 +14,7 @@ from gi.repository import Gtk, GLib, WebKit2
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from mock_server import MOCK
-PAGE = HERE.parents[1] / "public" / "area-watch.html"
+PAGE = pathlib.Path(os.environ.get("AW_PAGE") or HERE.parents[1] / "public" / "area-watch.html")
 LEAF = HERE / "node_modules" / "leaflet" / "dist"
 MAPL = HERE / "node_modules" / "maplibre-gl" / "dist"
 IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"

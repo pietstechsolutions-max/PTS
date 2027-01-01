@@ -74,6 +74,7 @@ Phone (700px and under)
 - Dots: live road cameras are amber with a white ring. Plate readers are plain light dots with a dark ring. The picked spot gets a ring. A small two-item key sits on the map.
 - Live pictures on the map (v7): small glass cards (112px, 92px on a phone) with the camera's real picture, its name, a red live dot and a short stem down to the camera. Never more than 16, never overlapping, never under a panel. No fake or placeholder pictures: a camera with no picture gets no card.
 - Two views: Scanner (panel + strip) and Camera map (full map, a small "Find a camera" glass box top left, live view panel up to 560px wide on the right). The switch is one pill in the bar; the chosen side uses the amber fill.
+- Radio areas (v8): see-through coloured circles under the dots, one colour for each police radio (blue `#5BB8FF`, lilac `#D5A6FF`, green `#62D992`); picked towns are stronger (fill 0.28, line 2.4px), the rest light (fill 0.1). Each radio's whole area is a big dashed circle with a small glass name tag. These three are data colours for the map only, never used for buttons or panels.
 - Not too dark: the satellite picture is lifted a little (brightness floor 0.11, saturation +0.14; the flat map uses brightness 1.22) so water is not near-black, and the edge shading is light.
 
 ## The detail panel (the "context")

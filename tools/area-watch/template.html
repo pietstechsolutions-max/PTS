@@ -135,7 +135,11 @@ body.detail-open #strip{right:444px}
 #striprow .tile{flex:0 0 178px}
 #strip.min{left:auto;padding:6px}#strip.min #striprow,#strip.min h2,#strip.min .c2,#strip.min #wallbtn{display:none}#strip.min .shead{margin:0}
 #mapkey{position:fixed;z-index:998;top:80px;top:calc(80px + env(safe-area-inset-top));left:404px;display:flex;gap:13px;padding:7px 13px;border-radius:999px;font:600 11.5px/1 var(--head);letter-spacing:.2px;color:#fff;background:rgba(16,18,24,.6);border:1px solid var(--line);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);pointer-events:none}
-#mapkey span{display:inline-flex;align-items:center;gap:6px}#mapkey span[hidden]{display:none}#mapkey i{width:10px;height:10px;border-radius:50%;flex:none}#mk1 i{background:#FFB066;box-shadow:0 0 0 1.5px #fff}#mk2 i{background:#F1F3F6;box-shadow:0 0 0 1.5px #14161c}
+#mapkey span{display:inline-flex;align-items:center;gap:6px}#mapkey span[hidden]{display:none}#mapkey i{width:10px;height:10px;border-radius:50%;flex:none}#mk1 i{background:#FFB066;box-shadow:0 0 0 1.5px #fff}#mk2 i{background:#F1F3F6;box-shadow:0 0 0 1.5px #14161c}#mk3 i{background:rgba(91,184,255,.32);box-shadow:0 0 0 1.5px #5BB8FF}
+.zwrap{width:0;height:0}
+.zlab{position:absolute;left:0;bottom:5px;transform:translateX(-50%);white-space:nowrap;display:inline-flex;align-items:center;gap:6px;min-height:0;padding:6px 11px 6px 9px;border-radius:999px;font:600 11px/1 var(--head);color:#fff;background:rgba(18,15,12,.74);border:1px solid var(--line2);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);cursor:pointer}
+.zlab i{width:9px;height:9px;border-radius:50%;flex:none}.zlab:hover{border-color:var(--amber)}
+#areabox{margin-top:12px;padding-top:11px;border-top:1px solid var(--line)}#arealeg{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#arealeg .chip{font-size:11.5px}
 /* view switch in the bar */
 .seg{display:inline-flex;flex:none;padding:3px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05)}
 .seg button{min-height:34px;padding:6px 14px;border:0;background:transparent;color:var(--dim);font:600 12.5px/1 var(--head);border-radius:999px;white-space:nowrap}
@@ -269,7 +273,7 @@ body.detail-open #map .maplibregl-ctrl-top-right{right:434px}
 <div id="vig" aria-hidden="true"></div>
 <div id="camfind"><input id="camq" type="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Find a camera: road or place" aria-label="Find a live camera by road or place"><div id="camres"></div><div id="camhint"></div><button id="wallbtn4" class="linkbtn" type="button">See every live camera as pictures</button></div>
 <div id="tip" hidden></div>
-<div id="mapkey" aria-hidden="true"><span id="mk1"><i></i>Live camera</span><span id="mk2"><i></i>Plate reader</span></div>
+<div id="mapkey" aria-hidden="true"><span id="mk1"><i></i>Live camera</span><span id="mk2"><i></i>Plate reader</span><span id="mk3" hidden><i></i>Radio area</span></div>
 <div id="nomap">The map could not load right now. The radio and the live cameras still work.</div>
 <header id="bar"><a class="logo" href="#" id="home">PIET <b>Area Watch</b></a><span class="tag0">Live radio + live cameras</span><div class="seg" id="mode" role="group" aria-label="View"><button type="button" data-m="scan" aria-pressed="true">Scanner</button><button type="button" data-m="map" aria-pressed="false">Camera map</button></div><span class="onair" id="onair"><i></i><span id="onairtxt">Ready</span></span><a class="ph" href="tel:+16318715957"><small>24/7</small>631-871-5957</a></header>
 <main id="panel" class="s-half">
@@ -291,6 +295,7 @@ body.detail-open #map .maplibregl-ctrl-top-right{right:434px}
   <div class="chips" id="kindchips"></div>
   <details id="chanwrap"><summary id="chansum">Channels</summary><div class="chips" id="chanchips" aria-label="Channels you are listening to"></div></details>
   <div id="gaps" class="tiny"></div>
+   <div id="areabox" hidden><div class="tiny">Each coloured circle on the map is a town the radio covers. Click a circle, or a name below, to hear only that area.</div><div id="arealeg"></div></div>
  </section>
  <section class="card" id="recentcard" hidden>
   <h2>Just played</h2><ul id="recent"></ul>
@@ -328,7 +333,7 @@ body.detail-open #map .maplibregl-ctrl-top-right{right:434px}
   <details id="allwrap"><summary>All channels on this server <span id="alln"></span></summary>
    <input id="allfilter" placeholder="Filter: town, department, channel" aria-label="Filter channels"><div id="alllist"></div></details>
  </details>
- <div class="foot"><b>Questions? We're here 24/7.</b> Piets Technology Solutions &middot; <a href="tel:+16318715957" style="color:inherit">631-871-5957</a> &middot; pietstechsolutions.com<br>Radio comes from the server shown above and stops if that server is down. Camera spots are public community data and can be incomplete. Not for emergencies: call 911. Map and search &copy; OpenStreetMap contributors, imagery &copy; Esri. Much of this was built with AI. Spot a mistake? Tell Matt. v7 preview.</div>
+ <div class="foot"><b>Questions? We're here 24/7.</b> Piets Technology Solutions &middot; <a href="tel:+16318715957" style="color:inherit">631-871-5957</a> &middot; pietstechsolutions.com<br>Radio comes from the server shown above and stops if that server is down. Camera spots are public community data and can be incomplete. Not for emergencies: call 911. Map and search &copy; OpenStreetMap contributors, imagery &copy; Esri. Much of this was built with AI. Spot a mistake? Tell Matt. v8 preview.</div>
  </div>
 </main>
 <section id="strip" hidden aria-label="Live cameras">
@@ -457,20 +462,26 @@ function initMap(){const gl=window.maplibregl;if(!gl)return init2D();
  map.addControl({onAdd(){const d=el("div","maplibregl-ctrl maplibregl-ctrl-group"),b=el("button","basebtn","Street map");b.type="button";b.id="basebtn";b.setAttribute("aria-label","Switch between the satellite picture and a street map");
    b.onclick=()=>{satOn=!satOn;b.textContent=satOn?"Street map":"Satellite";["sat","lab"].forEach(i=>map.setLayoutProperty(i,"visibility",satOn?"visible":"none"));map.setLayoutProperty("osm","visibility",satOn?"none":"visible")};d.append(b);this._d=d;return d},onRemove(){this._d.remove()}},"top-right");
  map.addControl(new gl.AttributionControl({compact:true}),"bottom-right");
- let up=false;const ready=()=>{if(up)return;up=true;["wedge","lpr","cams"].forEach(s=>map.addSource(s,{type:"geojson",data:EMPTY}));
+ let up=false;const ready=()=>{if(up)return;up=true;["areas","wedge","lpr","cams"].forEach(s=>map.addSource(s,{type:"geojson",data:EMPTY}));
+  const isK=k=>["==",["get","kind"],k],onA=(a,b)=>["case",["==",["get","on"],1],a,b];
+  map.addLayer({id:"zone-fill",type:"fill",source:"areas",filter:isK("zone"),paint:{"fill-color":["get","color"],"fill-opacity":onA(0.08,0.03)}});
+  map.addLayer({id:"zone-line",type:"line",source:"areas",filter:isK("zone"),paint:{"line-color":["get","color"],"line-width":1.4,"line-opacity":0.8,"line-dasharray":[3,3]}});
+  map.addLayer({id:"area-fill",type:"fill",source:"areas",filter:isK("town"),paint:{"fill-color":["get","color"],"fill-opacity":onA(0.28,0.1)}});
+  map.addLayer({id:"area-line",type:"line",source:"areas",filter:isK("town"),paint:{"line-color":["get","color"],"line-width":onA(2.4,1.2),"line-opacity":onA(1,0.65)}});
   map.addLayer({id:"wedge",type:"fill",source:"wedge",minzoom:12,paint:{"fill-color":"#F1F3F6","fill-opacity":0.2}});
   map.addLayer({id:"lpr",type:"circle",source:"lpr",paint:{"circle-radius":["interpolate",["linear"],["zoom"],7,2.2,11,4.2,15,7],"circle-color":"#F1F3F6","circle-opacity":0.96,"circle-stroke-color":"#14161c","circle-stroke-width":1.2}});
   map.addLayer({id:"cams-glow",type:"circle",source:"cams",paint:{"circle-radius":["interpolate",["linear"],["zoom"],7,8,11,13,15,20],"circle-color":"#FFB066","circle-opacity":0.34,"circle-blur":0.8}});
   map.addLayer({id:"cams",type:"circle",source:"cams",paint:{"circle-radius":["interpolate",["linear"],["zoom"],7,4.2,11,7,15,10.5],"circle-color":"#FFB066","circle-stroke-color":"#fff","circle-stroke-width":1.6}});
-  mapOk=true;lprDraw();lprFilter();camsDraw();fit();roadLine();setTimeout(pinsDraw,calm?200:2300)};
+  mapOk=true;lprDraw();lprFilter();camsDraw();areasDraw();fit();roadLine();setTimeout(pinsDraw,calm?200:2300)};
  /* the dots go on as soon as the map's own setup is done; they do not wait for every satellite picture (slow on a weak connection) */
  if(map.isStyleLoaded())ready();else{map.once("style.load",ready);map.once("load",ready)}
  map.on("moveend",()=>{clearTimeout(ovTimer);ovTimer=setTimeout(moreCams,900);roadLine();if(!tags.length)stripDraw();if(drifting)drifting=false;else pinsDraw();setTimeout(drift,0)});
  map.on("click",e=>{if(!mapOk)return;const p=e.point,r=PH()?14:10,box=[[p.x-r,p.y-r],[p.x+r,p.y+r]];
   let f=RC.on?map.queryRenderedFeatures(box,{layers:["cams"]})[0]:null;if(f)return openCam(String(f.properties.id));
-  f=lprOn?map.queryRenderedFeatures(box,{layers:["lpr"]})[0]:null;if(f)return openLpr(Number(f.properties.i));if(sel)closeDetail()});
- map.on("mousemove",e=>{if(!mapOk)return;const f=map.queryRenderedFeatures(e.point,{layers:["cams","lpr"]})[0],tp=$("tip");map.getCanvas().style.cursor=f?"pointer":"";
-  const c=f&&f.layer.id==="cams"?RC.byId[f.properties.id]:null;if(c){tp.textContent=c.n+" \u00B7 click to watch";tp.style.left=e.point.x+"px";tp.style.top=e.point.y+"px";tp.hidden=false}else tp.hidden=true});
+  f=lprOn?map.queryRenderedFeatures(box,{layers:["lpr"]})[0]:null;if(f)return openLpr(Number(f.properties.i));if(sel)return closeDetail();pickArea(areaAt(e.lngLat.lat,e.lngLat.lng))});
+ map.on("mousemove",e=>{if(!mapOk)return;const f=map.queryRenderedFeatures(e.point,{layers:["cams","lpr"]})[0],tp=$("tip"),c=f&&f.layer.id==="cams"?RC.byId[f.properties.id]:null,h=f||sel?null:areaAt(e.lngLat.lat,e.lngLat.lng),
+   txt=c?c.n+" \u00B7 click to watch":h?h.town.n+" \u00B7 click to hear only this area":"";map.getCanvas().style.cursor=f||h?"pointer":"";
+  if(txt){tp.textContent=txt;tp.style.left=e.point.x+"px";tp.style.top=e.point.y+"px";tp.hidden=false}else tp.hidden=true});
  map.on("mouseout",()=>{$("tip").hidden=true});
  const hand=()=>{userAt=Date.now()};["mousedown","touchstart","wheel","keydown"].forEach(t=>map.getContainer().addEventListener(t,hand,{passive:true}));
  setInterval(drift,3000)}
@@ -484,10 +495,10 @@ function init2D(){const no=()=>{$("map").style.display="none";$("nomap").style.d
    osm=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap contributors"});
   const B=L.Control.extend({onAdd(){const d=L.DomUtil.create("div","leaflet-bar"),b=el("button","basebtn","Street map");b.type="button";b.id="basebtn";L.DomEvent.disableClickPropagation(d);
     b.onclick=()=>{satOn=!satOn;b.textContent=satOn?"Street map":"Satellite";if(satOn){flat.removeLayer(osm);sat.addTo(flat);lab.addTo(flat)}else{flat.removeLayer(sat);flat.removeLayer(lab);osm.addTo(flat)}};d.append(b);return d}});new B({position:"topright"}).addTo(flat);
-  fLpr=L.layerGroup().addTo(flat);fCams=L.layerGroup().addTo(flat);
+  flat.createPane("areas");flat.getPane("areas").style.zIndex=350;flat.getPane("areas").style.pointerEvents="none";fAreas=L.layerGroup().addTo(flat);fLpr=L.layerGroup().addTo(flat);fCams=L.layerGroup().addTo(flat);
   flat.on("moveend",()=>{clearTimeout(ovTimer);ovTimer=setTimeout(moreCams,900);roadLine();if(!tags.length)stripDraw();pinsDraw()});
-  flat.on("click",()=>{if(sel)closeDetail()});
-  mapOk=true;lprDraw();camsDraw();fit();roadLine();setTimeout(pinsDraw,1200)};
+  flat.on("click",e=>{if(sel)return closeDetail();pickArea(areaAt(e.latlng.lat,e.latlng.lng))});
+  mapOk=true;lprDraw();camsDraw();areasDraw();fit();roadLine();setTimeout(pinsDraw,1200)};
  if(window.L)return go();
  const u="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min",l=document.createElement("link");l.rel="stylesheet";l.href=u+".css";document.head.append(l);
  const s=document.createElement("script");s.src=u+".js";s.onload=go;s.onerror=no;document.head.append(s)}
@@ -572,6 +583,34 @@ function pinsDraw(){clearTimeout(pinT);pinT=setTimeout(()=>{if(!mapOk)return;con
     if(r[0]<pad.left-8||r[2]>W-pad.right+8||r[1]<pad.top-4||r[3]>H-pad.bottom+8)continue;
     if(boxes.some(o=>r[0]<o[2]+5&&o[0]<r[2]+5&&r[1]<o[3]+5&&o[1]<r[3]+5))continue;boxes.push(r);want.push(c)}}
   const keep={};want.forEach(c=>{keep[c.id]=1;if(!pins[c.id])pins[c.id]=pinAdd(c)});for(const id in pins)if(!keep[id]){pins[id].remove();delete pins[id]}},180)}
+/* ---------- radio areas: a coloured circle for each town the radio covers, one colour for each police radio. Click a circle (or an area's name) and only that area plays.
+   The circles show about where each town is (its centre and about 2 km around it). They are not official borders. ---------- */
+const AREA={riverhead:{n:"Riverhead Town Police",c:"#5BB8FF"},pct7:{n:"Suffolk Police 7th Precinct",c:"#D5A6FF"},shamp:{n:"Southampton Town Police",c:"#62D992"}},AREA0="#F4EEE8";
+let areasOn=store.get("areas",true),fAreas=null,zoneMk=[],AR={towns:[],zones:[]};
+const kmDeg=lat=>[1/110.574,1/(111.32*Math.cos(lat*Math.PI/180))],kmTo=(a,b,c,d)=>miles(a,b,c,d)*1.609;
+function ring(lat,lon,km,n){const d=kmDeg(lat),o=[];for(let i=0;i<=n;i++){const a=i/n*2*Math.PI;o.push([lon+Math.cos(a)*km*d[1],lat+Math.sin(a)*km*d[0]])}return o}
+function areaList(){const towns=[],zones=[];if(!areasOn)return{towns,zones};
+ if(isDefault()){const on={};tags.forEach(t=>{if(t.q===ALLQ)Object.keys(TOWNS).forEach(k=>{on[k]=1});else if(TOWNS[t.q])on[t.q]=1});
+  Object.keys(TOWNS).forEach(k=>{const T=TOWNS[k];towns.push({k,n:TITLE(k),lat:T[0],lon:T[1],g:T[2][0],km:2.1,on:!!on[k]})});
+  Object.keys(AREA).forEach(g=>{const m=towns.filter(a=>TOWNS[a.k][2].includes(g));if(!m.length)return;let s=90,n=-90,w=180,e=-180;m.forEach(a=>{s=Math.min(s,a.lat);n=Math.max(n,a.lat);w=Math.min(w,a.lon);e=Math.max(e,a.lon)});
+   const lat=(s+n)/2,lon=(w+e)/2;let r=0;m.forEach(a=>{r=Math.max(r,kmTo(lat,lon,a.lat,a.lon))});zones.push({g,n:AREA[g].n,lat,lon,km:r+3.3,on:m.every(a=>a.on)})})}
+ tags.forEach(t=>{if(t.q!==ALLQ&&!(isDefault()&&TOWNS[t.q])&&t.lat!=null&&t.kind!=="chan")towns.push({k:"tag:"+t.label,n:t.label,lat:t.lat,lon:t.lon,g:null,km:2.1,on:true,own:true})});
+ return{towns,zones}}
+function areaAt(lat,lon){let best=null,bd=1e9;AR.towns.forEach(a=>{if(a.own)return;const d=kmTo(lat,lon,a.lat,a.lon);if(d<=a.km&&d<bd){bd=d;best=a}});return best?{town:best}:null}
+function pickArea(hit){if(!hit)return;
+ if(hit.town){const a=hit.town;tags=[];addTag(townTag(a.k));refresh();say("Only "+a.n+" now. Press + All My Towns to hear them all again.")}
+ else{const g=hit.zone.g;tags=[];Object.keys(TOWNS).filter(k=>TOWNS[k][2].includes(g)).forEach(k=>addTag(townTag(k)));refresh();say("Only the "+AREA[g].n+" area now. Press + All My Towns to hear them all again.")}}
+function zlab(z){const b=el("button","zlab");b.type="button";const i=el("i");i.style.background=AREA[z.g].c;b.append(i,document.createTextNode(z.n));b.title="Hear only this area";b.onclick=e=>{e.stopPropagation();pickArea({zone:z})};return b}
+function areasDraw(){AR=areaList();areaLegend();if(!mapOk)return;const col=a=>a.g&&AREA[a.g]?AREA[a.g].c:AREA0;zoneMk.forEach(m=>m.remove());zoneMk=[];$("mk3").hidden=!AR.towns.length;
+ if(flat){if(!fAreas)return;fAreas.clearLayers();
+  AR.zones.forEach(z=>{L.circle([z.lat,z.lon],{pane:"areas",interactive:false,radius:z.km*1000,color:col(z),weight:1.4,opacity:.8,dashArray:"6 6",fillColor:col(z),fillOpacity:z.on?.08:.03}).addTo(fAreas);
+   zoneMk.push(L.marker([z.lat+z.km*kmDeg(z.lat)[0],z.lon],{keyboard:false,icon:L.divIcon({className:"zwrap",html:zlab(z),iconSize:[0,0]})}).addTo(flat))});
+  AR.towns.forEach(a=>{L.circle([a.lat,a.lon],{pane:"areas",interactive:false,radius:a.km*1000,color:col(a),weight:a.on?2.4:1.2,opacity:a.on?1:.65,fillColor:col(a),fillOpacity:a.on?.28:.1}).addTo(fAreas)});return}
+ const F=(a,kind)=>({type:"Feature",geometry:{type:"Polygon",coordinates:[ring(a.lat,a.lon,a.km,kind==="zone"?72:40)]},properties:{kind,color:col(a),on:a.on?1:0}});
+ map.getSource("areas").setData({type:"FeatureCollection",features:AR.zones.map(z=>F(z,"zone")).concat(AR.towns.map(a=>F(a,"town")))});
+ AR.zones.forEach(z=>{const w=el("div","zwrap");w.append(zlab(z));zoneMk.push(new maplibregl.Marker({element:w,anchor:"bottom"}).setLngLat([z.lon,z.lat+z.km*kmDeg(z.lat)[0]]).addTo(map))})}
+function areaLegend(){const show=areasOn&&isDefault();$("areabox").hidden=!show;if(!show)return;const all=tags.some(t=>t.q===ALLQ);
+ $("arealeg").replaceChildren(...Object.keys(AREA).map(g=>{const z=AR.zones.find(x=>x.g===g),b=chip(AREA[g].n,!!(z&&z.on&&!all),AREA[g].c,()=>pickArea({zone:{g}}));b.title="Hear only this area";return b}))}
 /* ---------- camera map view: the panel steps aside, a small box finds any camera by road or place ---------- */
 function camHint(){$("camhint").textContent=RC.list.length?RC.list.length.toLocaleString()+" live cameras. Click one on the map to watch it.":"Loading the live cameras\u2026"}
 function camFind(){const q=$("camq").value.trim().toLowerCase(),box=$("camres");if(q.length<2){box.replaceChildren();return}
@@ -729,8 +768,8 @@ async function geocode(text,plain){try{const ctl=new AbortController(),to=setTim
   const r=await fetch(u,{signal:ctl.signal,headers:{"Accept":"application/json"}});clearTimeout(to);if(!r.ok)return null;const j=await r.json();if(!j[0])return null;const a=j[0].address||{};return{lat:+j[0].lat,lon:+j[0].lon,town:String(a.town||a.city||a.municipality||a.village||"").toLowerCase(),county:String(a.county||"").toLowerCase()}}catch(e){return null}}
 async function addQuery(raw,quiet){const toks=String(raw).split(",").map(s=>s.trim()).filter(Boolean);if(!toks.length)return;const miss=[],notes=[];
  for(const tk of toks){const qs=tk.toLowerCase();const lk=lookup(qs);
-  if(isDefault()&&ALLRE.test(qs)){addTag(allTag());continue}
-  if(lk&&lk.pre){addTag(townTag(lk.k));continue}
+  if(isDefault()&&ALLRE.test(qs)){if(!quiet)tags=tags.filter(x=>!TOWNS[x.q]);addTag(allTag());continue}
+  if(lk&&lk.pre){if(!quiet)tags=tags.filter(x=>x.q!==ALLQ);addTag(townTag(lk.k));continue}
   if(!cfg){if(!pending.includes(tk))pending.push(tk);if(!quiet)say("Looking up \u201C"+tk+"\u201D\u2026");loadConfig();continue}
   if(lk){const t=countyTag(lk.k),h=H[lk.k];const p=await geocode(TITLE(lk.k)+", Suffolk County, New York",true);if(p){t.lat=p.lat;t.lon=p.lon}addTag(t);const nt=pctNote(lk.k,h[0],h[1]);if(nt)notes.push(nt);continue}
   const ids=findChannels(qs);const p=await geocode(tk);const tn=isDefault()?townOf(p):null;
@@ -841,7 +880,7 @@ function renderServer(note){const{h,p}=cleanHost();let t=h+(p?":"+p:"");if(note)
 function renderAll(){const f=$("allfilter").value.trim().toLowerCase();const ids=Object.keys(IDX).filter(id=>!f||IDX[id].hay.includes(f)).slice(0,2000);
  $("alllist").replaceChildren(...ids.map(id=>{const c=IDX[id],b=el("button");b.append(document.createTextNode(c.n),el("small",null,c.sys));b.onclick=()=>{addTag({label:c.n,ids:[id],lat:null,lon:null,kind:"chan",q:c.n});refresh();say("Added "+c.n+".")};return b}))}
 function changed(){q=q.filter(matchId);if(cur&&!onCh(curId)){halt();next()}sendMap();renderKinds();renderChans();renderLive()}
-function refresh(){recompute();renderTags();renderKinds();renderChans();fit();camLine();stripDraw();pinsDraw();store.set("tags",tags.map(t=>t.q||t.label));changed()}
+function refresh(){recompute();renderTags();renderKinds();renderChans();areasDraw();fit();camLine();stripDraw();pinsDraw();store.set("tags",tags.map(t=>t.q||t.label));changed()}
 
 /* ---------- buttons ---------- */
 function submit(){const v=$("search").value;hideSugg();if(!v.trim())return;$("search").value="";if(PH()){$("search").blur();if(sheetS==="full")sheet("half")}addQuery(v)}
@@ -901,12 +940,12 @@ const LOCAL=[["Hampton Bays",[["Ponquogue Bridge","ponquogue-bridge/"],["Ponquog
  ["East End fire radio the feed misses","Pine Barrens Area Fire on Broadcastify (free, plays an ad first)","https://www.broadcastify.com/listen/feed/19466"]
 ].forEach(([t,s,u])=>{const a=el("a",null,t);a.href=u;a.target="_blank";a.rel="noopener";a.append(el("small",null,s));$("livelinks").append(a)});
 
-window.PAW={au,get pins(){return Object.keys(pins).length},get mode(){return mode},setMode,get sheet(){return sheetS},get recent(){return recent.length},get queue(){return q.length},get running(){return run},get channels(){return Object.keys(ACT).length},get cfg(){return cfg?cfg.systems.length:0},get hold(){return hold},get hist(){return hist.length},get road(){return RC.list.length},get cams(){return allCams.length},get liveAt(){return liveAt},get names(){return NAMES.length},get mapok(){return mapOk},get sel(){return sel?sel.k+":"+sel.id:""},get strip(){return document.querySelectorAll("#striprow .tile").length},
+window.PAW={au,get areas(){return AR.towns.length},get zones(){return AR.zones.length},get tags(){return tags.map(t=>t.label)},areaXY(k){const a=AR.towns.find(x=>x.k===k);if(!a||!mapOk)return null;const q=map?map.project([a.lon,a.lat]):flat.latLngToContainerPoint([a.lat,a.lon]);return[q.x,q.y]},get pins(){return Object.keys(pins).length},get mode(){return mode},setMode,get sheet(){return sheetS},get recent(){return recent.length},get queue(){return q.length},get running(){return run},get channels(){return Object.keys(ACT).length},get cfg(){return cfg?cfg.systems.length:0},get hold(){return hold},get hist(){return hist.length},get road(){return RC.list.length},get cams(){return allCams.length},get liveAt(){return liveAt},get names(){return NAMES.length},get mapok(){return mapOk},get sel(){return sel?sel.k+":"+sel.id:""},get strip(){return document.querySelectorAll("#striprow .tile").length},
  get engine(){return map?"3d":flat?"flat":""},get gl(){return map},xy(k,id){if(!mapOk)return null;const c=k==="cam"?RC.byId[id]:allCams[id];if(!c)return null;const q=map?map.project([c.lon,c.lat]):flat.latLngToContainerPoint([c.lat,c.lon]);return[q.x,q.y]},open(k,id){return k==="cam"?openCam(String(id)):openLpr(Number(id))}};
 /* ---------- start ---------- */
 [["F","Flock"],["A","Axis"],["G","Genetec"],["M","Motorola"],["X","Other"]].forEach(([k,nm])=>{const b=chip(nm,true,null,()=>{const p=b.getAttribute("aria-pressed")==="true";b.setAttribute("aria-pressed",String(!p));(k==="X"?["X","U"]:[k]).forEach(kk=>{camOn[kk]=!p});lprFilter()});$("vendorchips").append(b)});
 {const b1=chip("Live road cameras",true,"#FFB066",()=>{RC.on=!RC.on;$("mk1").hidden=!RC.on;b1.setAttribute("aria-pressed",String(RC.on));camsDraw();stripDraw();if(!RC.on&&sel&&sel.k==="cam")closeDetail()});
- const b2=chip("Plate readers",true,"#F1F3F6",()=>{lprOn=!lprOn;$("mk2").hidden=!lprOn;b2.setAttribute("aria-pressed",String(lprOn));$("vendorchips").hidden=!lprOn;lprFilter();if(!lprOn&&sel&&sel.k==="lpr")closeDetail()});const b3=chip("Pictures on the map",pinsOn,"",()=>{pinsOn=!pinsOn;store.set("pins",pinsOn);b3.setAttribute("aria-pressed",String(pinsOn));pinsDraw()});$("layerchips").append(b1,b2,b3)}
+ const b2=chip("Plate readers",true,"#F1F3F6",()=>{lprOn=!lprOn;$("mk2").hidden=!lprOn;b2.setAttribute("aria-pressed",String(lprOn));$("vendorchips").hidden=!lprOn;lprFilter();if(!lprOn&&sel&&sel.k==="lpr")closeDetail()});const b3=chip("Pictures on the map",pinsOn,"",()=>{pinsOn=!pinsOn;store.set("pins",pinsOn);b3.setAttribute("aria-pressed",String(pinsOn));pinsDraw()});const b4=chip("Radio areas",areasOn,"#5BB8FF",()=>{areasOn=!areasOn;store.set("areas",areasOn);b4.setAttribute("aria-pressed",String(areasOn));areasDraw()});$("layerchips").append(b1,b2,b3,b4)}
 [...$("mode").children].forEach(b=>{b.onclick=()=>setMode(b.dataset.m)});$("camq").addEventListener("input",camFind);$("camq").addEventListener("keydown",e=>{if(e.key==="Enter"){const b=$("camres").querySelector("button");if(b)b.click()}});
 setMode(mode,true);addEventListener("resize",()=>{pinsDraw()});
 $("dclose").onclick=closeDetail;$("wallclose").onclick=closeWall;["wallbtn","wallbtn2","wallbtn3","wallbtn4"].forEach(i=>{$(i).onclick=openWall});$("wallq").addEventListener("input",wallDraw);

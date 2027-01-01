@@ -6,7 +6,10 @@ This does not prove the real link works: open the real link in a real browser fo
 from playwright.sync_api import sync_playwright
 import json, pathlib
 HERE=pathlib.Path(__file__).resolve().parent
-PAGE=HERE.parents[1]/'public'/'area-watch.html'   # the page people open
+import os, re
+PAGE=pathlib.Path(os.environ.get('AW_PAGE') or HERE.parents[1]/'public'/'area-watch.html')   # the page people open; AW_PAGE=... tests another copy (the page as the site build leaves it)
+TILES={'ok':0,'bad':[]}     # every map picture the page asks for: the address must be a real one (on Jan 1 2027 the site build broke it and nothing here noticed)
+TILE_OK=re.compile(r'^https://server\.arcgisonline\.com/ArcGIS/rest/services/(World_Imagery|Reference/World_Boundaries_and_Places)/MapServer/(tile/\d+/\d+/\d+|export\?)')
 MAPL=HERE/'node_modules'/'maplibre-gl'/'dist'      # npm install --prefix tools/area-watch maplibre-gl@5.24.2
 from mock_server import MOCK   # the fake scanner server + fake map data
 errs=[]
@@ -32,6 +35,9 @@ def open_page(p,vw,vh,phone=False,hook=None,ready="window.PAW&&PAW.mapok"):
         u=r.request.url
         if 'maplibre-gl' in u and u.endswith('.js') and MAPL.exists(): return r.fulfill(path=str(MAPL/'maplibre-gl.js'),content_type='application/javascript')
         if 'maplibre-gl' in u and u.endswith('.css') and MAPL.exists(): return r.fulfill(path=str(MAPL/'maplibre-gl.css'),content_type='text/css')
+        if 'arcgisonline' in u:
+            if TILE_OK.match(u): TILES['ok']+=1
+            else: TILES['bad'].append(u)
         if 'arcgisonline' in u or 'tile.openstreetmap' in u: return r.fulfill(status=200,content_type='image/png',body=bytes.fromhex('89504e470d0a1a0a0000000d4948445200000001000000010806000000'+'1f15c489'+'0000000d49444154789c6360f8cfc0000003010100c9fe92ef0000000049454e44ae426082'))
         if 'fonts.g' in u: return r.abort()
         if is_pic(u): return pic(r)          # every fake camera has a real-looking picture
@@ -50,11 +56,33 @@ def run(vw,vh,shot,extra=None):
     with sync_playwright() as p:
         b,pg=open_page(p,vw,vh)
         R={}
+        def need(ok,what):
+            if not ok: errs.append(f'{vw}x{vh} '+what)
+            return ok
         R['tags0']=pg.eval_on_selector_all('#tags .tag','e=>e.map(x=>x.firstChild.textContent)')
         R['net0']=pg.inner_text('#net'); R['srv']=pg.inner_text('#srvline'); R['cam']=pg.inner_text('#camcount')
         R['map']=pg.evaluate('[PAW.mapok,PAW.cams,PAW.road,PAW.strip]')
         pg.wait_for_timeout(3000); R['pins']=pg.evaluate("PAW.pins")      # live pictures pinned on the map at first look
         if R['pins']<1: errs.append(f'{vw}x{vh} no live picture is pinned on the map at first look')
+        # radio areas: a coloured circle for each town the radio covers. Click one: only that town plays. "+ All my towns" brings them all back.
+        low=lambda l:[x.lower() for x in l]
+        R['areas']=pg.evaluate("[PAW.areas,PAW.zones]"); need(R['areas'][0]>=19 and R['areas'][1]==3,'radio areas: the circles are not on the map: '+str(R['areas']))
+        free=pg.evaluate("""(()=>{const out=[];for(const k of ['calverton','ridge','manorville','flanders','quogue','jamesport','shoreham','east quogue','northville','wading river','hampton bays']){const p=PAW.areaXY(k);if(!p)continue;
+          const e=document.elementFromPoint(p[0],p[1]);if(!e||!e.closest('#map')||e.closest('.pin,.zlab,.maplibregl-ctrl,.leaflet-control'))continue;
+          if(PAW.gl&&PAW.gl.queryRenderedFeatures([[p[0]-16,p[1]-16],[p[0]+16,p[1]+16]],{layers:['cams','lpr']}).length)continue;out.push([k,p[0],p[1]])}return out})()""")
+        need(len(free)>0,'radio areas: no town circle is free to click on the map')
+        allbtn="[...document.querySelectorAll('#suggest button')].find(b=>/all my towns/i.test(b.textContent)).click()"
+        if free:
+            k,x,y=free[0]; pg.mouse.click(x,y); pg.wait_for_timeout(900)
+            R['area_pick']=pg.evaluate("PAW.tags"); need(low(R['area_pick'])==[k],f'radio areas: a click on the {k} circle did not leave only that town: '+str(R['area_pick']))
+            need('only' in pg.inner_text('#msg').lower(),'radio areas: no line says what is playing now')
+            pg.evaluate(allbtn); pg.wait_for_timeout(600); need(low(pg.evaluate("PAW.tags"))==['all my towns'],'radio areas: "+ All my towns" did not bring every town back: '+str(pg.evaluate("PAW.tags")))
+        pg.evaluate("document.querySelectorAll('#arealeg .chip')[1].click()"); pg.wait_for_timeout(600)
+        z=pg.evaluate("PAW.tags"); need(len(z)>=6 and 'rocky point' in low(z) and 'riverhead' not in low(z),'radio areas: the 7th Precinct name did not pick just its towns: '+str(z))
+        pg.evaluate(allbtn); pg.wait_for_timeout(400)
+        pg.fill('#search','Riverhead'); pg.keyboard.press('Enter'); pg.wait_for_timeout(700)
+        need(low(pg.evaluate("PAW.tags"))==['riverhead'],'typing one of the towns did not narrow to it: '+str(pg.evaluate("PAW.tags")))
+        pg.evaluate(allbtn); pg.wait_for_timeout(2600); need(low(pg.evaluate("PAW.tags"))==['all my towns'],'could not get back to all the towns')
         R['urls0']=pg.evaluate('window.__urls')
         pg.fill('#search','quogue, rocky point'); pg.press('#search','Enter'); pg.wait_for_timeout(500)
         R['tags1']=pg.eval_on_selector_all('#tags .tag','e=>e.map(x=>x.firstChild.textContent)')
@@ -171,4 +199,6 @@ if __name__=='__main__':
     R2=run(390,844,'shot_phone.png'); print('phone ok tags:',R2['tags1'],'| now:',R2['now2'])
     wallfull(1440,900); wallfull(390,844,phone=True)
     pinpics()
+    if TILES['bad'] or not TILES['ok']: errs.append('map pictures: a wrong address was asked for, or none at all: ok '+str(TILES['ok'])+' bad '+str(TILES['bad'][:2]))
+    print('map picture addresses =>',TILES['ok'],'right,',len(TILES['bad']),'wrong')
     print('ERRORS:',errs)
