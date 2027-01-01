@@ -231,7 +231,7 @@ function drawCam(c){const v=VC[c.v]?c.v:"U",col=VC[v].c,g=camG[v];
   if(isFinite(a0)&&isFinite(a1))L.polygon(wedge(c.lat,c.lon,a0,a1),{stroke:false,fillColor:col,fillOpacity:.16,interactive:false}).addTo(g)});
  const box=el("div","pop"),tagv=el("span","v",VC[v].n+" plate reader");tagv.style.color=col;box.append(tagv,el("br"),el("b",null,"Plate-reader camera"),el("br"),
   document.createTextNode(c.d?"Facing "+String(c.d).replace(/;/g,", ")+"\u00B0":"Direction not mapped"),el("br"),document.createTextNode(c.lat.toFixed(5)+", "+c.lon.toFixed(5)),el("br"),el("small",null,"The location is public. There is no public live video."));
- L.circleMarker([c.lat,c.lon],{radius:6.5,color:"#07122b",weight:1.5,fillColor:col,fillOpacity:1}).bindPopup(box).addTo(g)}
+ L.circleMarker([c.lat,c.lon],{radius:6.5,color:"#07122b",weight:1.5,fillColor:col,fillOpacity:1}).bindPopup(box,PO()).addTo(g)}
 function initMap(){if(!window.L){$("map").style.display="none";$("nomap").style.display="grid";return}
  map=L.map("map",{zoomControl:false}).setView(HOME,11);L.control.zoom({position:"bottomright"}).addTo(map);
  const sat=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagery &copy; Esri"}).addTo(map);
@@ -270,7 +270,7 @@ function roadPop(c){stopVid();const box=el("div","pop road"),tg=el("span","v","L
  box.append(note);return box}
 function drawRoad(){if(!map||!RC.g||map.getZoom()<9)return;const b=map.getBounds().pad(.35);let n=0;
  for(const c of RC.list){if(RC.shown[c.id]||!b.contains([c.lat,c.lon]))continue;if(++n>600)break;RC.shown[c.id]=1;
-  const m=L.circleMarker([c.lat,c.lon],{radius:6.5,color:"#04131f",weight:1.5,fillColor:"#7CFF6B",fillOpacity:1});m.bindPopup(()=>roadPop(c),{minWidth:300,maxWidth:340});m.on("popupclose",stopVid);m.addTo(RC.g)}
+  const m=L.circleMarker([c.lat,c.lon],{radius:6.5,color:"#04131f",weight:1.5,fillColor:"#7CFF6B",fillOpacity:1});m.bindPopup(()=>roadPop(c),PO({minWidth:300,maxWidth:340}));m.on("popupclose",stopVid);m.addTo(RC.g)}
  roadLine()}
 function roadLine(note){const e=$("roadline");if(note){e.textContent=note;return}if(!RC.list.length){e.textContent=RC.bad?"Live road cameras: could not load right now":"Live road cameras: loading\u2026";return}
  let n=0;if(map){const b=map.getBounds();for(const c of RC.list)if(b.contains([c.lat,c.lon]))n++}
@@ -292,8 +292,11 @@ function camLine(note){const pts=[].concat(...tags.map(ptsOf)).map(p=>({lat:p[0]
  if(pts.length){const R=6371,r=Math.PI/180;allCams.forEach((c,i)=>{if(pts.some(t=>{const dy=(c.lat-t.lat)*r,dx=(c.lon-t.lon)*r*Math.cos(t.lat*r);return R*Math.sqrt(dx*dx+dy*dy)<=5}))n++})}
  const tm=liveAt?new Date(liveAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"";
  $("camcount").textContent=note||(allCams.length+" plate readers"+(pts.length?" \u00B7 "+n+" near your towns":"")+(tm?" \u00B7 checked live "+tm:liveBusy?" \u00B7 checking live\u2026":" \u00B7 saved list"))}
+/* keep towns and pop-ups out from under the panel (left side on a computer, bottom on a phone) */
+function pads(){const r=$("panel").getBoundingClientRect(),ph=innerWidth<=700;return{paddingTopLeft:ph?[40,80]:[Math.round(r.right)+40,90],paddingBottomRight:ph?[40,Math.round(r.height)+30]:[70,70]}}
+function PO(x){const r=$("panel").getBoundingClientRect(),ph=innerWidth<=700;return Object.assign({autoPanPaddingTopLeft:ph?[10,70]:[Math.round(r.right)+14,70],autoPanPaddingBottomRight:ph?[10,Math.round(r.height)+14]:[14,14]},x||{})}
 function fit(){if(!map)return;const pts=[].concat(...tags.map(ptsOf));
- if(!pts.length)map.setView(HOME,11);else if(pts.length===1)map.flyTo(pts[0],13,{duration:.8});else map.flyToBounds(pts,{padding:[70,70],maxZoom:13,duration:.8})}
+ if(!pts.length)map.setView(HOME,11);else map.flyToBounds(pts.length===1?[pts[0],pts[0]]:pts,Object.assign({maxZoom:13,duration:.8},pads()))}
 
 /* ---------- channels ---------- */
 function kindOf(t,sl){const tg=String(t.tag||"").toLowerCase(),s=[t.tag,t.group,t.name,t.label].join(" ").toLowerCase();
