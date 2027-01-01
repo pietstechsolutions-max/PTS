@@ -47,7 +47,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{o
 .card{background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.18);border-radius:20px;padding:13px;margin-top:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
 h2{font:500 11.5px/1.2 "JetBrains Mono",ui-monospace,monospace;letter-spacing:1.5px;text-transform:uppercase;color:var(--cy);margin:0 0 9px}
 h2 .c{float:right;color:var(--dim);letter-spacing:.2px;text-transform:none}
-h2 .c.on{color:var(--grn)}h2 .c.bad{color:var(--red)}
+#camcount{float:none;display:block;margin-top:6px}h2 .c.on{color:var(--grn)}h2 .c.bad{color:var(--red)}
 .go{width:100%;font:800 18px/1 "Bricolage Grotesque",Inter,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.45);min-height:54px;margin-top:10px;border:1px solid transparent;background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.05)) padding-box,linear-gradient(100deg,rgba(2,170,230,.62),rgba(1,111,214,.55) 55%,rgba(122,61,255,.55)) padding-box,linear-gradient(120deg,rgba(255,255,255,.8),rgba(2,215,245,.7)) border-box;box-shadow:0 12px 30px rgba(0,150,255,.28),inset 0 1px 0 rgba(255,255,255,.35)}
 .go.on{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.05)) padding-box,linear-gradient(100deg,rgba(255,93,122,.62),rgba(190,40,90,.55)) padding-box,linear-gradient(120deg,rgba(255,255,255,.8),rgba(255,150,170,.7)) border-box;box-shadow:0 12px 30px rgba(255,93,122,.25),inset 0 1px 0 rgba(255,255,255,.35)}
 .now{font:800 23px/1.12 "Bricolage Grotesque",Inter,sans-serif;margin:2px 0 3px;overflow-wrap:anywhere}
@@ -196,13 +196,16 @@ function initMap(){if(!window.L){$("map").style.display="none";$("nomap").style.
  map.on("moveend",()=>{clearTimeout(ovTimer);ovTimer=setTimeout(moreCams,900)})}
 function vendorOf(t){const s=[t.manufacturer,t.brand,t["surveillance:brand"],t.operator,t.name].join(" ").toLowerCase();
  return /flock/.test(s)?"F":/axis/.test(s)?"A":/genetec/.test(s)?"G":/motorola|vigilant/.test(s)?"M":/axon/.test(s)?"X":"U"}
+const OVS=["https://overpass.kumi.systems/api/interpreter","https://overpass.private.coffee/api/interpreter","https://overpass-api.de/api/interpreter"];
+function ovAsk(ql,i){i=i||0;if(i>=OVS.length)return Promise.reject("all busy");const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),12000);
+ return fetch(OVS[i],{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(ql),signal:ac.signal})
+  .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{clearTimeout(tm);if(!j||!Array.isArray(j.elements))throw 0;return j}).catch(()=>{clearTimeout(tm);return ovAsk(ql,i+1)})}
 function moreCams(){if(!map||map.getZoom()<11)return;const b=map.getBounds(),s=b.getSouth(),w=b.getWest(),n=b.getNorth(),e=b.getEast();
  if(s>=BB[0]&&w>=BB[1]&&n<=BB[2]&&e<=BB[3])return;             // the built-in Suffolk set already covers this view
  const key=[s,w,n,e].map(x=>x.toFixed(1)).join(",");if(ovDone[key])return;ovDone[key]=1;
  const ql='[out:json][timeout:25];node["surveillance:type"="ALPR"]('+[s,w,n,e].map(x=>x.toFixed(4)).join(",")+');out body;';
  camLine("checking this area\u2026");
- fetch("https://overpass-api.de/api/interpreter",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(ql)})
-  .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{(j.elements||[]).forEach(x=>{if(typeof x.lat!=="number")return;const k=x.lat.toFixed(5)+","+x.lon.toFixed(5);if(seen.has(k))return;seen.add(k);
+ ovAsk(ql).then(j=>{(j.elements||[]).forEach(x=>{if(typeof x.lat!=="number")return;const k=x.lat.toFixed(5)+","+x.lon.toFixed(5);if(seen.has(k))return;seen.add(k);
     const t=x.tags||{},c={lat:x.lat,lon:x.lon,d:String(t.direction||t["camera:direction"]||"").replace(/[^0-9;\-]/g,""),v:vendorOf(t)};allCams.push(c);drawCam(c)});camLine()})
   .catch(()=>{delete ovDone[key];camLine("couldn't check this area right now")})}
 function near(lat,lon,km){const R=6371,r=Math.PI/180;return allCams.filter(c=>{const dy=(c.lat-lat)*r,dx=(c.lon-lon)*r*Math.cos(lat*r);return R*Math.sqrt(dx*dx+dy*dy)<=km}).length}
@@ -304,7 +307,7 @@ function renderServer(note){const{h,p}=cleanHost();let t=h+(p?":"+p:"");if(note)
  $("srvline").textContent=t;$("host").value=h;$("port").value=p;$("reset").hidden=isDefault();
  $("suggest").replaceChildren(...(isDefault()?SUG.map(s=>{const b=el("button",null,"+ "+s);b.onclick=()=>addQuery(s);return b}):[]));
  $("search").placeholder=isDefault()?"Riverhead, Quogue, Rocky Point":"Town, department or channel name"}
-function renderAll(){const f=$("allfilter").value.trim().toLowerCase();const ids=Object.keys(IDX).filter(id=>!f||IDX[id].hay.includes(f)).slice(0,150);
+function renderAll(){const f=$("allfilter").value.trim().toLowerCase();const ids=Object.keys(IDX).filter(id=>!f||IDX[id].hay.includes(f)).slice(0,2000);
  $("alllist").replaceChildren(...ids.map(id=>{const c=IDX[id],b=el("button");b.append(document.createTextNode(c.n),el("small",null,c.sys));b.onclick=()=>{addTag({label:c.n,ids:[id],lat:null,lon:null,kind:"chan",q:c.n});refresh();say("Added "+c.n+".")};return b}))}
 function changed(){q=q.filter(matchId);if(cur&&!onCh(curId)){halt();next()}sendMap();renderKinds();renderChans();renderLive()}
 function refresh(){recompute();renderTags();renderKinds();renderChans();fit();camLine();store.set("tags",tags.map(t=>t.q||t.label));changed()}
