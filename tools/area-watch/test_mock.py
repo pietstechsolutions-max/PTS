@@ -304,14 +304,20 @@ def labels():
             print(f'zone name tags {vw}x{vh} => shown per step',[n for _,n in seen])
             if not any(n for _,n in seen): errs.append(f'{vw}x{vh} zone name tags: none showed in any view (the fit hides too much)')
             b.close()
-    for vw,vh in ((390,844),(430,932)):        # phones: the name tags show when the sheet is down (the map is showing)
+    for vw,vh in ((360,740),(390,844),(430,932)):        # phones: the name tags show when the sheet is down (the map is showing)
         with sync_playwright() as p:
             b,pg=open_page(p,vw,vh,phone=True); pg.wait_for_timeout(2600)
+            k0=pg.evaluate("(()=>{const R=e=>e?e.getBoundingClientRect():null,k=R(document.getElementById('mapkey')),c=R(document.getElementById('basebtn'));return !!(k&&c&&k.width>1&&c.width>1&&k.left<c.right&&k.right>c.left&&k.top<c.bottom&&k.bottom>c.top)})()")
+            if k0: errs.append(f'phone {vw}x{vh}: the map key runs into the Street Map button (first look)')
             pg.evaluate("document.getElementById('grab').click()"); pg.wait_for_timeout(2600)
             r=pg.evaluate(JS)
             if r[2]: pg.wait_for_timeout(900); r2=pg.evaluate(JS); r[2]=[x for x in r[2] if x in r2[2]]
             print(f'zone name tags, phone {vw}x{vh} => sheet',pg.evaluate("PAW.sheet"),'| tags on the map',r[0],'| shown',r[1],'| problems',r[2])
             if pg.evaluate("PAW.sheet")!='peek' or r[0]!=3: errs.append(f'phone {vw}x{vh} zone name tags: sheet not down or tags missing: '+str(r[:2]))
+            KEY="""(()=>{const R=e=>{if(!e)return null;const s=getComputedStyle(e);if(s.display==='none'||s.visibility==='hidden')return null;const r=e.getBoundingClientRect();return r.width>1?r:null},k=R(document.getElementById('mapkey'));
+              return k?[['the Street Map button',document.getElementById('basebtn')],['the map buttons',document.querySelector('#map .maplibregl-ctrl-top-right')||document.querySelector('#map .leaflet-top.leaflet-right')],['the camera finder',document.getElementById('camfind')],['the bar',document.getElementById('bar')]].filter(([n,e])=>{const r=R(e);return r&&k.left<r.right&&k.right>r.left&&k.top<r.bottom&&k.bottom>r.top}).map(x=>x[0]):['no key']})()"""
+            hit=pg.evaluate(KEY)
+            if hit: errs.append(f'phone {vw}x{vh}: the map key runs into '+', '.join(hit)+' (sheet down)')
             if r[2]: errs.append(f'phone {vw}x{vh} zone name tag hidden or cut: '+'; '.join(r[2][:4]))
             pg.evaluate("PAW.setMode('map')"); pg.wait_for_timeout(2600); r=pg.evaluate(JS)
             if r[2]: pg.wait_for_timeout(900); r2=pg.evaluate(JS); r[2]=[x for x in r[2] if x in r2[2]]

@@ -78,6 +78,7 @@ Phone (700px and under)
 - Radio areas (v8): see-through coloured circles under the dots, one colour for each police radio (blue `#5BB8FF`, lilac `#D5A6FF`, green `#62D992`); picked towns are stronger (fill 0.28, line 2.4px), the rest light (fill 0.1). Each radio's whole area is a big dashed circle with a small glass name tag. These three are data colours for the map only, never used for buttons or panels.
 - v9.1: a radio area's name tag is always whole and readable. It never sits under a panel, the bar, the key, a map button, a camera picture (or the line under it) or another name tag, and never half off the screen: it moves to the nearest free spot, sideways before up or down, and hides only when there is no room near by. In the Camera Map view the map's buttons sit left of the open live view.
 - v9.2: a camera picture always fills its own frame and never leaves it, on both maps. A chip that is off is dim text with a dim dot (still easy to read), never the whole chip faded. The keyboard's ring is the amber outline, on the map too.
+- v9.3: a time on the page says what it measures: "checked" is when the page last fetched a picture, never the picture's age. The phone key never touches a map button.
 - Not too dark: the satellite picture is lifted a little (brightness floor 0.11, saturation +0.14; the flat map uses brightness 1.22) so water is not near-black, and the edge shading is light.
 
 ## The detail panel (the "context")

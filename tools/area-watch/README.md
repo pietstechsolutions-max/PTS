@@ -101,6 +101,14 @@ Go-live readiness:
 - Left from the audit, not done: the plate-reader dots can only be opened with a mouse or a finger (no list of them); the quick town chips are 30px tall on a phone (the rule asks for 24, best practice is 44); the page has 12 glass blur layers over a moving map (its speed on a real graphics card is NOT CHECKED); many one-off colours sit outside the colour list at the top of the style sheet.
 - NOT CHECKED: a real screen reader (VoiceOver, NVDA), a real keyboard user.
 
+## v9.3 (Jan 1 2027, about 4 PM): three quick fixes from the fresh review
+Matt, 3:39 PM: "go ... make sure this is perfect and everything is up to date". The fresh review's list below is worked off one piece at a time. This is the quick piece.
+- Truth fix (review item 6): a still picture's line said "Newest picture · updated h:mm:ss". That time is when the page fetched the picture, not the picture's age. It says "checked h:mm:ss" now.
+- Phones (review item 7): the map key sat 3 to 4 px into the Street Map button at 360, 390 and 430 wide (since the key got its third entry in v8). It sits 10 px lower. `labels()` in `test_mock.py` now fails when the key touches the Street Map button, the map buttons, the camera finder or the bar, at first look and with the sheet down, at 360, 390 and 430 wide.
+- Spelling: "colored" (was "coloured").
+- Footer label: "v9.3 preview".
+- Also on Jan 1 (3:39 PM): Matt wants Area Watch built into the LI Weather app. That is another chat's job ("40 Apps - LI Weather App v2", brief in the 40 Apps project doc "LI Weather App/V2_BRIEF"). This page stays his own and this folder is changed by the Area Watch chat only.
+
 ## Fresh review, round 2 (Jan 1 2027, 3:30 PM, on v9.2): `fix`. This is the list for the next piece
 A fresh reviewer looked at 10 pictures of v9.2 (9 from the test box at 1440, 768 and 390 wide, 1 with real data on the flat map), the v7 pictures and suffolkscanner.com. Two rounds are the limit, so nothing more was changed after it. Better than v7: yes.
 Round-1 items: 1 (plate readers dim) resolved, 2 (bigger pictures, names) partial, 3 (one build) resolved, 4 (phone finder, key) resolved, 5 (phone glass, map colour) partial, 6 (Full Screen, freshness) partial, 7 (caption strips) resolved.
@@ -116,6 +124,7 @@ Open, most important first:
 Also: the page says "coloured" (US spelling: "colored").
 The reviewer asked to confirm "24/7": it is Matt's own statement (Oct 14 2026: support is 24/7 on every plan).
 Idea parked (seen with real data): for a second the flat map shows dots on black before the satellite picture arrives. Hide the dots until the first picture is in.
+Done since this list was written: v9.3 did item 6's "checked", item 7's key and Street Map button, and "colored".
 
 ## Where the live cameras come from (checked Jan 1 2027)
 - Road cameras: New York State's own 511 map feed, `api-511x-nysdot.carsprogram.org/cameras/map-features` (2,902 cameras statewide, no key). NYSDOT ones play live video (HLS), NYC DOT ones send a fresh picture.

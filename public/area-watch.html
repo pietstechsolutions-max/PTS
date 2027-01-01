@@ -275,14 +275,14 @@ body.detail-open #map .maplibregl-ctrl-top-right{right:434px}
  /* phone, sheet down (the map is showing): a one-line camera finder under the bar; the map buttons and the key move down to make room */
  body[data-sheet="peek"]:not(.detail-open) #camfind{display:block;top:62px;top:calc(62px + env(safe-area-inset-top));left:8px;right:8px;width:auto;padding:6px;border-radius:20px}
  #camq{font-size:16px}#camfind #camhint,#camfind #wallbtn4{display:none}
- body[data-sheet="peek"]:not(.detail-open) #mapkey{top:166px;top:calc(166px + env(safe-area-inset-top))}
+ body[data-sheet="peek"]:not(.detail-open) #mapkey{top:176px;top:calc(176px + env(safe-area-inset-top))}
  body[data-sheet="peek"]:not(.detail-open) #map .maplibregl-ctrl-top-right,body[data-sheet="peek"]:not(.detail-open) #map .maplibregl-ctrl-bottom-right,body[data-sheet="peek"]:not(.detail-open) #map .leaflet-top{top:120px;top:calc(120px + env(safe-area-inset-top))}
  body[data-sheet="peek"]:not(.detail-open) #map .leaflet-bottom.leaflet-right{top:122px;top:calc(122px + env(safe-area-inset-top))}
  body.detail-open #mapkey{display:none}
  body:not([data-sheet="peek"]) .zlab{display:none}
- body.mapmode #mapkey{left:10px;top:104px;top:calc(104px + env(safe-area-inset-top))}
+ body.mapmode #mapkey{left:10px;top:114px;top:calc(114px + env(safe-area-inset-top))}
  #panel,#detail{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03) 38%),rgba(30,23,18,.6)}   /* phone sheets: see-through warm glass, the map shows through */
- #mapkey{left:10px;top:104px;top:calc(104px + env(safe-area-inset-top));padding:6px 11px;font-size:11px}
+ #mapkey{left:10px;top:114px;top:calc(114px + env(safe-area-inset-top));padding:6px 11px;font-size:11px}
  #livecard h2 #net.dup{display:inline}
  #map .maplibregl-ctrl-top-right{top:58px;top:calc(58px + env(safe-area-inset-top));display:flex;flex-direction:row-reverse;align-items:flex-start}body.detail-open #map .maplibregl-ctrl-top-right{right:2px}
  #map .maplibregl-ctrl-top-right .maplibregl-ctrl{float:none;margin:8px 8px 0 0}#map .leaflet-top.leaflet-right{display:flex;flex-direction:row-reverse}
@@ -319,7 +319,7 @@ body.detail-open #map .maplibregl-ctrl-top-right{right:434px}
   <div class="chips" id="kindchips"></div>
   <details id="chanwrap"><summary id="chansum">Channels</summary><div class="chips" id="chanchips" aria-label="Channels you are listening to"></div></details>
   <div id="gaps" class="tiny"></div>
-   <div id="areabox" hidden><div class="tiny">Each coloured circle on the map is a town the radio covers. Click a circle, or a name below, to hear only that area.</div><div id="arealeg"></div></div>
+   <div id="areabox" hidden><div class="tiny">Each colored circle on the map is a town the radio covers. Click a circle, or a name below, to hear only that area.</div><div id="arealeg"></div></div>
  </section>
  <section class="card" id="recentcard" hidden>
   <h2>Just Played</h2><ul id="recent"></ul>
@@ -357,7 +357,7 @@ body.detail-open #map .maplibregl-ctrl-top-right{right:434px}
   <details id="allwrap"><summary>All Channels on This Server <span id="alln"></span></summary>
    <input id="allfilter" placeholder="Filter: Town, Department, Channel" aria-label="Filter channels"><div id="alllist"></div></details>
  </details>
- <div class="foot"><b>Questions? We're here 24/7.</b> Piets Technology Solutions &middot; <a href="tel:+16318715957" style="color:inherit">631-871-5957</a> &middot; pietstechsolutions.com<br>Radio comes from the server shown above and stops if that server is down. Camera spots are public community data and can be incomplete. Not for emergencies: call 911. Map and search &copy; OpenStreetMap contributors, imagery &copy; Esri. Brand names belong to their owners. Piets is an independent installer, not affiliated with or endorsed by any of them. Some of this page was built with AI assistance. Spot a mistake or have a suggestion? Tell us at pietstechsolutions@gmail.com and we'll fix it. v9.2 preview.</div>
+ <div class="foot"><b>Questions? We're here 24/7.</b> Piets Technology Solutions &middot; <a href="tel:+16318715957" style="color:inherit">631-871-5957</a> &middot; pietstechsolutions.com<br>Radio comes from the server shown above and stops if that server is down. Camera spots are public community data and can be incomplete. Not for emergencies: call 911. Map and search &copy; OpenStreetMap contributors, imagery &copy; Esri. Brand names belong to their owners. Piets is an independent installer, not affiliated with or endorsed by any of them. Some of this page was built with AI assistance. Spot a mistake or have a suggestion? Tell us at pietstechsolutions@gmail.com and we'll fix it. v9.3 preview.</div>
  </div>
 </main>
 <div id="camfind"><input id="camq" type="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Find a Camera: Road or Place" aria-label="Find a live camera by road or place"><div id="camres"></div><div id="camhint"></div><button id="wallbtn4" class="linkbtn" type="button">See Every Live Camera as Pictures</button></div>
@@ -798,7 +798,7 @@ function openCam(id){const c=RC.byId[id];if(!c||(sel&&sel.k==="cam"&&sel.id===c.
  $("dkick").textContent="Road Camera";$("dlive").hidden=false;$("dlivetxt").textContent=still?"LIVE PICTURE":"LIVE";$("dtitle").textContent=c.n;$("dsub").textContent="Finding the town\u2026";
  const box=$("dmedia"),age=s=>{if(tok===selTok)$("dage").textContent=s},clock=()=>new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit",second:"2-digit"});box.className="dmedia";box.style.removeProperty("--r");box.replaceChildren();age("");
  const shape=(w,h)=>{if(tok!==selTok||!(w>0&&h>0))return;const r=Math.max(1.2,Math.min(1.9,w/h));box.style.setProperty("--r",r.toFixed(4));box.classList.add("fitted")};
- const toStill=()=>{stopVid();box.replaceChildren();if(!poster)return;const im=el("img");im.alt="";im.onerror=()=>{im.style.visibility="hidden";if(tok===selTok)$("dnote").textContent="This camera is not sending a picture right now. Try another one."};im.onload=()=>{im.style.visibility="";shape(im.naturalWidth,im.naturalHeight);age("Newest picture \u00B7 updated "+clock())};im.src=stamp(poster);box.append(im,bigBtn());vidT=setInterval(()=>{im.src=poster+(poster.includes("?")?"&":"?")+"t="+Date.now()},20000)};
+ const toStill=()=>{stopVid();box.replaceChildren();if(!poster)return;const im=el("img");im.alt="";im.onerror=()=>{im.style.visibility="hidden";if(tok===selTok)$("dnote").textContent="This camera is not sending a picture right now. Try another one."};im.onload=()=>{im.style.visibility="";shape(im.naturalWidth,im.naturalHeight);age("Newest picture \u00B7 checked "+clock())};im.src=stamp(poster);box.append(im,bigBtn());vidT=setInterval(()=>{im.src=poster+(poster.includes("?")?"&":"?")+"t="+Date.now()},20000)};
  if(still){toStill();$("dnote").textContent="This camera sends a fresh picture every few seconds, not video."}
  else{const v=el("video");v.muted=true;v.autoplay=true;v.controls=true;v.playsInline=true;v.setAttribute("playsinline","");if(poster)v.poster=stamp(poster);v.onloadedmetadata=()=>shape(v.videoWidth,v.videoHeight);v.onplaying=()=>age("Live video \u00B7 playing now");box.append(v,bigBtn());vid=v;age("Starting the live video\u2026");
   const fail=()=>{if(tok!==selTok)return;toStill();$("dlivetxt").textContent="LIVE PICTURE";$("dnote").textContent=poster?"The live video is not answering right now, so this is the newest still picture. It refreshes by itself.":"This camera is not sending right now. Try another one."};
