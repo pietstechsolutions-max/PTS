@@ -101,6 +101,22 @@ Go-live readiness:
 - Left from the audit, not done: the plate-reader dots can only be opened with a mouse or a finger (no list of them); the quick town chips are 30px tall on a phone (the rule asks for 24, best practice is 44); the page has 12 glass blur layers over a moving map (its speed on a real graphics card is NOT CHECKED); many one-off colours sit outside the colour list at the top of the style sheet.
 - NOT CHECKED: a real screen reader (VoiceOver, NVDA), a real keyboard user.
 
+## Fresh review, round 2 (Jan 1 2027, 3:30 PM, on v9.2): `fix`. This is the list for the next piece
+A fresh reviewer looked at 10 pictures of v9.2 (9 from the test box at 1440, 768 and 390 wide, 1 with real data on the flat map), the v7 pictures and suffolkscanner.com. Two rounds are the limit, so nothing more was changed after it. Better than v7: yes.
+Round-1 items: 1 (plate readers dim) resolved, 2 (bigger pictures, names) partial, 3 (one build) resolved, 4 (phone finder, key) resolved, 5 (phone glass, map colour) partial, 6 (Full Screen, freshness) partial, 7 (caption strips) resolved.
+Open, most important first:
+1. Phone and tablet: the map is a band in the middle with plain navy above and below. In the test box the aerial picture only covers part of the area, so some of that navy is the test box. But the East End really is a strip of land between two waters, and the first fit shows all 19 towns. NOT proven either way with real data at phone size (the cloud browser went blank when made narrow). Ideas: zoom in closer on phones, or turn the map so the island runs top to bottom.
+2. Phone and tablet, first look: the sheet reads as a solid cold block (62% of the screen) and the map above it is about a fifth of the screen. Same doubt as 1 about what is behind it in the test box. A tablet's sheet sits on two camera stems.
+3. The radio circles do not explain themselves: the key shows one blue ring for three colours and two kinds of circle (small filled, big dashed); no circle carries its town's name; the police name tags look like key chips and can land on another radio's circles; the first look on a phone shows no tags at all. Wanted: the three police names with their colours in the key, a town name on each small circle, and the dashed rings named or dropped.
+4. Each view needs one leader: in the Camera Map view the circles are as strong as in the Scanner view and pictures sit on them; in the Scanner view the map has 8 pictures and the strip shows the same cameras again and covers the bottom quarter of the map; plate dots are dim in the Camera Map view but bright in the Scanner view.
+5. Camera names cover about 40% of each small picture (two lines over the picture). Wanted: the name under the picture. Phone pictures are no bigger than in v7.
+6. Live view: the only amber button is Street View, which leaves the page; "Add Riverhead Police, Fire and Ambulance" is dull and does not say listen; **"updated h:mm:ss" is the time the page fetched the picture, not the picture's age: say "checked"** (a truth fix, do it first); nothing shows a still refreshing; the glass takes the colour behind it (not warm); the map credit pokes out under the panel's corner.
+7. Collisions and cut text: at 390 wide the key's right end runs into the Street Map button (since the key got its third entry in v8); "Imagery (c) Esri" sits top left like a control on phones; chips and lines are cut ("+ Ja", "19 towns: ...", the strip's sixth picture name, the last legend chip at the panel's bottom); on the flat map pictures cover some place names.
+8. Never shown in the review pictures, so not judged: a call playing, one area chosen, the Full Screen view, a real camera opened on real data, a phone on real data, the box for your own address and port, the footer.
+Also: the page says "coloured" (US spelling: "colored").
+The reviewer asked to confirm "24/7": it is Matt's own statement (Oct 14 2026: support is 24/7 on every plan).
+Idea parked (seen with real data): for a second the flat map shows dots on black before the satellite picture arrives. Hide the dots until the first picture is in.
+
 ## Where the live cameras come from (checked Jan 1 2027)
 - Road cameras: New York State's own 511 map feed, `api-511x-nysdot.carsprogram.org/cameras/map-features` (2,902 cameras statewide, no key). NYSDOT ones play live video (HLS), NYC DOT ones send a fresh picture.
   The documented 511NY developer API (`511ny.org/api/getcameras?key=`) needs a free key. A key cannot sit in a public page, so using it would need a small server.
