@@ -352,6 +352,9 @@ def labels():
             b,pg=open_page(p,vw,vh,phone=True); pg.wait_for_timeout(2600)
             k0=pg.evaluate("(()=>{const R=e=>e?e.getBoundingClientRect():null,k=R(document.getElementById('mapkey')),c=R(document.getElementById('basebtn'));return !!(k&&c&&k.width>1&&c.width>1&&k.left<c.right&&k.right>c.left&&k.top<c.bottom&&k.bottom>c.top)})()")
             if k0: errs.append(f'phone {vw}x{vh}: the map key runs into the Street Map button (first look)')
+            fl=pg.evaluate("(()=>{const p=document.getElementById('panel').getBoundingClientRect(),g=document.getElementById('go').getBoundingClientRect();return [Math.round(p.top),innerHeight,Math.round(g.bottom)]})()")
+            if fl[0]<fl[1]*(0.45 if vh>=800 else 0.40) or fl[2]>fl[1]-4: errs.append(f'phone {vw}x{vh} first look: the sheet must leave the map about half of the screen and show the whole Listen Live button: sheet top {fl[0]} of {fl[1]}, button bottom {fl[2]}')
+            print(f'phone {vw}x{vh} first look => sheet top {fl[0]} of {fl[1]} ({round(100*fl[0]/fl[1])}% map), Listen Live ends at {fl[2]}')
             pg.evaluate("document.getElementById('grab').click()"); pg.wait_for_timeout(2600)
             r=pg.evaluate(JS)
             if r[2]: pg.wait_for_timeout(900); r2=pg.evaluate(JS); r[2]=[x for x in r[2] if x in r2[2]]

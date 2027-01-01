@@ -80,6 +80,7 @@ Phone (700px and under)
 - v9.2: a camera picture always fills its own frame and never leaves it, on both maps. A chip that is off is dim text with a dim dot (still easy to read), never the whole chip faded. The keyboard's ring is the amber outline, on the map too.
 - v9.3: a time on the page says what it measures: "checked" is when the page last fetched a picture, never the picture's age. The phone key never touches a map button.
 - v9.4: a name never sits on a picture: it goes under it, inside the card. One amber button per panel, and it is the thing to do there (the live view: hear this town's radio); links that leave the page are plain and carry an arrow. The key shows every mark on the map with the mark itself, cameras on one line and the radio on the next. The map is shown only once it has a real picture (fade in, 0.6 s). On a phone nothing on the map sits under the key or the map buttons, and the map frames the towns again when the sheet moves.
+- v9.6: the glass is ONE warm tint everywhere (`--card: rgba(48,35,25,.66)`): it may show a hint of what is behind it, never take its colour. On a phone the first look is half map, half sheet: the sheet ends just under the Listen Live button. One control per job: no second full-screen button on a video that has its own. An amber button has one meaning.
 - Not too dark: the satellite picture is lifted a little (brightness floor 0.11, saturation +0.14; the flat map uses brightness 1.22) so water is not near-black, and the edge shading is light.
 
 ## The detail panel (the "context")

@@ -125,7 +125,30 @@ More of the fresh review's list (items 1, 3, 4, 5, 6, 7, each in part), plus the
 - The live view's radio button named the wrong town for a camera that is in no hamlet: "Town of Brookhaven" was read as the hamlet of Brookhaven (miles away, on another police radio). Seen on the real camera "LIE at Edwards Ave (CR94) - Exit 71": the button said "Hear Brookhaven...". Now `radioTown()` picks the hamlet; with no hamlet name the nearest listed town within 4.5 km (that camera is 2.7 km from Calverton); a township's name only when it is one of the listed towns. Test in `hear()` (`PAW.radioTown`).
 - Footer label: "v9.5 preview".
 
-## Fresh review, round 2 (Jan 1 2027, 3:30 PM, on v9.2): `fix`. This is the list for the next piece
+## v9.6 (Jan 1 2027, about 4:58 PM): the phone's first look, one warm glass, a cleaner live view
+From the fresh review of v9.4 (next section).
+- Phone first look (review items 1 and 2): the sheet ends just under the Listen Live button, so the map keeps about half of the screen (390x844: sheet top at 52%, was 38%). `halfFit()` measures it and sets `--half` on `#panel`; it runs when the sheet opens at half, when the towns row changes size, and on resize; never taller than 62% of the screen. In the first look the empty message line and the "19 towns: ..." line are not shown (they are in the full sheet). `labels()` fails when the sheet takes more than 55% of a tall phone (60% of a short one) or the Listen Live button is cut.
+- One warm glass (item 5): panels took the colour of whatever was behind them (green over land, navy over water). The glass is one warm tint now (`--card: rgba(48,35,25,.66)`, less colour boost in `--blur`).
+- Live view (item 6): live video has no second "Full Screen" pill (the player's own bar has one, and the pill sat on the feed's stamp); stills keep the pill. The panel's scrollbar is thin. In the Camera Map view the map credit sits left of the open live view, not under its corner. The amber button has ONE meaning: it plays only that town (the same as clicking the town's circle), and the line under it always says so.
+- Tablets (item 7): picture cards are the computer size (124 px) with two-line names; one-line names are for phones under 600 px only.
+- Footer label: "v9.6 preview".
+
+## Fresh review of v9.4 (Jan 1 2027, 4:45 PM): `fix`. This is the newest list
+A fresh reviewer looked at 16 pictures: v9.4 at 1440, 768 and 390 in the test box, v9.4 with real data (the Camera Map view, and a real camera opened with live video playing), v9.2, and suffolkscanner.com. Better than v9.2: yes on the computer and in the live view; not on the phone's first look (the map had become smaller: fixed in v9.6).
+The last list's items: 1 partial, 2 unresolved, 3 partial, 4 partial, 5 resolved, 6 partial, 7 partial, 8 partial.
+Its 8 fixes, and where each stands after v9.6:
+1. Phone and tablet first look: the sheet took about 62% and the map about 16%. DONE in v9.6 (the sheet ends under Listen Live). The reviewer also wants the sheet warmer: the new glass tint is the answer; not re-judged yet.
+2. Phone, sheet down: the land is a band with plain navy above and below. OPEN. Part of that is the test box; a phone on real data has still not been looked at (the cloud browser goes blank when made narrow).
+3. Scanner view has no leader: pictures sit over the circles and the strip repeats the same cameras over the map's bottom quarter; plate dots are bright in the Scanner view and dim in the Camera Map view. OPEN (a choice for Matt: fold the strip, or no pictures on the Scanner map).
+4. Police name tags read as key chips; no circle carries a town name. OPEN. With real data the satellite map's own place names sit inside the circles (seen: Rocky Point, Wading River, Ridge); the test box has no place names.
+5. Glass takes the colour behind it. DONE in v9.6 (one warm tint); not re-judged yet.
+6. Live view: the Full Screen pill covered the feed's stamp and doubled the player's own button (DONE), bare scrollbar (DONE), map credit under the panel corner (DONE for the Camera Map view), one amber button with two meanings (DONE: one meaning). OPEN: the stock player bar.
+7. Cut or covered: "+ Ja" and "19 towns..." in the panel (OPEN on the computer), one-line names on tablets (DONE), a picture under the Find a Camera box (DONE in v9.5), pictures over place names on the flat map (OPEN), a tag over two dots and dots on the map buttons (OPEN), "Imagery (c) Esri" top left on phones (OPEN).
+8. Still not shown in review pictures: a call playing, one area chosen, the Full Screen view, a phone on real data, the box for your own address and port, the footer.
+Checks failed: real and finished (stock player bar, three greyed buttons under Listen Live), brand as shown (the footer with domain and AI line is scrolled out of every picture), simple (the computer panel stacks search, chips, player, filters and two notes), floor (item 7), beats the bar (no picture shows a call playing or the call list), the owner's standing complaints (dark phone, cut labels, things over content).
+Keep (the reviewer's words): the real pictures pinned to real dots; the live panel's order (picture, "checked" line, one amber Hear button, exits with arrows); names under pictures; the Listen Live bar with the sheet down.
+
+## Fresh review, round 2 (Jan 1 2027, 3:30 PM, on v9.2): `fix`. An older list (the newest is above)
 A fresh reviewer looked at 10 pictures of v9.2 (9 from the test box at 1440, 768 and 390 wide, 1 with real data on the flat map), the v7 pictures and suffolkscanner.com. Two rounds are the limit, so nothing more was changed after it. Better than v7: yes.
 Round-1 items: 1 (plate readers dim) resolved, 2 (bigger pictures, names) partial, 3 (one build) resolved, 4 (phone finder, key) resolved, 5 (phone glass, map colour) partial, 6 (Full Screen, freshness) partial, 7 (caption strips) resolved.
 Open, most important first:
