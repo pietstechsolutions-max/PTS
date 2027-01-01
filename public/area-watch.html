@@ -149,7 +149,7 @@ body.mapmode #strip{display:none}
 #camfind{display:none;position:fixed;z-index:1000;top:74px;top:calc(74px + env(safe-area-inset-top));left:12px;left:max(12px,env(safe-area-inset-left));width:344px;padding:10px;border-radius:22px;border:1px solid var(--line2);background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.02) 38%),var(--card);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow)}
 body.mapmode #camfind{display:block}body.mapmode #mapkey{left:368px;top:84px;top:calc(84px + env(safe-area-inset-top))}
 #camq{width:100%;font-size:15px;min-height:44px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.28);color:var(--ink);padding:0 14px;font-family:inherit}
-#camq::placeholder{color:var(--dim)}#camhint{font-size:11.5px;color:var(--dim);margin:7px 4px 1px}
+#camq::placeholder{color:var(--dim)}#wallbtn4{margin:7px 4px 2px;font-size:12px}#camhint{font-size:11.5px;color:var(--dim);margin:7px 4px 1px}
 #camres{display:grid;gap:5px}#camres:not(:empty){margin-top:8px}#camres button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;min-height:40px;padding:8px 12px;border-radius:12px;font-size:13px;font-weight:600}#camres button small{color:var(--dim);font-weight:500;flex:none}
 /* a live picture pinned where its camera stands */
 .pinw{width:112px;height:0;pointer-events:none}   /* the map library positions this box; the picture hangs above the spot */
@@ -267,7 +267,7 @@ body.detail-open #map .maplibregl-ctrl-top-right{right:434px}
 <body>
 <div id="map" aria-label="Live map: road cameras and plate-reader spots"></div>
 <div id="vig" aria-hidden="true"></div>
-<div id="camfind"><input id="camq" type="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Find a camera: road or place" aria-label="Find a live camera by road or place"><div id="camres"></div><div id="camhint"></div></div>
+<div id="camfind"><input id="camq" type="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Find a camera: road or place" aria-label="Find a live camera by road or place"><div id="camres"></div><div id="camhint"></div><button id="wallbtn4" class="linkbtn" type="button">See every live camera as pictures</button></div>
 <div id="tip" hidden></div>
 <div id="mapkey" aria-hidden="true"><span id="mk1"><i></i>Live camera</span><span id="mk2"><i></i>Plate reader</span></div>
 <div id="nomap">The map could not load right now. The radio and the live cameras still work.</div>
@@ -425,10 +425,10 @@ const SILENT="data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAAC
 
 /* ---------- map: a real satellite map (MapLibre), tilted like a drone shot, drifting slowly by itself ---------- */
 const VC={F:"Flock",A:"Axis",G:"Genetec",M:"Motorola",X:"Axon",U:"Other"};
-const HOME=[40.91,-72.66],BB=[40.78,-72.98,41.06,-72.30],ESRI="https://server.arcgisonline.com/ArcGIS/rest/services/";
+const HOME=[40.91,-72.66],BB=[40.78,-72.98,41.06,-72.30],ESRI="https://server.arcgisonline.com/ArcGIS/rest/services";   // no "/" at the end: the site build removes one that ends an address
 const STYLE={version:8,sources:{
-  sat:{type:"raster",tiles:[ESRI+"World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:19,attribution:"Imagery &copy; Esri"},
-  lab:{type:"raster",tiles:[ESRI+"Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:19},
+  sat:{type:"raster",tiles:[ESRI+"/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:19,attribution:"Imagery &copy; Esri"},
+  lab:{type:"raster",tiles:[ESRI+"/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:19},
   osm:{type:"raster",tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],tileSize:256,maxzoom:19,attribution:"&copy; OpenStreetMap contributors"}},
  layers:[{id:"bg",type:"background",paint:{"background-color":"#0b0d12"}},
   {id:"sat",type:"raster",source:"sat",paint:{"raster-saturation":0.14,"raster-contrast":0.02,"raster-brightness-min":0.11}},
@@ -480,7 +480,7 @@ function init2D(){const no=()=>{$("map").style.display="none";$("nomap").style.d
  const go=()=>{if(!window.L)return no();
   flat=L.map("map",{zoomControl:false,preferCanvas:true}).setView(HOME,10);L.control.zoom({position:"topright"}).addTo(flat);
   flat.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
-  const sat=L.tileLayer(ESRI+"World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagery &copy; Esri",className:"sat2d"}).addTo(flat),lab=L.tileLayer(ESRI+"Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,opacity:.9}).addTo(flat),
+  const sat=L.tileLayer(ESRI+"/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagery &copy; Esri",className:"sat2d"}).addTo(flat),lab=L.tileLayer(ESRI+"/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,opacity:.9}).addTo(flat),
    osm=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap contributors"});
   const B=L.Control.extend({onAdd(){const d=L.DomUtil.create("div","leaflet-bar"),b=el("button","basebtn","Street map");b.type="button";b.id="basebtn";L.DomEvent.disableClickPropagation(d);
     b.onclick=()=>{satOn=!satOn;b.textContent=satOn?"Street map":"Satellite";if(satOn){flat.removeLayer(osm);sat.addTo(flat);lab.addTo(flat)}else{flat.removeLayer(sat);flat.removeLayer(lab);osm.addTo(flat)}};d.append(b);return d}});new B({position:"topright"}).addTo(flat);
@@ -570,7 +570,7 @@ function pinsDraw(){clearTimeout(pinT);pinT=setTimeout(()=>{if(!mapOk)return;con
    const all=near.concat(rest).filter(c=>(c.p||isStill(c))&&inB(b,c)&&!isDark(c.id)),first=all.filter(c=>pins[c.id]||(sel&&sel.k==="cam"&&sel.id===c.id)),later=busy?[]:all.filter(c=>first.indexOf(c)<0);   // pins already up stay put
    for(const c of first.concat(later)){if(want.length>=max)break;const q=sxy(c);if(!q)continue;const r=[q[0]-pw/2,q[1]-ph-12,q[0]+pw/2,q[1]];
     if(r[0]<pad.left-8||r[2]>W-pad.right+8||r[1]<pad.top-4||r[3]>H-pad.bottom+8)continue;
-    if(boxes.some(o=>r[0]<o[2]+8&&o[0]<r[2]+8&&r[1]<o[3]+8&&o[1]<r[3]+8))continue;boxes.push(r);want.push(c)}}
+    if(boxes.some(o=>r[0]<o[2]+5&&o[0]<r[2]+5&&r[1]<o[3]+5&&o[1]<r[3]+5))continue;boxes.push(r);want.push(c)}}
   const keep={};want.forEach(c=>{keep[c.id]=1;if(!pins[c.id])pins[c.id]=pinAdd(c)});for(const id in pins)if(!keep[id]){pins[id].remove();delete pins[id]}},180)}
 /* ---------- camera map view: the panel steps aside, a small box finds any camera by road or place ---------- */
 function camHint(){$("camhint").textContent=RC.list.length?RC.list.length.toLocaleString()+" live cameras. Click one on the map to watch it.":"Loading the live cameras\u2026"}
@@ -617,7 +617,7 @@ function needHls(ok,bad){if(window.Hls)return ok();const s=document.createElemen
 const COMP=["north","northeast","east","southeast","south","southwest","west","northwest"],compass=d=>COMP[Math.round((((d%360)+360)%360)/45)%8];
 const OWN={NYSDOT:"New York State DOT","NYC DOT":"New York City DOT",NYSTA:"NYS Thruway Authority"};
 const gmap=(lat,lon,h)=>"https://www.google.com/maps/@?api=1&map_action=pano&viewpoint="+lat.toFixed(6)+","+lon.toFixed(6)+(h!=null?"&heading="+Math.round(h):"");
-const gdir=(lat,lon)=>"https://www.google.com/maps/dir/?api=1&destination="+lat.toFixed(6)+","+lon.toFixed(6);
+const gdir=(lat,lon)=>"https://www.google.com/maps/dir"+"/?api=1&destination="+lat.toFixed(6)+","+lon.toFixed(6);
 const fact=(k,v,wide)=>{const d=el("div",wide?"wide":null);d.append(el("dt",null,k),el("dd",null,v));return d};
 function link(t,u,pri){const a=el("a",pri?"pri":null,t);a.href=u;a.target="_blank";a.rel="noopener";return a}
 const placeCache={};
@@ -666,7 +666,7 @@ function openCam(id){const c=RC.byId[id];if(!c||(sel&&sel.k==="cam"&&sel.id===c.
  placeOf(c.lat,c.lon).then(pl=>{if(tok!==selTok)return;$("dsub").textContent=pl?[pl.place,pl.town&&pl.town.replace(/^(town|city|village) of /i,"").toLowerCase()!==pl.place.toLowerCase()?pl.town:"",pl.county].filter(Boolean).join(" \u00B7 "):c.lat.toFixed(4)+", "+c.lon.toFixed(4);
   showRadio(pl,tok)})}
 function aerial(c){const w=0.00125,h=w*9/16*Math.cos(c.lat*Math.PI/180);   // a real aerial close-up, about 210 m across
- return ESRI+"World_Imagery/MapServer/export?bbox="+[c.lon-w,c.lat-h,c.lon+w,c.lat+h].map(x=>x.toFixed(6)).join(",")+"&bboxSR=4326&imageSR=3857&size=840,473&format=jpg&f=image"}
+ return ESRI+"/World_Imagery/MapServer/export?bbox="+[c.lon-w,c.lat-h,c.lon+w,c.lat+h].map(x=>x.toFixed(6)).join(",")+"&bboxSR=4326&imageSR=3857&size=840,473&format=jpg&f=image"}
 function cone(ds){const ns="http://www.w3.org/2000/svg",s=document.createElementNS(ns,"svg"),mk=(t,a)=>{const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);s.append(e)};s.setAttribute("viewBox","0 0 160 90");s.setAttribute("aria-hidden","true");
  const pt=(a,r)=>(80+r*Math.sin(a*Math.PI/180)).toFixed(1)+" "+(45-r*Math.cos(a*Math.PI/180)).toFixed(1);
  ds.forEach(d=>{let e=d.a1;if(e<d.a0)e+=360;mk("path",{d:"M80 45L"+pt(d.a0,36)+"A36 36 0 "+(e-d.a0>180?1:0)+" 1 "+pt(e,36)+"Z",fill:"rgba(241,243,246,.32)",stroke:"#F1F3F6","stroke-width":"1"})});
@@ -893,7 +893,7 @@ const LOCAL=[["Hampton Bays",[["Ponquogue Bridge","ponquogue-bridge/"],["Ponquog
  ["Flanders",[["The Big Duck","the-big-duck/"]]],
  ["Riverhead",[["Aquarium shark tank","long-island-aquarium/"],["Aquarium penguins","penguin-exhibit/"],["Aquarium coral reef","long-island-aquarium-3/"]]]];
 {let n=0;LOCAL.forEach(([town,cams])=>{const r=el("div","lrow"),d=el("div");r.append(el("b",null,town),d);cams.forEach(([nm,u])=>{const a=el("a",null,nm);a.href="https://hamptons.com/"+u;a.target="_blank";a.rel="noopener";d.append(a);n++});$("localcams").append(r)});
- const all=el("div","lrow"),d=el("div"),a=el("a",null,"All 33 Hamptons live cams");a.href="https://hamptons.com/all-live-cameras/";a.target="_blank";a.rel="noopener";d.append(a);all.append(el("b",null,"Farther east"),d);$("localcams").append(all);
+ const all=el("div","lrow"),d=el("div"),a=el("a",null,"All 33 Hamptons live cams");a.href="https://hamptons.com/all-live-cameras";a.target="_blank";a.rel="noopener";d.append(a);all.append(el("b",null,"Farther east"),d);$("localcams").append(all);
  $("localn").textContent="\u00B7 "+n+" near your towns"}
 /* ---------- public live views (real ones) ---------- */
 [["All state road cameras: NY 511","The same live cameras, on the state's own site","https://511ny.org/"],
@@ -909,7 +909,7 @@ window.PAW={au,get pins(){return Object.keys(pins).length},get mode(){return mod
  const b2=chip("Plate readers",true,"#F1F3F6",()=>{lprOn=!lprOn;$("mk2").hidden=!lprOn;b2.setAttribute("aria-pressed",String(lprOn));$("vendorchips").hidden=!lprOn;lprFilter();if(!lprOn&&sel&&sel.k==="lpr")closeDetail()});const b3=chip("Pictures on the map",pinsOn,"",()=>{pinsOn=!pinsOn;store.set("pins",pinsOn);b3.setAttribute("aria-pressed",String(pinsOn));pinsDraw()});$("layerchips").append(b1,b2,b3)}
 [...$("mode").children].forEach(b=>{b.onclick=()=>setMode(b.dataset.m)});$("camq").addEventListener("input",camFind);$("camq").addEventListener("keydown",e=>{if(e.key==="Enter"){const b=$("camres").querySelector("button");if(b)b.click()}});
 setMode(mode,true);addEventListener("resize",()=>{pinsDraw()});
-$("dclose").onclick=closeDetail;$("wallclose").onclick=closeWall;["wallbtn","wallbtn2","wallbtn3"].forEach(i=>{$(i).onclick=openWall});$("wallq").addEventListener("input",wallDraw);
+$("dclose").onclick=closeDetail;$("wallclose").onclick=closeWall;["wallbtn","wallbtn2","wallbtn3","wallbtn4"].forEach(i=>{$(i).onclick=openWall});$("wallq").addEventListener("input",wallDraw);
 [...$("wallscope").children].forEach(b=>{b.onclick=()=>{wallScope=b.dataset.s;wallDraw()}});
 $("stripmin").onclick=()=>{stripOff=!stripOff;store.set("stripoff",stripOff);stripDraw()};
 addEventListener("keydown",e=>{if(e.key!=="Escape")return;if($("wall").classList.contains("open"))closeWall();else if(sel)closeDetail()});
