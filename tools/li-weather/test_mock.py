@@ -6,6 +6,7 @@ ROOT=pathlib.Path(__file__).resolve().parents[2];NM=pathlib.Path("/tmp/mlt/node_
 now=dt.datetime.now(dt.timezone.utc).replace(minute=0,second=0,microsecond=0);iso=lambda d:d.strftime("%Y-%m-%dT%H:%M:%S+00:00")
 hr=[{"startTime":iso(now+dt.timedelta(hours=i)),"endTime":iso(now+dt.timedelta(hours=i+1)),"isDaytime":12<=(now.hour+i)%24<=21,"temperature":38-i%7,"probabilityOfPrecipitation":{"value":0 if i<16 else 70 if i<24 else 10},"windSpeed":"6 mph","windDirection":"NW","shortForecast":"Mostly Cloudy" if i<16 else "Rain And Snow Likely" if i<24 else "Partly Sunny"} for i in range(150)]
 dy=[{"name":["Tonight","Saturday"][i] if i<2 else "x","startTime":iso(now+dt.timedelta(hours=12*i)),"isDaytime":i%2==1,"temperature":30+i if i%2==0 else 42-i,"probabilityOfPrecipitation":{"value":60 if i<3 else 0},"shortForecast":"Chance Rain And Snow" if i<3 else "Mostly Sunny"} for i in range(14)]
+E=[]
 def img(f,c,s=(352,240)):
     im=Image.new("RGB",s,c);ImageDraw.Draw(im).line((0,s[1],s[0],s[1]//2),fill=(200,200,190),width=14);b=io.BytesIO();im.save(b,f);return b.getvalue()
 SAT=img("JPEG",(70,86,48),(256,256));CAM=img("JPEG",(120,130,140));CLEAR=io.BytesIO();Image.new("RGBA",(256,256),(0,0,0,0)).save(CLEAR,"PNG");CLEAR=CLEAR.getvalue()
@@ -17,6 +18,7 @@ def route(r):
     if u.startswith("http://127."): return r.continue_()
     if "maplibre-gl" in u: n=u.split("/")[-1];return f((NM/"maplibre-gl/dist"/n).read_bytes(),"text/css" if n.endswith("css") else "text/javascript")
     if "hls.js" in u: return f((NM/"hls.js/dist/hls.min.js").read_bytes(),"text/javascript")
+    if "gibs." in u and not re.search(r"Level(12|8)/\d+/\d+/\d+\.(jpg|png)$",u) or "nationalmap" in u and not re.search(r"tile/\d+/\d+/\d+$",u): E.append(("bad picture address",u[-60:]));return r.abort()
     if "gibs." in u or "nationalmap" in u: return f(SAT,"image/jpeg")
     if "GetCapabilities" in u: return f('<Dimension name="time">'+",".join((now-dt.timedelta(minutes=2*k)).strftime("%Y-%m-%dT%H:%M:%S.000Z") for k in range(59,-1,-1))+"</Dimension>","text/xml")
     if "opengeo" in u: return f(CLEAR,"image/png")
@@ -35,7 +37,6 @@ def route(r):
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a): pass
 sv=http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Q,directory=str(ROOT/"public")));threading.Thread(target=sv.serve_forever,daemon=True).start();base="http://127.0.0.1:%d/li-weather-"%sv.server_address[1]
-E=[]
 OUTSIDE="""()=>{const r=[];document.querySelectorAll('main *,footer *,.nav *,.tabs *').forEach(e=>{const b=e.getBoundingClientRect();if(b.width>0&&(b.right>innerWidth+2||b.left<-2)&&!e.closest('[data-towns],.hours,.shot'))r.push(e.tagName+'.'+String(e.className).slice(0,20)+Math.round(b.left)+'-'+Math.round(b.right))});return r.slice(0,5)}"""
 with sync_playwright() as p:
     b=p.chromium.launch(channel="chrome",args=["--use-angle=swiftshader","--enable-unsafe-swiftshader"])

@@ -81,7 +81,7 @@ function paint(){const f=nowFacts(),o=outlook(),tw=twoLows(),set=(k,v)=>$$('[dat
   const V=R.flatMap(r=>[r.hi,r.lo]).filter(v=>v!=null),a=Math.min(...V),z=Math.max(1,Math.max(...V)-a);R.slice(0,8).forEach(r=>{const d=el("div","day"),g=el("span","g"),bar=el("span","bar"),i=el("i");g.innerHTML=glyph(kindOf(r.x),r.d);const lo=r.lo==null?r.hi:r.lo,hi=r.hi==null?r.lo:r.hi;i.style.left=(lo-a)/z*100+"%";i.style.right=(100-(hi-a)/z*100)+"%";bar.append(i);d.append(el("b",null,r.n),g,el("em",null,r.pop>=15?r.pop+"%":""),el("span","lo",r.lo==null?"":r.lo+"\u00B0"),bar,el("span","hi",r.hi==null?"":r.hi+"\u00B0"));d.title=r.x;b.append(d)})});
  paintAlerts();if(typeof pagePaint==="function")pagePaint(f,o)}
 const pp=p=>(p.probabilityOfPrecipitation&&p.probabilityOfPrecipitation.value)||0;
-let loadN=0;async function load(){const my=++loadN;await loadWeather(S.town,S.lat,S.lon);if(my!==loadN)return;paint();fillCams();drawTown()}
+let loadN=0;async function load(){const my=++loadN;await loadWeather(S.town,S.lat,S.lon);if(my!==loadN)return;paint();fillCams();drawCams();drawTown()}
 
 function go(view){const sv=store.get("towns",null);if(Array.isArray(sv)){const g=sv.filter(t=>t&&typeof t.n==="string"&&isFinite(t.lat)&&isFinite(t.lon)).slice(0,30);if(g.length){S.towns=g;S.town=g[0].n;S.lat=+g[0].lat;S.lon=+g[0].lon}}
  paintTowns();Radio.on(radioUI);Radio.setPlaces(S.towns.map(t=>t.n));if(!CLIENT.radio)$$(".radio").forEach(r=>r.remove());$$(".search input").forEach(searchBox);

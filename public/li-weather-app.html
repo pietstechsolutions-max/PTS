@@ -29,7 +29,7 @@ main,footer{position:relative;z-index:2;pointer-events:none}main a,main button,m
 .dock{position:fixed;z-index:6;display:flex;align-items:center;gap:6px;padding:7px;border-radius:99px}.dock .chip{min-height:42px;padding:0 15px;border-radius:99px;font-weight:700;font-size:14.5px;white-space:nowrap;display:inline-flex;align-items:center;gap:8px}.chip i{width:10px;height:10px;border-radius:9px;background:var(--c);box-shadow:0 0 0 2px rgba(255,255,255,.75)}.chip:not(.on){opacity:.72}.chip:not(.on) i{background:transparent}.chip.on{background:rgba(255,255,255,.2)}
 .time [data-rt]{white-space:nowrap}.nx{display:block;white-space:nowrap}.time{display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px}.pp{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.2);position:relative;flex:none}.pp::before{content:"";position:absolute;inset:13px 15px;border:solid #fff;border-width:0 4px}.pp.paused::before{inset:12px 12px 12px 16px;border-width:9px 0 9px 14px;border-color:transparent transparent transparent #fff}.scrub{accent-color:#fff;min-width:0;width:130px}
 .pin{width:30px;height:30px;position:relative;pointer-events:none}.pin b{position:absolute;inset:9px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px var(--hot),0 4px 12px rgba(0,0,0,.5)}.pin i{position:absolute;inset:0;border-radius:50%;border:2px solid #fff;animation:ping 2.4s infinite}.pin.small{width:16px;height:16px}.pin.small b{inset:4px;box-shadow:0 0 0 2px var(--hot)}.pin.small i{display:none}@keyframes ping{from{transform:scale(.4);opacity:1}to{transform:scale(1.9);opacity:0}}
-.tmp.off{opacity:0!important}.tmp{font:800 19px/1 var(--d);padding:5px 9px;border-radius:10px;background:rgba(16,40,48,.78);border:1px solid rgba(255,255,255,.45);pointer-events:none}.zone{display:none;align-items:center;gap:8px;min-height:36px;padding:0 13px;border-radius:99px;background:rgba(16,40,48,.88);border:1.5px solid var(--c);font-weight:700;font-size:13px;white-space:nowrap;z-index:3}.zone i{width:10px;height:10px;border-radius:50%;background:var(--c)}.areas .zone{display:inline-flex}
+.past:not(.explore) #world .maplibregl-marker{opacity:0!important;pointer-events:none}#world .maplibregl-marker{transition:opacity .25s}.tmp.off{opacity:0!important}.tmp{font:800 19px/1 var(--d);padding:5px 9px;border-radius:10px;background:rgba(16,40,48,.78);border:1px solid rgba(255,255,255,.45);pointer-events:none}.zone{display:none;align-items:center;gap:8px;min-height:36px;padding:0 13px;border-radius:99px;background:rgba(16,40,48,.88);border:1.5px solid var(--c);font-weight:700;font-size:13px;white-space:nowrap;z-index:3}.zone i{width:10px;height:10px;border-radius:50%;background:var(--c)}.areas .zone{display:inline-flex}
 #toast{position:fixed;z-index:120;left:50%;bottom:150px;transform:translate(-50%,20px);opacity:0;pointer-events:none;max-width:min(440px,90vw);padding:13px 20px;border-radius:18px;background:#fff;color:#12303a;font-weight:700;transition:.25s;box-shadow:0 14px 40px rgba(0,0,0,.4)}#toast.show{opacity:1;transform:translate(-50%,0)}
 #cam{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:14px;background:rgba(8,24,30,.6)}#cam[hidden]{display:none}.cbox{width:min(820px,100%);max-height:94dvh;overflow:auto;padding:18px;background:linear-gradient(165deg,rgba(255,255,255,.16),rgba(255,255,255,0) 40%),rgba(20,50,58,.94)}.cbox h2{font:800 27px/1.05 var(--d);padding-right:52px}.xbtn{float:right;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.18);font-size:24px}#camMedia{margin:14px 0 8px;border-radius:16px;overflow:hidden;background:#0c1f26;aspect-ratio:16/10}#camMedia video,#camMedia img{width:100%;height:100%;object-fit:contain;display:block}.cfacts{display:flex;flex-wrap:wrap;gap:10px 28px;margin:14px 0}.cfacts small{display:block;color:var(--soft)}.cmini{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}.cmini b{font-size:13px}body.modal{overflow:hidden}
 .back{display:none;position:fixed;z-index:7;left:16px;top:16px}.explore .back{display:inline-flex}.explore #world{z-index:3}.explore .dock{z-index:6}
@@ -262,7 +262,7 @@ const ss=(a,b,v)=>{v=Math.min(1,Math.max(0,(v-a)/(b-a)));return v*v*(3-2*v)};
 const mkCanvas=n=>{const c=document.createElement("canvas");c.width=c.height=n;return c};
 const toBuf=c=>new Promise((ok,no)=>c.toBlob(b=>b?b.arrayBuffer().then(ok,no):no(new Error("tile")),"image/jpeg",.92));
 async function bmp(u,sig){const r=await fetch(u,{signal:sig});if(!r.ok)throw new Error("tile "+r.status);return createImageBitmap(await r.blob())}
-async function islandTile(p,ctl){const [mode,z0,x0,y0]=p.url.slice(6).split("/"),z=+z0,x=+x0,y=+y0,N=256,c=mkCanvas(N),g=c.getContext("2d",{willReadFrequently:true}),sig=ctl&&ctl.signal;
+async function islandTile(p,ctl){const [mode,z0,x0,y0]=p.url.slice(7).split("/"),z=+z0,x=+x0,y=+y0,N=256,c=mkCanvas(N),g=c.getContext("2d",{willReadFrequently:true}),sig=ctl&&ctl.signal;
  const k=Math.max(0,z-8),n=2**k,night=mode==="night";
  const [d,b]=await Promise.all([bmp(`${GIBS}/HLS_S30_Nadir_BRDF_Adjusted_Reflectance/default/${CLEAR_DAY}/GoogleMapsCompatible_Level12/${z}/${y}/${x}.jpg`,sig),night?bmp(`${GIBS}/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/${z-k}/${Math.floor(y/n)}/${Math.floor(x/n)}.png`,sig).catch(()=>null):null]);
  g.drawImage(d,0,0,N,N);const im=g.getImageData(0,0,N,N),a=im.data;let B=null;
@@ -274,7 +274,7 @@ async function islandTile(p,ctl){const [mode,z0,x0,y0]=p.url.slice(6).split("/")
    R=(24+m*92)*(1-w)+w*(22+m*62);G=(36+m*108)*(1-w)+w*(44+m*98);U=(42+m*106)*(1-w)+w*(52+m*104);R+=e*255;G+=e*172;U+=e*84}
   a[i]=R;a[i+1]=G;a[i+2]=U}
  g.putImageData(im,0,0);return{data:await toBuf(c)}}
-async function aerialTile(p,ctl){const [mode,z,x,y]=p.url.slice(6).split("/"),c=mkCanvas(256),g=c.getContext("2d"),d=await bmp(`https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`,ctl&&ctl.signal);
+async function aerialTile(p,ctl){const [mode,z,x,y]=p.url.slice(7).split("/"),c=mkCanvas(256),g=c.getContext("2d"),d=await bmp(`https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`,ctl&&ctl.signal);
  g.drawImage(d,0,0,256,256);if(mode==="night"){g.globalCompositeOperation="multiply";g.fillStyle="#7c95a0";g.fillRect(0,0,256,256)}return{data:await toBuf(c)}}
 
 const W={map:null,ok:false,night:false,frames:[],fi:0,playing:true,timer:0,on:{radar:true,cams:true,areas:false,readers:false},userAt:0,explore:false,onFrame:()=>{},temps:[]};
@@ -313,9 +313,9 @@ function addLayers(){const m=W.map;
   if(W.on.readers&&(f=hit(["readers"])))return toast("Plate reader camera. Its spot is public, its video is not.");
   if(W.on.areas&&(f=hit(["area-fill"])))pickTowns([townByName(f.properties.n)],{listen:true})})}
 function applyLayers(){if(!W.ok)return;const vis=(id,v)=>{if(W.map.getLayer(id))W.map.setLayoutProperty(id,"visibility",v?"visible":"none")};
- vis("cams",W.on.cams);vis("cams-glow",W.on.cams);vis("readers",W.on.readers);vis("area-fill",W.on.areas);vis("area-line",W.on.areas);showFrame(W.fi);
+ vis("names",W.explore);vis("cams",W.on.cams);vis("cams-glow",W.on.cams);vis("readers",W.on.readers);vis("area-fill",W.on.areas);vis("area-line",W.on.areas);showFrame(W.fi);
  document.body.classList.toggle("areas",W.on.areas);$$("[data-layer]").forEach(b=>{const on=W.on[b.dataset.layer];b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)})}
-function drawCams(){if(W.ok)W.map.getSource("cams").setData(fc(RC.list.map(c=>pt(c.lon,c.lat,{id:c.id}))))}
+function drawCams(){if(W.ok)W.map.getSource("cams").setData(fc(RC.list.filter(c=>W.explore||miles(S.lat,S.lon,c.lat,c.lon)<9).map(c=>pt(c.lon,c.lat,{id:c.id}))))}
 let zoneMk=[];
 function drawAreas(){if(!W.ok)return;const f=[],T=Radio.towns,sel=S.towns.map(t=>t.n.toLowerCase());zoneMk.forEach(z=>z.remove());zoneMk=[];
  for(const g in Radio.zoneOf){const m=Object.keys(T).filter(k=>T[k][2].includes(g));let s=90,n=-90,w=180,e=-180;m.forEach(k=>{s=Math.min(s,T[k][0]);n=Math.max(n,T[k][0]);w=Math.min(w,T[k][1]);e=Math.max(e,T[k][1])});
@@ -351,7 +351,7 @@ async function radarClear(t){try{const b=await bmp(RADAR+"GetMap&version=1.1.1&l
   const s=p<.004?"Radar is clear over Long Island":p<.08?"A few echoes near Long Island":p<.4?"Rain or snow on part of the Island":"Rain or snow across Long Island";$$("[data-radar]").forEach(x=>{x.textContent=s})}catch(e){}}
 
 /* full-screen live map */
-function explore(on){W.explore=on;document.body.classList.toggle("explore",on);if(!W.map)return;const m=W.map;["scrollZoom","dragPan","touchZoomRotate","doubleClickZoom"].forEach(h=>{if(on)m[h].enable();else if(h==="scrollZoom"||h==="doubleClickZoom"||touch)m[h].disable()});
+function explore(on){W.explore=on;document.body.classList.toggle("explore",on);if(!W.map)return;const m=W.map;applyLayers();drawCams();["scrollZoom","dragPan","touchZoomRotate","doubleClickZoom"].forEach(h=>{if(on)m[h].enable();else if(h==="scrollZoom"||h==="doubleClickZoom"||touch)m[h].disable()});
  if(on){W.back=scrollY;m.easeTo({center:[S.lon,S.lat],zoom:10.4,pitch:40,bearing:-12,padding:{left:0,right:0,top:60,bottom:120},duration:calm?0:1400})}else{scrollTo({top:W.back||0,behavior:"instant"});fly(1200)}}
 
 /* the page drives the camera: each section has its own view of the real island */
@@ -360,7 +360,7 @@ function shotNow(){const secs=$$("[data-shot]"),L=shots();if(!secs.length||!L.le
  const a=L[Math.min(i,L.length-1)],b=L[Math.min(i+1,L.length-1)];if(i>=secs.length-1)return a;const start=Math.max(tops[i],tops[i+1]-innerHeight*.75),k=ss(start,tops[i+1],mid),mix=(p,q)=>p+(q-p)*k,pd=s=>mix(a.padding[s],b.padding[s]);
  return{center:[mix(a.center[0],b.center[0]),mix(a.center[1],b.center[1])],zoom:mix(a.zoom,b.zoom),pitch:mix(a.pitch,b.pitch),bearing:mix(a.bearing,b.bearing),padding:{left:pd("left"),right:pd("right"),top:pd("top"),bottom:pd("bottom")}}}
 function fly(ms){if(!W.map||W.explore)return;const s=shotNow();if(!s)return;if(ms&&!calm)W.map.easeTo(Object.assign({duration:ms,essential:true},s));else W.map.jumpTo(s);W.sway=0;W.flyAt=Date.now()+(ms||0)}
-let ticking=false;addEventListener("scroll",()=>{if(ticking||W.explore)return;ticking=true;requestAnimationFrame(()=>{ticking=false;fly(0)})},{passive:true});addEventListener("resize",()=>fly(0),{passive:true});
+const past=()=>document.body.classList.toggle("past",scrollY>innerHeight*.28);addEventListener("scroll",past,{passive:true});let ticking=false;addEventListener("scroll",()=>{if(ticking||W.explore)return;ticking=true;requestAnimationFrame(()=>{ticking=false;fly(0)})},{passive:true});addEventListener("resize",()=>fly(0),{passive:true});
 function sway(){if(calm)return;let last=0;const f=t=>{requestAnimationFrame(f);if(t-last<33||!W.ok||W.explore||document.hidden||scrollY>innerHeight*.3||Date.now()<(W.flyAt||0)+300||Date.now()-W.userAt<9000)return;const dt=last?Math.min(t-last,100):0;last=t;W.sway=(W.sway||0)+dt;const s=shotNow();if(s){const a=W.sway/1000;W.map.jumpTo(Object.assign(s,{bearing:s.bearing+Math.sin(a/14)*7,zoom:s.zoom+Math.sin(a/19)*.1}))}};requestAnimationFrame(f)}
 /* ---------- shared screen logic ---------- */
 S.towns=[{n:"Riverhead",lat:TOWNS.Riverhead[0],lon:TOWNS.Riverhead[1]}];
@@ -445,7 +445,7 @@ function paint(){const f=nowFacts(),o=outlook(),tw=twoLows(),set=(k,v)=>$$('[dat
   const V=R.flatMap(r=>[r.hi,r.lo]).filter(v=>v!=null),a=Math.min(...V),z=Math.max(1,Math.max(...V)-a);R.slice(0,8).forEach(r=>{const d=el("div","day"),g=el("span","g"),bar=el("span","bar"),i=el("i");g.innerHTML=glyph(kindOf(r.x),r.d);const lo=r.lo==null?r.hi:r.lo,hi=r.hi==null?r.lo:r.hi;i.style.left=(lo-a)/z*100+"%";i.style.right=(100-(hi-a)/z*100)+"%";bar.append(i);d.append(el("b",null,r.n),g,el("em",null,r.pop>=15?r.pop+"%":""),el("span","lo",r.lo==null?"":r.lo+"\u00B0"),bar,el("span","hi",r.hi==null?"":r.hi+"\u00B0"));d.title=r.x;b.append(d)})});
  paintAlerts();if(typeof pagePaint==="function")pagePaint(f,o)}
 const pp=p=>(p.probabilityOfPrecipitation&&p.probabilityOfPrecipitation.value)||0;
-let loadN=0;async function load(){const my=++loadN;await loadWeather(S.town,S.lat,S.lon);if(my!==loadN)return;paint();fillCams();drawTown()}
+let loadN=0;async function load(){const my=++loadN;await loadWeather(S.town,S.lat,S.lon);if(my!==loadN)return;paint();fillCams();drawCams();drawTown()}
 
 function go(view){const sv=store.get("towns",null);if(Array.isArray(sv)){const g=sv.filter(t=>t&&typeof t.n==="string"&&isFinite(t.lat)&&isFinite(t.lon)).slice(0,30);if(g.length){S.towns=g;S.town=g[0].n;S.lat=+g[0].lat;S.lon=+g[0].lon}}
  paintTowns();Radio.on(radioUI);Radio.setPlaces(S.towns.map(t=>t.n));if(!CLIENT.radio)$$(".radio").forEach(r=>r.remove());$$(".search input").forEach(searchBox);

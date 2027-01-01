@@ -6,7 +6,7 @@ const ss=(a,b,v)=>{v=Math.min(1,Math.max(0,(v-a)/(b-a)));return v*v*(3-2*v)};
 const mkCanvas=n=>{const c=document.createElement("canvas");c.width=c.height=n;return c};
 const toBuf=c=>new Promise((ok,no)=>c.toBlob(b=>b?b.arrayBuffer().then(ok,no):no(new Error("tile")),"image/jpeg",.92));
 async function bmp(u,sig){const r=await fetch(u,{signal:sig});if(!r.ok)throw new Error("tile "+r.status);return createImageBitmap(await r.blob())}
-async function islandTile(p,ctl){const [mode,z0,x0,y0]=p.url.slice(6).split("/"),z=+z0,x=+x0,y=+y0,N=256,c=mkCanvas(N),g=c.getContext("2d",{willReadFrequently:true}),sig=ctl&&ctl.signal;
+async function islandTile(p,ctl){const [mode,z0,x0,y0]=p.url.slice(7).split("/"),z=+z0,x=+x0,y=+y0,N=256,c=mkCanvas(N),g=c.getContext("2d",{willReadFrequently:true}),sig=ctl&&ctl.signal;
  const k=Math.max(0,z-8),n=2**k,night=mode==="night";
  const [d,b]=await Promise.all([bmp(`${GIBS}/HLS_S30_Nadir_BRDF_Adjusted_Reflectance/default/${CLEAR_DAY}/GoogleMapsCompatible_Level12/${z}/${y}/${x}.jpg`,sig),night?bmp(`${GIBS}/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/${z-k}/${Math.floor(y/n)}/${Math.floor(x/n)}.png`,sig).catch(()=>null):null]);
  g.drawImage(d,0,0,N,N);const im=g.getImageData(0,0,N,N),a=im.data;let B=null;
@@ -18,7 +18,7 @@ async function islandTile(p,ctl){const [mode,z0,x0,y0]=p.url.slice(6).split("/")
    R=(24+m*92)*(1-w)+w*(22+m*62);G=(36+m*108)*(1-w)+w*(44+m*98);U=(42+m*106)*(1-w)+w*(52+m*104);R+=e*255;G+=e*172;U+=e*84}
   a[i]=R;a[i+1]=G;a[i+2]=U}
  g.putImageData(im,0,0);return{data:await toBuf(c)}}
-async function aerialTile(p,ctl){const [mode,z,x,y]=p.url.slice(6).split("/"),c=mkCanvas(256),g=c.getContext("2d"),d=await bmp(`https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`,ctl&&ctl.signal);
+async function aerialTile(p,ctl){const [mode,z,x,y]=p.url.slice(7).split("/"),c=mkCanvas(256),g=c.getContext("2d"),d=await bmp(`https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`,ctl&&ctl.signal);
  g.drawImage(d,0,0,256,256);if(mode==="night"){g.globalCompositeOperation="multiply";g.fillStyle="#7c95a0";g.fillRect(0,0,256,256)}return{data:await toBuf(c)}}
 
 const W={map:null,ok:false,night:false,frames:[],fi:0,playing:true,timer:0,on:{radar:true,cams:true,areas:false,readers:false},userAt:0,explore:false,onFrame:()=>{},temps:[]};
@@ -57,9 +57,9 @@ function addLayers(){const m=W.map;
   if(W.on.readers&&(f=hit(["readers"])))return toast("Plate reader camera. Its spot is public, its video is not.");
   if(W.on.areas&&(f=hit(["area-fill"])))pickTowns([townByName(f.properties.n)],{listen:true})})}
 function applyLayers(){if(!W.ok)return;const vis=(id,v)=>{if(W.map.getLayer(id))W.map.setLayoutProperty(id,"visibility",v?"visible":"none")};
- vis("cams",W.on.cams);vis("cams-glow",W.on.cams);vis("readers",W.on.readers);vis("area-fill",W.on.areas);vis("area-line",W.on.areas);showFrame(W.fi);
+ vis("names",W.explore);vis("cams",W.on.cams);vis("cams-glow",W.on.cams);vis("readers",W.on.readers);vis("area-fill",W.on.areas);vis("area-line",W.on.areas);showFrame(W.fi);
  document.body.classList.toggle("areas",W.on.areas);$$("[data-layer]").forEach(b=>{const on=W.on[b.dataset.layer];b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)})}
-function drawCams(){if(W.ok)W.map.getSource("cams").setData(fc(RC.list.map(c=>pt(c.lon,c.lat,{id:c.id}))))}
+function drawCams(){if(W.ok)W.map.getSource("cams").setData(fc(RC.list.filter(c=>W.explore||miles(S.lat,S.lon,c.lat,c.lon)<9).map(c=>pt(c.lon,c.lat,{id:c.id}))))}
 let zoneMk=[];
 function drawAreas(){if(!W.ok)return;const f=[],T=Radio.towns,sel=S.towns.map(t=>t.n.toLowerCase());zoneMk.forEach(z=>z.remove());zoneMk=[];
  for(const g in Radio.zoneOf){const m=Object.keys(T).filter(k=>T[k][2].includes(g));let s=90,n=-90,w=180,e=-180;m.forEach(k=>{s=Math.min(s,T[k][0]);n=Math.max(n,T[k][0]);w=Math.min(w,T[k][1]);e=Math.max(e,T[k][1])});
@@ -95,7 +95,7 @@ async function radarClear(t){try{const b=await bmp(RADAR+"GetMap&version=1.1.1&l
   const s=p<.004?"Radar is clear over Long Island":p<.08?"A few echoes near Long Island":p<.4?"Rain or snow on part of the Island":"Rain or snow across Long Island";$$("[data-radar]").forEach(x=>{x.textContent=s})}catch(e){}}
 
 /* full-screen live map */
-function explore(on){W.explore=on;document.body.classList.toggle("explore",on);if(!W.map)return;const m=W.map;["scrollZoom","dragPan","touchZoomRotate","doubleClickZoom"].forEach(h=>{if(on)m[h].enable();else if(h==="scrollZoom"||h==="doubleClickZoom"||touch)m[h].disable()});
+function explore(on){W.explore=on;document.body.classList.toggle("explore",on);if(!W.map)return;const m=W.map;applyLayers();drawCams();["scrollZoom","dragPan","touchZoomRotate","doubleClickZoom"].forEach(h=>{if(on)m[h].enable();else if(h==="scrollZoom"||h==="doubleClickZoom"||touch)m[h].disable()});
  if(on){W.back=scrollY;m.easeTo({center:[S.lon,S.lat],zoom:10.4,pitch:40,bearing:-12,padding:{left:0,right:0,top:60,bottom:120},duration:calm?0:1400})}else{scrollTo({top:W.back||0,behavior:"instant"});fly(1200)}}
 
 /* the page drives the camera: each section has its own view of the real island */
@@ -104,5 +104,5 @@ function shotNow(){const secs=$$("[data-shot]"),L=shots();if(!secs.length||!L.le
  const a=L[Math.min(i,L.length-1)],b=L[Math.min(i+1,L.length-1)];if(i>=secs.length-1)return a;const start=Math.max(tops[i],tops[i+1]-innerHeight*.75),k=ss(start,tops[i+1],mid),mix=(p,q)=>p+(q-p)*k,pd=s=>mix(a.padding[s],b.padding[s]);
  return{center:[mix(a.center[0],b.center[0]),mix(a.center[1],b.center[1])],zoom:mix(a.zoom,b.zoom),pitch:mix(a.pitch,b.pitch),bearing:mix(a.bearing,b.bearing),padding:{left:pd("left"),right:pd("right"),top:pd("top"),bottom:pd("bottom")}}}
 function fly(ms){if(!W.map||W.explore)return;const s=shotNow();if(!s)return;if(ms&&!calm)W.map.easeTo(Object.assign({duration:ms,essential:true},s));else W.map.jumpTo(s);W.sway=0;W.flyAt=Date.now()+(ms||0)}
-let ticking=false;addEventListener("scroll",()=>{if(ticking||W.explore)return;ticking=true;requestAnimationFrame(()=>{ticking=false;fly(0)})},{passive:true});addEventListener("resize",()=>fly(0),{passive:true});
+const past=()=>document.body.classList.toggle("past",scrollY>innerHeight*.28);addEventListener("scroll",past,{passive:true});let ticking=false;addEventListener("scroll",()=>{if(ticking||W.explore)return;ticking=true;requestAnimationFrame(()=>{ticking=false;fly(0)})},{passive:true});addEventListener("resize",()=>fly(0),{passive:true});
 function sway(){if(calm)return;let last=0;const f=t=>{requestAnimationFrame(f);if(t-last<33||!W.ok||W.explore||document.hidden||scrollY>innerHeight*.3||Date.now()<(W.flyAt||0)+300||Date.now()-W.userAt<9000)return;const dt=last?Math.min(t-last,100):0;last=t;W.sway=(W.sway||0)+dt;const s=shotNow();if(s){const a=W.sway/1000;W.map.jumpTo(Object.assign(s,{bearing:s.bearing+Math.sin(a/14)*7,zoom:s.zoom+Math.sin(a/19)*.1}))}};requestAnimationFrame(f)}
