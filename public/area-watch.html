@@ -126,6 +126,7 @@ details summary{cursor:pointer;list-style:none}details summary::-webkit-details-
   <button id="histbtn">Get the newest calls again</button>
   <div id="histmsg" class="tiny" role="status"></div>
   <ul id="hist"></ul>
+  <button id="histmore" class="linkbtn" hidden>Show older calls</button>
  </details>
  <section class="card">
   <h2>Cameras</h2>
@@ -216,7 +217,7 @@ let kinds={P:1,F:1,E:1,O:1},muted={};
 let cfg=null,IDX={},ACT={};
 let ws=null,run=false,q=[],cur=null,curId=null,recent=[],tries=0,timer=null,pending=[];
 let offSeen={};
-let hold=null,okUrl=null,hws=null,hwait=[],hist=[],hbuf=[],hpend=0,htimer=null;
+let hold=null,okUrl=null,hws=null,hwait=[],hist=[],hbuf=[],hpend=0,htimer=null,hoff=0,hend=false,hback="";
 const au=new Audio();let url=null;
 const SILENT="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
 
@@ -409,18 +410,23 @@ function hSend(m){const go=()=>{try{hws.send(JSON.stringify(m))}catch(e){}};
  hws=w;w.onopen=()=>{if(w!==hws)return;const a=hwait;hwait=[];a.forEach(f=>f())};
  w.onmessage=e=>{if(w!==hws)return;let x;try{x=JSON.parse(e.data)}catch(_){return}if(Array.isArray(x))onHist(x)};
  w.onclose=()=>{if(w!==hws)return;hws=null;if(hwait.length||hpend){hwait=[];hpend=0;clearTimeout(htimer);histMsg("Lost the server. Tap again.")}}}
-function loadHist(){const ids=Object.keys(ACT).filter(id=>IDX[id]&&(hold?id===hold:(kinds[ACT[id].k]&&!muted[id])));
- if(!ids.length){hist=[];renderHist();histMsg(Object.keys(ACT).length?"Every channel is turned off.":"Pick a town first.");return}
- hbuf=[];hpend=ids.length;histMsg("Getting the last calls\u2026");
- ids.forEach(id=>{const p=id.split("/");hSend(["LCL",{limit:8,offset:0,sort:-1,system:+p[0],talkgroup:+p[1]}])});
- clearTimeout(htimer);htimer=setTimeout(()=>{if(hpend){hpend=0;showHist()}},9000)}
+function histIds(){return Object.keys(ACT).filter(id=>IDX[id]&&(hold?id===hold:(kinds[ACT[id].k]&&!muted[id])))}
+/* one quick question to the server: its newest 500 calls (about the last 10 to 15 minutes), kept only for the channels that are on */
+function loadHist(more){const ids=histIds();
+ if(!ids.length){hist=[];renderHist();$("histmore").hidden=true;histMsg(Object.keys(ACT).length?"Every channel is turned off.":"Pick a town first.");return}
+ if(more!==true){hbuf=[];hoff=0;hend=false;hback=""}hpend=1;histMsg(more===true?"Looking further back\u2026":"Getting the last calls\u2026");hSend(["LCL",{limit:500,offset:hoff,sort:-1}]);
+ clearTimeout(htimer);htimer=setTimeout(()=>{if(hpend){hpend=0;showHist()}},12000)}
 function onHist(x){const t=x[0],d=x[1];
- if(t==="LCL"&&d&&Array.isArray(d.results)){d.results.forEach(r=>{if(r&&r.id!=null&&r.dateTime)hbuf.push(r)});if(hpend>0&&--hpend===0){clearTimeout(htimer);showHist()}}
+ if(t==="LCL"&&d&&Array.isArray(d.results)){clearTimeout(htimer);hpend=0;const on=new Set(histIds());
+  d.results.forEach(r=>{if(r&&r.id!=null&&r.dateTime){hback=r.dateTime;if(on.has(r.system+"/"+r.talkgroup))hbuf.push(r)}});hoff+=d.results.length;hend=d.results.length<500;
+  if(hbuf.length<12&&!hend&&hoff<2000){hpend=1;histMsg("Looking further back\u2026");hSend(["LCL",{limit:500,offset:hoff,sort:-1}]);htimer=setTimeout(()=>{if(hpend){hpend=0;showHist()}},12000)}
+  showHist()}
  else if(t==="CAL"&&d&&d.audio){try{au.pause()}catch(e){}cur=null;histMsg("");play(d,d.system+"/"+d.talkgroup)}
  else if(t==="PIN"){hClose();histMsg("This server asks for an access code. Codes are not supported on this page yet.")}
  else if(t==="MAX"){hClose();histMsg("That server is full right now. Try again in a minute.")}}
-function showHist(){const got=new Set();hist=hbuf.filter(r=>{if(got.has(r.id))return false;got.add(r.id);return true}).sort((a,b)=>new Date(b.dateTime)-new Date(a.dateTime)).slice(0,30);
- histMsg(hist.length?"Newest first. Tap Play to hear one.":"No calls found on these channels.");renderHist()}
+function showHist(){const got=new Set();hist=hbuf.filter(r=>{if(got.has(r.id))return false;got.add(r.id);return true}).sort((a,b)=>new Date(b.dateTime)-new Date(a.dateTime)).slice(0,80);
+ const back=hback?whenOf({dateTime:hback}):"";if(!hpend)histMsg(hist.length?"Newest first"+(back?", back to "+back:"")+". Tap Play to hear one.":"No calls on these channels"+(back?" since "+back:"")+".");
+ $("histmore").hidden=hend||!!hpend;renderHist()}
 function renderHist(){$("hist").replaceChildren(...hist.map(r=>{const id=r.system+"/"+r.talkgroup,c=info(id)||{n:"Channel "+r.talkgroup};const li=el("li");const b=el("button",null,"Play");b.setAttribute("aria-label","Play "+c.n+" from "+whenOf(r));
   b.onclick=()=>{if(!cur){try{au.src=SILENT;const p=au.play();if(p)p.catch(()=>{})}catch(e){}}histMsg("Getting that call\u2026");hSend(["CAL",r.id,"p"])};li.append(el("time",null,whenOf(r)),el("div",null,c.n),b);return li}))}
 
@@ -474,7 +480,7 @@ $("go").onclick=()=>{if(!Object.keys(ACT).length)return;run=!run;
 $("skip").onclick=()=>{try{au.pause()}catch(e){}end()};
 $("mute").onclick=()=>{if(curId){muted[curId]=true;changed()}};
 $("hold").onclick=()=>{if(hold)hold=null;else if(curId&&ACT[curId])hold=curId;else return;changed()};
-$("histbtn").onclick=loadHist;$("histcard").addEventListener("toggle",()=>{if($("histcard").open&&!hist.length)loadHist()});
+$("histbtn").onclick=()=>loadHist();$("histmore").onclick=()=>loadHist(true);$("histcard").addEventListener("toggle",()=>{if($("histcard").open&&!hist.length)loadHist()});
 $("conn").onclick=()=>{const h=$("host").value.trim(),p=$("port").value.trim();if(!h){renderServer("Type the server address first.");return}
  run=false;q=[];halt();closeWs();hClose();hold=null;okUrl=null;hist=[];renderHist();histMsg("");server={host:h,port:p};store.set("server",server);cfg=null;IDX={};tags=[];muted={};offSeen={};pending=[];recent=[];renderRecent();renderServer();refresh();connect()};
 $("reset").onclick=()=>{$("host").value=DEFAULT.host;$("port").value=DEFAULT.port;$("conn").onclick();addQuery(ALLQ)};
