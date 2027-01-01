@@ -26,6 +26,9 @@ def open_page(p,vw,vh,phone=False):
         if 'maplibre-gl' in u and u.endswith('.css') and MAPL.exists(): return r.fulfill(path=str(MAPL/'maplibre-gl.css'),content_type='text/css')
         if 'arcgisonline' in u or 'tile.openstreetmap' in u: return r.fulfill(status=200,content_type='image/png',body=bytes.fromhex('89504e470d0a1a0a0000000d4948445200000001000000010806000000'+'1f15c489'+'0000000d49444154789c6360f8cfc0000003010100c9fe92ef0000000049454e44ae426082'))
         if 'fonts.g' in u: return r.abort()
+        if 'geocoding.geo.census.gov' in u:      # the fake Census answer (a script that calls the page back)
+            cb=u.split('callback=')[-1].split('&')[0]
+            return r.fulfill(status=200,content_type='application/javascript',body='/**/'+cb+'('+json.dumps({"result":{"geographies":{"County Subdivisions":[{"BASENAME":"Brook<b>haven","NAME":"Brook<b>haven town"}],"Census Designated Places":[{"BASENAME":"Yaphank","NAME":"Yaphank CDP"}],"Counties":[{"BASENAME":"Suffolk","NAME":"Suffolk County"}]}}})+');')
         return r.continue_()
     pg.route('**/*',route)
     pg.goto(PAGE.as_uri()); pg.wait_for_timeout(1200)
@@ -89,6 +92,21 @@ def run(vw,vh,shot,extra=None):
         pg.evaluate('document.getElementById("hold").click()'); pg.click('#go'); pg.wait_for_timeout(200)
         R['road']=[pg.evaluate('PAW.road'),pg.inner_text('#roadline'),pg.inner_text('#camcount')]
         R['xss']=pg.evaluate('window.__xss||0'); R['fetches']=pg.evaluate('window.__fetches')
+        # the detail panel: a camera, then a plate reader; the town comes from the US Census when the first lookup is down
+        def need(ok,what):
+            if not ok: errs.append(f'{vw}x{vh} {what}')
+        pg.evaluate("PAW.open('cam','1')"); pg.wait_for_timeout(2600)
+        R['detail_cam']=[pg.inner_text('#dkick'),pg.inner_text('#dtitle'),pg.inner_text('#dsub'),pg.eval_on_selector_all('#dfacts dd','e=>e.map(x=>x.textContent)'),pg.inner_text('#dnote')[:70]]
+        need(R['detail_cam'][2]=='Riverhead \u00B7 Town of Riverhead \u00B7 Suffolk County','camera details: wrong town line: '+R['detail_cam'][2])
+        need('A live picture' in R['detail_cam'][3] and 'NY 25' in R['detail_cam'][3],'camera details: fact boxes wrong: '+str(R['detail_cam'][3]))
+        need(len(pg.query_selector_all('#dact a'))==3 and len(pg.query_selector_all('#dnear .tile'))>=1,'camera details: buttons or close-by cameras missing')
+        pg.evaluate("window.__nonom=1;PAW.open('lpr',7)"); pg.wait_for_timeout(2600)
+        R['detail_lpr']=[pg.inner_text('#dkick'),pg.inner_text('#dtitle'),pg.inner_text('#dsub'),len(pg.query_selector_all('#dfacts > div'))]
+        need('Yaphank' in R['detail_lpr'][2] and 'Town of Brook<b>haven' in R['detail_lpr'][2] and 'Suffolk County' in R['detail_lpr'][2],'plate-reader details: the Census town lookup did not fill in: '+R['detail_lpr'][2])
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(300); need(pg.evaluate("PAW.sel")=="",'Escape did not close the details')
+        R['local']=[pg.inner_text('#localn'),len(pg.query_selector_all('#localcams a'))]; need(R['local'][1]==12,'local live cams: expected 11 cams + the all-cams link, got '+str(R['local'][1]))
+        pg.evaluate("document.getElementById('wallbtn3').click()"); pg.wait_for_timeout(400); R['wall']=[pg.inner_text('#wallcount'),len(pg.query_selector_all('#wallgrid .tile'))]
+        need(R['wall'][1]>=1,'camera wall is empty'); pg.keyboard.press('Escape'); pg.wait_for_timeout(200); need(not pg.evaluate("document.getElementById('wall').classList.contains('open')"),'Escape did not close the camera wall')
         # reload: persistence
         pg.reload(); pg.wait_for_timeout(1000); R['tags_after_reload']=pg.eval_on_selector_all('#tags .tag','e=>e.map(x=>x.firstChild.textContent)')
         b.close(); return R

@@ -8,26 +8,49 @@ Nothing in this folder is served on the website. Only `public/` is.
 - File people open: `public/area-watch.html` (one file, no frameworks).
 - It is made from `template.html` + `cams_county.json` by `build.py`.
 - Branch: `area-watch-preview`. Never touch `master`. Go live only when Matt types "go live".
+- The look: read `DESIGN.md` in this folder before changing anything a visitor sees (warm glass, tilted satellite map, detail panel).
 
 ## Build and test
 ```
 python3 tools/area-watch/build.py        # writes public/area-watch.html
-npm install --prefix tools/area-watch leaflet
-python3 tools/area-watch/test_mock.py    # every button, computer + phone size.      Must end with: ERRORS: []
-python3 tools/area-watch/test_phone.py   # 5 phone sizes with touch, sideways, tablet. Must end with: PHONE ERRORS: []
+npm install --prefix tools/area-watch leaflet maplibre-gl@5.24.2
+python3 tools/area-watch/test_mock.py    # every button, computer + phone size, detail panel, camera wall. Must end with: ERRORS: []
+python3 tools/area-watch/test_phone.py   # 5 phone sizes with touch, sideways, tablet, wake-up, flat-map fallback. Must end with: PHONE ERRORS: []
 xvfb-run -a -s "-screen 0 1500x1100x24" /usr/bin/python3.12 tools/area-watch/test_webkit.py   # Safari's engine family. Must end with: WEBKIT ERRORS: []
 ```
 All three use a FAKE scanner server and fake map data (`mock_server.py`). Map pictures and the brand fonts do not load in the test box, so its screenshots show a blank map.
+Pipe the output through `tail` or `cut`: the 3D map library is loud when something is wrong.
+- The 3D map needs 3D graphics. The Chrome tests turn on software 3D (`--use-angle=swiftshader --enable-unsafe-swiftshader`). `test_phone.py` also runs once with 3D switched off to prove the flat map takes over.
 - `test_phone.py` is Chrome made to look like a phone (touch, phone sizes). It is not a real iPhone.
 - `test_webkit.py` runs the page in WebKitGTK, the same engine family as Safari. It is not Apple's Safari: no touch, and sound and video use different parts. What it needs is at the top of the file.
 None of them proves the real link works. For that, open the real link in a real browser and press Listen live.
+
+## The v6 look (added Jan 1 2027, about 10 AM, after Matt's 9:07 AM note)
+- Colors and glass: the Command Center warm glass. Details in `DESIGN.md`.
+- Map: MapLibre GL JS 5.24.2 from jsDelivr (version 6 has no one-file build). Tilted satellite view that drifts slowly on computers. `initMap()`, `drift()`.
+  If the 3D map cannot start, `init2D()` loads Leaflet 1.9.4 and draws the same dots flat. `PAW.engine` says `3d` or `flat`.
+  The page also loads the map library by itself if the `<script>` tag in the head did not run (`boot()`), which is what lets a GitHub mirror show it.
+- Detail panel (`#detail`): `openCam()`, `openLpr()`, `showDetail()`, `closeDetail()`, `mark()`, `showNear()`, `showRadio()`. Escape or the X closes it.
+  Town and county come from OpenStreetMap's lookup (Nominatim); if that does not answer, from the US Census Bureau's public lookup (`census()`, answers as a script, no key).
+- Live camera strip (`#strip`, `stripDraw()`): real pictures of the nearest live road cameras, refreshed every minute. On tablets it sits inside the panel (`#strip2card`).
+- Camera wall (`#wall`, `openWall()`): near your towns / Long Island / all of New York, with a search box. Shows the first 360 that match.
+- Local live cams (`LOCAL`, `#localwrap`): 11 beach, harbor and village cams in Matt's towns run by Hamptons.com (they are links: each opens their page with their own live player). The list was read from hamptons.com/all-live-cameras on Jan 1 2027.
+- Seeing the page with real data without Vercel: the GitHub repo is public, so `https://html-preview.github.io/?url=https://github.com/pietstechsolutions-max/PTS/blob/<commit>/public/area-watch.html` shows any commit. The cloud browser has no 3D graphics, so it shows the flat map there.
+
+## Where the live cameras come from (checked Jan 1 2027)
+- Road cameras: New York State's own 511 map feed, `api-511x-nysdot.carsprogram.org/cameras/map-features` (2,902 cameras statewide, no key). NYSDOT ones play live video (HLS), NYC DOT ones send a fresh picture.
+  The documented 511NY developer API (`511ny.org/api/getcameras?key=`) needs a free key. A key cannot sit in a public page, so using it would need a small server.
+- How TV and weather channels get road cameras: the same DOT feeds. States share them with the public free (511 sites) and give the media a direct feed by agreement (FHWA report FHWA-HOP-19-037; NY Thruway's media camera page).
+- Beach, harbor and village cams: run by local media and towns (Hamptons.com has 33 on YouTube; EarthCam has Port Jefferson Harbor; Stony Brook University runs weather cams). Linked, not copied.
+- Windy's webcam list needs a key and its free picture links die after 10 minutes: not usable from a plain page.
+- Other states: most 511 sites need a free developer key per state (same problem: needs the small server). That is the "rest of the US" step.
 
 ## Phone layout (added Jan 1 2027, about 8 AM)
 - Under 700px wide the panel is a sheet at the bottom with 3 sizes: `peek` (mini player: what is playing + Listen live / Stop, most of the screen is map), `half` (first look), `full` (search). `sheet()` sets it, `PAW.sheet` reads it.
 - The handle (`#grab`) says what a tap does. Tap: half <-> peek. Swipe up / down: bigger / smaller.
 - Tapping the search box opens the sheet fully, so the town list fits above the phone keyboard. Picking a town goes back to half.
-- Tapping a dot on the map shrinks the sheet to the mini player so the pop-up (camera video) has room. Corner map buttons hide while a pop-up is open.
-- Map buttons (zoom, satellite / street) are top right under the bar on every screen. On a computer they used to sit hidden behind the color key.
+- Tapping a dot on the map opens the detail sheet (v6). It takes the place of the main sheet while it is open; the radio keeps playing.
+- Map buttons are top right under the bar on every screen (side by side on a phone; zoom buttons are hidden on phones, pinch works).
 - Text boxes are 16px or more on phones (an iPhone zooms the page on smaller ones). The search box had a broken font rule (`font:... inherit`), so it was showing in a small stock font: fixed.
 - Map credit links open in a new tab and cannot be tapped on touch screens: a finger aimed at a dot used to be able to open a credit link and leave the page.
 - Notch and home-bar safe areas (`viewport-fit=cover` + `env(safe-area-inset-*)`), `dvh` heights with `vh` fallbacks.
@@ -55,15 +78,19 @@ None of them proves the real link works. For that, open the real link in a real 
 - All of Suffolk: `SUFF`, `PCT` (Suffolk PD's own precinct list), `TW`, `WEST`, `VPD`, `H`, `lookup()`, `nameMatch()`, `townIds()`.
 - Player: `hold` (Only this one), Skip, Turn it off. Past calls: `loadHist()`.
 - Server box: `cleanHost()`, `urls()`.
-- Cameras: `loadRoad()` (NY 511 feed, live HLS video, every 10 min), `liveCams()` and `moreCams()` (plate readers from OpenStreetMap through Overpass mirrors, every 30 min; `cams_county.json` is the built-in list, 401 points pulled Jan 1 2027).
+- Cameras: `loadRoad()` (NY 511 feed, live HLS video, every 10 min, retries if the feed does not answer), `liveCams()` and `moreCams()` (plate readers from OpenStreetMap through Overpass mirrors, every 30 min; `cams_county.json` is the built-in list, 401 points pulled Jan 1 2027).
 - Phone sheet: `PH()` (phone layout?), `sheet()`, `#grab`, `#scroll` (the part that scrolls; `#panel` itself no longer scrolls).
-- Test hook: `window.PAW`.
+- Test hook: `window.PAW` (`PAW.open('cam',id)`, `PAW.open('lpr',index)`, `PAW.xy(kind,id)`, `PAW.sel`, `PAW.engine`, `PAW.gl`).
 
 ## Checked on the real link (Matt's PC, Chrome, Jan 1 2027, 1:32 to 1:49 AM)
 Loads, connects, 336 channels, live calls play, past calls list and play, town search (Patchogue, Commack, Montauk, Bellport, Lindenhurst, Southold), live road-camera video, plate readers re-checked live, a wrong server address shows a clear message.
 
+## Checked with real data through the GitHub mirror (cloud browser, Jan 1 2027, about 10 AM)
+The v6 page loads, the radio server connects (336 channels), 2,902 live road cameras load, the strip shows real pictures, a camera opens with live video playing (the time stamp in the picture moved), Street View / Directions links are right, close-by cameras show. Seen with the flat map only: that browser has no 3D graphics.
+
 ## NOT CHECKED
-- THE REAL LINK after the Jan 1 8 AM phone and Safari changes. This chat could not open it (the cloud browser only gets the Vercel login page, and no Chrome was linked). Checked only with the fake server: Chrome at computer and phone sizes, and WebKit.
+- THE REAL LINK after the Jan 1 changes (8 AM phone work, 10 AM v6 look). This chat could not open it (the cloud browser only gets the Vercel login page, and no Chrome was linked).
+- The tilted 3D map with real satellite pictures. Seen only in the test box (software 3D, one real aerial picture laid in by hand) and in WebKitGTK with a blank map.
 - A real iPhone and a real Mac in Safari: sound unlock on the Listen tap, live road-camera video (Safari plays it natively), the sheet with the real keyboard.
 - Other apps to compare (Matt: "compare to other apps"): the Rdio Scanner app, ThinLine Radio, OpenMHz, Broadcastify.
 - Firefox. An Android phone.

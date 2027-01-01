@@ -43,6 +43,7 @@ MOCK = r"""
   window.WebSocket=FakeWS;
   const of=window.fetch;
   window.fetch=(u0,o)=>{const u=typeof u0==="string"?u0:String((u0&&u0.url)||u0);if(!/arcgisonline|tile\.openstreetmap/.test(u))window.__fetches=(window.__fetches||[]).concat(u.slice(0,80));
+    if(u.includes("nominatim.openstreetmap.org/reverse")&&window.__nonom)return Promise.resolve(new Response("blocked",{status:429}));   // the town lookup is down: the page must ask the Census instead
     if(u.includes("nominatim.openstreetmap.org/reverse"))return Promise.resolve(new Response(JSON.stringify({address:{road:"Main <i>Road</i>",hamlet:"Riverhead",town:"Town of Riverhead",county:"Suffolk County"}}),{status:200}));
     if(u.includes("nominatim"))return Promise.resolve(new Response(JSON.stringify(/zzzz/.test(u)?[]:/bellport/i.test(u)?[{lat:"40.7570",lon:"-72.9393",address:{village:"Bellport",town:"Town of Brookhaven",county:"Suffolk County"}}]:[{lat:"41.0648",lon:"-72.4262"}]),{status:200}));
     if(u.includes("carsprogram"))return Promise.resolve(new Response(JSON.stringify({type:"FeatureCollection",features:[

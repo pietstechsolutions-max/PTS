@@ -101,7 +101,11 @@ details summary{cursor:pointer;list-style:none}details summary::-webkit-details-
 .srvrow input:focus,#allfilter:focus,#wallq:focus{border-color:var(--amber)}
 #host{flex:1}#port{width:78px;text-align:center}
 .linkbtn{border:0;background:none;color:var(--amber);padding:4px 0;min-height:32px;font-size:12.5px;text-decoration:underline}
-#chanwrap{margin-top:10px}#chanwrap summary{color:var(--amber);font-size:13px;font-weight:600;padding:4px 0}#chanwrap .chips{margin-top:6px}#allwrap{margin-top:8px}#allwrap summary{color:var(--amber);font-size:13px;font-weight:600;padding:6px 0}
+#chanwrap{margin-top:10px}#chanwrap summary{color:var(--amber);font-size:13px;font-weight:600;padding:4px 0}#chanwrap .chips{margin-top:6px}#localwrap{margin-top:12px}#localwrap summary{color:var(--amber);font-size:13px;font-weight:600;padding:4px 0}#localwrap summary span{color:var(--dim);font-weight:400}
+.lrow{margin-top:9px}.lrow b{display:block;font:600 11px/1 var(--head);letter-spacing:1.2px;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+.lrow div{display:flex;flex-wrap:wrap;gap:6px}.lrow a{display:inline-flex;align-items:center;min-height:34px;padding:6px 11px;border-radius:999px;border:1px solid var(--line2);background:rgba(255,255,255,.06);color:var(--ink);font-size:12.5px;text-decoration:none}
+.lrow a:hover{background:rgba(255,255,255,.12)}
+#allwrap{margin-top:8px}#allwrap summary{color:var(--amber);font-size:13px;font-weight:600;padding:6px 0}
 #allfilter{width:100%;margin:6px 0;font-weight:500}
 #alllist{max-height:240px;overflow:auto;display:grid;gap:5px}
 #alllist button{text-align:left;border-radius:12px;font-size:13px;min-height:38px;padding:6px 10px}
@@ -119,6 +123,8 @@ details summary{cursor:pointer;list-style:none}details summary::-webkit-details-
 .tile small{position:absolute;top:6px;right:6px;font:600 10px/1 var(--head);color:#fff;background:rgba(0,0,0,.62);padding:4px 7px;border-radius:999px}
 #strip{position:fixed;z-index:999;left:404px;right:12px;bottom:12px;border-radius:24px;padding:11px 12px 12px;transition:right .34s cubic-bezier(.2,.8,.2,1)}
 body.detail-open #strip{right:444px}
+#strip .shead h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}#strip .shead .c2,#strip .shead button{white-space:nowrap;flex:none}
+@media (max-width:1499px){body.detail-open #strip .shead .c2,body.detail-open #wallbtn{display:none}body.detail-open #stripmin{margin-left:auto}}
 .shead{display:flex;align-items:center;gap:10px;margin-bottom:9px}.shead h2{margin:0}.shead .c2{color:var(--dim);font-size:12px}
 .shead button{min-height:32px;padding:4px 12px;font-size:12.5px;font-weight:600}.shead .push{margin-left:auto}
 #striprow{display:flex;gap:9px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent;padding-bottom:3px}
@@ -145,6 +151,7 @@ body.detail-open #strip{right:444px}
 .dmedia video,.dmedia img,.dmedia svg{position:absolute;top:0;left:0;width:100%;height:100%;display:block}
 .dmedia video,.dmedia img{object-fit:contain;background:#000}
 .dmedia.aerial{aspect-ratio:16/9}.dmedia.aerial img{object-fit:cover}
+.dmedia.fitted video,.dmedia.fitted img{object-fit:cover}
 .dmedia .cap{position:absolute;left:0;right:0;bottom:0;padding:18px 12px 8px;font-size:11.5px;color:#fff;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.8))}
 #dtitle{font:700 22px/1.16 var(--head);color:#fff;margin:14px 2px 4px;overflow-wrap:anywhere}
 .dsub{color:var(--dim);font-size:13.5px;margin:0 2px;min-height:20px}
@@ -267,6 +274,8 @@ body.detail-open #map .maplibregl-ctrl-top-right{right:434px}
   <div class="key"><span><i style="background:#FFB066;box-shadow:inset 0 0 0 2px #fff"></i>Live road camera: tap it to watch</span><span><i style="background:#D8C4FF"></i>Plate reader (Flock and others): the spot only</span></div>
   <div class="tiny">Live cameras come straight from New York State's 511 feed. Plate-reader spots are public data (OpenStreetMap / DeFlock). Nobody publishes live video from plate readers.</div>
   <button id="wallbtn3" type="button" style="width:100%;margin-top:10px;font-weight:600">See every live camera</button>
+  <details id="localwrap"><summary>Beach, harbor and village live cams <span id="localn"></span></summary><div id="localcams"></div>
+   <div class="tiny">Run by Hamptons.com, the local news site. Each one opens their page with the live player.</div></details>
   <div class="links" id="livelinks" style="margin-top:10px"></div>
  </section>
  <details class="card" id="srv">
@@ -536,7 +545,17 @@ const placeCache={};
 async function placeOf(lat,lon){const k=lat.toFixed(4)+","+lon.toFixed(4);if(placeCache[k]!==undefined)return placeCache[k];let out=null;
  try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),7000);const r=await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&addressdetails=1&lat="+lat.toFixed(6)+"&lon="+lon.toFixed(6),{signal:ctl.signal,headers:{"Accept":"application/json"}});clearTimeout(to);
   if(r.ok){const j=await r.json(),a=j&&j.address;if(a)out={road:String(a.road||""),place:String(a.hamlet||a.village||a.suburb||a.neighbourhood||a.town||a.city||""),town:String(a.town||a.city||a.municipality||""),county:String(a.county||"")}}}catch(e){}
+ if(!out||(!out.place&&!out.town))out=await census(lat,lon)||out;
  placeCache[k]=out;return out}
+/* second source for the town: the US Census Bureau's public lookup (answers as a script, so no key and no server are needed) */
+function census(lat,lon){return new Promise(res=>{const cb="__cen"+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36),s=document.createElement("script");let done=false;
+ const fin=v=>{if(done)return;done=true;clearTimeout(to);window[cb]=()=>{};s.remove();res(v)},to=setTimeout(()=>fin(null),8000);
+ window[cb]=d=>{try{const g=d.result.geographies,one=k=>g[k]&&g[k][0]?g[k][0]:null,S=x=>String(x||""),sub=one("County Subdivisions"),pl=one("Incorporated Places")||one("Census Designated Places"),co=one("Counties");
+   const tn=sub?S(sub.BASENAME):"",kind=sub?S(sub.NAME).slice(tn.length).trim().toLowerCase():"";
+   fin(pl||sub||co?{road:"",place:S(pl?pl.BASENAME:tn),town:tn?(kind==="town"?"Town of "+tn:kind==="city"?"City of "+tn:tn):"",county:S(co?co.NAME:"")}:null)}catch(e){fin(null)}};
+ s.onerror=()=>fin(null);
+ s.src="https://geocoding.geo.census.gov/geocoder/geographies/coordinates?x="+lon.toFixed(6)+"&y="+lat.toFixed(6)+"&benchmark=Public_AR_Current&vintage=Current_Current&layers="+encodeURIComponent("County Subdivisions,Census Designated Places,Incorporated Places,Counties")+"&format=jsonp&callback="+cb;
+ document.head.append(s)})}
 function showDetail(){const d=$("detail");d.classList.add("open");d.setAttribute("aria-hidden","false");document.body.classList.add("detail-open");$("dscroll").scrollTop=0;$("dnote").textContent="";$("dradio").hidden=true;$("dnearwrap").hidden=true}
 function closeDetail(){stopVid();sel=null;selTok++;const d=$("detail");d.classList.remove("open");d.setAttribute("aria-hidden","true");document.body.classList.remove("detail-open");if(selMk){selMk.remove();selMk=null}if(fSel){flat.removeLayer(fSel);fSel=null}}
 function mark(lat,lon){
@@ -552,10 +571,11 @@ function showRadio(pl,tok){if(tok!==selTok||!pl||!isDefault()||!/suffolk/i.test(
  b.type="button";b.disabled=has;b.onclick=()=>{b.disabled=true;addQuery(k).then(()=>{b.textContent=TITLE(k)+" is on your scanner"})};box.replaceChildren(el("h2",null,"Radio for this area"),b);box.hidden=false}
 function openCam(id){const c=RC.byId[id];if(!c||(sel&&sel.k==="cam"&&sel.id===c.id))return;stopVid();sel={k:"cam",id:c.id};const tok=++selTok,still=isStill(c),poster=c.p||(still?c.u:"");showDetail();
  $("dkick").textContent="Live road camera";$("dlive").hidden=false;$("dlivetxt").textContent=still?"LIVE PICTURE":"LIVE";$("dtitle").textContent=c.n;$("dsub").textContent="Finding the town\u2026";
- const box=$("dmedia");box.className="dmedia";box.replaceChildren();
- const toStill=()=>{stopVid();box.replaceChildren();if(!poster)return;const im=el("img");im.alt="";im.onerror=()=>{im.style.visibility="hidden";if(tok===selTok)$("dnote").textContent="This camera is not sending a picture right now. Try another one."};im.onload=()=>{im.style.visibility=""};im.src=stamp(poster);box.append(im);vidT=setInterval(()=>{im.src=poster+(poster.includes("?")?"&":"?")+"t="+Date.now()},20000)};
+ const box=$("dmedia");box.className="dmedia";box.style.aspectRatio="";box.replaceChildren();
+ const shape=(w,h)=>{if(tok!==selTok||!(w>0&&h>0))return;const r=Math.max(1.2,Math.min(1.9,w/h));box.style.aspectRatio=String(r);box.classList.add("fitted")};
+ const toStill=()=>{stopVid();box.replaceChildren();if(!poster)return;const im=el("img");im.alt="";im.onerror=()=>{im.style.visibility="hidden";if(tok===selTok)$("dnote").textContent="This camera is not sending a picture right now. Try another one."};im.onload=()=>{im.style.visibility="";shape(im.naturalWidth,im.naturalHeight)};im.src=stamp(poster);box.append(im);vidT=setInterval(()=>{im.src=poster+(poster.includes("?")?"&":"?")+"t="+Date.now()},20000)};
  if(still){toStill();$("dnote").textContent="This camera sends a fresh picture every few seconds, not video."}
- else{const v=el("video");v.muted=true;v.autoplay=true;v.controls=true;v.playsInline=true;v.setAttribute("playsinline","");if(poster)v.poster=stamp(poster);box.append(v);vid=v;
+ else{const v=el("video");v.muted=true;v.autoplay=true;v.controls=true;v.playsInline=true;v.setAttribute("playsinline","");if(poster)v.poster=stamp(poster);v.onloadedmetadata=()=>shape(v.videoWidth,v.videoHeight);box.append(v);vid=v;
   const fail=()=>{if(tok!==selTok)return;toStill();$("dlivetxt").textContent="LIVE PICTURE";const sv=$("dfacts").querySelector("[data-see] dd");if(sv)sv.textContent="A live picture";$("dnote").textContent=poster?"The live video is not answering right now, so this is the newest still picture. It refreshes by itself.":"This camera is not sending right now. Try another one."};
   const go=()=>{const p=v.play();if(p)p.catch(()=>{})};
   if(v.canPlayType("application/vnd.apple.mpegurl")){v.onerror=fail;v.src=c.u;go()}
@@ -573,13 +593,13 @@ function cone(ds){const ns="http://www.w3.org/2000/svg",s=document.createElement
  mk("circle",{cx:"80",cy:"45",r:"3.2",fill:"#D8C4FF",stroke:"#fff","stroke-width":"1.2"});return s}
 function openLpr(i){const c=allCams[i];if(!c||(sel&&sel.k==="lpr"&&sel.id===i))return;stopVid();sel={k:"lpr",id:i};const tok=++selTok,v=VC[c.v]?c.v:"U",ds=dirs(c.d);showDetail();
  $("dkick").textContent="Plate reader";$("dlive").hidden=true;$("dtitle").textContent=v==="U"?"Plate-reader camera":VC[v]+" plate reader";$("dsub").textContent="Finding the road\u2026";
- const box=$("dmedia");box.className="dmedia aerial";box.replaceChildren();const im=el("img");im.alt="Aerial picture of this spot";im.onerror=()=>{im.style.visibility="hidden"};im.src=aerial(c);
+ const box=$("dmedia");box.className="dmedia aerial";box.style.aspectRatio="";box.replaceChildren();const im=el("img");im.alt="Aerial picture of this spot";im.onerror=()=>{im.style.visibility="hidden"};im.src=aerial(c);
  box.append(im,cone(ds),el("span","cap",ds.length?"Real aerial picture. The light shape shows which way it points.":"Real aerial picture of the spot."));
  $("dfacts").replaceChildren(fact("Points",ds.length?ds.map(d=>compass(d.mid)).join(" and "):"Not mapped"),fact("Maker",v==="U"?"Not listed":VC[v]),fact("Live video","None. Nobody publishes it."),fact("Source","OpenStreetMap / DeFlock"),
   fact("What it does","It photographs the plates of passing cars so police can check them against their lists. Where it stands is public. What it records is not.",1));
  $("dact").replaceChildren(link("Street View",gmap(c.lat,c.lon,ds[0]?ds[0].mid:null),1),link("Directions",gdir(c.lat,c.lon)),link("OpenStreetMap","https://www.openstreetmap.org/?mlat="+c.lat.toFixed(6)+"&mlon="+c.lon.toFixed(6)+"#map=19/"+c.lat.toFixed(6)+"/"+c.lon.toFixed(6)));
  showNear(c.lat,c.lon,null,"Closest live road cameras");mark(c.lat,c.lon);
- placeOf(c.lat,c.lon).then(pl=>{if(tok!==selTok)return;$("dsub").textContent=pl?[pl.road,pl.place,pl.county].filter(Boolean).join(" \u00B7 "):c.lat.toFixed(5)+", "+c.lon.toFixed(5);showRadio(pl,tok)})}
+ placeOf(c.lat,c.lon).then(pl=>{if(tok!==selTok)return;$("dsub").textContent=pl?[pl.road,pl.place,!pl.road&&pl.town&&pl.town.toLowerCase()!==pl.place.toLowerCase()?pl.town:"",pl.county].filter(Boolean).join(" \u00B7 "):c.lat.toFixed(5)+", "+c.lon.toFixed(5);showRadio(pl,tok)})}
 
 /* ---------- channels ---------- */
 function kindOf(t,sl){const tg=String(t.tag||"").toLowerCase(),s=[t.tag,t.group,t.name,t.label].join(" ").toLowerCase();
@@ -786,6 +806,15 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden){hidAt=Date
  if(!ws){clearTimeout(timer);tries=0;connect();return}if(ws.readyState!==1||away<15000)return;
  const t0=Date.now();try{ws.send('["VER"]')}catch(e){}clearTimeout(pingT);pingT=setTimeout(()=>{if(run&&lastMsg<t0){tries=0;connect()}},4000)});
 
+/* ---------- local live cams near Matt's towns: beach, harbor and village cameras run by Hamptons.com.
+   Links were read from hamptons.com/all-live-cameras on Jan 1 2027; each page holds their own live player. ---------- */
+const LOCAL=[["Hampton Bays",[["Ponquogue Bridge","ponquogue-bridge/"],["Ponquogue Beach","ponquogue-beach/"],["Tiana Beach","tiana-beach/"],["Shinnecock Fishing Dock","shinnecock-fishing-dock/"]]],
+ ["Westhampton",[["Village Main Street","westhampton-village-east/"],["Pike's Beach","pikes-beach/"],["Rogers Beach","rogers-beach/"]]],
+ ["Flanders",[["The Big Duck","the-big-duck/"]]],
+ ["Riverhead",[["Aquarium shark tank","long-island-aquarium/"],["Aquarium penguins","penguin-exhibit/"],["Aquarium coral reef","long-island-aquarium-3/"]]]];
+{let n=0;LOCAL.forEach(([town,cams])=>{const r=el("div","lrow"),d=el("div");r.append(el("b",null,town),d);cams.forEach(([nm,u])=>{const a=el("a",null,nm);a.href="https://hamptons.com/"+u;a.target="_blank";a.rel="noopener";d.append(a);n++});$("localcams").append(r)});
+ const all=el("div","lrow"),d=el("div"),a=el("a",null,"All 33 Hamptons live cams");a.href="https://hamptons.com/all-live-cameras/";a.target="_blank";a.rel="noopener";d.append(a);all.append(el("b",null,"Farther east"),d);$("localcams").append(all);
+ $("localn").textContent="\u00B7 "+n+" near your towns"}
 /* ---------- public live views (real ones) ---------- */
 [["All state road cameras: NY 511","The same live cameras, on the state's own site","https://511ny.org/"],
  ["The public plate-reader map: DeFlock","Where the camera spots on this map come from","https://deflock.me/"],
