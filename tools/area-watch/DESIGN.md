@@ -2,7 +2,8 @@
 
 Written Jan 1 2027 for the v6 preview. Read this before changing anything a visitor can see.
 Status: **v6 preview, waiting for Matt's "go".** Nothing here is approved until he says so.
-A blind review (Jan 1, round 1) asked for 7 fixes; they are in: brighter first look, a key on the map, plain dot colour, upright tablets on the phone layout, no repeated facts, camera wall polish, two-line camera names.
+A blind review (Jan 1, round 2) still said "fix". Done after it, not re-reviewed: warmer glass, soft fade at the end of scroll areas, slim scrollbars with no arrows, "LIVE" said once, no repeated town. Still open: the phone's first look gives the map about a third of the screen (so Listen live stays in view), and the tilted 3D map has not been seen with real pictures.
+Round 1 asked for 7 fixes; they are in: brighter first look, a key on the map, plain dot colour, upright tablets on the phone layout, no repeated facts, camera wall polish, two-line camera names.
 
 ## Why it looks like this (Matt, Jan 1 2027, 9:07 AM)
 "make this a way better layout maybe more cinematic", "im just not too happy with it including the colors",
@@ -25,7 +26,7 @@ A blind review (Jan 1, round 1) asked for 7 fixes; they are in: brighter first l
 | Page behind the map | `#10141b` |
 | Text | `#F4EEE8` |
 | Soft text | `rgba(244,238,232,.7)` |
-| Glass card | `rgba(16,18,24,.54)` under `linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.02) 38%)` |
+| Glass card (warm smoke) | `rgba(24,20,17,.56)` under `linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.02) 38%)` |
 | Glass blur | `blur(22px) saturate(160%)` |
 | Glass edge | `1px solid rgba(255,255,255,.24)`, inner lines `rgba(255,255,255,.14)` |
 | Shadow | `0 22px 60px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.16)` |
@@ -47,6 +48,7 @@ One gradient only: the main button (Listen live, Add, Street View). Stop is the 
 - Radius: panels 28px (phone sheets 24px on top only), cards 18 to 20px, buttons and chips are pills.
 - Gaps: 12px from the screen edge, 10 to 12px between cards.
 - Tap targets 44px or more (chips 34px).
+- Scroll areas on a computer end in a soft fade (no hard cut); scrollbars are slim glass with no arrow buttons; the chip row fades at its right edge.
 
 ## Layout
 Computer (1000px and wider)

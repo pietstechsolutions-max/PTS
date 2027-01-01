@@ -99,7 +99,7 @@ def run(vw,vh,shot,extra=None):
             if not ok: errs.append(f'{vw}x{vh} {what}')
         pg.evaluate("PAW.open('cam','1')"); pg.wait_for_timeout(2600)
         R['detail_cam']=[pg.inner_text('#dkick'),pg.inner_text('#dtitle'),pg.inner_text('#dsub'),pg.eval_on_selector_all('#dfacts dd','e=>e.map(x=>x.textContent)'),pg.inner_text('#dnote')[:70]]
-        need(R['detail_cam'][2]=='Riverhead \u00B7 Town of Riverhead \u00B7 Suffolk County','camera details: wrong town line: '+R['detail_cam'][2])
+        need(R['detail_cam'][2]=='Riverhead \u00B7 Suffolk County','camera details: wrong town line (the town must not be said twice): '+R['detail_cam'][2])
         need(R['detail_cam'][3]==['New York State DOT \u00B7 NY 511 feed'],'camera details: fact boxes wrong (the road is already in the name, so only "Run by" should show): '+str(R['detail_cam'][3]))
         need(pg.inner_text('#dlivetxt')=='LIVE PICTURE','camera details: the badge does not say it fell back to a picture')
         need(len(pg.query_selector_all('#dact a'))==3 and len(pg.query_selector_all('#dnear .tile'))>=1,'camera details: buttons or close-by cameras missing')
