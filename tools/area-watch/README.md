@@ -86,6 +86,21 @@ Go-live readiness:
 - New test hooks: `PAW.wedgeN(text)`, `PAW.bytesN(audio)`, `PAW.zfitNow()`.
 - The real Census answer was read on Jan 1 2027 (cloud browser): it has the shape the page reads (`result.geographies["County Subdivisions"][0].BASENAME`, ...). NOT CHECKED: the real Census answer through the locked frame in one go in a real browser (each half was checked).
 
+## v9.2 (Jan 1 2027, about 3:30 PM): pictures stay in their frames on the flat map, and the page works with the keyboard alone
+- **Found with real data, fixed:** on the flat map (phones and computers with no 3D graphics) wide camera pictures spilled out of their frames and covered each other, and narrow ones left a dark band. The flat map's own style sheet sets every marker picture to its natural width, and that rule beat ours. The rule is now `#map .pin img{width:100%!important;height:100%!important}`: keep the `#map` and the `!important`. The 3D map never had it. Test: `flatpics()` in `test_mock.py` (wide and narrow pictures, both maps); it fails on the v9.1 page.
+- **Design audit** (skill `impeccable`, audit; its own scan tool would not start here, so the checks were measured in the test browser): every control has a name, every picture an alt text, no sideways scroll at 320 to 1440 wide. Fixed from it:
+  - Reading and Tab order now follow the screen: the bar, the panel, the camera finder, then the map (they sat after the map in the file). The town search is the 5th Tab stop; it was behind the map and every picture on it.
+  - A panel that is out of sight is out of reach (`reach()`, `inert`): in the Camera Map view the Tab key used to walk through 16 hidden buttons.
+  - A camera opened with the keyboard takes the keyboard to its close button, and Escape gives it back (`backTo`). Mouse and touch are unchanged.
+  - One page heading for screen readers (`h1.sr`). The map shows a ring when it has the keyboard. Map markers lost the map library's empty "Map marker" label (`mkr()`).
+  - Chips that are off were the whole chip at 45% (3.4 to 1): now dim text and a dim dot (8 to 1).
+  - Bigger tap areas without a change in look: the logo (44px tall), the x on a town tag, the Full Screen pill.
+  - `color-scheme: dark` so the browser's own parts (scroll bars, the x in a search box) are dark. The search icon is drawn, not a text character.
+  - Pictures still waiting for their image cannot be reached with the Tab key.
+  - Test: `keys()` in `test_mock.py`.
+- Left from the audit, not done: the plate-reader dots can only be opened with a mouse or a finger (no list of them); the quick town chips are 30px tall on a phone (the rule asks for 24, best practice is 44); the page has 12 glass blur layers over a moving map (its speed on a real graphics card is NOT CHECKED); many one-off colours sit outside the colour list at the top of the style sheet.
+- NOT CHECKED: a real screen reader (VoiceOver, NVDA), a real keyboard user.
+
 ## Where the live cameras come from (checked Jan 1 2027)
 - Road cameras: New York State's own 511 map feed, `api-511x-nysdot.carsprogram.org/cameras/map-features` (2,902 cameras statewide, no key). NYSDOT ones play live video (HLS), NYC DOT ones send a fresh picture.
   The documented 511NY developer API (`511ny.org/api/getcameras?key=`) needs a free key. A key cannot sit in a public page, so using it would need a small server.

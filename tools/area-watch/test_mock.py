@@ -205,6 +205,79 @@ def pinpics():
         nocors=pg.evaluate(LAB); b.close()
         if not nocors: errs.append('pinned pictures: nothing is pinned when the picture host does not allow reading pictures')
         print('pinned pictures =>',len(base),len(dark),len(nocors))
+def flatpics():
+    """On the flat map every camera picture must fill its own frame and stay inside it, whatever shape the picture is. (The flat map's own style
+    sheet sets marker pictures to their natural width: on Jan 1 2027 real wide pictures spilled out of their frames and covered each other.)"""
+    from PIL import Image; import io
+    def mk(w,h,c):
+        im=Image.new('RGB',(w,h),c); b=io.BytesIO(); im.save(b,'PNG'); return b.getvalue()
+    WIDE,NARROW=mk(640,360,(150,120,90)),mk(320,256,(90,120,150))
+    def hook(pg):
+        pg.route(re.compile(r'arcgisonline'),lambda r:r.abort())
+        pg.route(re.compile(r'example\.invalid/.*\.(png|jpg)'),lambda r:r.fulfill(status=200,content_type='image/png',headers=ACAO,body=WIDE if sum(map(ord,r.request.url.split('?')[0]))%2 else NARROW))
+    JS="""[...document.querySelectorAll('.pin:not(.wait)')].map(p=>{const i=p.querySelector('img');return [p.clientWidth,p.clientHeight,i.offsetWidth,i.offsetHeight,i.naturalWidth+'x'+i.naturalHeight]})"""
+    for eng,hk,ready in (('flat',hook,"window.PAW&&PAW.engine==='flat'&&PAW.mapok"),('3d',lambda pg:pg.route(re.compile(r'example\.invalid/.*\.(png|jpg)'),lambda r:r.fulfill(status=200,content_type='image/png',headers=ACAO,body=WIDE if sum(map(ord,r.request.url.split('?')[0]))%2 else NARROW)),"window.PAW&&PAW.mapok")):
+        with sync_playwright() as p:
+            b,pg=open_page(p,1280,860,hook=hk,ready=ready); pg.wait_for_timeout(4500)
+            r=pg.evaluate(JS); bad=[x for x in r if abs(x[2]-x[0])>1 or abs(x[3]-x[1])>1]; shapes=sorted(set(x[4] for x in r))
+            print(f'pictures in their frames, {eng} map =>',len(r),'pictures, shapes',shapes,'| wrong size',bad[:3])
+            if pg.evaluate("PAW.engine")!=eng or len(r)<3 or len(shapes)<2: errs.append(f'picture frames ({eng} map): the test did not get its pictures or its map: '+str([pg.evaluate("PAW.engine"),len(r),shapes]))
+            if bad: errs.append(f'picture frames ({eng} map): a camera picture does not fill its frame or spills out of it: '+str(bad[:3]))
+            b.close()
+def keys():
+    """The page must work with the keyboard alone: the Tab key goes in the order of the screen, never into a panel that is out of sight, and a camera
+    opened with the keyboard takes the keyboard with it and gives it back."""
+    STOP="""(()=>{const e=document.activeElement;if(!e||e===document.body)return 'BODY';let op=1;for(let k=e;k&&k.nodeType===1;k=k.parentElement)op*=+getComputedStyle(k).opacity;
+      return (e.id?'#'+e.id:e.tagName.toLowerCase()+'.'+String(e.className).split(' ')[0])+(e.closest('#panel')?'|panel':'')+(e.closest('#map')?'|map':'')+(op<.05?'|INVISIBLE':'')})()"""
+    with sync_playwright() as p:
+        b,pg=open_page(p,1280,860); pg.wait_for_timeout(3200)
+        def need(ok,what):
+            if not ok: errs.append('keyboard: '+what)
+        need(pg.evaluate("document.querySelectorAll('h1').length")==1,'the page must have one main heading (h1)')
+        need(pg.evaluate("document.querySelectorAll('#map [aria-label=\"Map marker\"]').length")==0,'a map marker still carries the empty "Map marker" label')
+        def stop():                                   # a picture that is just fading in counts as seen: only a stop that STAYS invisible is a problem
+            x=pg.evaluate(STOP)
+            if 'INVISIBLE' in x: pg.wait_for_timeout(500); x=pg.evaluate(STOP)
+            return x
+        order=[]
+        for i in range(90):
+            pg.keyboard.press('Tab'); order.append(stop())
+        first=order[0]; si=next((i for i,x in enumerate(order) if x.startswith('#search')),-1); mi=next((i for i,x in enumerate(order) if '|map' in x),-1)
+        print('keyboard, scanner view => first stop',first,'| search box is stop',si+1,'| first map stop',mi+1,'| invisible stops',[x for x in order if 'INVISIBLE' in x][:3])
+        need(first.startswith('#home'),'the first Tab stop must be the logo, it is '+first)
+        need(0<=si<8,'the town search must be within the first 8 Tab stops, it is stop '+str(si+1))
+        need(mi<0 or mi>si,'the map comes before the town search in the Tab order')
+        need(not [x for x in order if 'INVISIBLE' in x],'the Tab key lands on something that cannot be seen: '+str([x for x in order if 'INVISIBLE' in x][:3]))
+        # a camera opened with the keyboard: the keyboard goes to the close button, Escape gives it back
+        pg.evaluate("document.activeElement&&document.activeElement.blur()")
+        t=-1
+        for i in range(140):
+            pg.keyboard.press('Tab')
+            if pg.evaluate("!!document.activeElement&&document.activeElement.classList.contains('tile')&&!!document.activeElement.closest('#strip')"): t=i; break
+        if t<0: errs.append('keyboard: could not reach a live camera tile with the Tab key')
+        else:
+            name=pg.evaluate("document.activeElement.getAttribute('aria-label')"); pg.keyboard.press('Enter'); pg.wait_for_timeout(900)
+            at=pg.evaluate("[document.activeElement.id,document.getElementById('detail').classList.contains('open'),document.getElementById('panel').inert===(getComputedStyle(document.getElementById('panel')).pointerEvents==='none')]")
+            pg.keyboard.press('Escape'); pg.wait_for_timeout(700)
+            back=pg.evaluate("[document.activeElement.getAttribute('aria-label'),document.getElementById('detail').classList.contains('open'),document.getElementById('panel').inert]")
+            print('keyboard, open a camera =>',name,'| focus went to',at,'| after Escape',back)
+            need(at==['dclose',True,True],'opening a camera with the keyboard must move the keyboard to its close button (and a panel that is hidden must be out of reach): '+str(at))
+            need(back==[name,False,False],'Escape must close the camera and give the keyboard back to where it was: '+str(back))
+        # Camera Map view: the panel is out of sight, so it is out of reach; the camera finder comes before the map
+        pg.evaluate("document.activeElement&&document.activeElement.blur();PAW.setMode('map')"); pg.wait_for_timeout(1800); order=[]
+        for i in range(45):
+            pg.keyboard.press('Tab'); order.append(stop())
+        ci=next((i for i,x in enumerate(order) if x.startswith('#camq')),-1); mi=next((i for i,x in enumerate(order) if '|map' in x),-1)
+        print('keyboard, camera map => camera finder is stop',ci+1,'| first map stop',mi+1,'| stops inside the hidden panel',len([x for x in order if '|panel' in x]))
+        need(not [x for x in order if '|panel' in x or 'INVISIBLE' in x],'in the Camera Map view the Tab key goes into the hidden panel: '+str([x for x in order if '|panel' in x or 'INVISIBLE' in x][:3]))
+        need(0<=ci<8 and (mi<0 or mi>ci),'in the Camera Map view the camera finder must come early and before the map: finder stop '+str(ci+1)+', map stop '+str(mi+1))
+        # chips that are off must still be easy to read (4.5 to 1 on the dark glass)
+        pg.evaluate("PAW.setMode('scan')"); pg.wait_for_timeout(900)
+        cr=pg.evaluate("""(()=>{const P=c=>{const a=c.match(/[0-9.]+/g).map(Number);return {r:a[0],g:a[1],b:a[2],a:a.length>3?a[3]:1}},L=c=>{const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(c.r)+.7152*f(c.g)+.0722*f(c.b)};
+          const bg={r:35,g:28,b:23};return [...document.querySelectorAll('.chip[aria-pressed=false]')].filter(e=>e.offsetParent).map(e=>{const s=getComputedStyle(e);let op=1;for(let k=e;k&&k.nodeType===1;k=k.parentElement)op*=+getComputedStyle(k).opacity;const f=P(s.color),al=f.a*op,m={r:f.r*al+bg.r*(1-al),g:f.g*al+bg.g*(1-al),b:f.b*al+bg.b*(1-al)};return [e.textContent.trim().slice(0,20),Math.round((L(m)+.05)/(L(bg)+.05)*100)/100]})})()""")
+        print('chips that are off => contrast',cr[:5])
+        need(len(cr)>=1 and all(x[1]>=4.5 for x in cr),'a chip that is off is hard to read (needs 4.5 to 1): '+str([x for x in cr if x[1]<4.5][:3]))
+        b.close()
 def labels():
     """A radio zone's name tag must never sit under a panel, the bar, the key or an open camera, at rest, in either view, after the map moves."""
     JS="""(()=>{const vis=e=>{if(!e||e.hidden)return null;const s=getComputedStyle(e);if(s.display==='none'||s.visibility==='hidden'||+s.opacity<.05)return null;const r=e.getBoundingClientRect();return r.width>1&&r.height>1?r:null};
@@ -317,7 +390,7 @@ if __name__=='__main__':
     for k,v in R.items(): print(k,'=>',v)
     R2=run(390,844,'shot_phone.png'); print('phone ok tags:',R2['tags1'],'| now:',R2['now2'])
     wallfull(1440,900); wallfull(390,844,phone=True)
-    pinpics(); fallbacks(); hostile(); labels()
+    pinpics(); fallbacks(); hostile(); labels(); flatpics(); keys()
     if TILES['bad'] or not TILES['ok']: errs.append('map pictures: a wrong address was asked for, or none at all: ok '+str(TILES['ok'])+' bad '+str(TILES['bad'][:2]))
     print('map picture addresses =>',TILES['ok'],'right,',len(TILES['bad']),'wrong')
     print('ERRORS:',errs)
