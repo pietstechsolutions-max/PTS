@@ -56,6 +56,23 @@ None of them proves the real link works. For that, open the real link in a real 
 - Towns added by search get a plain circle (no colour) where the map search found them.
 - Not done yet: real borders (precinct and fire district shapes), the other 130 Suffolk places (they need coordinates), other counties.
 
+## v9 (Jan 1 2027, about 1 PM): blind-review fixes and go-live readiness
+Review fixes (fresh reviewer, round 1 on v7, verdict "fix", 7 items):
+- Camera Map view: plate-reader dots are small and dim, camera dots bigger (`dotStyle()`). The hint says to click an orange dot or a picture.
+- Pictures on the map are bigger (124px, 136px in the Camera Map view, 96px on a phone), names run on two lines, and where the first row is full a second row stands one picture higher on a longer stem (`pinsDraw()`, `--lift`). A stem never crosses another picture. Up to 10 in the Scanner view, 18 in the Camera Map view, 26 when zoomed in.
+- The state's own caption strip (black boxes along the top of each camera picture) is cut off small pictures only (`.pin img`, `.tile img`). The big live view shows the whole picture.
+- Live view: a "Full Screen" button (`bigBtn()`; iPhone: video only, a still opens in a new tab) and a line that says how fresh the picture is (`#dage`).
+- Phone: with the sheet down (map showing) a one-line camera finder sits under the bar; the key hides while a camera is open; the sheets are see-through warm glass; area name tags show only with the sheet down.
+- The empty map colour and the sky are warm dark now, not navy.
+
+Go-live readiness:
+- **Map pictures (Esri).** Esri's terms ask apps outside their own tools to use their keyed service (free developer account, 2,000,000 map pictures a month free; source: Esri's ArcGIS blog, "Open source developers: time to upgrade to the new ArcGIS basemap layer service"). Put the key in `ESRI_KEY` in `template.html`: the page then uses `ibasemaps-api.arcgis.com` (satellite) and the static basemap tiles service (labels) and shows "Powered by Esri" with the sources. Empty key = the open service, for the private preview only. **The keyed addresses are NOT CHECKED (no key yet).** USGS public-domain pictures were tried and rejected: white blocks over the ocean.
+- **Outside code is pinned and fingerprinted.** MapLibre 5.24.2, Leaflet 1.9.4 and hls.js 1.7.5 load from jsDelivr with `integrity` + `crossorigin` (`LIB`, `SRI`, `lib()`). The fingerprints were computed from the npm packages; Leaflet's match the ones on leafletjs.com.
+- **A map always shows.** No satellite picture in the 3D map after 12 seconds: the flat map takes over (`toFlat()`). None in the flat map either: the street map shows. Test: `fallbacks()` in `test_mock.py`.
+- **Site rules** (skill `piets-website`): the logo goes to the home page; no personal name (the AI line says "Tell us at pietstechsolutions@gmail.com"); a brand line under the maker names; names of things in title case; share tags, canonical and the site's own icons in the head. `robots` stays `noindex,nofollow` until go-live.
+- The plate-reader close-up is now put together from the map's own pictures (`aerial()`), so it works with or without the key.
+- Go-live steps and what only Matt can do: `GO_LIVE.md` in this folder.
+
 ## Where the live cameras come from (checked Jan 1 2027)
 - Road cameras: New York State's own 511 map feed, `api-511x-nysdot.carsprogram.org/cameras/map-features` (2,902 cameras statewide, no key). NYSDOT ones play live video (HLS), NYC DOT ones send a fresh picture.
   The documented 511NY developer API (`511ny.org/api/getcameras?key=`) needs a free key. A key cannot sit in a public page, so using it would need a small server.

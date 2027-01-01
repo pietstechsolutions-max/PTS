@@ -10,6 +10,8 @@ import os, re
 PAGE=pathlib.Path(os.environ.get('AW_PAGE') or HERE.parents[1]/'public'/'area-watch.html')   # the page people open; AW_PAGE=... tests another copy (the page as the site build leaves it)
 TILES={'ok':0,'bad':[]}     # every map picture the page asks for: the address must be a real one (on Jan 1 2027 the site build broke it and nothing here noticed)
 TILE_OK=re.compile(r'^https://server\.arcgisonline\.com/ArcGIS/rest/services/(World_Imagery|Reference/World_Boundaries_and_Places)/MapServer/(tile/\d+/\d+/\d+|export\?)')
+ACAO={'Access-Control-Allow-Origin':'*'}   # the page checks each library's fingerprint, which needs a cross-origin readable answer
+LEAF=HERE/'node_modules'/'leaflet'/'dist'
 MAPL=HERE/'node_modules'/'maplibre-gl'/'dist'      # npm install --prefix tools/area-watch maplibre-gl@5.24.2
 from mock_server import MOCK   # the fake scanner server + fake map data
 errs=[]
@@ -33,8 +35,10 @@ def open_page(p,vw,vh,phone=False,hook=None,ready="window.PAW&&PAW.mapok"):
     pg.add_init_script(MOCK)
     def route(r):
         u=r.request.url
-        if 'maplibre-gl' in u and u.endswith('.js') and MAPL.exists(): return r.fulfill(path=str(MAPL/'maplibre-gl.js'),content_type='application/javascript')
-        if 'maplibre-gl' in u and u.endswith('.css') and MAPL.exists(): return r.fulfill(path=str(MAPL/'maplibre-gl.css'),content_type='text/css')
+        if 'maplibre-gl' in u and u.endswith('.js') and MAPL.exists(): return r.fulfill(path=str(MAPL/'maplibre-gl.js'),content_type='application/javascript',headers=ACAO)
+        if 'maplibre-gl' in u and u.endswith('.css') and MAPL.exists(): return r.fulfill(path=str(MAPL/'maplibre-gl.css'),content_type='text/css',headers=ACAO)
+        if '/leaflet@' in u and u.endswith('.js'): return r.fulfill(path=str(LEAF/'leaflet.js'),content_type='application/javascript',headers=ACAO)
+        if '/leaflet@' in u and u.endswith('.css'): return r.fulfill(path=str(LEAF/'leaflet.css'),content_type='text/css',headers=ACAO)
         if 'arcgisonline' in u:
             if TILE_OK.match(u): TILES['ok']+=1
             else: TILES['bad'].append(u)
@@ -136,6 +140,7 @@ def run(vw,vh,shot,extra=None):
         def need(ok,what):
             if not ok: errs.append(f'{vw}x{vh} {what}')
         pg.evaluate("PAW.open('cam','1')"); pg.wait_for_timeout(2600)
+        need(pg.evaluate("!!document.querySelector('#dmedia .bigbtn')") and len(pg.inner_text('#dage'))>5,'camera details: no Full Screen button or no line saying how fresh the picture is: '+repr(pg.inner_text('#dage')))
         R['detail_cam']=[pg.inner_text('#dkick'),pg.inner_text('#dtitle'),pg.inner_text('#dsub'),pg.eval_on_selector_all('#dfacts dd','e=>e.map(x=>x.textContent)'),pg.inner_text('#dnote')[:70]]
         need(R['detail_cam'][2]=='Riverhead \u00B7 Suffolk County','camera details: wrong town line (the town must not be said twice): '+R['detail_cam'][2])
         need(R['detail_cam'][3]==['New York State DOT \u00B7 NY 511 feed'],'camera details: fact boxes wrong (the road is already in the name, so only "Run by" should show): '+str(R['detail_cam'][3]))
@@ -193,12 +198,27 @@ def pinpics():
         nocors=pg.evaluate(LAB); b.close()
         if not nocors: errs.append('pinned pictures: nothing is pinned when the picture host does not allow reading pictures')
         print('pinned pictures =>',len(base),len(dark),len(nocors))
+def fallbacks():
+    """A map must always show. No satellite pictures in the 3D map: the flat map takes over by itself. None there either: the street map shows."""
+    global MOCK
+    keep=MOCK; MOCK='window.__satWait=2500;'+MOCK
+    try:
+        with sync_playwright() as p:
+            b,pg=open_page(p,1280,860,hook=lambda pg:pg.route(re.compile(r'arcgisonline'),lambda r:r.abort()))
+            try: pg.wait_for_function("PAW.engine==='flat'&&PAW.mapok",timeout=25000)
+            except Exception: errs.append('fall-back: with no satellite pictures the 3D map stayed up (engine '+str(pg.evaluate("PAW.engine"))+', pictures seen '+str(pg.evaluate("PAW.sat"))+')')
+            try: pg.wait_for_function("document.getElementById('basebtn')&&document.getElementById('basebtn').textContent==='Satellite'",timeout=20000)
+            except Exception: errs.append('fall-back: the flat map did not switch to the street map when no satellite picture loaded')
+            pg.wait_for_timeout(1500); n=pg.evaluate("[PAW.areas,PAW.road,PAW.pins]"); print('fall-back =>',pg.evaluate("PAW.engine"),n)
+            if not (n[0]>=19 and n[1]>0): errs.append('fall-back: the flat map came up without its circles or cameras: '+str(n))
+            b.close()
+    finally: MOCK=keep
 if __name__=='__main__':
     R=run(1280,860,'shot_desktop.png')
     for k,v in R.items(): print(k,'=>',v)
     R2=run(390,844,'shot_phone.png'); print('phone ok tags:',R2['tags1'],'| now:',R2['now2'])
     wallfull(1440,900); wallfull(390,844,phone=True)
-    pinpics()
+    pinpics(); fallbacks()
     if TILES['bad'] or not TILES['ok']: errs.append('map pictures: a wrong address was asked for, or none at all: ok '+str(TILES['ok'])+' bad '+str(TILES['bad'][:2]))
     print('map picture addresses =>',TILES['ok'],'right,',len(TILES['bad']),'wrong')
     print('ERRORS:',errs)

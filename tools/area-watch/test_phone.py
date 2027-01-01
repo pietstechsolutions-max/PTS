@@ -39,6 +39,11 @@ def phone(vw,vh,shot):
         # peek: just the player, most of the screen is map
         pg.tap('#grab'); pg.wait_for_timeout(450)
         need(pg.evaluate("PAW.sheet")=="peek",f"{tag}: tap on the handle did not shrink the sheet")
+        # sheet down = the map is showing: a one-line camera finder sits under the bar, clear of the map buttons and the key
+        cf=box(pg,'#camfind'); br=box(pg,'#bar'); bb=box(pg,'#basebtn'); mk=box(pg,'#mapkey')
+        need(cf and cf['h']>=40 and cf['y']>=br['b']-1 and cf['x']>=0 and cf['r']<=pg.evaluate('innerWidth')+1,f"{tag}: the phone camera finder is missing or off the screen {cf}")
+        need(cf and bb and bb['y']>=cf['b']-1,f"{tag}: the map button sits on the camera finder {bb} {cf}")
+        need(cf and mk and (mk['h']==0 or mk['y']>=cf['b']-1),f"{tag}: the map key sits on the camera finder {mk} {cf}")
         pn=box(pg,'#panel'); go=box(pg,'#go')
         need(pn['h']<=170,f"{tag}: mini player is too tall ({round(pn['h'])})")
         need(go and go['y']>=pn['y'] and go['b']<=ih and go['w']>=110,f"{tag}: Listen live not usable in the mini player {go}")
@@ -150,10 +155,10 @@ def flat():
         pg.add_init_script("const g=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t){return /webgl/i.test(t)?null:g.apply(this,arguments)};"+T.MOCK)
         def route(r):
             u=r.request.url
-            if 'maplibre-gl' in u and u.endswith('.js'): return r.fulfill(path=str(T.MAPL/'maplibre-gl.js'),content_type='application/javascript')
-            if 'maplibre-gl' in u and u.endswith('.css'): return r.fulfill(path=str(T.MAPL/'maplibre-gl.css'),content_type='text/css')
-            if 'leaflet.min.js' in u: return r.fulfill(path=str(HERE/'node_modules'/'leaflet'/'dist'/'leaflet.js'),content_type='application/javascript')
-            if 'leaflet.min.css' in u: return r.fulfill(path=str(HERE/'node_modules'/'leaflet'/'dist'/'leaflet.css'),content_type='text/css')
+            if 'maplibre-gl' in u and u.endswith('.js'): return r.fulfill(path=str(T.MAPL/'maplibre-gl.js'),content_type='application/javascript',headers=T.ACAO)
+            if 'maplibre-gl' in u and u.endswith('.css'): return r.fulfill(path=str(T.MAPL/'maplibre-gl.css'),content_type='text/css',headers=T.ACAO)
+            if '/leaflet@' in u and u.endswith('.js'): return r.fulfill(path=str(T.LEAF/'leaflet.js'),content_type='application/javascript',headers=T.ACAO)
+            if '/leaflet@' in u and u.endswith('.css'): return r.fulfill(path=str(T.LEAF/'leaflet.css'),content_type='text/css',headers=T.ACAO)
             if 'arcgisonline' in u or 'tile.openstreetmap' in u or 'fonts.g' in u: return r.abort()
             if T.is_pic(u): return T.pic(r)
             return r.continue_()

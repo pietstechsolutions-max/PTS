@@ -26,9 +26,12 @@ def need(ok, what):
 # a copy of the page that loads the map library from this box (no internet here); nothing else is changed
 tmp = pathlib.Path(tempfile.mkdtemp(prefix="paw_wk_"))
 html = PAGE.read_text(encoding="utf-8")
-M = "https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl"; L = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min"
+M = "https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl"; L = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet"
 assert M in html and L in html
 html = html.replace(M, "maplibre/maplibre-gl").replace(L, "leaflet/leaflet")     # 3D map library, and the flat map the page falls back to
+import re as _re
+html = _re.sub(r' integrity="sha384-[^"]+" crossorigin="anonymous"', "", html)    # local files cannot pass a cross-origin fingerprint check: taken out of this test copy only
+html, _n = _re.subn(r'SRI=\{[^}]*\}', "SRI={}", html); assert _n == 1
 html = "\n".join(l for l in html.split("\n") if "fonts.googleapis.com" not in l)
 (tmp / "area-watch.html").write_text(html, encoding="utf-8"); shutil.copytree(LEAF, tmp / "leaflet")
 (tmp / "maplibre").mkdir()
@@ -88,7 +91,7 @@ def phone(w, h, name):
     need(not a["errs"], f"{tag}: script errors {a['errs']}")
     need(a["sw"] <= a["iw"] and not a["over"], f"{tag}: wider than the screen {a['sw']} {a['over']}")
     need(a["sheet"] == "half" and a["grab"] and a["grab"]["h"] >= 40, f"{tag}: phone sheet/handle wrong {a['sheet']} {a['grab']}")
-    need(a["cfg"] == 5 and a["tags"] == ["All my towns"] and a["net"] == "ready", f"{tag}: did not load the channel list / towns: {a['cfg']} {a['tags']} {a['net']}")
+    need(a["cfg"] == 5 and a["tags"] == ["All My Towns"] and a["net"] == "ready", f"{tag}: did not load the channel list / towns: {a['cfg']} {a['tags']} {a['net']}")
     need(a["go"] and a["go"]["b"] <= a["ih"], f"{tag}: Listen live is below the screen at first look")
     need(a["lay"] and a["lay"]["y"] >= a["bar"]["b"] and a["lay"]["b"] <= a["panel"]["y"], f"{tag}: map picker hidden {a['lay']}")
     need(min(a["fs"]) >= 16, f"{tag}: text box under 16px {a['fs']}")
