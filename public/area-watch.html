@@ -31,7 +31,12 @@ body{font:15px/1.45 Inter,"Segoe UI",system-ui,-apple-system,sans-serif;color:va
 #search{flex:1;min-width:0;font:600 17px/1.2 inherit;color:var(--ink);background:rgba(4,10,36,.55);border:1.5px solid rgba(255,255,255,.26);border-radius:14px;padding:14px 12px 14px 40px;outline:none}
 #search::placeholder{color:#8799bd;font-weight:500}
 #search:focus{border-color:var(--cy);box-shadow:0 0 0 3px rgba(0,229,255,.2)}
-.searchwrap .ico{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--cy);font-size:19px;pointer-events:none}
+.searchwrap .ico{position:absolute;left:14px;top:27px;transform:translateY(-50%);color:var(--cy);font-size:19px;pointer-events:none}
+#sugg{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;display:grid;gap:2px;padding:6px;border-radius:14px;border:1px solid rgba(255,255,255,.24);background:rgba(6,14,44,.97);box-shadow:0 18px 40px rgba(0,0,0,.55)}
+#sugg[hidden]{display:none}
+#sugg button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-radius:10px;background:none;padding:9px 12px;min-height:42px;font-size:15px;font-weight:600}
+#sugg button small{color:var(--dim);font-weight:500;font-size:11.5px;text-align:right}
+#sugg button.hi,#sugg button:hover{background:rgba(2,215,245,.18)}
 button{font:inherit;color:var(--ink);cursor:pointer;border:1px solid var(--line);background:rgba(255,255,255,.07);border-radius:999px;padding:9px 14px;min-height:44px}
 button:hover{border-color:rgba(0,229,255,.6)}button:active{transform:translateY(1px)}button:disabled{opacity:.45;cursor:default}
 button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--pu2);outline-offset:2px}
@@ -53,20 +58,20 @@ h2 .c{float:right;color:var(--dim);letter-spacing:.2px;text-transform:none}
 .now{font:800 23px/1.12 "Bricolage Grotesque",Inter,sans-serif;margin:2px 0 3px;overflow-wrap:anywhere}
 .nowsub{color:var(--cy);font:500 12.5px/1.3 "JetBrains Mono",ui-monospace,monospace;min-height:17px}
 .bar2{height:5px;border-radius:3px;background:rgba(255,255,255,.1);margin-top:9px;overflow:hidden}.bar2 i{display:block;height:100%;width:0;background:linear-gradient(90deg,#02D7F5,#7A3DFF)}
-.srow{display:flex;gap:8px;margin-top:9px}.srow button{flex:1;font-size:13.5px;padding:8px 6px}
+.srow{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}.srow button{flex:1 1 0;min-width:0;font-size:12.5px;padding:8px 4px;white-space:nowrap}#hold[aria-pressed="true"]{border-color:var(--cy);color:#fff;box-shadow:0 0 0 2px rgba(2,215,245,.25) inset}
 .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
 .chip{font-size:12.5px;padding:6px 11px;min-height:34px;display:inline-flex;align-items:center;gap:7px}
 .chip .dot{width:9px;height:9px;border-radius:50%;flex:none}
 .chip[aria-pressed=false]{opacity:.42}.chip[aria-pressed=true]{border-color:rgba(167,139,250,.75);background:rgba(122,61,255,.18)}
 .tiny{font-size:12px;color:var(--dim);line-height:1.5;margin-top:9px}.tiny a,.links a{color:var(--cy)}
-#recent{list-style:none;margin:0;padding:0}
-#recent li{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid rgba(255,255,255,.09)}#recent li:first-child{border-top:0}
-#recent time{color:var(--dim);font:500 12px/1 "JetBrains Mono",monospace;width:62px;flex:none}#recent div{flex:1;min-width:0;font-size:13.5px;overflow-wrap:anywhere}
-#recent button{min-height:34px;font-size:12.5px;padding:5px 12px}
+#recent,#hist{list-style:none;margin:0;padding:0}#hist{margin-top:8px}
+#recent li,#hist li{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid rgba(255,255,255,.09)}#recent li:first-child,#hist li:first-child{border-top:0}
+#recent time,#hist time{color:var(--dim);font:500 12px/1.25 "JetBrains Mono",monospace;width:62px;flex:none}#hist time{width:74px}#recent div,#hist div{flex:1;min-width:0;font-size:13.5px;overflow-wrap:anywhere}
+#recent button,#hist button{min-height:34px;font-size:12.5px;padding:5px 12px}#histbtn{width:100%;min-height:42px;font-size:13.5px;font-weight:600}
 .links{display:grid;gap:7px}.links a{display:block;text-decoration:none;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-weight:600;font-size:13.5px}
 .links a small{display:block;color:var(--dim);font-weight:400;margin-top:2px}
 details summary{cursor:pointer;list-style:none}details summary::-webkit-details-marker{display:none}
-#srv summary{display:flex;align-items:baseline;gap:8px}#srv summary h2{margin:0}
+#srv summary,details.card>summary{display:flex;align-items:baseline;gap:8px;cursor:pointer}#srv summary h2,details.card>summary h2{margin:0}details.card[open]>summary{margin-bottom:9px}
 .srvline{color:var(--dim);font-size:12px;overflow-wrap:anywhere}
 .srvrow{display:flex;gap:7px;margin-top:10px}
 .srvrow input{min-width:0;font:600 14px inherit;color:var(--ink);background:rgba(255,255,255,.08);border:1.5px solid var(--line);border-radius:12px;padding:11px;outline:none}
@@ -83,6 +88,8 @@ details summary{cursor:pointer;list-style:none}details summary::-webkit-details-
 .leaflet-popup-tip{background:rgba(9,20,46,.97)}.leaflet-popup-content{margin:11px 13px;font-size:13px;line-height:1.45}
 .pop b{color:var(--cy)}.pop .v{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;margin-bottom:5px;border:1px solid currentColor}
 .pop small{color:var(--dim)}
+.pop.road{width:300px;max-width:70vw}.pop.road video,.pop.road img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;background:#000;display:block;margin:6px 0 4px}
+.layers{display:flex;flex-wrap:wrap;gap:7px;margin:2px 0 8px}.camline{font:500 11.5px/1.5 "JetBrains Mono",ui-monospace,monospace;color:var(--dim);margin:2px 0}
 .legend{position:fixed;right:12px;bottom:30px;z-index:1000;border:1px solid transparent;background:var(--g-sheen) padding-box,linear-gradient(rgba(6,16,48,.66),rgba(6,16,48,.66)) padding-box,var(--g-edge) border-box;-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);border-radius:16px;padding:9px 12px;font-size:12px;box-shadow:var(--g-shadow)}
 .legend .r{display:flex;align-items:center;gap:8px;margin:3px 0}.legend .d{width:11px;height:11px;border-radius:50%}
 @media (max-width:700px){#bar .tag0{display:none}#panel{top:auto;bottom:0;left:0;right:0;width:100%;max-width:100%;max-height:62vh;border-radius:22px 22px 0 0;border-bottom:0}.legend{display:none}.hero{font-size:19px}}
@@ -95,7 +102,7 @@ details summary{cursor:pointer;list-style:none}details summary::-webkit-details-
 <header id="bar"><a class="logo" href="#" id="home">PIET <b>Area Watch</b></a><span class="tag0">Live radio + public camera map</span><a class="ph" href="tel:+16318715957"><small>24/7</small>631-871-5957</a></header>
 <main id="panel">
  <div class="hero">Type a town. <i>Hear it. See it.</i></div>
- <div class="searchwrap"><span class="ico" aria-hidden="true">&#8981;</span><input id="search" autocomplete="off" enterkeyhint="go" placeholder="Riverhead, Quogue, Rocky Point" aria-label="Type a town, or several with commas"><button id="add" class="addbtn">Add</button></div>
+ <div class="searchwrap"><span class="ico" aria-hidden="true">&#8981;</span><input id="search" autocomplete="off" enterkeyhint="go" placeholder="Any Suffolk town" aria-label="Type a town, or several with commas" aria-autocomplete="list"><button id="add" class="addbtn">Add</button><div id="sugg" hidden role="listbox" aria-label="Matching towns"></div></div>
  <div id="msg" class="msg" role="status"></div>
  <div id="suggest"></div>
  <div id="tags"></div>
@@ -106,7 +113,7 @@ details summary{cursor:pointer;list-style:none}details summary::-webkit-details-
   <div class="nowsub" id="nowsub"></div>
   <div class="bar2"><i id="prog"></i></div>
   <button class="go" id="go" disabled>Listen live</button>
-  <div class="srow"><button id="skip" disabled>Skip</button><button id="mute" disabled>Turn this channel off</button></div>
+  <div class="srow"><button id="skip" disabled>Skip</button><button id="hold" disabled aria-pressed="false">Only this one</button><button id="mute" disabled>Turn it off</button></div>
   <div class="chips" id="kindchips"></div>
   <details id="chanwrap"><summary id="chansum">Channels</summary><div class="chips" id="chanchips" aria-label="Channels you are listening to"></div></details>
   <div id="gaps" class="tiny"></div>
@@ -114,14 +121,20 @@ details summary{cursor:pointer;list-style:none}details summary::-webkit-details-
  <section class="card" id="recentcard" hidden>
   <h2>Just played</h2><ul id="recent"></ul>
  </section>
+ <details class="card" id="histcard">
+  <summary><h2>Missed something?</h2><span class="srvline">see the last calls</span></summary>
+  <button id="histbtn">Get the newest calls again</button>
+  <div id="histmsg" class="tiny" role="status"></div>
+  <ul id="hist"></ul>
+ </details>
  <section class="card">
-  <h2>Cameras <span class="c" id="camcount"></span></h2>
+  <h2>Cameras</h2>
+  <div class="layers" id="layerchips"></div>
+  <div class="camline" id="roadline"></div>
+  <div class="camline" id="camcount"></div>
   <div class="chips" id="vendorchips"></div>
-  <div class="tiny">Tap a dot to see which way that camera points. The spots are <b>public data</b> (OpenStreetMap / DeFlock). Plate readers are not webcams: nobody publishes live video from them.</div>
- </section>
- <section class="card">
-  <h2>Public live cameras</h2>
-  <div class="links" id="livelinks"></div>
+  <div class="tiny"><b>Green dots are real live road cameras</b> (New York State 511). Tap one to watch it. The other dots are plate readers (Flock and others): where they are is public data (OpenStreetMap / DeFlock), and nobody publishes live video from them.</div>
+  <div class="links" id="livelinks" style="margin-top:10px"></div>
  </section>
  <details class="card" id="srv">
   <summary><h2>Server</h2><span id="srvline" class="srvline"></span></summary>
@@ -134,6 +147,7 @@ details summary{cursor:pointer;list-style:none}details summary::-webkit-details-
  <div class="foot"><b>Questions? We're here 24/7.</b> Piets Technology Solutions &middot; <a href="tel:+16318715957" style="color:inherit">631-871-5957</a> &middot; pietstechsolutions.com<br>Radio comes from the server shown above and stops if that server is down. Camera spots are public community data and can be incomplete. Not for emergencies: call 911. Map and search &copy; OpenStreetMap contributors, imagery &copy; Esri. Much of this was built with AI. Spot a mistake? Tell Matt.</div>
 </main>
 <div class="legend" aria-hidden="true">
+ <div class="r"><span class="d" style="background:#7CFF6B"></span>Live road camera</div>
  <div class="r"><span class="d" style="background:#00E5FF"></span>Flock</div>
  <div class="r"><span class="d" style="background:#9B6BFF"></span>Axis</div>
  <div class="r"><span class="d" style="background:#2EE59D"></span>Genetec</div>
@@ -152,15 +166,45 @@ const say=t=>{$("msg").textContent=t||""};
 
 /* ---------- Matt's towns on suffolkscanner.com (checked against RadioReference + the server's own list) ---------- */
 const GROUPS={
- riverhead:[[1,103,"Riverhead Police","P"],[1,105,"Riverhead Police car to car","P"],[1,10301,"Riverhead Fire and Rescue","F"],[1,10303,"Riverhead Ambulance","E"]],
- pct7:[[1,3711,"7th Precinct Police","P"],[51,2522,"Rocky Point Fire","F"]],
+ riverhead:[[1,103,"Riverhead Police","P"],[1,105,"Riverhead Police car to car","P"],[1,10301,"Riverhead Fire 1","F"],[1,10303,"Riverhead Fire 2","F"]],
+ pct7:[[1,3711,"7th Precinct Police","P"],[51,2522,"Rocky Point Fire","F"],[5,3945,"Brookhaven Fire (5th Division scan)","F"],[1,85,"County fire dispatch (FRES)","F"]],
  shamp:[[7,2523,"Southampton Town Police","P"],[7,2524,"Southampton Police 967","P"],[7,2525,"Southampton Ambulance","E"],[7,2527,"Westhampton Ambulance","E"],[1,10401,"Southampton Fire 1","F"]]};
 const TOWNS={"riverhead":[40.9170,-72.6620,["riverhead"]],"calverton":[40.9210,-72.7640,["riverhead","pct7"]],"baiting hollow":[40.9540,-72.7300,["riverhead"]],"aquebogue":[40.9430,-72.6180,["riverhead"]],"jamesport":[40.9480,-72.5810,["riverhead"]],"wading river":[40.9490,-72.8380,["riverhead","pct7"]],"northville":[40.9650,-72.6530,["riverhead"]],
  "rocky point":[40.9540,-72.9380,["pct7"]],"sound beach":[40.9560,-72.9700,["pct7"]],"shoreham":[40.9570,-72.9050,["pct7"]],"manorville":[40.8650,-72.8010,["pct7","riverhead"]],"east yaphank":[40.8340,-72.8760,["pct7"]],"ridge":[40.8990,-72.8920,["pct7"]],
  "hampton bays":[40.8690,-72.5180,["shamp"]],"flanders":[40.8970,-72.6010,["shamp"]],"east quogue":[40.8490,-72.5800,["shamp"]],"quogue":[40.8090,-72.6090,["shamp"]],"westhampton":[40.8280,-72.6460,["shamp"]],"westhampton beach":[40.8030,-72.6430,["shamp"]]};
+/* ---------- all of Suffolk County ----------
+   Police areas: Suffolk County Police's own list of the places each precinct covers (suffolkpd.org, Neighborhood Watch contact sheet).
+   Channels: the server's own list. Nothing here is guessed: a place that is not listed gets its town from the map search. */
+const SUFF=[1,7,111,2,3,4,5,51,11];                     // the Suffolk County systems on suffolkscanner.com
+const PCT={1:3111,2:3211,3:3311,4:3411,5:3511,6:3611,7:3711},ORD={1:"1st",2:"2nd",3:"3rd",4:"4th",5:"5th",6:"6th",7:"7th"};
+const TW={babylon:{n:"Babylon",pc:[1],p:[],f:["111/11101","111/2503"]},huntington:{n:"Huntington",pc:[2],p:[],f:["2/2020"]},
+ islip:{n:"Islip",pc:[3,5],p:[],f:["3/3000","1/10101"]},smithtown:{n:"Smithtown",pc:[4],p:[],f:["4/470675","4/460512","1/10151"]},
+ brookhaven:{n:"Brookhaven",pc:[5,6,7],p:[],f:["5/3945"]},riverhead:{n:"Riverhead",pc:[],p:["1/103","1/105"],f:["1/10301","1/10303"]},
+ southold:{n:"Southold",pc:[],p:["1/111"],f:["1/10351","1/10355"]},southampton:{n:"Southampton",pc:[],p:["7/2523","7/2524"],f:["7/2525","7/2527","1/10401"]},
+ easthampton:{n:"East Hampton",pc:[],p:["1/40305"],f:["1/40909","1/10451","1/10453"]},shelterisland:{n:"Shelter Island",pc:[],p:[],f:[]}};
+const WEST=["babylon","huntington","islip","smithtown","brookhaven"],FRES="1/85",OFF0={"1/85":1};
+const VPD={"northport":["1/67"],"asharoken":["1/79"],"lloyd harbor":["1/69"],"huntington bay":["1/31"],"ocean beach":["1/59"],"southampton":["1/22001","1/22003","1/22005"],"sag harbor":["1/40605"],"east hampton":["1/40405"]};
+const H={};
+function hm(town,pct,list){list.split(",").forEach(n=>{n=n.trim().toLowerCase();if(!n)return;if(H[n]){if(pct&&!H[n][1].includes(pct))H[n][1].push(pct)}else H[n]=[town,pct?[pct]:[]]})}
+hm("babylon",1,"Babylon,Copiague,Deer Park,East Farmingdale,Lindenhurst,North Amityville,North Lindenhurst,North Babylon,West Babylon,Wyandanch");
+hm("huntington",2,"Centerport,Cold Spring Harbor,Commack,Dix Hills,East Half Hollow Hills,East Northport,Eatons Neck,Elwood,Fort Salonga,Greenlawn,Half Hollow Hills,Huntington,Huntington Station,Melville,Northport,South Huntington,West Hills,West Neck");
+hm("islip",3,"Bay Shore,Brentwood,Brightwaters,Central Islip,East Islip,Great River,Islip,Islip Manor,Islip Terrace,West Islip,Islandia");
+hm("smithtown",4,"Commack,Fort Salonga,Hauppauge,Kings Park,Nesconset,St. James,Smithtown,Village of the Branch");
+hm("islip",4,"Islandia,Lakeland,Ronkonkoma");hm("brookhaven",4,"Lake Grove,Lake Ronkonkoma");
+hm("islip",5,"Bayport,Bohemia,Holbrook,Oakdale,Sayville,West Sayville");
+hm("brookhaven",5,"Blue Point,Brookhaven,East Patchogue,Holtsville,Medford,North Bellport,North Patchogue,Patchogue,Yaphank");
+hm("brookhaven",6,"Belle Terre,Centereach,Coram,East Setauket,Farmingville,Holtsville,Medford,Middle Island,Miller Place,Mount Sinai,Old Field,Poquott,Port Jefferson,Port Jefferson Station,Selden,Setauket,South Setauket,Stony Brook,Terryville,Yaphank");
+hm("brookhaven",7,"Center Moriches,Eastport,East Moriches,Mastic,Mastic Beach,Middle Island,Moriches,Shirley,South Haven,Upton,Yaphank");
+hm("huntington",0,"Asharoken,Lloyd Harbor,Huntington Bay");hm("islip",0,"Ocean Beach");
+hm("riverhead",0,"South Jamesport");
+hm("southold",0,"Southold,Greenport,Mattituck,Cutchogue,Peconic,Orient,East Marion,New Suffolk,Laurel,Fishers Island");
+hm("southampton",0,"Southampton,Riverside,Northampton,Remsenburg,Speonk,Quiogue,Water Mill,Bridgehampton,Sagaponack,Sag Harbor,Noyack,North Sea,Shinnecock Hills,Tuckahoe,North Haven");
+hm("easthampton",0,"East Hampton,Amagansett,Montauk,Springs,Wainscott,Napeague");
+hm("shelterisland",0,"Shelter Island,Shelter Island Heights,Dering Harbor");
 const ALLQ="all my towns",ALLRE=/^(all|all my towns|my towns|all towns|all 19 towns|everything)$/;
 const SUG=["All my towns","Riverhead","Calverton","Jamesport","Wading River","Rocky Point","Sound Beach","Shoreham","Manorville","Hampton Bays","Flanders","Quogue","Westhampton"];
-const PRE={};for(const g in GROUPS)for(const[s,t,n,k]of GROUPS[g])PRE[s+"/"+t]={s,g:t,n,k};
+const PRE={};for(const p in PCT)PRE["1/"+PCT[p]]={s:1,g:PCT[p],n:ORD[p]+" Precinct Police",k:"P"};
+for(const g in GROUPS)for(const[s,t,n,k]of GROUPS[g])PRE[s+"/"+t]={s,g:t,n,k};
 const KN={P:"Police",F:"Fire",E:"Ambulance",O:"Other"};
 const KC={P:"#01A2E8",F:"#ff6b81",E:"#2EE59D",O:"#a9badb"};
 
@@ -171,6 +215,8 @@ let tags=[];                 // {label,ids:[],lat,lon,kind:"town"|"chan"|"place"
 let kinds={P:1,F:1,E:1,O:1},muted={};
 let cfg=null,IDX={},ACT={};
 let ws=null,run=false,q=[],cur=null,curId=null,recent=[],tries=0,timer=null,pending=[];
+let offSeen={};
+let hold=null,okUrl=null,hws=null,hwait=[],hist=[],hbuf=[],hpend=0,htimer=null;
 const au=new Audio();let url=null;
 const SILENT="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
 
@@ -195,56 +241,116 @@ function initMap(){if(!window.L){$("map").style.display="none";$("nomap").style.
  street.on("add",()=>map.hasLayer(labels)&&map.removeLayer(labels));sat.on("add",()=>!map.hasLayer(labels)&&labels.addTo(map));
  for(const k in VC)camG[k]=L.layerGroup().addTo(map);
  CAMS.forEach(c=>{seen.add(c.lat.toFixed(5)+","+c.lon.toFixed(5));drawCam(c)});
- map.on("moveend",()=>{clearTimeout(ovTimer);ovTimer=setTimeout(moreCams,900)})}
+ RC.g=L.layerGroup().addTo(map);
+ map.on("moveend",()=>{clearTimeout(ovTimer);ovTimer=setTimeout(moreCams,900);drawRoad()})}
 function vendorOf(t){const s=[t.manufacturer,t.brand,t["surveillance:brand"],t.operator,t.name].join(" ").toLowerCase();
  return /flock/.test(s)?"F":/axis/.test(s)?"A":/genetec/.test(s)?"G":/motorola|vigilant/.test(s)?"M":/axon/.test(s)?"X":"U"}
 const OVS=["https://overpass.kumi.systems/api/interpreter","https://overpass.private.coffee/api/interpreter","https://overpass-api.de/api/interpreter"];
-function ovAsk(ql,i){i=i||0;if(i>=OVS.length)return Promise.reject("all busy");const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),12000);
+function ovAsk(ql,i,ms){i=i||0;if(i>=OVS.length)return Promise.reject("all busy");const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms||12000);
  return fetch(OVS[i],{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(ql),signal:ac.signal})
-  .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{clearTimeout(tm);if(!j||!Array.isArray(j.elements))throw 0;return j}).catch(()=>{clearTimeout(tm);return ovAsk(ql,i+1)})}
+  .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{clearTimeout(tm);if(!j||!Array.isArray(j.elements))throw 0;return j}).catch(()=>{clearTimeout(tm);return ovAsk(ql,i+1,ms)})}
+function addOv(j){(j.elements||[]).forEach(x=>{if(typeof x.lat!=="number")return;const k=x.lat.toFixed(5)+","+x.lon.toFixed(5);if(seen.has(k))return;seen.add(k);
+  const t=x.tags||{},c={lat:x.lat,lon:x.lon,d:String(t.direction||t["camera:direction"]||"").replace(/[^0-9;\-]/g,""),v:vendorOf(t)};allCams.push(c);drawCam(c)})}
+/* the whole county, straight from the public database, on every visit and again every 30 minutes */
+const SUFBOX=[40.58,-73.50,41.32,-71.80];let liveAt=0,liveBusy=false;
+function liveCams(){if(!map||liveBusy)return;liveBusy=true;camLine();
+ ovAsk('[out:json][timeout:40];node["surveillance:type"="ALPR"]('+SUFBOX.join(",")+');out body;',0,25000).then(j=>{addOv(j);liveAt=Date.now()}).catch(()=>{}).then(()=>{liveBusy=false;camLine()})}
+/* real live road cameras: New York State's own 511 feed (the same one 511ny.org uses) */
+const RC={list:[],shown:{},on:true,g:null,at:0,bad:false};let vid=null,hlsObj=null;
+function stopVid(){try{if(hlsObj){hlsObj.destroy();hlsObj=null}if(vid){vid.pause();vid.removeAttribute("src");vid.load()}}catch(e){}vid=null}
+function needHls(ok,bad){if(window.Hls)return ok();const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js";s.onload=ok;s.onerror=bad;document.head.append(s)}
+function roadPop(c){stopVid();const box=el("div","pop road"),tg=el("span","v","Live road camera");tg.style.color="#7CFF6B";
+ const note=el("small",null,(c.o||"NYSDOT")+" \u00B7 live from the state's 511 feed");const fail=()=>{note.textContent="This camera is not sending right now. Try another green dot."};
+ box.append(tg,el("br"),el("b",null,c.n));
+ if(/image|still/i.test(c.ty)||/\.(jpe?g|png)(\?|$)/i.test(c.u)){const im=el("img");im.alt=c.n;im.onerror=fail;im.src=c.u+(c.u.includes("?")?"&":"?")+"t="+Date.now();box.append(im)}
+ else{const v=el("video");v.muted=true;v.autoplay=true;v.controls=true;v.playsInline=true;v.setAttribute("playsinline","");box.append(v);vid=v;
+  const go=()=>{const p=v.play();if(p)p.catch(()=>{})};
+  if(v.canPlayType("application/vnd.apple.mpegurl")){v.onerror=fail;v.src=c.u;go()}
+  else needHls(()=>{if(vid!==v)return;if(window.Hls&&Hls.isSupported()){hlsObj=new Hls();hlsObj.on(Hls.Events.ERROR,(e,d)=>{if(d&&d.fatal)fail()});hlsObj.loadSource(c.u);hlsObj.attachMedia(v);go()}else fail()},fail)}
+ box.append(note);return box}
+function drawRoad(){if(!map||!RC.g||map.getZoom()<9)return;const b=map.getBounds().pad(.35);let n=0;
+ for(const c of RC.list){if(RC.shown[c.id]||!b.contains([c.lat,c.lon]))continue;if(++n>600)break;RC.shown[c.id]=1;
+  const m=L.circleMarker([c.lat,c.lon],{radius:6.5,color:"#04131f",weight:1.5,fillColor:"#7CFF6B",fillOpacity:1});m.bindPopup(()=>roadPop(c),{minWidth:300,maxWidth:340});m.on("popupclose",stopVid);m.addTo(RC.g)}
+ roadLine()}
+function roadLine(note){const e=$("roadline");if(note){e.textContent=note;return}if(!RC.list.length){e.textContent=RC.bad?"Live road cameras: could not load right now":"Live road cameras: loading\u2026";return}
+ let n=0;if(map){const b=map.getBounds();for(const c of RC.list)if(b.contains([c.lat,c.lon]))n++}
+ e.textContent=n+" live road cameras in view \u00B7 updated "+new Date(RC.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}
+function loadRoad(){fetch("https://api-511x-nysdot.carsprogram.org/cameras/map-features").then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{
+  const list=(j.features||[]).map(f=>{const g=f.geometry&&f.geometry.coordinates,p=f.properties||{},v=(p.views||[]).find(x=>x&&x.url&&!x.broken);
+   return g&&v&&p.public!==false&&typeof g[0]==="number"?{id:String(p.id),lat:g[1],lon:g[0],n:String(p.name||"Road camera"),o:String(p.cameraOwner||""),u:String(v.url),ty:String(v.type||"")}:null}).filter(Boolean);
+  if(list.length){RC.list=list;RC.at=Date.now();RC.bad=false}drawRoad();roadLine()}).catch(()=>{RC.bad=true;roadLine()})}
 function moreCams(){if(!map||map.getZoom()<11)return;const b=map.getBounds(),s=b.getSouth(),w=b.getWest(),n=b.getNorth(),e=b.getEast();
- if(s>=BB[0]&&w>=BB[1]&&n<=BB[2]&&e<=BB[3])return;             // the built-in Suffolk set already covers this view
+ if(s>=BB[0]&&w>=BB[1]&&n<=BB[2]&&e<=BB[3])return;             // the built-in set already covers this view
+ if(liveAt&&s>=SUFBOX[0]&&w>=SUFBOX[1]&&n<=SUFBOX[2]&&e<=SUFBOX[3])return;   // the live county check already covers this view
  const key=[s,w,n,e].map(x=>x.toFixed(1)).join(",");if(ovDone[key])return;ovDone[key]=1;
  const ql='[out:json][timeout:25];node["surveillance:type"="ALPR"]('+[s,w,n,e].map(x=>x.toFixed(4)).join(",")+');out body;';
  camLine("checking this area\u2026");
- ovAsk(ql).then(j=>{(j.elements||[]).forEach(x=>{if(typeof x.lat!=="number")return;const k=x.lat.toFixed(5)+","+x.lon.toFixed(5);if(seen.has(k))return;seen.add(k);
-    const t=x.tags||{},c={lat:x.lat,lon:x.lon,d:String(t.direction||t["camera:direction"]||"").replace(/[^0-9;\-]/g,""),v:vendorOf(t)};allCams.push(c);drawCam(c)});camLine()})
+ ovAsk(ql).then(j=>{addOv(j);camLine()})
   .catch(()=>{delete ovDone[key];camLine("couldn't check this area right now")})}
 function near(lat,lon,km){const R=6371,r=Math.PI/180;return allCams.filter(c=>{const dy=(c.lat-lat)*r,dx=(c.lon-lon)*r*Math.cos(lat*r);return R*Math.sqrt(dx*dx+dy*dy)<=km}).length}
 function camLine(note){const pts=[].concat(...tags.map(ptsOf)).map(p=>({lat:p[0],lon:p[1]}));const seenC=new Set();let n=0;
  if(pts.length){const R=6371,r=Math.PI/180;allCams.forEach((c,i)=>{if(pts.some(t=>{const dy=(c.lat-t.lat)*r,dx=(c.lon-t.lon)*r*Math.cos(t.lat*r);return R*Math.sqrt(dx*dx+dy*dy)<=5}))n++})}
- $("camcount").textContent=note||(allCams.length+" on the map"+(pts.length?" \u00B7 "+n+" near your towns":""))}
+ const tm=liveAt?new Date(liveAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"";
+ $("camcount").textContent=note||(allCams.length+" plate readers"+(pts.length?" \u00B7 "+n+" near your towns":"")+(tm?" \u00B7 checked live "+tm:liveBusy?" \u00B7 checking live\u2026":" \u00B7 saved list"))}
 function fit(){if(!map)return;const pts=[].concat(...tags.map(ptsOf));
  if(!pts.length)map.setView(HOME,11);else if(pts.length===1)map.flyTo(pts[0],13,{duration:.8});else map.flyToBounds(pts,{padding:[70,70],maxZoom:13,duration:.8})}
 
 /* ---------- channels ---------- */
-function kindOf(t){const s=[t.tag,t.group,t.name,t.label].join(" ").toLowerCase();
- if(/\b(ems|ambulance|amb|medic|rescue squad|first aid)\b/.test(s))return"E";if(/\b(fire|fd|firecom)\b/.test(s))return"F";if(/\b(police|pd|law|sheriff|precinct|pct|trooper|public safety)\b/.test(s))return"P";return"O"}
+function kindOf(t,sl){const tg=String(t.tag||"").toLowerCase(),s=[t.tag,t.group,t.name,t.label].join(" ").toLowerCase();
+ if(/ems|hospital/.test(tg))return"E";if(/fire/.test(tg))return"F";if(/law/.test(tg))return"P";
+ if(/\b(ems|ambulance|amb|medic|rescue squad|first aid|vac)\b/.test(s))return"E";if(/\b(fire|fd|firecom)\b/.test(s))return"F";if(/\b(police|pd|law|sheriff|precinct|pct|trooper|public safety|ps)\b/.test(s))return"P";
+ if(/^division/i.test(String(sl||"")))return"F";return"O"}
+const NOPRE=/^(suffolk|miscellaneous|interop|county police|county fire|medcom|fire (west|central|east)|new york state|sheriff|county services|county transit|radio techs|other law enforcement)$/i;
+function nice(g){let n=String(g.name||g.label||("Channel "+g.id)).trim();const lb=String(g.label||"").trim(),grp=String(g.group||"").trim();
+ if(/^fire (west|central|east)$/i.test(grp)&&/^[a-z .]+ \d+$/i.test(n))return n.replace(/ (\d+)$/," Fire $1");
+ if(lb.length>n.length&&lb.toLowerCase().includes(n.toLowerCase()))n=lb;
+ if(grp&&!NOPRE.test(grp)){const w=grp.replace(/\(.*?\)/g,"").trim().split(/\s+/)[0].toLowerCase();if(w&&!n.toLowerCase().includes(w))n=grp+" "+n}
+ return n}
 const info=id=>(isDefault()&&PRE[id])||IDX[id]||null;
-function buildIdx(){IDX={};(cfg.systems||[]).forEach(s=>(s.talkgroups||[]).forEach(g=>{IDX[s.id+"/"+g.id]={s:s.id,g:g.id,n:String(g.name||g.label||("Channel "+g.id)),k:kindOf(g),sys:String(s.label||("System "+s.id)),hay:[g.label,g.name,g.group,g.tag,s.label].join(" ").toLowerCase()}}))}
+function buildIdx(){IDX={};(cfg.systems||[]).forEach(s=>(s.talkgroups||[]).forEach(g=>{IDX[s.id+"/"+g.id]={s:s.id,g:g.id,n:nice(g),k:kindOf(g,s.label),sys:String(s.label||("System "+s.id)),grp:String(g.group||"").trim(),tg:String(g.tag||""),hay:[g.label,g.name,g.group,g.tag,s.label].join(" ").toLowerCase(),hay2:[g.label,g.name,g.group].join(" ").toLowerCase()}}));buildNames()}
 function findChannels(qs){const words=qs.toLowerCase().split(/\s+/).filter(Boolean);return Object.keys(IDX).filter(id=>words.every(w=>IDX[id].hay.includes(w)))}
 function recompute(){ACT={};tags.forEach(t=>t.ids.forEach(id=>{const c=info(id);if(c)ACT[id]=c}))}
-const onCh=id=>{const c=ACT[id];return!!(c&&kinds[c.k]&&!muted[id])};
+const onCh=id=>{if(hold)return id===hold&&!!ACT[id];const c=ACT[id];return!!(c&&kinds[c.k]&&!muted[id])};
 const matchId=c=>[c.talkgroup].concat(c.patches||[]).map(g=>c.system+"/"+g).find(onCh);
 
 /* ---------- search: a town, several towns, or any channel name ---------- */
-function townKey(qs){if(!isDefault())return null;if(TOWNS[qs])return qs;const ks=Object.keys(TOWNS);return ks.find(n=>n.startsWith(qs))||(qs.length>=4?ks.find(n=>n.includes(qs)):null)||null}
+function lookup(qs){if(!isDefault()||!qs)return null;const a=Object.keys(TOWNS),b=Object.keys(H);
+ if(TOWNS[qs])return{pre:1,k:qs};if(H[qs])return{k:qs};
+ let k=a.find(n=>n.startsWith(qs));if(k)return{pre:1,k};k=b.find(n=>n.startsWith(qs));if(k)return{k};
+ if(qs.length>=4){k=a.find(n=>n.includes(qs));if(k)return{pre:1,k};k=b.find(n=>n.includes(qs));if(k)return{k}}return null}
+const SKIPTAG=/transport|public works|schools|security|hospital|interop/i;
+function nameMatch(name){const rx=new RegExp("(^|[^a-z])"+String(name).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"([^a-z]|$)");
+ return Object.keys(IDX).filter(id=>{const c=IDX[id];return SUFF.includes(c.s)&&!SKIPTAG.test(c.tg)&&rx.test(c.hay2)})}
+function townIds(town,pcts,name){const tw=TW[town],ids=[],add=id=>{if(id&&!ids.includes(id))ids.push(id)};
+ pcts.forEach(p=>add("1/"+PCT[p]));tw.p.forEach(add);(VPD[name]||[]).forEach(add);nameMatch(name).forEach(add);tw.f.forEach(add);if(WEST.includes(town))add(FRES);return ids}
+function countyTag(k){const[town,pcts]=H[k];return{label:TITLE(k),ids:townIds(town,pcts.length?pcts:TW[town].pc,k),lat:null,lon:null,kind:"town",q:k}}
+function townOf(p){if(!p||!/suffolk/.test(p.county||""))return null;const s=p.town||"";
+ return /babylon/.test(s)?"babylon":/huntington/.test(s)?"huntington":/islip/.test(s)?"islip":/smithtown/.test(s)?"smithtown":/brookhaven/.test(s)?"brookhaven":/riverhead/.test(s)?"riverhead":/southold/.test(s)?"southold":/southampton/.test(s)?"southampton":/east hampton/.test(s)?"easthampton":/shelter/.test(s)?"shelterisland":null}
+function pctNote(name,town,pcts){const tw=TW[town];if(!tw.pc.length&&!tw.p.length)return TITLE(name)+": police and fire for "+tw.n+" are not on this feed.";
+ if(pcts.length>1)return TITLE(name)+" is covered by the "+pcts.map(p=>ORD[p]).join(pcts.length>2?", ":" and ")+" Precinct. "+(pcts.length>2?"All":"Both")+" are on: turn off what you don't need under Channels.";return""}
+function hintFor(q){if(q===ALLQ)return"your 19 towns";if(TOWNS[q])return"my towns";const h=H[q];if(!h)return"";const tw=TW[h[0]],pc=h[1].length?h[1]:[];
+ return tw.n+(pc.length?" \u00B7 "+pc.map(p=>ORD[p]).join("/")+" Pct":tw.p.length?" \u00B7 town police":"")}
+let NAMES=[];
+function buildNames(){const set=new Set();if(isDefault()){Object.keys(TOWNS).forEach(k=>set.add(TITLE(k)));Object.keys(H).forEach(k=>set.add(TITLE(k)))}else Object.keys(IDX).forEach(id=>{const g=IDX[id].grp;if(g&&!NOPRE.test(g))set.add(g)});
+ NAMES=[...set].sort((x,y)=>x.localeCompare(y));if(isDefault())NAMES.unshift("All my towns")}
 function allTag(){const ids=[];Object.keys(GROUPS).forEach(g=>GROUPS[g].forEach(([s,tg])=>{const id=s+"/"+tg;if(!ids.includes(id))ids.push(id)}));
  return{label:"All my towns",ids,lat:null,lon:null,pts:Object.keys(TOWNS).map(k=>[TOWNS[k][0],TOWNS[k][1]]),kind:"town",q:ALLQ}}
 const ptsOf=t=>t.pts||(t.lat!=null?[[t.lat,t.lon]]:[]);
-function addTag(t){if(tags.some(x=>x.label.toLowerCase()===t.label.toLowerCase()))return;tags.push(t)}
+function addTag(t){if(tags.some(x=>x.label.toLowerCase()===t.label.toLowerCase()))return;t.ids.forEach(id=>{if(OFF0[id]&&!offSeen[id]){offSeen[id]=1;muted[id]=true}});tags.push(t)}
 function townTag(k){const ids=[];TOWNS[k][2].forEach(g=>GROUPS[g].forEach(([s,t])=>{const id=s+"/"+t;if(!ids.includes(id))ids.push(id)}));return{label:TITLE(k),ids,lat:TOWNS[k][0],lon:TOWNS[k][1],kind:"town",q:k}}
-async function geocode(text){try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),7000);let u="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q="+encodeURIComponent(text);
-  if(map){const b=map.getBounds().pad(1.5);u+="&viewbox="+[b.getWest(),b.getNorth(),b.getEast(),b.getSouth()].map(x=>x.toFixed(3)).join(",")}
-  const r=await fetch(u,{signal:ctl.signal,headers:{"Accept":"application/json"}});clearTimeout(to);if(!r.ok)return null;const j=await r.json();if(!j[0])return null;return{lat:+j[0].lat,lon:+j[0].lon}}catch(e){return null}}
-async function addQuery(raw,quiet){const toks=String(raw).split(",").map(s=>s.trim()).filter(Boolean);if(!toks.length)return;const miss=[];
- for(const tk of toks){const qs=tk.toLowerCase();const k=townKey(qs);
+async function geocode(text,plain){try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),7000);let u="https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=1&q="+encodeURIComponent(text);
+  if(map&&!plain){const b=map.getBounds().pad(1.5);u+="&viewbox="+[b.getWest(),b.getNorth(),b.getEast(),b.getSouth()].map(x=>x.toFixed(3)).join(",")}
+  const r=await fetch(u,{signal:ctl.signal,headers:{"Accept":"application/json"}});clearTimeout(to);if(!r.ok)return null;const j=await r.json();if(!j[0])return null;const a=j[0].address||{};return{lat:+j[0].lat,lon:+j[0].lon,town:String(a.town||a.city||a.municipality||a.village||"").toLowerCase(),county:String(a.county||"").toLowerCase()}}catch(e){return null}}
+async function addQuery(raw,quiet){const toks=String(raw).split(",").map(s=>s.trim()).filter(Boolean);if(!toks.length)return;const miss=[],notes=[];
+ for(const tk of toks){const qs=tk.toLowerCase();const lk=lookup(qs);
   if(isDefault()&&ALLRE.test(qs)){addTag(allTag());continue}
-  if(k){addTag(townTag(k));continue}
+  if(lk&&lk.pre){addTag(townTag(lk.k));continue}
   if(!cfg){if(!pending.includes(tk))pending.push(tk);if(!quiet)say("Looking up \u201C"+tk+"\u201D\u2026");loadConfig();continue}
-  const ids=findChannels(qs);const p=await geocode(tk);
+  if(lk){const t=countyTag(lk.k),h=H[lk.k];const p=await geocode(TITLE(lk.k)+", Suffolk County, New York",true);if(p){t.lat=p.lat;t.lon=p.lon}addTag(t);const nt=pctNote(lk.k,h[0],h[1]);if(nt)notes.push(nt);continue}
+  const ids=findChannels(qs);const p=await geocode(tk);const tn=isDefault()?townOf(p):null;
+  if(tn){const pc=TW[tn].pc;addTag({label:TITLE(tk),ids:townIds(tn,pc,qs),lat:p.lat,lon:p.lon,kind:"town",q:tk});const nt=pctNote(tk,tn,pc);if(nt)notes.push(nt);continue}
   if(ids.length||p)addTag({label:TITLE(tk),ids,lat:p?p.lat:null,lon:p?p.lon:null,kind:ids.length?"chan":"place",q:tk});else miss.push(tk)}
- if(miss.length)say("Nothing found for "+miss.map(m=>"\u201C"+m+"\u201D").join(", ")+". Check the spelling.");else if(!pending.length&&!quiet)say("");
+ if(miss.length)say("Nothing found for "+miss.map(m=>"\u201C"+m+"\u201D").join(", ")+". Check the spelling.");else if(notes.length&&!quiet)say(notes.join(" "));else if(!pending.length&&!quiet)say("");
  refresh()}
 function flushPending(){if(!pending.length)return;const p=pending.slice();pending=[];addQuery(p.join(","),true).then(()=>say(""))}
 
@@ -262,7 +368,7 @@ function connect(){closeWs();const list=urls();
  const attempt=()=>{let w,opened=false;try{w=new WebSocket(list[i])}catch(e){w=null}
   if(!w){if(++i<list.length)return attempt();return failed()}
   ws=w;
-  w.onopen=()=>{opened=true;try{w.send('["CFG"]')}catch(e){}};
+  w.onopen=()=>{opened=true;okUrl=list[i];try{w.send('["CFG"]')}catch(e){}};
   w.onmessage=e=>{if(w!==ws)return;let x;try{x=JSON.parse(e.data)}catch(_){return}if(Array.isArray(x))onMsg(x)};
   w.onclose=()=>{if(w!==ws)return;ws=null;if(!opened){if(++i<list.length)return attempt();return failed()}
    if(run){net("lost the server, trying again\u2026","bad");timer=setTimeout(connect,Math.min(30000,2000*Math.pow(2,tries++)))}else if(!cfg)failed()}};
@@ -289,6 +395,32 @@ function end(){cur=null;curId=null;$("prog").style.width="0";next()}
 function halt(){try{au.pause()}catch(e){}cur=null;curId=null;$("prog").style.width="0"}
 au.onended=()=>{if(cur)end()};au.onerror=()=>{if(cur)end()};au.ontimeupdate=()=>{if(cur&&au.duration)$("prog").style.width=(100*au.currentTime/au.duration)+"%"};
 
+/* ---------- earlier calls: the same list the Rdio Scanner app's Search Call uses ---------- */
+const whenOf=c=>{const d=new Date(c.dateTime);if(isNaN(d))return"";const tm=d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});return d.toDateString()===new Date().toDateString()?tm:d.toLocaleDateString([],{month:"short",day:"numeric"})+" "+tm};
+const histMsg=s=>{$("histmsg").textContent=s||""};
+function hClose(){clearTimeout(htimer);const w=hws;hws=null;hwait=[];hpend=0;if(w){try{w.onclose=null;w.onmessage=null;w.close()}catch(e){}}}
+function hSend(m){const go=()=>{try{hws.send(JSON.stringify(m))}catch(e){}};
+ if(hws&&hws.readyState===1)return go();hwait.push(go);if(hws)return;
+ if(!okUrl){hwait=[];histMsg("Still connecting to the server. Try again in a moment.");if(!cfg)loadConfig();return}
+ let w;try{w=new WebSocket(okUrl)}catch(e){hwait=[];histMsg("Can't reach the server right now.");return}
+ hws=w;w.onopen=()=>{if(w!==hws)return;const a=hwait;hwait=[];a.forEach(f=>f())};
+ w.onmessage=e=>{if(w!==hws)return;let x;try{x=JSON.parse(e.data)}catch(_){return}if(Array.isArray(x))onHist(x)};
+ w.onclose=()=>{if(w!==hws)return;hws=null;if(hwait.length||hpend){hwait=[];hpend=0;clearTimeout(htimer);histMsg("Lost the server. Tap again.")}}}
+function loadHist(){const ids=Object.keys(ACT).filter(id=>IDX[id]&&(hold?id===hold:(kinds[ACT[id].k]&&!muted[id])));
+ if(!ids.length){hist=[];renderHist();histMsg(Object.keys(ACT).length?"Every channel is turned off.":"Pick a town first.");return}
+ hbuf=[];hpend=ids.length;histMsg("Getting the last calls\u2026");
+ ids.forEach(id=>{const p=id.split("/");hSend(["LCL",{limit:8,offset:0,sort:-1,system:+p[0],talkgroup:+p[1]}])});
+ clearTimeout(htimer);htimer=setTimeout(()=>{if(hpend){hpend=0;showHist()}},9000)}
+function onHist(x){const t=x[0],d=x[1];
+ if(t==="LCL"&&d&&Array.isArray(d.results)){d.results.forEach(r=>{if(r&&r.id!=null&&r.dateTime)hbuf.push(r)});if(hpend>0&&--hpend===0){clearTimeout(htimer);showHist()}}
+ else if(t==="CAL"&&d&&d.audio){try{au.pause()}catch(e){}cur=null;histMsg("");play(d,d.system+"/"+d.talkgroup)}
+ else if(t==="PIN"){hClose();histMsg("This server asks for an access code. Codes are not supported on this page yet.")}
+ else if(t==="MAX"){hClose();histMsg("That server is full right now. Try again in a minute.")}}
+function showHist(){const got=new Set();hist=hbuf.filter(r=>{if(got.has(r.id))return false;got.add(r.id);return true}).sort((a,b)=>new Date(b.dateTime)-new Date(a.dateTime)).slice(0,30);
+ histMsg(hist.length?"Newest first. Tap Play to hear one.":"No calls found on these channels.");renderHist()}
+function renderHist(){$("hist").replaceChildren(...hist.map(r=>{const id=r.system+"/"+r.talkgroup,c=info(id)||{n:"Channel "+r.talkgroup};const li=el("li");const b=el("button",null,"Play");b.setAttribute("aria-label","Play "+c.n+" from "+whenOf(r));
+  b.onclick=()=>{if(!cur){try{au.src=SILENT;const p=au.play();if(p)p.catch(()=>{})}catch(e){}}histMsg("Getting that call\u2026");hSend(["CAL",r.id,"p"])};li.append(el("time",null,whenOf(r)),el("div",null,c.n),b);return li}))}
+
 /* ---------- drawing the panel ---------- */
 function renderTags(){const tn=$("tagnote"),has=tags.some(t=>t.q===ALLQ);tn.hidden=!has;if(has)tn.textContent=Object.keys(TOWNS).length+" towns: "+Object.keys(TOWNS).map(TITLE).join(", ")+".";const w=$("tags");w.replaceChildren(...tags.map(t=>{const e=el("span","tag"+(t.kind==="place"?" place":""));e.append(document.createTextNode(t.label));
   if(t.kind==="place")e.append(el("small",null,"map only"));const b=el("button",null,"\u00D7");b.setAttribute("aria-label","Remove "+t.label);b.onclick=()=>{tags=tags.filter(x=>x!==t);refresh()};e.append(b);return e}))}
@@ -305,43 +437,62 @@ function renderRecent(){$("recentcard").hidden=!recent.length;$("recent").replac
 function renderLive(){const n=Object.keys(ACT).filter(onCh).length,c=cur&&(info(curId)||{n:"Channel "+cur.talkgroup});
  $("go").disabled=!Object.keys(ACT).length;$("go").textContent=run?"Stop":"Listen live";$("go").classList.toggle("on",run);
  if(c){$("now").textContent=c.n;$("nowsub").textContent=timeOf(cur)+(q.length?" \u00B7 "+q.length+" waiting":"")}
- else if(run){$("now").textContent="Listening\u2026";$("nowsub").textContent=n?n+" channel"+(n>1?"s":"")+" on \u00B7 quiet right now":"every channel is turned off"}
+ else if(run){$("now").textContent="Listening\u2026";$("nowsub").textContent=hold&&ACT[hold]?"only "+ACT[hold].n+" \u00B7 quiet right now":(n?n+" channel"+(n>1?"s":"")+" on \u00B7 quiet right now":"every channel is turned off")}
  else if(tags.length){$("now").textContent=tags.map(t=>t.label).slice(0,3).join(", ")+(tags.length>3?" +"+(tags.length-3):"");$("nowsub").textContent=Object.keys(ACT).length?"ready \u00B7 press Listen live":"no radio channels for this place on this server"}
  else{$("now").textContent="Pick a town";$("nowsub").textContent=""}
- $("skip").disabled=!cur;$("mute").disabled=!cur}
+ if(hold&&!ACT[hold])hold=null;
+ $("skip").disabled=!cur;$("mute").disabled=!cur||!!hold;const hb=$("hold");hb.disabled=!cur&&!hold;hb.setAttribute("aria-pressed",String(!!hold));hb.textContent=hold?"Back to all":"Only this one"}
 function renderServer(note){const{h,p}=cleanHost();let t=h+(p?":"+p:"");if(note)t=note;else if(cfg){let n=0;cfg.systems.forEach(s=>n+=(s.talkgroups||[]).length);t+=" \u00B7 connected \u00B7 "+n+" channels";$("alln").textContent="("+n+")"}
  $("srvline").textContent=t;$("host").value=h;$("port").value=p;$("reset").hidden=isDefault();
  $("suggest").replaceChildren(...(isDefault()?SUG.map(s=>{const b=el("button",null,"+ "+s);b.onclick=()=>addQuery(s);return b}):[]));
- $("search").placeholder=isDefault()?"Riverhead, Quogue, Rocky Point":"Town, department or channel name"}
+ $("search").placeholder=isDefault()?"Any Suffolk town":"Town, department or channel name";if(!cfg)buildNames()}
 function renderAll(){const f=$("allfilter").value.trim().toLowerCase();const ids=Object.keys(IDX).filter(id=>!f||IDX[id].hay.includes(f)).slice(0,2000);
  $("alllist").replaceChildren(...ids.map(id=>{const c=IDX[id],b=el("button");b.append(document.createTextNode(c.n),el("small",null,c.sys));b.onclick=()=>{addTag({label:c.n,ids:[id],lat:null,lon:null,kind:"chan",q:c.n});refresh();say("Added "+c.n+".")};return b}))}
 function changed(){q=q.filter(matchId);if(cur&&!onCh(curId)){halt();next()}sendMap();renderKinds();renderChans();renderLive()}
 function refresh(){recompute();renderTags();renderKinds();renderChans();fit();camLine();store.set("tags",tags.map(t=>t.q||t.label));changed()}
 
 /* ---------- buttons ---------- */
-function submit(){const v=$("search").value;if(!v.trim())return;$("search").value="";addQuery(v)}
-$("search").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();submit()}});$("add").onclick=submit;
+function submit(){const v=$("search").value;hideSugg();if(!v.trim())return;$("search").value="";addQuery(v)}
+let sgi=-1;
+function lastTok(){const v=$("search").value,i=v.lastIndexOf(",");return{head:i<0?"":v.slice(0,i+1)+" ",tok:(i<0?v:v.slice(i+1)).trim()}}
+function hideSugg(){sgi=-1;$("sugg").hidden=true;$("sugg").replaceChildren()}
+function showSugg(){const q=lastTok().tok.toLowerCase();if(!q)return hideSugg();
+ const a=NAMES.filter(n=>n.toLowerCase().startsWith(q)),b=q.length>1?NAMES.filter(n=>!n.toLowerCase().startsWith(q)&&n.toLowerCase().includes(q)):[];const list=a.concat(b).slice(0,7);if(!list.length)return hideSugg();sgi=-1;
+ $("sugg").replaceChildren(...list.map(n=>{const bt=el("button");bt.type="button";bt.setAttribute("role","option");bt.append(document.createTextNode(n));const h=isDefault()?hintFor(n.toLowerCase()):"";if(h)bt.append(el("small",null,h));
+  bt.onmousedown=e=>e.preventDefault();bt.onclick=()=>{$("search").value=lastTok().head+n;submit()};return bt}));$("sugg").hidden=false}
+$("search").addEventListener("input",showSugg);$("search").addEventListener("blur",()=>setTimeout(hideSugg,150));
+$("search").addEventListener("keydown",e=>{const bs=[...$("sugg").children];
+ if((e.key==="ArrowDown"||e.key==="ArrowUp")&&bs.length){e.preventDefault();sgi=(sgi+(e.key==="ArrowDown"?1:-1)+bs.length+1)%(bs.length+1);bs.forEach((b,i)=>b.classList.toggle("hi",i===sgi-0&&sgi<bs.length));if(sgi>=bs.length)sgi=-1}
+ else if(e.key==="Enter"){e.preventDefault();if(sgi>=0&&bs[sgi])bs[sgi].click();else submit()}
+ else if(e.key==="Escape")hideSugg()});
+$("add").onclick=submit;
 $("go").onclick=()=>{if(!Object.keys(ACT).length)return;run=!run;
- if(run){try{au.src=SILENT;const p=au.play();if(p)p.catch(()=>{})}catch(e){}tries=0;connect()}else{q=[];halt();closeWs();net("stopped")}renderLive()};
+ if(run){try{au.src=SILENT;const p=au.play();if(p)p.catch(()=>{})}catch(e){}tries=0;connect()}else{q=[];halt();closeWs();hold=null;net("stopped");renderChans()}renderLive()};
 $("skip").onclick=()=>{try{au.pause()}catch(e){}end()};
 $("mute").onclick=()=>{if(curId){muted[curId]=true;changed()}};
+$("hold").onclick=()=>{if(hold)hold=null;else if(curId&&ACT[curId])hold=curId;else return;changed()};
+$("histbtn").onclick=loadHist;$("histcard").addEventListener("toggle",()=>{if($("histcard").open&&!hist.length)loadHist()});
 $("conn").onclick=()=>{const h=$("host").value.trim(),p=$("port").value.trim();if(!h){renderServer("Type the server address first.");return}
- run=false;q=[];halt();closeWs();server={host:h,port:p};store.set("server",server);cfg=null;IDX={};tags=[];muted={};pending=[];recent=[];renderRecent();renderServer();refresh();connect()};
+ run=false;q=[];halt();closeWs();hClose();hold=null;okUrl=null;hist=[];renderHist();histMsg("");server={host:h,port:p};store.set("server",server);cfg=null;IDX={};tags=[];muted={};offSeen={};pending=[];recent=[];renderRecent();renderServer();refresh();connect()};
 $("reset").onclick=()=>{$("host").value=DEFAULT.host;$("port").value=DEFAULT.port;$("conn").onclick();addQuery(ALLQ)};
 $("allwrap").addEventListener("toggle",()=>{if($("allwrap").open){if(!cfg)loadConfig();renderAll()}});$("allfilter").addEventListener("input",renderAll);
 $("home").onclick=e=>{e.preventDefault();$("panel").scrollTo({top:0});fit()};
 
 /* ---------- public live views (real ones) ---------- */
-[["Traffic cameras: NY 511","The state's own live road cameras","https://511ny.org/"],
- ["Sunrise Hwy cameras by East Quogue","NY 27 at CR 104, at Riverhead-Hampton Bays Rd, at Canal Rd","https://www.weatherbug.com/traffic-cam/east-quogue-ny-11942"],
+[["All state road cameras: NY 511","The same live cameras, on the state's own site","https://511ny.org/"],
+ ["The public plate-reader map: DeFlock","Where the camera spots on this map come from","https://deflock.me/"],
  ["East End fire radio the feed misses","Pine Barrens Area Fire on Broadcastify (free, plays an ad first)","https://www.broadcastify.com/listen/feed/19466"]
 ].forEach(([t,s,u])=>{const a=el("a",null,t);a.href=u;a.target="_blank";a.rel="noopener";a.append(el("small",null,s));$("livelinks").append(a)});
 
-window.PAW={au,get recent(){return recent.length},get queue(){return q.length},get running(){return run},get channels(){return Object.keys(ACT).length},get cfg(){return cfg?cfg.systems.length:0}};
+window.PAW={au,get recent(){return recent.length},get queue(){return q.length},get running(){return run},get channels(){return Object.keys(ACT).length},get cfg(){return cfg?cfg.systems.length:0},get hold(){return hold},get hist(){return hist.length},get road(){return RC.list.length},get cams(){return allCams.length},get liveAt(){return liveAt},get names(){return NAMES.length}};
 /* ---------- start ---------- */
 initMap();
 if(map){const vc=$("vendorchips");[["F","Flock"],["A","Axis"],["G","Genetec"],["M","Motorola"],["X","Other"]].forEach(([k,nm])=>{
  const b=chip(nm,true,(VC[k]||VC.U).c,()=>{const p=b.getAttribute("aria-pressed")==="true";b.setAttribute("aria-pressed",String(!p));(k==="X"?["X","U"]:[k]).forEach(kk=>{camOn[kk]=!p;p?map.removeLayer(camG[kk]):camG[kk].addTo(map)})});vc.append(b)})}
+if(map){const lc=$("layerchips");
+ const b1=chip("Live road cameras",true,"#7CFF6B",()=>{RC.on=!RC.on;b1.setAttribute("aria-pressed",String(RC.on));if(RC.on)RC.g.addTo(map);else{map.closePopup();map.removeLayer(RC.g)}});
+ const b2=chip("Plate readers",true,"#00E5FF",()=>{const on=b2.getAttribute("aria-pressed")!=="true";b2.setAttribute("aria-pressed",String(on));$("vendorchips").hidden=!on;for(const k in camG){if(on&&camOn[k])camG[k].addTo(map);else map.removeLayer(camG[k])}});
+ lc.append(b1,b2);loadRoad();setInterval(loadRoad,600000);setTimeout(liveCams,1500);setInterval(liveCams,1800000)}
 renderServer();
 const saved=store.get("tags",null);
 addQuery(Array.isArray(saved)&&saved.length?saved.join(","):(isDefault()?ALLQ:""),true).then(()=>{refresh();if(!cfg)loadConfig()});
