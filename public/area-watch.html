@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Piet Area Watch: live scanner + camera map</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="Type a town. Hear its police, fire and ambulance radio live, and see the public plate-reader cameras on a real map.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{--g-sheen:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.035));--g-edge:linear-gradient(120deg,rgba(255,255,255,.55),rgba(255,255,255,.1) 36%,rgba(2,215,245,.42) 70%,rgba(255,255,255,.32));--g-blur:blur(20px) saturate(170%);--g-shadow:0 18px 48px rgba(1,6,30,.42),inset 0 1px 0 rgba(255,255,255,.3);--ink0:#050A1F;--cy:#00E5FF;--blue:#01A2E8;--pu:#7A3DFF;--pu2:#9B6BFF;--grn:#2EE59D;--amber:#F5A623;--red:#ff6b81;--ink:#eef4ff;--dim:#a9badb;--line:rgba(167,139,250,.30);--glass:rgba(9,18,44,.70)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font:15px/1.45 Inter,"Segoe UI",system-ui,-apple-system,sans-serif;color:var(--ink);background:radial-gradient(900px 600px at 80% 10%,rgba(122,61,255,.28),transparent 70%),radial-gradient(700px 500px at 0 0,rgba(2,215,245,.16),transparent 70%),var(--ink0);overflow:hidden}
+#map{position:fixed;inset:0;background:#07122b}
+.leaflet-container{background:#07122b;font-family:inherit}
+#nomap{position:fixed;inset:0;display:none;place-items:center;color:var(--dim);font-size:14px;padding:24px;text-align:center}
+#bar{position:fixed;top:0;left:0;right:0;height:56px;z-index:1000;display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid rgba(255,255,255,.22);background:var(--g-sheen),linear-gradient(90deg,rgba(1,31,93,.72),rgba(27,11,85,.62));-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);box-shadow:0 10px 34px rgba(1,6,30,.45)}
+#bar .logo{font:800 19px/1 "Bricolage Grotesque",Inter,sans-serif;letter-spacing:.3px;color:#fff;text-decoration:none}
+#bar .logo b{background:linear-gradient(100deg,#02D7F5,#01A2E8 55%,#9B6BFF);-webkit-background-clip:text;background-clip:text;color:transparent}
+#bar .tag0{color:var(--dim);font:500 11px/1 "JetBrains Mono",ui-monospace,monospace;letter-spacing:1.2px;text-transform:uppercase}
+#bar .ph{margin-left:auto;font-weight:700;color:#fff;font-size:14px;text-decoration:none;white-space:nowrap;padding:8px 14px;border-radius:999px;border:1px solid transparent;background:var(--g-sheen) padding-box,linear-gradient(rgba(6,16,48,.5),rgba(6,16,48,.5)) padding-box,var(--g-edge) border-box}#bar .ph small{color:#8fe3ff;font:500 11px "JetBrains Mono",monospace;margin-right:6px}
+#panel{position:fixed;top:68px;left:12px;width:370px;max-width:calc(100vw - 24px);max-height:calc(100vh - 80px);z-index:1000;overflow:auto;border:1px solid transparent;background:var(--g-sheen) padding-box,linear-gradient(rgba(6,16,48,.66),rgba(6,16,48,.66)) padding-box,var(--g-edge) border-box;-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);border-radius:24px;padding:14px;box-shadow:var(--g-shadow)}
+#panel::-webkit-scrollbar{width:8px}#panel::-webkit-scrollbar-thumb{background:rgba(167,139,250,.35);border-radius:8px}
+.hero{font:800 22px/1.1 "Bricolage Grotesque",Inter,sans-serif;margin:2px 2px 10px}
+.hero i{font-style:normal;color:var(--cy)}
+.searchwrap{position:relative;display:flex;gap:8px}
+#search{flex:1;min-width:0;font:600 17px/1.2 inherit;color:var(--ink);background:rgba(4,10,36,.55);border:1.5px solid rgba(255,255,255,.26);border-radius:14px;padding:14px 12px 14px 40px;outline:none}
+#search::placeholder{color:#8799bd;font-weight:500}
+#search:focus{border-color:var(--cy);box-shadow:0 0 0 3px rgba(0,229,255,.2)}
+.searchwrap .ico{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--cy);font-size:19px;pointer-events:none}
+button{font:inherit;color:var(--ink);cursor:pointer;border:1px solid var(--line);background:rgba(255,255,255,.07);border-radius:999px;padding:9px 14px;min-height:44px}
+button:hover{border-color:rgba(0,229,255,.6)}button:active{transform:translateY(1px)}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--pu2);outline-offset:2px}
+.addbtn{border-radius:14px;font-weight:700;padding:0 16px;background:rgba(122,61,255,.28);border-color:rgba(167,139,250,.7)}
+.msg{min-height:18px;font-size:12.5px;color:var(--amber);margin:6px 2px 0}
+#suggest{margin:6px 0 2px;display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}#suggest::-webkit-scrollbar{display:none}
+#suggest button{flex:none;white-space:nowrap;font-size:12px;color:var(--dim);padding:5px 10px;min-height:30px;background:rgba(255,255,255,.05)}
+#tags{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 2px}
+.tag{font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px;background:rgba(122,61,255,.22);border:1px solid rgba(167,139,250,.65);border-radius:999px;padding:3px 4px 3px 12px}
+.tag.place{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.25)}
+.tag small{color:var(--dim);font-weight:500}
+.tag button{min-height:30px;width:30px;padding:0;border:0;background:rgba(255,255,255,.14);font-size:15px;line-height:1}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.18);border-radius:20px;padding:13px;margin-top:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+h2{font:500 11.5px/1.2 "JetBrains Mono",ui-monospace,monospace;letter-spacing:1.5px;text-transform:uppercase;color:var(--cy);margin:0 0 9px}
+h2 .c{float:right;color:var(--dim);letter-spacing:.2px;text-transform:none}
+h2 .c.on{color:var(--grn)}h2 .c.bad{color:var(--red)}
+.go{width:100%;font:800 18px/1 "Bricolage Grotesque",Inter,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.45);min-height:54px;margin-top:10px;border:1px solid transparent;background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.05)) padding-box,linear-gradient(100deg,rgba(2,170,230,.62),rgba(1,111,214,.55) 55%,rgba(122,61,255,.55)) padding-box,linear-gradient(120deg,rgba(255,255,255,.8),rgba(2,215,245,.7)) border-box;box-shadow:0 12px 30px rgba(0,150,255,.28),inset 0 1px 0 rgba(255,255,255,.35)}
+.go.on{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.05)) padding-box,linear-gradient(100deg,rgba(255,93,122,.62),rgba(190,40,90,.55)) padding-box,linear-gradient(120deg,rgba(255,255,255,.8),rgba(255,150,170,.7)) border-box;box-shadow:0 12px 30px rgba(255,93,122,.25),inset 0 1px 0 rgba(255,255,255,.35)}
+.now{font:800 23px/1.12 "Bricolage Grotesque",Inter,sans-serif;margin:2px 0 3px;overflow-wrap:anywhere}
+.nowsub{color:var(--cy);font:500 12.5px/1.3 "JetBrains Mono",ui-monospace,monospace;min-height:17px}
+.bar2{height:5px;border-radius:3px;background:rgba(255,255,255,.1);margin-top:9px;overflow:hidden}.bar2 i{display:block;height:100%;width:0;background:linear-gradient(90deg,#02D7F5,#7A3DFF)}
+.srow{display:flex;gap:8px;margin-top:9px}.srow button{flex:1;font-size:13.5px;padding:8px 6px}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.chip{font-size:12.5px;padding:6px 11px;min-height:34px;display:inline-flex;align-items:center;gap:7px}
+.chip .dot{width:9px;height:9px;border-radius:50%;flex:none}
+.chip[aria-pressed=false]{opacity:.42}.chip[aria-pressed=true]{border-color:rgba(167,139,250,.75);background:rgba(122,61,255,.18)}
+.tiny{font-size:12px;color:var(--dim);line-height:1.5;margin-top:9px}.tiny a,.links a{color:var(--cy)}
+#recent{list-style:none;margin:0;padding:0}
+#recent li{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid rgba(255,255,255,.09)}#recent li:first-child{border-top:0}
+#recent time{color:var(--dim);font:500 12px/1 "JetBrains Mono",monospace;width:62px;flex:none}#recent div{flex:1;min-width:0;font-size:13.5px;overflow-wrap:anywhere}
+#recent button{min-height:34px;font-size:12.5px;padding:5px 12px}
+.links{display:grid;gap:7px}.links a{display:block;text-decoration:none;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-weight:600;font-size:13.5px}
+.links a small{display:block;color:var(--dim);font-weight:400;margin-top:2px}
+details summary{cursor:pointer;list-style:none}details summary::-webkit-details-marker{display:none}
+#srv summary{display:flex;align-items:baseline;gap:8px}#srv summary h2{margin:0}
+.srvline{color:var(--dim);font-size:12px;overflow-wrap:anywhere}
+.srvrow{display:flex;gap:7px;margin-top:10px}
+.srvrow input{min-width:0;font:600 14px inherit;color:var(--ink);background:rgba(255,255,255,.08);border:1.5px solid var(--line);border-radius:12px;padding:11px;outline:none}
+#host{flex:1}#port{width:78px;text-align:center}
+.linkbtn{border:0;background:none;color:var(--cy);padding:4px 0;min-height:32px;font-size:12.5px;text-decoration:underline}
+#chanwrap{margin-top:10px}#chanwrap summary{color:var(--cy);font-size:13px;font-weight:600;padding:4px 0}#chanwrap .chips{margin-top:6px}#allwrap{margin-top:8px}#allwrap summary{color:var(--cy);font-size:13px;font-weight:600;padding:6px 0}
+#allfilter{width:100%;margin:6px 0;font:500 14px inherit;color:var(--ink);background:rgba(255,255,255,.08);border:1.5px solid var(--line);border-radius:12px;padding:10px}
+#alllist{max-height:240px;overflow:auto;display:grid;gap:5px}
+#alllist button{text-align:left;border-radius:10px;font-size:13px;min-height:38px;padding:6px 10px}
+#alllist button small{color:var(--dim);margin-left:6px}
+.foot{font-size:11px;color:var(--dim);line-height:1.5;margin:12px 2px 2px}
+.foot b{color:var(--ink)}
+.leaflet-popup-content-wrapper{background:rgba(9,20,46,.97);color:var(--ink);border:1px solid var(--line);border-radius:14px}
+.leaflet-popup-tip{background:rgba(9,20,46,.97)}.leaflet-popup-content{margin:11px 13px;font-size:13px;line-height:1.45}
+.pop b{color:var(--cy)}.pop .v{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;margin-bottom:5px;border:1px solid currentColor}
+.pop small{color:var(--dim)}
+.legend{position:fixed;right:12px;bottom:30px;z-index:1000;border:1px solid transparent;background:var(--g-sheen) padding-box,linear-gradient(rgba(6,16,48,.66),rgba(6,16,48,.66)) padding-box,var(--g-edge) border-box;-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);border-radius:16px;padding:9px 12px;font-size:12px;box-shadow:var(--g-shadow)}
+.legend .r{display:flex;align-items:center;gap:8px;margin:3px 0}.legend .d{width:11px;height:11px;border-radius:50%}
+@media (max-width:700px){#bar .tag0{display:none}#panel{top:auto;bottom:0;left:0;right:0;width:100%;max-width:100%;max-height:62vh;border-radius:22px 22px 0 0;border-bottom:0}.legend{display:none}.hero{font-size:19px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="map" aria-label="Map of public plate-reader cameras"></div>
+<div id="nomap">The map needs an internet connection. The radio below still works.</div>
+<header id="bar"><a class="logo" href="#" id="home">PIET <b>Area Watch</b></a><span class="tag0">Live radio + public camera map</span><a class="ph" href="tel:+16318715957"><small>24/7</small>631-871-5957</a></header>
+<main id="panel">
+ <div class="hero">Type a town. <i>Hear it. See it.</i></div>
+ <div class="searchwrap"><span class="ico" aria-hidden="true">&#8981;</span><input id="search" autocomplete="off" enterkeyhint="go" placeholder="Riverhead, Quogue, Rocky Point" aria-label="Type a town, or several with commas"><button id="add" class="addbtn">Add</button></div>
+ <div id="msg" class="msg" role="status"></div>
+ <div id="suggest"></div>
+ <div id="tags"></div>
+ <section class="card">
+  <h2>Live scanner <span class="c" id="net">not started</span></h2>
+  <div class="now" id="now">Pick a town</div>
+  <div class="nowsub" id="nowsub"></div>
+  <div class="bar2"><i id="prog"></i></div>
+  <button class="go" id="go" disabled>Listen live</button>
+  <div class="srow"><button id="skip" disabled>Skip</button><button id="mute" disabled>Turn this channel off</button></div>
+  <div class="chips" id="kindchips"></div>
+  <details id="chanwrap"><summary id="chansum">Channels</summary><div class="chips" id="chanchips" aria-label="Channels you are listening to"></div></details>
+  <div id="gaps" class="tiny"></div>
+ </section>
+ <section class="card" id="recentcard" hidden>
+  <h2>Just played</h2><ul id="recent"></ul>
+ </section>
+ <section class="card">
+  <h2>Cameras <span class="c" id="camcount"></span></h2>
+  <div class="chips" id="vendorchips"></div>
+  <div class="tiny">Tap a dot to see which way that camera points. The spots are <b>public data</b> (OpenStreetMap / DeFlock). Plate readers are not webcams: nobody publishes live video from them.</div>
+ </section>
+ <section class="card">
+  <h2>Public live cameras</h2>
+  <div class="links" id="livelinks"></div>
+ </section>
+ <details class="card" id="srv">
+  <summary><h2>Server</h2><span id="srvline" class="srvline"></span></summary>
+  <div class="srvrow"><input id="host" autocomplete="off" spellcheck="false" placeholder="address" aria-label="Server address"><input id="port" inputmode="numeric" autocomplete="off" placeholder="port" aria-label="Port"><button id="conn">Connect</button></div>
+  <div class="tiny">Same two things the Rdio Scanner app asks for: an address and a port. Put in any Rdio Scanner server and this page works for that area.</div>
+  <button id="reset" class="linkbtn">Back to suffolkscanner.com</button>
+  <details id="allwrap"><summary>All channels on this server <span id="alln"></span></summary>
+   <input id="allfilter" placeholder="Filter: town, department, channel" aria-label="Filter channels"><div id="alllist"></div></details>
+ </details>
+ <div class="foot"><b>Questions? We're here 24/7.</b> Piets Technology Solutions &middot; <a href="tel:+16318715957" style="color:inherit">631-871-5957</a> &middot; pietstechsolutions.com<br>Radio comes from the server shown above and stops if that server is down. Camera spots are public community data and can be incomplete. Not for emergencies: call 911. Map and search &copy; OpenStreetMap contributors, imagery &copy; Esri. Much of this was built with AI. Spot a mistake? Tell Matt.</div>
+</main>
+<div class="legend" aria-hidden="true">
+ <div class="r"><span class="d" style="background:#00E5FF"></span>Flock</div>
+ <div class="r"><span class="d" style="background:#9B6BFF"></span>Axis</div>
+ <div class="r"><span class="d" style="background:#2EE59D"></span>Genetec</div>
+ <div class="r"><span class="d" style="background:#F5A623"></span>Motorola</div>
+ <div class="r"><span class="d" style="background:#ff6d9d"></span>Other plate reader</div>
+</div>
+<script>
+"use strict";
+const CAMS=[{"lat":40.85301,"lon":-72.84271,"d":"55","v":"F"},{"lat":40.8348,"lon":-72.865,"d":"245","v":"F"},{"lat":40.96484,"lon":-72.56541,"d":"190","v":"F"},{"lat":40.90402,"lon":-72.36415,"d":"210","v":"F"},{"lat":40.90365,"lon":-72.36429,"d":"35","v":"F"},{"lat":41.04904,"lon":-72.46178,"d":"49","v":"F"},{"lat":41.0489,"lon":-72.46162,"d":"215","v":"F"},{"lat":40.98643,"lon":-72.57617,"d":"244","v":"F"},{"lat":40.98621,"lon":-72.57613,"d":"62","v":"F"},{"lat":40.96517,"lon":-72.56454,"d":"0","v":"F"},{"lat":41.04314,"lon":-72.45206,"d":"275","v":"F"},{"lat":41.04316,"lon":-72.45205,"d":"7","v":"F"},{"lat":40.92661,"lon":-72.41823,"d":"77","v":"F"},{"lat":40.95037,"lon":-72.3947,"d":"15","v":"F"},{"lat":40.89568,"lon":-72.45676,"d":"159","v":"F"},{"lat":40.82974,"lon":-72.64662,"d":"345","v":"F"},{"lat":40.83096,"lon":-72.64687,"d":"170","v":"F"},{"lat":40.85893,"lon":-72.60924,"d":"257","v":"X"},{"lat":40.81346,"lon":-72.64495,"d":"324","v":"U"},{"lat":40.80984,"lon":-72.59356,"d":"305-350","v":"F"},{"lat":40.90667,"lon":-72.40984,"d":"153","v":"F"},{"lat":40.89522,"lon":-72.38868,"d":"127-217","v":"A"},{"lat":40.89522,"lon":-72.38868,"d":"40-130","v":"A"},{"lat":40.89696,"lon":-72.39094,"d":"131-221","v":"A"},{"lat":40.89312,"lon":-72.5685,"d":"62-107","v":"F"},{"lat":40.83584,"lon":-72.58826,"d":"58","v":"F"},{"lat":40.80346,"lon":-72.61434,"d":"215-260","v":"F"},{"lat":40.81367,"lon":-72.65771,"d":"49","v":"F"},{"lat":40.81997,"lon":-72.6546,"d":"99","v":"F"},{"lat":40.82245,"lon":-72.65194,"d":"73","v":"F"},{"lat":40.82255,"lon":-72.65165,"d":"240","v":"F"},{"lat":40.821,"lon":-72.63725,"d":"227","v":"F"},{"lat":40.83283,"lon":-72.61783,"d":"227","v":"F"},{"lat":40.83955,"lon":-72.6043,"d":"293","v":"F"},{"lat":40.84126,"lon":-72.60178,"d":"96","v":"F"},{"lat":40.98965,"lon":-72.30218,"d":"22","v":"F"},{"lat":40.90722,"lon":-72.40996,"d":"125","v":"F"},{"lat":40.90342,"lon":-72.65268,"d":"316","v":"F"},{"lat":40.82256,"lon":-72.61632,"d":"263","v":"F"},{"lat":40.84818,"lon":-72.50337,"d":"306","v":"F"},{"lat":40.99268,"lon":-72.3004,"d":"0","v":"F"},{"lat":40.89673,"lon":-72.37349,"d":"349-79","v":"A"},{"lat":40.80977,"lon":-72.59362,"d":"310-355","v":"F"},{"lat":40.80328,"lon":-72.61489,"d":"219-264","v":"F"},{"lat":40.91414,"lon":-72.65786,"d":"158","v":"F"},{"lat":40.89653,"lon":-72.39833,"d":"315-45;115-205;201-291","v":"A"},{"lat":40.78049,"lon":-72.94485,"d":"328","v":"F"},{"lat":40.92677,"lon":-72.69719,"d":"64","v":"F"},{"lat":40.89647,"lon":-72.39826,"d":"136-226;201-291","v":"A"},{"lat":40.89507,"lon":-72.38851,"d":"212-302","v":"A"},{"lat":40.89719,"lon":-72.3907,"d":"315-45","v":"A"},{"lat":40.91492,"lon":-72.66638,"d":"170","v":"F"},{"lat":40.8751,"lon":-72.97621,"d":"50","v":"F"},{"lat":40.89374,"lon":-72.90068,"d":"0;156","v":"F"},{"lat":40.85556,"lon":-72.8445,"d":"217","v":"F"},{"lat":40.8895,"lon":-72.35936,"d":"74","v":"F"},{"lat":40.88985,"lon":-72.35947,"d":"262","v":"F"},{"lat":40.89402,"lon":-72.34464,"d":"206","v":"F"},{"lat":40.89386,"lon":-72.3445,"d":"48","v":"F"},{"lat":40.88378,"lon":-72.42165,"d":"257","v":"M"},{"lat":40.90483,"lon":-72.4659,"d":"212","v":"F"},{"lat":40.88438,"lon":-72.69748,"d":"253","v":"F"},{"lat":40.91605,"lon":-72.6727,"d":"129","v":"F"},{"lat":40.92379,"lon":-72.70952,"d":"108;217","v":"F"},{"lat":40.91098,"lon":-72.67008,"d":"91","v":"F"},{"lat":40.92247,"lon":-72.71406,"d":"47","v":"F"},{"lat":40.9261,"lon":-72.69096,"d":"164","v":"F"},{"lat":40.92414,"lon":-72.6907,"d":"0","v":"F"},{"lat":40.87509,"lon":-72.9762,"d":"45","v":"F"},{"lat":40.78105,"lon":-72.86329,"d":"136","v":"F"},{"lat":40.91587,"lon":-72.66869,"d":"318","v":"F"},{"lat":40.93743,"lon":-72.64889,"d":"0","v":"F"},{"lat":40.7904,"lon":-72.95361,"d":"215","v":"F"},{"lat":40.78964,"lon":-72.95285,"d":"270","v":"F"},{"lat":40.79025,"lon":-72.95318,"d":"180","v":"F"},{"lat":40.8435,"lon":-72.64438,"d":"248","v":"F"},{"lat":40.84337,"lon":-72.64522,"d":"55","v":"F"},{"lat":40.87545,"lon":-72.5367,"d":"0","v":"F"},{"lat":40.92189,"lon":-72.33865,"d":"0","v":"F"},{"lat":40.95268,"lon":-72.55638,"d":"0;51;232","v":"F"},{"lat":40.91585,"lon":-72.66257,"d":"330;124","v":"F"},{"lat":40.9235,"lon":-72.70963,"d":"205","v":"F"},{"lat":40.81278,"lon":-72.87484,"d":"306","v":"M"},{"lat":40.83625,"lon":-72.88587,"d":"306","v":"M"},{"lat":40.89521,"lon":-72.35938,"d":"190","v":"G"},{"lat":40.89509,"lon":-72.35936,"d":"0","v":"G"},{"lat":40.88449,"lon":-72.69712,"d":"68","v":"F"},{"lat":40.78476,"lon":-72.96671,"d":"294","v":"F"},{"lat":40.87621,"lon":-72.52213,"d":"124","v":"F"},{"lat":40.8135,"lon":-72.64488,"d":"33","v":"F"},{"lat":40.81361,"lon":-72.64508,"d":"130","v":"F"},{"lat":40.78406,"lon":-72.96546,"d":"187","v":"F"},{"lat":40.78706,"lon":-72.94701,"d":"135","v":"M"},{"lat":41.04499,"lon":-72.31745,"d":"171;310;287","v":"M"},{"lat":40.92717,"lon":-72.69857,"d":"33","v":"F"},{"lat":40.92806,"lon":-72.69664,"d":"236","v":"F"},{"lat":40.81702,"lon":-72.56754,"d":"66","v":"F"},{"lat":40.81357,"lon":-72.9161,"d":"227","v":"F"},{"lat":40.81904,"lon":-72.91641,"d":"295","v":"M"},{"lat":40.80271,"lon":-72.8688,"d":"200","v":"F"},{"lat":40.92706,"lon":-72.69597,"d":"251","v":"F"},{"lat":40.93221,"lon":-72.64964,"d":"122","v":"F"},{"lat":40.84849,"lon":-72.87594,"d":"153;0","v":"F"},{"lat":40.84831,"lon":-72.87673,"d":"256","v":"F"},{"lat":40.82759,"lon":-72.69431,"d":"44","v":"F"},{"lat":40.83609,"lon":-72.88554,"d":"72","v":"M"},{"lat":40.91481,"lon":-72.83402,"d":"212","v":"F"},{"lat":40.82444,"lon":-72.82311,"d":"0;0;68;138;205;285","v":"F"},{"lat":40.85316,"lon":-72.84273,"d":"0;73;142;212;283","v":"F"},{"lat":40.92233,"lon":-72.71275,"d":"235","v":"G"},{"lat":40.92168,"lon":-72.71508,"d":"55","v":"G"},{"lat":40.92163,"lon":-72.71548,"d":"305;200","v":"G"},{"lat":40.92029,"lon":-72.715,"d":"270","v":"G"},{"lat":40.9202,"lon":-72.71523,"d":"75","v":"G"},{"lat":40.9204,"lon":-72.71489,"d":"15","v":"G"},{"lat":40.82601,"lon":-72.73277,"d":"71","v":"F"},{"lat":40.80317,"lon":-72.84038,"d":"318","v":"F"},{"lat":40.85476,"lon":-72.97603,"d":"190","v":"A"},{"lat":40.85326,"lon":-72.97607,"d":"0","v":"A"},{"lat":40.9043,"lon":-72.9735,"d":"250","v":"A"},{"lat":40.90379,"lon":-72.97416,"d":"180","v":"A"},{"lat":40.90211,"lon":-72.97346,"d":"320","v":"A"},{"lat":40.81936,"lon":-72.95678,"d":"155","v":"A"},{"lat":40.81708,"lon":-72.95608,"d":"5","v":"A"},{"lat":40.80625,"lon":-72.94001,"d":"15","v":"A"},{"lat":40.80734,"lon":-72.94016,"d":"145","v":"A"},{"lat":40.78843,"lon":-72.94273,"d":"270","v":"A"},{"lat":40.78658,"lon":-72.94231,"d":"150","v":"A"},{"lat":40.78525,"lon":-72.9422,"d":"35","v":"A"},{"lat":40.78428,"lon":-72.94329,"d":"85","v":"A"},{"lat":40.78545,"lon":-72.96159,"d":"255","v":"A"},{"lat":40.83502,"lon":-72.89581,"d":"0","v":"A"},{"lat":40.83596,"lon":-72.89811,"d":"85","v":"A"},{"lat":40.83564,"lon":-72.90262,"d":"50","v":"A"},{"lat":40.81667,"lon":-72.8786,"d":"0","v":"A"},{"lat":40.81847,"lon":-72.87944,"d":"150","v":"A"},{"lat":40.833,"lon":-72.85916,"d":"275","v":"A"},{"lat":40.83304,"lon":-72.85764,"d":"75","v":"A"},{"lat":40.83372,"lon":-72.85614,"d":"195","v":"A"},{"lat":40.83182,"lon":-72.8583,"d":"20","v":"A"},{"lat":40.8309,"lon":-72.85826,"d":"170","v":"A"},{"lat":40.83372,"lon":-72.86013,"d":"75","v":"A"}];
+const DEFAULT={host:"suffolkscanner.com",port:"443"};
+const $=i=>document.getElementById(i);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const TITLE=s=>String(s).toLowerCase().replace(/(^|[\s\-\/])([a-z])/g,(m,a,b)=>a+b.toUpperCase());
+const store={get(k,d){try{const v=JSON.parse(localStorage.getItem("paw:"+k));return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem("paw:"+k,JSON.stringify(v))}catch(e){}}};
+const say=t=>{$("msg").textContent=t||""};
+
+/* ---------- Matt's towns on suffolkscanner.com (checked against RadioReference + the server's own list) ---------- */
+const GROUPS={
+ riverhead:[[1,103,"Riverhead Police","P"],[1,105,"Riverhead Police car to car","P"],[1,10301,"Riverhead Fire and Rescue","F"],[1,10303,"Riverhead Ambulance","E"]],
+ pct7:[[1,3711,"7th Precinct Police","P"],[51,2522,"Rocky Point Fire","F"]],
+ shamp:[[7,2523,"Southampton Town Police","P"],[7,2524,"Southampton Police 967","P"],[7,2525,"Southampton Ambulance","E"],[7,2527,"Westhampton Ambulance","E"],[1,10401,"Southampton Fire 1","F"]]};
+const TOWNS={"riverhead":[40.9170,-72.6620,["riverhead"]],"calverton":[40.9210,-72.7640,["riverhead","pct7"]],"baiting hollow":[40.9540,-72.7300,["riverhead"]],"aquebogue":[40.9430,-72.6180,["riverhead"]],"jamesport":[40.9480,-72.5810,["riverhead"]],"wading river":[40.9490,-72.8380,["riverhead","pct7"]],"northville":[40.9650,-72.6530,["riverhead"]],
+ "rocky point":[40.9540,-72.9380,["pct7"]],"sound beach":[40.9560,-72.9700,["pct7"]],"shoreham":[40.9570,-72.9050,["pct7"]],"manorville":[40.8650,-72.8010,["pct7","riverhead"]],"east yaphank":[40.8340,-72.8760,["pct7"]],"ridge":[40.8990,-72.8920,["pct7"]],
+ "hampton bays":[40.8690,-72.5180,["shamp"]],"flanders":[40.8970,-72.6010,["shamp"]],"east quogue":[40.8490,-72.5800,["shamp"]],"quogue":[40.8090,-72.6090,["shamp"]],"westhampton":[40.8280,-72.6460,["shamp"]],"westhampton beach":[40.8030,-72.6430,["shamp"]]};
+const SUG=["Riverhead","Calverton","Jamesport","Wading River","Rocky Point","Sound Beach","Shoreham","Manorville","Hampton Bays","Flanders","Quogue","Westhampton"];
+const PRE={};for(const g in GROUPS)for(const[s,t,n,k]of GROUPS[g])PRE[s+"/"+t]={s,g:t,n,k};
+const KN={P:"Police",F:"Fire",E:"Ambulance",O:"Other"};
+const KC={P:"#01A2E8",F:"#ff6b81",E:"#2EE59D",O:"#a9badb"};
+
+/* ---------- state ---------- */
+let server=store.get("server",DEFAULT);if(!server||!server.host)server=DEFAULT;
+const isDefault=()=>String(server.host).toLowerCase().replace(/^www\./,"")===DEFAULT.host;
+let tags=[];                 // {label,ids:[],lat,lon,kind:"town"|"chan"|"place",q}
+let kinds={P:1,F:1,E:1,O:1},muted={};
+let cfg=null,IDX={},ACT={};
+let ws=null,run=false,q=[],cur=null,curId=null,recent=[],tries=0,timer=null,pending=[];
+const au=new Audio();let url=null;
+const SILENT="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+
+/* ---------- map ---------- */
+const VC={F:{c:"#00E5FF",n:"Flock"},A:{c:"#9B6BFF",n:"Axis"},G:{c:"#2EE59D",n:"Genetec"},M:{c:"#F5A623",n:"Motorola"},X:{c:"#ff6d9d",n:"Axon"},U:{c:"#ff6d9d",n:"Plate reader"}};
+const HOME=[40.91,-72.66],BB=[40.78,-72.98,41.06,-72.30];
+let map=null,camG={},camOn={F:1,A:1,G:1,M:1,X:1,U:1},allCams=CAMS.slice(),seen=new Set(),ovDone={},ovTimer=null;
+function wedge(lat,lon,a0,a1){const R=6378137,rad=45,p=[[lat,lon]],latR=lat*Math.PI/180;let s=a0,e=a1;if(e<s)e+=360;
+ for(let a=s;a<=e+.01;a+=8){const t=a*Math.PI/180;p.push([lat+(rad*Math.cos(t)/R)*180/Math.PI,lon+(rad*Math.sin(t)/(R*Math.cos(latR)))*180/Math.PI])}return p}
+function drawCam(c){const v=VC[c.v]?c.v:"U",col=VC[v].c,g=camG[v];
+ String(c.d||"").split(";").forEach(seg=>{if(!seg)return;let a0,a1;if(seg.includes("-")){const[x,y]=seg.split("-").map(Number);a0=x-6;a1=y+6}else{const a=Number(seg);a0=a-20;a1=a+20}
+  if(isFinite(a0)&&isFinite(a1))L.polygon(wedge(c.lat,c.lon,a0,a1),{stroke:false,fillColor:col,fillOpacity:.16,interactive:false}).addTo(g)});
+ const box=el("div","pop"),tagv=el("span","v",VC[v].n+" plate reader");tagv.style.color=col;box.append(tagv,el("br"),el("b",null,"Plate-reader camera"),el("br"),
+  document.createTextNode(c.d?"Facing "+String(c.d).replace(/;/g,", ")+"\u00B0":"Direction not mapped"),el("br"),document.createTextNode(c.lat.toFixed(5)+", "+c.lon.toFixed(5)),el("br"),el("small",null,"The location is public. There is no public live video."));
+ L.circleMarker([c.lat,c.lon],{radius:6.5,color:"#07122b",weight:1.5,fillColor:col,fillOpacity:1}).bindPopup(box).addTo(g)}
+function initMap(){if(!window.L){$("map").style.display="none";$("nomap").style.display="grid";return}
+ map=L.map("map",{zoomControl:false}).setView(HOME,11);L.control.zoom({position:"bottomright"}).addTo(map);
+ const sat=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagery &copy; Esri"}).addTo(map);
+ const labels=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,opacity:.9}).addTo(map);
+ const street=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap contributors"});
+ L.control.layers({"Satellite":sat,"Street map":street},{"Place names":labels},{position:"bottomright",collapsed:true}).addTo(map);
+ street.on("add",()=>map.hasLayer(labels)&&map.removeLayer(labels));sat.on("add",()=>!map.hasLayer(labels)&&labels.addTo(map));
+ for(const k in VC)camG[k]=L.layerGroup().addTo(map);
+ CAMS.forEach(c=>{seen.add(c.lat.toFixed(5)+","+c.lon.toFixed(5));drawCam(c)});
+ map.on("moveend",()=>{clearTimeout(ovTimer);ovTimer=setTimeout(moreCams,900)})}
+function vendorOf(t){const s=[t.manufacturer,t.brand,t["surveillance:brand"],t.operator,t.name].join(" ").toLowerCase();
+ return /flock/.test(s)?"F":/axis/.test(s)?"A":/genetec/.test(s)?"G":/motorola|vigilant/.test(s)?"M":/axon/.test(s)?"X":"U"}
+function moreCams(){if(!map||map.getZoom()<11)return;const b=map.getBounds(),s=b.getSouth(),w=b.getWest(),n=b.getNorth(),e=b.getEast();
+ if(s>=BB[0]&&w>=BB[1]&&n<=BB[2]&&e<=BB[3])return;             // the built-in Suffolk set already covers this view
+ const key=[s,w,n,e].map(x=>x.toFixed(1)).join(",");if(ovDone[key])return;ovDone[key]=1;
+ const ql='[out:json][timeout:25];node["surveillance:type"="ALPR"]('+[s,w,n,e].map(x=>x.toFixed(4)).join(",")+');out body;';
+ camLine("checking this area\u2026");
+ fetch("https://overpass-api.de/api/interpreter",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(ql)})
+  .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{(j.elements||[]).forEach(x=>{if(typeof x.lat!=="number")return;const k=x.lat.toFixed(5)+","+x.lon.toFixed(5);if(seen.has(k))return;seen.add(k);
+    const t=x.tags||{},c={lat:x.lat,lon:x.lon,d:String(t.direction||t["camera:direction"]||"").replace(/[^0-9;\-]/g,""),v:vendorOf(t)};allCams.push(c);drawCam(c)});camLine()})
+  .catch(()=>{delete ovDone[key];camLine("couldn't check this area right now")})}
+function near(lat,lon,km){const R=6371,r=Math.PI/180;return allCams.filter(c=>{const dy=(c.lat-lat)*r,dx=(c.lon-lon)*r*Math.cos(lat*r);return R*Math.sqrt(dx*dx+dy*dy)<=km}).length}
+function camLine(note){const pts=tags.filter(t=>t.lat!=null);const seenC=new Set();let n=0;
+ if(pts.length){const R=6371,r=Math.PI/180;allCams.forEach((c,i)=>{if(pts.some(t=>{const dy=(c.lat-t.lat)*r,dx=(c.lon-t.lon)*r*Math.cos(t.lat*r);return R*Math.sqrt(dx*dx+dy*dy)<=5}))n++})}
+ $("camcount").textContent=note||(allCams.length+" on the map"+(pts.length?" \u00B7 "+n+" near your towns":""))}
+function fit(){if(!map)return;const pts=tags.filter(t=>t.lat!=null).map(t=>[t.lat,t.lon]);
+ if(!pts.length)map.setView(HOME,11);else if(pts.length===1)map.flyTo(pts[0],13,{duration:.8});else map.flyToBounds(pts,{padding:[70,70],maxZoom:13,duration:.8})}
+
+/* ---------- channels ---------- */
+function kindOf(t){const s=[t.tag,t.group,t.name,t.label].join(" ").toLowerCase();
+ if(/\b(ems|ambulance|amb|medic|rescue squad|first aid)\b/.test(s))return"E";if(/\b(fire|fd|firecom)\b/.test(s))return"F";if(/\b(police|pd|law|sheriff|precinct|pct|trooper|public safety)\b/.test(s))return"P";return"O"}
+const info=id=>(isDefault()&&PRE[id])||IDX[id]||null;
+function buildIdx(){IDX={};(cfg.systems||[]).forEach(s=>(s.talkgroups||[]).forEach(g=>{IDX[s.id+"/"+g.id]={s:s.id,g:g.id,n:String(g.name||g.label||("Channel "+g.id)),k:kindOf(g),sys:String(s.label||("System "+s.id)),hay:[g.label,g.name,g.group,g.tag,s.label].join(" ").toLowerCase()}}))}
+function findChannels(qs){const words=qs.toLowerCase().split(/\s+/).filter(Boolean);return Object.keys(IDX).filter(id=>words.every(w=>IDX[id].hay.includes(w)))}
+function recompute(){ACT={};tags.forEach(t=>t.ids.forEach(id=>{const c=info(id);if(c)ACT[id]=c}))}
+const onCh=id=>{const c=ACT[id];return!!(c&&kinds[c.k]&&!muted[id])};
+const matchId=c=>[c.talkgroup].concat(c.patches||[]).map(g=>c.system+"/"+g).find(onCh);
+
+/* ---------- search: a town, several towns, or any channel name ---------- */
+function townKey(qs){if(!isDefault())return null;if(TOWNS[qs])return qs;const ks=Object.keys(TOWNS);return ks.find(n=>n.startsWith(qs))||(qs.length>=4?ks.find(n=>n.includes(qs)):null)||null}
+function addTag(t){if(tags.some(x=>x.label.toLowerCase()===t.label.toLowerCase()))return;tags.push(t)}
+function townTag(k){const ids=[];TOWNS[k][2].forEach(g=>GROUPS[g].forEach(([s,t])=>{const id=s+"/"+t;if(!ids.includes(id))ids.push(id)}));return{label:TITLE(k),ids,lat:TOWNS[k][0],lon:TOWNS[k][1],kind:"town",q:k}}
+async function geocode(text){try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),7000);let u="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q="+encodeURIComponent(text);
+  if(map){const b=map.getBounds().pad(1.5);u+="&viewbox="+[b.getWest(),b.getNorth(),b.getEast(),b.getSouth()].map(x=>x.toFixed(3)).join(",")}
+  const r=await fetch(u,{signal:ctl.signal,headers:{"Accept":"application/json"}});clearTimeout(to);if(!r.ok)return null;const j=await r.json();if(!j[0])return null;return{lat:+j[0].lat,lon:+j[0].lon}}catch(e){return null}}
+async function addQuery(raw,quiet){const toks=String(raw).split(",").map(s=>s.trim()).filter(Boolean);if(!toks.length)return;const miss=[];
+ for(const tk of toks){const qs=tk.toLowerCase();const k=townKey(qs);
+  if(k){addTag(townTag(k));continue}
+  if(!cfg){if(!pending.includes(tk))pending.push(tk);if(!quiet)say("Looking up \u201C"+tk+"\u201D\u2026");loadConfig();continue}
+  const ids=findChannels(qs);const p=await geocode(tk);
+  if(ids.length||p)addTag({label:TITLE(tk),ids,lat:p?p.lat:null,lon:p?p.lon:null,kind:ids.length?"chan":"place",q:tk});else miss.push(tk)}
+ if(miss.length)say("Nothing found for "+miss.map(m=>"\u201C"+m+"\u201D").join(", ")+". Check the spelling.");else if(!pending.length&&!quiet)say("");
+ refresh()}
+function flushPending(){if(!pending.length)return;const p=pending.slice();pending=[];addQuery(p.join(","),true).then(()=>say(""))}
+
+/* ---------- connection: the same one WebSocket the Rdio Scanner app uses ---------- */
+function net(t,c){const n=$("net");n.textContent=t;n.className="c"+(c?" "+c:"")}
+function cleanHost(){let h=String(server.host||"").trim().replace(/^[a-z]+:\/\//i,"").replace(/\/.*$/,"");let p=String(server.port||"").trim();const m=h.match(/^(.*):(\d+)$/);if(m){h=m[1];if(!p)p=m[2]}return{h,p}}
+function urls(){const{h,p}=cleanHost();if(!h)return[];const https=location.protocol==="https:";
+ if(!p||p==="443")return["wss://"+h+"/"];if(p==="80")return https?[]:["ws://"+h+"/"];
+ return https?["wss://"+h+":"+p+"/"]:["wss://"+h+":"+p+"/","ws://"+h+":"+p+"/"]}
+function closeWs(){clearTimeout(timer);const w=ws;ws=null;if(w){try{w.onclose=null;w.onmessage=null;w.close()}catch(e){}}}
+function loadConfig(){if(ws||cfg)return;connect()}
+function connect(){closeWs();const list=urls();
+ if(!list.length){net("can't reach that port from a secure page","bad");renderServer("This page is secure (https), so it can only reach a server on a secure port. Try port 443.");return}
+ let i=0;net("connecting\u2026");
+ const attempt=()=>{let w,opened=false;try{w=new WebSocket(list[i])}catch(e){w=null}
+  if(!w){if(++i<list.length)return attempt();return failed()}
+  ws=w;
+  w.onopen=()=>{opened=true;try{w.send('["CFG"]')}catch(e){}};
+  w.onmessage=e=>{if(w!==ws)return;let x;try{x=JSON.parse(e.data)}catch(_){return}if(Array.isArray(x))onMsg(x)};
+  w.onclose=()=>{if(w!==ws)return;ws=null;if(!opened){if(++i<list.length)return attempt();return failed()}
+   if(run){net("lost the server, trying again\u2026","bad");timer=setTimeout(connect,Math.min(30000,2000*Math.pow(2,tries++)))}else if(!cfg)failed()}};
+ const failed=()=>{net("can't reach the server","bad");renderServer("Can't reach "+cleanHost().h+(cleanHost().p?":"+cleanHost().p:"")+". Check the address and port.");
+  if(pending.length){say("Can't reach the server to look that up.");pending=[]}
+  if(run)timer=setTimeout(connect,Math.min(30000,2000*Math.pow(2,tries++)))};
+ attempt()}
+function onMsg(x){const t=x[0],d=x[1];
+ if(t==="CFG"&&d&&Array.isArray(d.systems)){cfg=d;tries=0;buildIdx();recompute();renderServer();flushPending();renderChans();
+  if(run){sendMap();net("live","on")}else{net("ready","on");closeWs()}renderLive()}
+ else if(t==="CAL"&&d&&d.audio){if(run&&matchId(d)){q.push(d);if(q.length>40)q.shift();next()}}
+ else if(t==="PIN"){net("needs an access code","bad");renderServer("This server asks for an access code. Codes are not supported on this page yet.")}
+ else if(t==="MAX"){net("server is full","bad");renderServer("That server is full right now. Try again in a minute.")}}
+function sendMap(){if(!ws||ws.readyState!==1||!cfg)return;const m={};cfg.systems.forEach(s=>{m[s.id]={};(s.talkgroups||[]).forEach(g=>{m[s.id][g.id]=!!(run&&onCh(s.id+"/"+g.id))})});try{ws.send(JSON.stringify(["LFM",m]))}catch(e){}}
+
+/* ---------- player ---------- */
+const timeOf=c=>{const d=new Date(c.dateTime||Date.now());return isNaN(d)?"":d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})};
+function bytesOf(a){if(!a)return null;if(a.data&&a.data.length!=null)return new Uint8Array(a.data);if(typeof a==="string"){try{const b=atob(a),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}catch(e){return null}}return null}
+function play(c,id){const b=bytesOf(c.audio);if(!b){end();return}cur=c;curId=id||matchId(c)||(c.system+"/"+c.talkgroup);if(url)URL.revokeObjectURL(url);
+ url=URL.createObjectURL(new Blob([b],{type:c.audioType||"audio/mp4"}));au.src=url;const p=au.play();
+ if(p)p.catch(e=>{if(e&&e.name==="NotAllowedError")net("press Stop, then Listen live, to allow sound","bad");else if(!e||e.name!=="AbortError")end()});renderLive()}
+function next(){if(!cur){q=q.filter(matchId);const c=q.shift();if(c){const id=matchId(c);recent.unshift({c,id});if(recent.length>12)recent.pop();renderRecent();play(c,id)}}renderLive()}
+function end(){cur=null;curId=null;$("prog").style.width="0";next()}
+function halt(){try{au.pause()}catch(e){}cur=null;curId=null;$("prog").style.width="0"}
+au.onended=()=>{if(cur)end()};au.onerror=()=>{if(cur)end()};au.ontimeupdate=()=>{if(cur&&au.duration)$("prog").style.width=(100*au.currentTime/au.duration)+"%"};
+
+/* ---------- drawing the panel ---------- */
+function renderTags(){const w=$("tags");w.replaceChildren(...tags.map(t=>{const e=el("span","tag"+(t.kind==="place"?" place":""));e.append(document.createTextNode(t.label));
+  if(t.kind==="place")e.append(el("small",null,"map only"));const b=el("button",null,"\u00D7");b.setAttribute("aria-label","Remove "+t.label);b.onclick=()=>{tags=tags.filter(x=>x!==t);refresh()};e.append(b);return e}))}
+function chip(txt,pressed,col,fn){const b=el("button","chip");if(col){const d=el("span","dot");d.style.background=col;b.append(d)}b.append(document.createTextNode(txt));b.setAttribute("aria-pressed",String(!!pressed));b.onclick=fn;return b}
+function renderKinds(){const have=new Set(Object.values(ACT).map(c=>c.k));const ks=["P","F","E","O"].filter(k=>k!=="O"||have.has("O"));
+ $("kindchips").replaceChildren(...ks.map(k=>chip(KN[k],kinds[k],KC[k],()=>{kinds[k]=kinds[k]?0:1;changed()})))}
+function renderChans(){const ids=Object.keys(ACT);const w=$("chanchips");const onN=ids.filter(onCh).length;$("chansum").textContent=ids.length?"Channels: "+onN+" of "+ids.length+" on (tap to change)":"Channels";$("chanwrap").hidden=!ids.length;
+ w.replaceChildren(...ids.map(id=>{const c=ACT[id],on=!muted[id]&&kinds[c.k];const b=chip(c.n,on,KC[c.k],()=>{muted[id]=!muted[id];changed()});
+  if(cfg&&!IDX[id]){b.disabled=true;b.title="Not on this server right now"}return b}));
+ const g=$("gaps");g.replaceChildren();
+ if(isDefault()&&tags.some(t=>t.kind==="town")){g.append(document.createTextNode("Some small fire departments out east use their own radios and are not on this feed. "));const a=el("a",null,"Hear them on Broadcastify (Pine Barrens Area Fire)");a.href="https://www.broadcastify.com/listen/feed/19466";a.target="_blank";a.rel="noopener";g.append(a,document.createTextNode("."))}}
+function renderRecent(){$("recentcard").hidden=!recent.length;$("recent").replaceChildren(...recent.map(r=>{const c=info(r.id)||{n:"Channel "+r.c.talkgroup};const li=el("li");const b=el("button",null,"Play");b.setAttribute("aria-label","Play "+c.n+" again");
+  b.onclick=()=>{try{au.pause()}catch(e){}cur=null;play(r.c,r.id)};li.append(el("time",null,timeOf(r.c)),el("div",null,c.n),b);return li}))}
+function renderLive(){const n=Object.keys(ACT).filter(onCh).length,c=cur&&(info(curId)||{n:"Channel "+cur.talkgroup});
+ $("go").disabled=!Object.keys(ACT).length;$("go").textContent=run?"Stop":"Listen live";$("go").classList.toggle("on",run);
+ if(c){$("now").textContent=c.n;$("nowsub").textContent=timeOf(cur)+(q.length?" \u00B7 "+q.length+" waiting":"")}
+ else if(run){$("now").textContent="Listening\u2026";$("nowsub").textContent=n?n+" channel"+(n>1?"s":"")+" on \u00B7 quiet right now":"every channel is turned off"}
+ else if(tags.length){$("now").textContent=tags.map(t=>t.label).slice(0,3).join(", ")+(tags.length>3?" +"+(tags.length-3):"");$("nowsub").textContent=Object.keys(ACT).length?"ready \u00B7 press Listen live":"no radio channels for this place on this server"}
+ else{$("now").textContent="Pick a town";$("nowsub").textContent=""}
+ $("skip").disabled=!cur;$("mute").disabled=!cur}
+function renderServer(note){const{h,p}=cleanHost();let t=h+(p?":"+p:"");if(note)t=note;else if(cfg){let n=0;cfg.systems.forEach(s=>n+=(s.talkgroups||[]).length);t+=" \u00B7 connected \u00B7 "+n+" channels";$("alln").textContent="("+n+")"}
+ $("srvline").textContent=t;$("host").value=h;$("port").value=p;$("reset").hidden=isDefault();
+ $("suggest").replaceChildren(...(isDefault()?SUG.map(s=>{const b=el("button",null,"+ "+s);b.onclick=()=>addQuery(s);return b}):[]));
+ $("search").placeholder=isDefault()?"Riverhead, Quogue, Rocky Point":"Town, department or channel name"}
+function renderAll(){const f=$("allfilter").value.trim().toLowerCase();const ids=Object.keys(IDX).filter(id=>!f||IDX[id].hay.includes(f)).slice(0,150);
+ $("alllist").replaceChildren(...ids.map(id=>{const c=IDX[id],b=el("button");b.append(document.createTextNode(c.n),el("small",null,c.sys));b.onclick=()=>{addTag({label:c.n,ids:[id],lat:null,lon:null,kind:"chan",q:c.n});refresh();say("Added "+c.n+".")};return b}))}
+function changed(){q=q.filter(matchId);if(cur&&!onCh(curId)){halt();next()}sendMap();renderKinds();renderChans();renderLive()}
+function refresh(){recompute();renderTags();renderKinds();renderChans();fit();camLine();store.set("tags",tags.map(t=>t.q||t.label));changed()}
+
+/* ---------- buttons ---------- */
+function submit(){const v=$("search").value;if(!v.trim())return;$("search").value="";addQuery(v)}
+$("search").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();submit()}});$("add").onclick=submit;
+$("go").onclick=()=>{if(!Object.keys(ACT).length)return;run=!run;
+ if(run){try{au.src=SILENT;const p=au.play();if(p)p.catch(()=>{})}catch(e){}tries=0;connect()}else{q=[];halt();closeWs();net("stopped")}renderLive()};
+$("skip").onclick=()=>{try{au.pause()}catch(e){}end()};
+$("mute").onclick=()=>{if(curId){muted[curId]=true;changed()}};
+$("conn").onclick=()=>{const h=$("host").value.trim(),p=$("port").value.trim();if(!h){renderServer("Type the server address first.");return}
+ run=false;q=[];halt();closeWs();server={host:h,port:p};store.set("server",server);cfg=null;IDX={};tags=[];muted={};pending=[];recent=[];renderRecent();renderServer();refresh();connect()};
+$("reset").onclick=()=>{$("host").value=DEFAULT.host;$("port").value=DEFAULT.port;$("conn").onclick();addQuery("Riverhead")};
+$("allwrap").addEventListener("toggle",()=>{if($("allwrap").open){if(!cfg)loadConfig();renderAll()}});$("allfilter").addEventListener("input",renderAll);
+$("home").onclick=e=>{e.preventDefault();$("panel").scrollTo({top:0});fit()};
+
+/* ---------- public live views (real ones) ---------- */
+[["Traffic cameras: NY 511","The state's own live road cameras","https://511ny.org/"],
+ ["Sunrise Hwy cameras by East Quogue","NY 27 at CR 104, at Riverhead-Hampton Bays Rd, at Canal Rd","https://www.weatherbug.com/traffic-cam/east-quogue-ny-11942"],
+ ["East End fire radio the feed misses","Pine Barrens Area Fire on Broadcastify (free, plays an ad first)","https://www.broadcastify.com/listen/feed/19466"]
+].forEach(([t,s,u])=>{const a=el("a",null,t);a.href=u;a.target="_blank";a.rel="noopener";a.append(el("small",null,s));$("livelinks").append(a)});
+
+window.PAW={au,get recent(){return recent.length},get queue(){return q.length},get running(){return run},get channels(){return Object.keys(ACT).length},get cfg(){return cfg?cfg.systems.length:0}};
+/* ---------- start ---------- */
+initMap();
+if(map){const vc=$("vendorchips");[["F","Flock"],["A","Axis"],["G","Genetec"],["M","Motorola"],["X","Other"]].forEach(([k,nm])=>{
+ const b=chip(nm,true,(VC[k]||VC.U).c,()=>{const p=b.getAttribute("aria-pressed")==="true";b.setAttribute("aria-pressed",String(!p));(k==="X"?["X","U"]:[k]).forEach(kk=>{camOn[kk]=!p;p?map.removeLayer(camG[kk]):camG[kk].addTo(map)})});vc.append(b)})}
+renderServer();
+const saved=store.get("tags",null);
+addQuery(Array.isArray(saved)&&saved.length?saved.join(","):(isDefault()?"Riverhead":""),true).then(()=>{refresh();if(!cfg)loadConfig()});
+refresh();
+</script>
+</body></html>
