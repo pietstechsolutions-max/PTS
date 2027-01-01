@@ -32,6 +32,11 @@ None of them proves the real link works. For that, open the real link in a real 
   The page also loads the map library by itself if the `<script>` tag in the head did not run (`boot()`), which is what lets a GitHub mirror show it.
 - Detail panel (`#detail`): `openCam()`, `openLpr()`, `showDetail()`, `closeDetail()`, `mark()`, `showNear()`, `showRadio()`. Escape or the X closes it.
   Town and county come from OpenStreetMap's lookup (Nominatim); if that does not answer, from the US Census Bureau's public lookup (`census()`, answers as a script, no key).
+- v7 (Jan 1 2027, about noon, after Matt's 11:27 AM note "display the map where you can click on a certain camera and get the live view"):
+  - Live pictures on the map (`pinsDraw()`, `pinEl()`, `pinAdd()`): real camera pictures stand on the map at their cameras. Picked nearest the chosen towns first, then nearest the middle of the view. They never overlap and never sit under a panel. Up to 5 on a phone, 9 in the Scanner view, 16 in the Camera map view. The "Pictures on the map" chip turns them off. A click opens the live view.
+  - Two views (`setMode()`, the `#mode` switch in the bar): **Scanner** (radio panel + camera strip) and **Camera map** (the whole screen is the map; `#camfind` finds a camera by road or place; the live view panel is bigger, up to 560px; a click keeps the cameras around it in view). The choice is remembered. Phones have no switch: the sheet handle already gives the full map.
+  - Camera dots show their name on hover (`#tip`) and are a little bigger and easier to hit.
+  - Test hooks: `PAW.pins`, `PAW.mode`, `PAW.setMode()`.
 - Live camera strip (`#strip`, `stripDraw()`): real pictures of the nearest live road cameras, refreshed every minute. On tablets it sits inside the panel (`#strip2card`).
 - Camera wall (`#wall`, `openWall()`): near your towns / Long Island / all of New York, with a search box. Shows the first 360 that match.
 - Local live cams (`LOCAL`, `#localwrap`): 11 beach, harbor and village cams in Matt's towns run by Hamptons.com (they are links: each opens their page with their own live player). The list was read from hamptons.com/all-live-cameras on Jan 1 2027.

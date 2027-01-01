@@ -45,6 +45,8 @@ def run(vw,vh,shot,extra=None):
         R['tags0']=pg.eval_on_selector_all('#tags .tag','e=>e.map(x=>x.firstChild.textContent)')
         R['net0']=pg.inner_text('#net'); R['srv']=pg.inner_text('#srvline'); R['cam']=pg.inner_text('#camcount')
         R['map']=pg.evaluate('[PAW.mapok,PAW.cams,PAW.road,PAW.strip]')
+        pg.wait_for_timeout(3000); R['pins']=pg.evaluate("PAW.pins")      # live pictures pinned on the map at first look
+        if R['pins']<1: errs.append(f'{vw}x{vh} no live picture is pinned on the map at first look')
         R['urls0']=pg.evaluate('window.__urls')
         pg.fill('#search','quogue, rocky point'); pg.press('#search','Enter'); pg.wait_for_timeout(500)
         R['tags1']=pg.eval_on_selector_all('#tags .tag','e=>e.map(x=>x.firstChild.textContent)')
@@ -111,6 +113,17 @@ def run(vw,vh,shot,extra=None):
         pg.evaluate("document.getElementById('wallbtn3').click()"); pg.wait_for_timeout(400); R['wall']=[pg.inner_text('#wallcount'),len(pg.query_selector_all('#wallgrid .tile'))]
         R['wall_rows']=pg.evaluate("""(()=>{const t=[...document.querySelectorAll('#wallgrid .tile')].map(e=>e.getBoundingClientRect());let bad=0;for(let i=0;i<t.length;i++)for(let j=i+1;j<t.length;j++){const a=t[i],b=t[j];if(a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1)bad++}return [t.length,bad,t.length?Math.round(t[0].height):0]})()""")
         need(R['wall'][1]>=10 and R['wall_rows'][1]==0 and R['wall_rows'][2]>=80,'camera wall: empty, or its pictures overlap or are squeezed flat: '+str(R['wall_rows'])); pg.keyboard.press('Escape'); pg.wait_for_timeout(200); need(not pg.evaluate("document.getElementById('wall').classList.contains('open')"),'Escape did not close the camera wall')
+        # live pictures pinned on the map, and the Camera map view (computer only: phones use the sheet handle)
+        if vw>=1000:
+            pg.click('#mode [data-m="map"]'); pg.wait_for_timeout(900)
+            pn=pg.evaluate("(()=>{const r=document.getElementById('panel').getBoundingClientRect(),f=document.getElementById('camfind').getBoundingClientRect(),st=getComputedStyle(document.getElementById('strip')).display;return [Math.round(r.right),Math.round(f.width),st,document.body.classList.contains('mapmode'),PAW.mode]})()")
+            R['mapmode']=pn; need(pn[0]<=0 and pn[1]>200 and pn[2]=='none' and pn[3] and pn[4]=='map','Camera map view: the panel, strip or finder is wrong: '+str(pn))
+            pg.fill('#camq','extra cam 7'); pg.wait_for_timeout(300); n=len(pg.query_selector_all('#camres button')); need(n==1,'Camera map view: the finder did not list the camera ('+str(n)+')')
+            pg.keyboard.press('Enter'); pg.wait_for_timeout(2600); need(pg.evaluate("PAW.sel")=='cam:17','Camera map view: picking a found camera did not open it: '+pg.evaluate("PAW.sel"))
+            pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+            pg.fill('#camq','zzzz nothing'); pg.wait_for_timeout(250); need('No live camera' in pg.inner_text('#camres'),'Camera map view: no message when nothing matches'); pg.fill('#camq','')
+            pg.click('#mode [data-m="scan"]'); pg.wait_for_timeout(900)
+            need(pg.evaluate("document.getElementById('panel').getBoundingClientRect().left")>=0 and pg.evaluate("PAW.mode")=='scan','Scanner view did not come back')
         # reload: persistence
         pg.reload(); pg.wait_for_timeout(1000); R['tags_after_reload']=pg.eval_on_selector_all('#tags .tag','e=>e.map(x=>x.firstChild.textContent)')
         b.close(); return R

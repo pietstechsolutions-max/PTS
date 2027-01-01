@@ -26,6 +26,7 @@ def phone(vw,vh,shot):
         ih=pg.evaluate("innerHeight"); bar=box(pg,'#bar')
         overflow(pg,tag+" first look")
         need(pg.evaluate("PAW.sheet")=="half",f"{tag}: sheet does not start at half")
+        need(box(pg,'#mode') is None or box(pg,'#mode')['h']==0,f"{tag}: the computer view switch shows on a phone")
         g=box(pg,'#grab'); need(g and g['h']>=40 and g['w']>=200,f"{tag}: handle too small {g}")
         go=box(pg,'#go'); need(go and go['b']<=ih,f"{tag}: Listen live is below the screen at first look (bottom {go and round(go['b'])} of {ih})")
         s=box(pg,'#search'); need(s and s['y']>bar['b'] and s['b']<ih,f"{tag}: search box not on screen")
@@ -108,6 +109,7 @@ def wide(vw,vh,shot,touch):
         b,pg=T.open_page(p,vw,vh,phone=touch)
         overflow(pg,tag)
         need(box(pg,'#grab') is None or box(pg,'#grab')['h']==0,f"{tag}: phone handle shows on a wide screen")
+        sg=box(pg,'#mode'); br=box(pg,'#bar'); need(sg and sg['h']>=30 and sg['x']>=br['x'] and sg['r']<=br['r'],f"{tag}: the Scanner / Camera map switch is missing or outside the bar {sg}")
         pn=box(pg,'#panel'); ih=pg.evaluate("innerHeight"); need(pn['b']<=ih and pn['x']>=0,f"{tag}: panel runs off the screen {pn}")
         for c in ('.maplibregl-ctrl-zoom-in','#basebtn'):
             z=box(pg,c); need(z and z['h']>0 and z['b']<=ih and z['r']<=vw,f"{tag}: map button missing {c} {z}")

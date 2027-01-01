@@ -136,6 +136,32 @@ body.detail-open #strip{right:444px}
 #strip.min{left:auto;padding:6px}#strip.min #striprow,#strip.min h2,#strip.min .c2,#strip.min #wallbtn{display:none}#strip.min .shead{margin:0}
 #mapkey{position:fixed;z-index:998;top:80px;top:calc(80px + env(safe-area-inset-top));left:404px;display:flex;gap:13px;padding:7px 13px;border-radius:999px;font:600 11.5px/1 var(--head);letter-spacing:.2px;color:#fff;background:rgba(16,18,24,.6);border:1px solid var(--line);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);pointer-events:none}
 #mapkey span{display:inline-flex;align-items:center;gap:6px}#mapkey span[hidden]{display:none}#mapkey i{width:10px;height:10px;border-radius:50%;flex:none}#mk1 i{background:#FFB066;box-shadow:0 0 0 1.5px #fff}#mk2 i{background:#F1F3F6;box-shadow:0 0 0 1.5px #14161c}
+/* view switch in the bar */
+.seg{display:inline-flex;flex:none;padding:3px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05)}
+.seg button{min-height:34px;padding:6px 14px;border:0;background:transparent;color:var(--dim);font:600 12.5px/1 var(--head);border-radius:999px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--grad);color:var(--onamber)}
+@media (max-width:1239px){#bar .tag0{display:none}}
+/* camera map: the map has the whole screen, the live pictures sit on it */
+#panel{transition:transform .34s cubic-bezier(.2,.8,.2,1),opacity .24s}
+body.mapmode #panel{transform:translateX(-112%);opacity:0;pointer-events:none}
+body.mapmode #strip{display:none}
+@media (min-width:1000px){body.mapmode #detail{width:max(420px,min(560px,40vw))}}
+#camfind{display:none;position:fixed;z-index:1000;top:74px;top:calc(74px + env(safe-area-inset-top));left:12px;left:max(12px,env(safe-area-inset-left));width:344px;padding:10px;border-radius:22px;border:1px solid var(--line2);background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.02) 38%),var(--card);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow)}
+body.mapmode #camfind{display:block}body.mapmode #mapkey{left:368px;top:84px;top:calc(84px + env(safe-area-inset-top))}
+#camq{width:100%;font-size:15px;min-height:44px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.28);color:var(--ink);padding:0 14px;font-family:inherit}
+#camq::placeholder{color:var(--dim)}#camhint{font-size:11.5px;color:var(--dim);margin:7px 4px 1px}
+#camres{display:grid;gap:5px}#camres:not(:empty){margin-top:8px}#camres button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;min-height:40px;padding:8px 12px;border-radius:12px;font-size:13px;font-weight:600}#camres button small{color:var(--dim);font-weight:500;flex:none}
+/* a live picture pinned where its camera stands */
+.pinw{width:112px;height:0;pointer-events:none}   /* the map library positions this box; the picture hangs above the spot */
+.pin{position:absolute;left:0;bottom:11px;width:112px;padding:0;min-height:0;border-radius:13px;border:1.5px solid rgba(255,255,255,.92);background:#1a1511;box-shadow:0 12px 28px rgba(0,0,0,.55);cursor:pointer;display:block;pointer-events:auto;transition:transform .16s,border-color .16s}
+.pin::before{content:"";display:block;padding-top:68%}
+.pin::after{content:"";position:absolute;left:50%;bottom:-11px;width:2px;height:10px;margin-left:-1px;background:rgba(255,255,255,.92)}
+.pin img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;border-radius:11.5px;display:block}
+.pin span{position:absolute;left:0;right:0;bottom:0;padding:14px 7px 5px;font:600 9.5px/1.2 Inter,system-ui,sans-serif;color:#fff;text-align:left;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.88));border-radius:0 0 11.5px 11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pin i{position:absolute;top:6px;left:6px;width:7px;height:7px;border-radius:50%;background:#FF5A4D;box-shadow:0 0 0 2px rgba(0,0,0,.45)}
+.pin:hover,.pin:focus-visible{transform:scale(1.07);border-color:var(--amber);z-index:5}.pin.off{display:none}
+.leaflet-marker-icon.pinw{overflow:visible}
+#tip{position:fixed;z-index:997;transform:translate(-50%,-150%);pointer-events:none;padding:6px 10px;border-radius:10px;font:600 11.5px/1.2 var(--head);color:#fff;background:rgba(16,14,12,.86);border:1px solid var(--line2);white-space:nowrap;max-width:60vw;overflow:hidden;text-overflow:ellipsis}#tip[hidden]{display:none}
 #strip2card{display:none}#strip2{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-top:2px}#strip2::-webkit-scrollbar{display:none}#strip2 .tile{flex:0 0 150px}
 #wall{position:fixed;z-index:1200;top:0;right:0;bottom:0;left:0;display:none;flex-direction:column;background:linear-gradient(160deg,rgba(70,46,24,.74),rgba(18,20,27,.86) 56%);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
 #wall.open{display:flex}
@@ -218,6 +244,8 @@ body.detail-open #map .maplibregl-ctrl-top-right{right:434px}
  #detail{top:auto;left:0;right:0;bottom:0;width:100%;max-width:100%;max-height:72vh;max-height:min(72dvh,calc(100dvh - 210px));border-radius:24px 24px 0 0;border-bottom:0;transform:translateY(40px)}
  #dscroll{padding-bottom:calc(18px + env(safe-area-inset-bottom));-webkit-mask-image:none;mask-image:none}
  body.detail-open #panel{opacity:0;pointer-events:none}
+ .seg,#camfind,body.mapmode #camfind{display:none}body.mapmode #panel{transform:none;opacity:1;pointer-events:auto}body.mapmode.detail-open #panel{opacity:0;pointer-events:none}.pinw{width:92px}.pin{width:92px}
+ body.mapmode #mapkey{left:10px;top:104px;top:calc(104px + env(safe-area-inset-top))}
  #panel,#detail{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.02) 38%),rgba(32,26,21,.8)}   /* phone sheets: warm smoke whatever the map shows behind them */
  #mapkey{left:10px;top:104px;top:calc(104px + env(safe-area-inset-top));padding:6px 11px;font-size:11px}
  #livecard h2 #net.dup{display:inline}
@@ -238,9 +266,11 @@ body.detail-open #map .maplibregl-ctrl-top-right{right:434px}
 <body>
 <div id="map" aria-label="Live map: road cameras and plate-reader spots"></div>
 <div id="vig" aria-hidden="true"></div>
+<div id="camfind"><input id="camq" type="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Find a camera: road or place" aria-label="Find a live camera by road or place"><div id="camres"></div><div id="camhint"></div></div>
+<div id="tip" hidden></div>
 <div id="mapkey" aria-hidden="true"><span id="mk1"><i></i>Live camera</span><span id="mk2"><i></i>Plate reader</span></div>
 <div id="nomap">The map could not load right now. The radio and the live cameras still work.</div>
-<header id="bar"><a class="logo" href="#" id="home">PIET <b>Area Watch</b></a><span class="tag0">Live radio + live cameras</span><span class="onair" id="onair"><i></i><span id="onairtxt">Ready</span></span><a class="ph" href="tel:+16318715957"><small>24/7</small>631-871-5957</a></header>
+<header id="bar"><a class="logo" href="#" id="home">PIET <b>Area Watch</b></a><span class="tag0">Live radio + live cameras</span><div class="seg" id="mode" role="group" aria-label="View"><button type="button" data-m="scan" aria-pressed="true">Scanner</button><button type="button" data-m="map" aria-pressed="false">Camera map</button></div><span class="onair" id="onair"><i></i><span id="onairtxt">Ready</span></span><a class="ph" href="tel:+16318715957"><small>24/7</small>631-871-5957</a></header>
 <main id="panel" class="s-half">
  <button id="grab" type="button" aria-controls="scroll" aria-expanded="true"><i aria-hidden="true"></i><span id="grabtxt">Tap to see the map</span></button>
  <div id="scroll">
@@ -297,7 +327,7 @@ body.detail-open #map .maplibregl-ctrl-top-right{right:434px}
   <details id="allwrap"><summary>All channels on this server <span id="alln"></span></summary>
    <input id="allfilter" placeholder="Filter: town, department, channel" aria-label="Filter channels"><div id="alllist"></div></details>
  </details>
- <div class="foot"><b>Questions? We're here 24/7.</b> Piets Technology Solutions &middot; <a href="tel:+16318715957" style="color:inherit">631-871-5957</a> &middot; pietstechsolutions.com<br>Radio comes from the server shown above and stops if that server is down. Camera spots are public community data and can be incomplete. Not for emergencies: call 911. Map and search &copy; OpenStreetMap contributors, imagery &copy; Esri. Much of this was built with AI. Spot a mistake? Tell Matt. v6 preview.</div>
+ <div class="foot"><b>Questions? We're here 24/7.</b> Piets Technology Solutions &middot; <a href="tel:+16318715957" style="color:inherit">631-871-5957</a> &middot; pietstechsolutions.com<br>Radio comes from the server shown above and stops if that server is down. Camera spots are public community data and can be incomplete. Not for emergencies: call 911. Map and search &copy; OpenStreetMap contributors, imagery &copy; Esri. Much of this was built with AI. Spot a mistake? Tell Matt. v7 preview.</div>
  </div>
 </main>
 <section id="strip" hidden aria-label="Live cameras">
@@ -430,15 +460,17 @@ function initMap(){const gl=window.maplibregl;if(!gl)return init2D();
   map.addLayer({id:"wedge",type:"fill",source:"wedge",minzoom:12,paint:{"fill-color":"#F1F3F6","fill-opacity":0.2}});
   map.addLayer({id:"lpr",type:"circle",source:"lpr",paint:{"circle-radius":["interpolate",["linear"],["zoom"],7,2.2,11,4.2,15,7],"circle-color":"#F1F3F6","circle-opacity":0.96,"circle-stroke-color":"#14161c","circle-stroke-width":1.2}});
   map.addLayer({id:"cams-glow",type:"circle",source:"cams",paint:{"circle-radius":["interpolate",["linear"],["zoom"],7,8,11,13,15,20],"circle-color":"#FFB066","circle-opacity":0.34,"circle-blur":0.8}});
-  map.addLayer({id:"cams",type:"circle",source:"cams",paint:{"circle-radius":["interpolate",["linear"],["zoom"],7,3.6,11,6.2,15,9.5],"circle-color":"#FFB066","circle-stroke-color":"#fff","circle-stroke-width":1.6}});
-  mapOk=true;lprDraw();lprFilter();camsDraw();fit();roadLine()};
+  map.addLayer({id:"cams",type:"circle",source:"cams",paint:{"circle-radius":["interpolate",["linear"],["zoom"],7,4.2,11,7,15,10.5],"circle-color":"#FFB066","circle-stroke-color":"#fff","circle-stroke-width":1.6}});
+  mapOk=true;lprDraw();lprFilter();camsDraw();fit();roadLine();setTimeout(pinsDraw,calm?200:2300)};
  /* the dots go on as soon as the map's own setup is done; they do not wait for every satellite picture (slow on a weak connection) */
  if(map.isStyleLoaded())ready();else{map.once("style.load",ready);map.once("load",ready)}
- map.on("moveend",()=>{clearTimeout(ovTimer);ovTimer=setTimeout(moreCams,900);roadLine();if(!tags.length)stripDraw();setTimeout(drift,0)});
- map.on("click",e=>{if(!mapOk)return;const p=e.point,r=PH()?14:8,box=[[p.x-r,p.y-r],[p.x+r,p.y+r]];
+ map.on("moveend",()=>{clearTimeout(ovTimer);ovTimer=setTimeout(moreCams,900);roadLine();if(!tags.length)stripDraw();if(drifting)drifting=false;else pinsDraw();setTimeout(drift,0)});
+ map.on("click",e=>{if(!mapOk)return;const p=e.point,r=PH()?14:10,box=[[p.x-r,p.y-r],[p.x+r,p.y+r]];
   let f=RC.on?map.queryRenderedFeatures(box,{layers:["cams"]})[0]:null;if(f)return openCam(String(f.properties.id));
   f=lprOn?map.queryRenderedFeatures(box,{layers:["lpr"]})[0]:null;if(f)return openLpr(Number(f.properties.i));if(sel)closeDetail()});
- map.on("mousemove",e=>{if(mapOk)map.getCanvas().style.cursor=map.queryRenderedFeatures(e.point,{layers:["cams","lpr"]}).length?"pointer":""});
+ map.on("mousemove",e=>{if(!mapOk)return;const f=map.queryRenderedFeatures(e.point,{layers:["cams","lpr"]})[0],tp=$("tip");map.getCanvas().style.cursor=f?"pointer":"";
+  const c=f&&f.layer.id==="cams"?RC.byId[f.properties.id]:null;if(c){tp.textContent=c.n+" \u00B7 click to watch";tp.style.left=e.point.x+"px";tp.style.top=e.point.y+"px";tp.hidden=false}else tp.hidden=true});
+ map.on("mouseout",()=>{$("tip").hidden=true});
  const hand=()=>{userAt=Date.now()};["mousedown","touchstart","wheel","keydown"].forEach(t=>map.getContainer().addEventListener(t,hand,{passive:true}));
  setInterval(drift,3000)}
 /* the flat map: only where the 3D map cannot start (no 3D graphics on the device, or its library did not arrive). Same dots, same taps. */
@@ -452,9 +484,9 @@ function init2D(){const no=()=>{$("map").style.display="none";$("nomap").style.d
   const B=L.Control.extend({onAdd(){const d=L.DomUtil.create("div","leaflet-bar"),b=el("button","basebtn","Street map");b.type="button";b.id="basebtn";L.DomEvent.disableClickPropagation(d);
     b.onclick=()=>{satOn=!satOn;b.textContent=satOn?"Street map":"Satellite";if(satOn){flat.removeLayer(osm);sat.addTo(flat);lab.addTo(flat)}else{flat.removeLayer(sat);flat.removeLayer(lab);osm.addTo(flat)}};d.append(b);return d}});new B({position:"topright"}).addTo(flat);
   fLpr=L.layerGroup().addTo(flat);fCams=L.layerGroup().addTo(flat);
-  flat.on("moveend",()=>{clearTimeout(ovTimer);ovTimer=setTimeout(moreCams,900);roadLine();if(!tags.length)stripDraw()});
+  flat.on("moveend",()=>{clearTimeout(ovTimer);ovTimer=setTimeout(moreCams,900);roadLine();if(!tags.length)stripDraw();pinsDraw()});
   flat.on("click",()=>{if(sel)closeDetail()});
-  mapOk=true;lprDraw();camsDraw();fit();roadLine()};
+  mapOk=true;lprDraw();camsDraw();fit();roadLine();setTimeout(pinsDraw,1200)};
  if(window.L)return go();
  const u="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min",l=document.createElement("link");l.rel="stylesheet";l.href=u+".css";document.head.append(l);
  const s=document.createElement("script");s.src=u+".js";s.onload=go;s.onerror=no;document.head.append(s)}
@@ -463,7 +495,7 @@ const mZ=()=>map?map.getZoom():flat?flat.getZoom()-1:0,inB=(b,c)=>c.lat>=b.s&&c.
 /* the slow drone drift: a gentle swing left and right. It rests while you use the map and after 3 quiet minutes. */
 ["pointerdown","keydown","wheel"].forEach(t=>addEventListener(t,()=>{actAt=Date.now()},{passive:true}));
 function drift(){if(!map||calm||PH()||document.hidden||map.isMoving()||Date.now()-userAt<15000||Date.now()-actAt>180000)return;const b=map.getBearing();if(b>16)driftDir=-1;else if(b<-16)driftDir=1;
- map.easeTo({bearing:b+driftDir*6,duration:26000,easing:t=>t})}
+ drifting=true;map.easeTo({bearing:b+driftDir*6,duration:26000,easing:t=>t})}
 function vendorOf(t){const s=[t.manufacturer,t.brand,t["surveillance:brand"],t.operator,t.name].join(" ").toLowerCase();
  return /flock/.test(s)?"F":/axis/.test(s)?"A":/genetec/.test(s)?"G":/motorola|vigilant/.test(s)?"M":/axon/.test(s)?"X":"U"}
 const OVS=["https://overpass.kumi.systems/api/interpreter","https://overpass.private.coffee/api/interpreter","https://overpass-api.de/api/interpreter"];
@@ -497,7 +529,7 @@ const web=u=>/^https:\/\//i.test(u)?u:"";
 function loadRoad(){fetch("https://api-511x-nysdot.carsprogram.org/cameras/map-features").then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{
   const list=(j.features||[]).map(f=>{const g=f.geometry&&f.geometry.coordinates,p=f.properties||{},v=(p.views||[]).find(x=>x&&x.url&&!x.broken);
    return g&&v&&p.public!==false&&typeof g[0]==="number"&&web(String(v.url))?{id:String(p.id),lat:g[1],lon:g[0],n:String(p.name||"Road camera"),o:String(p.cameraOwner||""),u:String(v.url),ty:String(v.type||""),p:web(String(v.videoPreviewUrl||"")),rt:String(p.route||"")}:null}).filter(Boolean);
-  if(list.length){RC.list=list;RC.byId={};list.forEach(c=>{RC.byId[c.id]=c});RC.at=Date.now();RC.bad=false;RC.tries=0}camsDraw();roadLine();stripDraw()}).catch(()=>{RC.bad=true;roadLine();if(++RC.tries<=6)setTimeout(loadRoad,12000*RC.tries)})}
+  if(list.length){RC.list=list;RC.byId={};list.forEach(c=>{RC.byId[c.id]=c});RC.at=Date.now();RC.bad=false;RC.tries=0}camsDraw();roadLine();stripDraw();pinsDraw();camHint()}).catch(()=>{RC.bad=true;roadLine();if(++RC.tries<=6)setTimeout(loadRoad,12000*RC.tries)})}
 function camsDraw(){if(!mapOk)return;
  if(flat){fCams.clearLayers();if(RC.on)RC.list.forEach(c=>{L.circleMarker([c.lat,c.lon],{radius:6,color:"#fff",weight:1.5,fillColor:"#FFB066",fillOpacity:1}).on("click",e=>{L.DomEvent.stopPropagation(e);openCam(c.id)}).addTo(fCams)});return}
  map.getSource("cams").setData({type:"FeatureCollection",features:RC.list.map(c=>({type:"Feature",geometry:{type:"Point",coordinates:[c.lon,c.lat]},properties:{id:c.id}}))});
@@ -513,13 +545,38 @@ function nearCams(max){const pts=[].concat(...tags.map(ptsOf));
 function tile(c,d,then){const b=el("button","tile");b.type="button";const src=c.p||(isStill(c)?c.u:"");
  if(src){const im=el("img");im.loading="lazy";im.decoding="async";im.alt="";im.dataset.u=src;im.onerror=()=>{im.style.visibility="hidden";b.classList.add("off")};im.onload=()=>{im.style.visibility="";b.classList.remove("off")};im.src=stamp(src);b.append(im)}else b.classList.add("off");
  b.append(el("span",null,c.n));if(d!=null)b.append(el("small",null,fmtMi(d)));b.setAttribute("aria-label","Watch "+c.n);b.onclick=()=>{if(then)then();openCam(c.id)};return b}
+/* ---------- live pictures pinned on the map: the nearest cameras show their picture right where they stand ---------- */
+let pins={},pinT=0,pinsOn=store.get("pins",true),drifting=false,mode=store.get("mode","scan")==="map"?"map":"scan";
+const sxy=c=>{try{if(map){const q=map.project([c.lon,c.lat]);return[q.x,q.y]}if(flat){const q=flat.latLngToContainerPoint([c.lat,c.lon]);return[q.x,q.y]}}catch(e){}return null};
+function pinEl(c){const w=el("div","pinw"),b=el("button","pin"),im=el("img"),src=c.p||(isStill(c)?c.u:"");b.type="button";im.alt="";im.decoding="async";im.dataset.u=src;
+ im.onerror=()=>{b.classList.add("off")};im.onload=()=>{b.classList.remove("off")};im.src=stamp(src);b.append(im,el("i"),el("span",null,c.n));b.setAttribute("aria-label","Watch "+c.n);b.title=c.n;
+ b.onclick=e=>{e.stopPropagation();openCam(c.id)};w.append(b);return w}
+function pinAdd(c){const e=pinEl(c);
+ if(map){const m=new maplibregl.Marker({element:e,anchor:"bottom"}).setLngLat([c.lon,c.lat]).addTo(map);return{remove(){m.remove()}}}
+ const m=L.marker([c.lat,c.lon],{keyboard:false,icon:L.divIcon({className:"pinw",html:e.firstChild,iconSize:[PH()?92:112,0],iconAnchor:[PH()?46:56,0]})}).addTo(flat);return{remove(){flat.removeLayer(m)}}}
+function pinsDraw(){clearTimeout(pinT);pinT=setTimeout(()=>{if(!mapOk)return;const want=[],b=mB();
+  if(b&&RC.on&&pinsOn){const W=innerWidth,H=innerHeight,pad=vis(),pw=PH()?92:112,ph=pw*.68+14,max=PH()?5:mode==="map"?16:9,boxes=[];
+   const near=tags.length?nearCams(90).map(x=>x.c):[],seen={};near.forEach(c=>{seen[c.id]=1});
+   const cx=(b.w+b.e)/2,cy=(b.s+b.n)/2,rest=RC.list.filter(c=>!seen[c.id]&&inB(b,c)).sort((p,q)=>((p.lon-cx)**2+(p.lat-cy)**2)-((q.lon-cx)**2+(q.lat-cy)**2)).slice(0,120);
+   const all=near.concat(rest).filter(c=>(c.p||isStill(c))&&inB(b,c)),first=all.filter(c=>pins[c.id]||(sel&&sel.k==="cam"&&sel.id===c.id)),later=all.filter(c=>first.indexOf(c)<0);   // pins already up stay put
+   for(const c of first.concat(later)){if(want.length>=max)break;const q=sxy(c);if(!q)continue;const r=[q[0]-pw/2,q[1]-ph-12,q[0]+pw/2,q[1]];
+    if(r[0]<pad.left-8||r[2]>W-pad.right+8||r[1]<pad.top-4||r[3]>H-pad.bottom+8)continue;
+    if(boxes.some(o=>r[0]<o[2]+8&&o[0]<r[2]+8&&r[1]<o[3]+8&&o[1]<r[3]+8))continue;boxes.push(r);want.push(c)}}
+  const keep={};want.forEach(c=>{keep[c.id]=1;if(!pins[c.id])pins[c.id]=pinAdd(c)});for(const id in pins)if(!keep[id]){pins[id].remove();delete pins[id]}},180)}
+/* ---------- camera map view: the panel steps aside, a small box finds any camera by road or place ---------- */
+function camHint(){$("camhint").textContent=RC.list.length?RC.list.length.toLocaleString()+" live cameras. Click one on the map to watch it.":"Loading the live cameras\u2026"}
+function camFind(){const q=$("camq").value.trim().toLowerCase(),box=$("camres");if(q.length<2){box.replaceChildren();return}
+ const l=RC.list.filter(c=>(c.n+" "+(c.rt||"")).toLowerCase().includes(q)).slice(0,8);
+ box.replaceChildren(...(l.length?l.map(c=>{const b=el("button",null,c.n);b.type="button";if(c.rt)b.append(el("small",null,c.rt));b.onclick=()=>{box.replaceChildren();$("camq").value="";openCam(c.id)};return b}):[el("div","tiny","No live camera with that name. Try a road number, like 27 or LIE.")]))}
+function setMode(m,quiet){mode=m==="map"?"map":"scan";document.body.classList.toggle("mapmode",mode==="map");[...$("mode").children].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.m===mode)));store.set("mode",mode);camHint();
+ if(PH()&&!quiet)sheet(mode==="map"?"peek":"half");if(!quiet)setTimeout(()=>{if(!sel)fit();pinsDraw()},380)}
 let stripOff=store.get("stripoff",false);
 function stripDraw(){const l=RC.on?nearCams(36):[],has=l.length>0;$("strip").hidden=!has;$("strip2card").hidden=!has;if(!has)return;
  const far=tags.length&&l[0].d>8?" \u00B7 the closest is "+fmtMi(l[0].d)+" away":"";
  $("striph").textContent=tags.length?"Live cameras near your towns":"Live cameras in view";$("stripc").textContent=l.length+" shown"+far;
  $("strip").classList.toggle("min",!!stripOff);$("stripmin").textContent=stripOff?"Live cameras ("+l.length+")":"Hide";
  $("striprow").replaceChildren(...l.map(x=>tile(x.c,x.d)));$("strip2").replaceChildren(...l.slice(0,14).map(x=>tile(x.c,x.d)))}
-setInterval(()=>{if(document.hidden)return;document.querySelectorAll(".tile img").forEach(im=>{if(im.dataset.u)im.src=stamp(im.dataset.u)})},60000);
+setInterval(()=>{if(document.hidden)return;document.querySelectorAll(".tile img,.pin img").forEach(im=>{if(im.dataset.u)im.src=stamp(im.dataset.u)})},60000);
 /* every live camera on one wall */
 const inLI=c=>c.lon>=-73.78&&c.lon<=-71.8&&c.lat>=40.54&&c.lat<=40.865+(c.lon+73.75)*0.3;let wallScope="li";
 function wallDraw(){const q=$("wallq").value.trim().toLowerCase();let l=RC.list;
@@ -534,7 +591,7 @@ function closeWall(){$("wall").classList.remove("open");$("wall").setAttribute("
 const barB=()=>Math.round($("bar").getBoundingClientRect().bottom);
 function vis(){const W=innerWidth,Hh=innerHeight,top=barB()+16;let p;
  if(PH())p={top,left:24,right:24,bottom:Math.round(($("detail").classList.contains("open")?$("detail"):$("panel")).getBoundingClientRect().height)+20};
- else{const st=$("strip"),sb=st.hidden||st.classList.contains("min")||getComputedStyle(st).display==="none"?28:Math.round(st.getBoundingClientRect().height)+28;p={top,left:sel&&W<1000?24:Math.round($("panel").getBoundingClientRect().right)+24,right:sel?448:72,bottom:sb}}
+ else{const st=$("strip"),sb=st.hidden||st.classList.contains("min")||getComputedStyle(st).display==="none"?28:Math.round(st.getBoundingClientRect().height)+28;p={top,left:mode==="map"?24:sel&&W<1000?24:Math.round($("panel").getBoundingClientRect().right)+24,right:sel?Math.round($("detail").getBoundingClientRect().width)+28:72,bottom:sb}}
  if(p.left+p.right>W-80){p.left=24;p.right=24}if(p.top+p.bottom>Hh-70)p.bottom=Math.max(24,Hh-p.top-70);return p}
 function fit(){if(sel||(!map&&!flat))return;const pts=[].concat(...tags.map(ptsOf));
  if(flat){const p=vis();if(!pts.length)return flat.setView(HOME,10);return flat.flyToBounds(pts.length===1?[pts[0],pts[0]]:pts,{maxZoom:13,duration:.8,paddingTopLeft:[p.left,p.top],paddingBottomRight:[p.right,p.bottom]})}
@@ -569,13 +626,13 @@ function census(lat,lon){return new Promise(res=>{const cb="__cen"+Date.now().to
  s.onerror=()=>fin(null);
  s.src="https://geocoding.geo.census.gov/geocoder/geographies/coordinates?x="+lon.toFixed(6)+"&y="+lat.toFixed(6)+"&benchmark=Public_AR_Current&vintage=Current_Current&layers="+encodeURIComponent("County Subdivisions,Census Designated Places,Incorporated Places,Counties")+"&format=jsonp&callback="+cb;
  document.head.append(s)})}
-function showDetail(){const d=$("detail");d.classList.add("open");d.setAttribute("aria-hidden","false");document.body.classList.add("detail-open");$("dscroll").scrollTop=0;$("dnote").textContent="";$("dradio").hidden=true;$("dnearwrap").hidden=true}
-function closeDetail(){stopVid();sel=null;selTok++;const d=$("detail");d.classList.remove("open");d.setAttribute("aria-hidden","true");document.body.classList.remove("detail-open");if(selMk){selMk.remove();selMk=null}if(fSel){flat.removeLayer(fSel);fSel=null}}
+function showDetail(){setTimeout(pinsDraw,2400);const d=$("detail");d.classList.add("open");d.setAttribute("aria-hidden","false");document.body.classList.add("detail-open");$("dscroll").scrollTop=0;$("dnote").textContent="";$("dradio").hidden=true;$("dnearwrap").hidden=true}
+function closeDetail(){setTimeout(pinsDraw,60);stopVid();sel=null;selTok++;const d=$("detail");d.classList.remove("open");d.setAttribute("aria-hidden","true");document.body.classList.remove("detail-open");if(selMk){selMk.remove();selMk=null}if(fSel){flat.removeLayer(fSel);fSel=null}}
 function mark(lat,lon){
  if(flat){if(fSel)flat.removeLayer(fSel);fSel=L.marker([lat,lon],{interactive:false,icon:L.divIcon({className:"",html:'<div class="selmk"></div>',iconSize:[22,22],iconAnchor:[11,11]})}).addTo(flat);const p=vis();
-  flat.flyToBounds([[lat,lon],[lat,lon]],{maxZoom:Math.max(flat.getZoom(),15),duration:.9,paddingTopLeft:[p.left,p.top],paddingBottomRight:[p.right,p.bottom]});return}
+  flat.flyToBounds([[lat,lon],[lat,lon]],{maxZoom:Math.max(flat.getZoom(),mode==="map"&&!PH()?13:15),duration:.9,paddingTopLeft:[p.left,p.top],paddingBottomRight:[p.right,p.bottom]});return}
  if(!map)return;if(selMk)selMk.remove();selMk=new maplibregl.Marker({element:el("div","selmk")}).setLngLat([lon,lat]).addTo(map);
- map.flyTo({center:[lon,lat],zoom:Math.max(map.getZoom(),14.4),pitch:PH()?45:58,padding:vis(),duration:calm?0:2200});userAt=Date.now()-9000}
+ map.flyTo({center:[lon,lat],zoom:Math.max(map.getZoom(),mode==="map"&&!PH()?13:14.4),pitch:PH()?45:58,padding:vis(),duration:calm?0:2200});userAt=Date.now()-9000}
 function showNear(lat,lon,skip,title){const l=RC.list.filter(c=>c.id!==skip).map(c=>({c,d:miles(lat,lon,c.lat,c.lon)})).sort((a,b)=>a.d-b.d).slice(0,6).filter(x=>x.d<=40);
  $("dnearwrap").hidden=!l.length;$("dnearh").textContent=title;$("dnear").replaceChildren(...l.map(x=>tile(x.c,x.d)))}
 function showRadio(pl,tok){if(tok!==selTok||!pl||!isDefault()||!/suffolk/i.test(pl.county))return;
@@ -775,7 +832,7 @@ function renderServer(note){const{h,p}=cleanHost();let t=h+(p?":"+p:"");if(note)
 function renderAll(){const f=$("allfilter").value.trim().toLowerCase();const ids=Object.keys(IDX).filter(id=>!f||IDX[id].hay.includes(f)).slice(0,2000);
  $("alllist").replaceChildren(...ids.map(id=>{const c=IDX[id],b=el("button");b.append(document.createTextNode(c.n),el("small",null,c.sys));b.onclick=()=>{addTag({label:c.n,ids:[id],lat:null,lon:null,kind:"chan",q:c.n});refresh();say("Added "+c.n+".")};return b}))}
 function changed(){q=q.filter(matchId);if(cur&&!onCh(curId)){halt();next()}sendMap();renderKinds();renderChans();renderLive()}
-function refresh(){recompute();renderTags();renderKinds();renderChans();fit();camLine();stripDraw();store.set("tags",tags.map(t=>t.q||t.label));changed()}
+function refresh(){recompute();renderTags();renderKinds();renderChans();fit();camLine();stripDraw();pinsDraw();store.set("tags",tags.map(t=>t.q||t.label));changed()}
 
 /* ---------- buttons ---------- */
 function submit(){const v=$("search").value;hideSugg();if(!v.trim())return;$("search").value="";if(PH()){$("search").blur();if(sheetS==="full")sheet("half")}addQuery(v)}
@@ -835,12 +892,14 @@ const LOCAL=[["Hampton Bays",[["Ponquogue Bridge","ponquogue-bridge/"],["Ponquog
  ["East End fire radio the feed misses","Pine Barrens Area Fire on Broadcastify (free, plays an ad first)","https://www.broadcastify.com/listen/feed/19466"]
 ].forEach(([t,s,u])=>{const a=el("a",null,t);a.href=u;a.target="_blank";a.rel="noopener";a.append(el("small",null,s));$("livelinks").append(a)});
 
-window.PAW={au,get sheet(){return sheetS},get recent(){return recent.length},get queue(){return q.length},get running(){return run},get channels(){return Object.keys(ACT).length},get cfg(){return cfg?cfg.systems.length:0},get hold(){return hold},get hist(){return hist.length},get road(){return RC.list.length},get cams(){return allCams.length},get liveAt(){return liveAt},get names(){return NAMES.length},get mapok(){return mapOk},get sel(){return sel?sel.k+":"+sel.id:""},get strip(){return document.querySelectorAll("#striprow .tile").length},
+window.PAW={au,get pins(){return Object.keys(pins).length},get mode(){return mode},setMode,get sheet(){return sheetS},get recent(){return recent.length},get queue(){return q.length},get running(){return run},get channels(){return Object.keys(ACT).length},get cfg(){return cfg?cfg.systems.length:0},get hold(){return hold},get hist(){return hist.length},get road(){return RC.list.length},get cams(){return allCams.length},get liveAt(){return liveAt},get names(){return NAMES.length},get mapok(){return mapOk},get sel(){return sel?sel.k+":"+sel.id:""},get strip(){return document.querySelectorAll("#striprow .tile").length},
  get engine(){return map?"3d":flat?"flat":""},get gl(){return map},xy(k,id){if(!mapOk)return null;const c=k==="cam"?RC.byId[id]:allCams[id];if(!c)return null;const q=map?map.project([c.lon,c.lat]):flat.latLngToContainerPoint([c.lat,c.lon]);return[q.x,q.y]},open(k,id){return k==="cam"?openCam(String(id)):openLpr(Number(id))}};
 /* ---------- start ---------- */
 [["F","Flock"],["A","Axis"],["G","Genetec"],["M","Motorola"],["X","Other"]].forEach(([k,nm])=>{const b=chip(nm,true,null,()=>{const p=b.getAttribute("aria-pressed")==="true";b.setAttribute("aria-pressed",String(!p));(k==="X"?["X","U"]:[k]).forEach(kk=>{camOn[kk]=!p});lprFilter()});$("vendorchips").append(b)});
 {const b1=chip("Live road cameras",true,"#FFB066",()=>{RC.on=!RC.on;$("mk1").hidden=!RC.on;b1.setAttribute("aria-pressed",String(RC.on));camsDraw();stripDraw();if(!RC.on&&sel&&sel.k==="cam")closeDetail()});
- const b2=chip("Plate readers",true,"#F1F3F6",()=>{lprOn=!lprOn;$("mk2").hidden=!lprOn;b2.setAttribute("aria-pressed",String(lprOn));$("vendorchips").hidden=!lprOn;lprFilter();if(!lprOn&&sel&&sel.k==="lpr")closeDetail()});$("layerchips").append(b1,b2)}
+ const b2=chip("Plate readers",true,"#F1F3F6",()=>{lprOn=!lprOn;$("mk2").hidden=!lprOn;b2.setAttribute("aria-pressed",String(lprOn));$("vendorchips").hidden=!lprOn;lprFilter();if(!lprOn&&sel&&sel.k==="lpr")closeDetail()});const b3=chip("Pictures on the map",pinsOn,"",()=>{pinsOn=!pinsOn;store.set("pins",pinsOn);b3.setAttribute("aria-pressed",String(pinsOn));pinsDraw()});$("layerchips").append(b1,b2,b3)}
+[...$("mode").children].forEach(b=>{b.onclick=()=>setMode(b.dataset.m)});$("camq").addEventListener("input",camFind);$("camq").addEventListener("keydown",e=>{if(e.key==="Enter"){const b=$("camres").querySelector("button");if(b)b.click()}});
+setMode(mode,true);addEventListener("resize",()=>{pinsDraw()});
 $("dclose").onclick=closeDetail;$("wallclose").onclick=closeWall;["wallbtn","wallbtn2","wallbtn3"].forEach(i=>{$(i).onclick=openWall});$("wallq").addEventListener("input",wallDraw);
 [...$("wallscope").children].forEach(b=>{b.onclick=()=>{wallScope=b.dataset.s;wallDraw()}});
 $("stripmin").onclick=()=>{stripOff=!stripOff;store.set("stripoff",stripOff);stripDraw()};
