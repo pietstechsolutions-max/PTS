@@ -6,15 +6,17 @@ const ss=(a,b,v)=>{v=Math.min(1,Math.max(0,(v-a)/(b-a)));return v*v*(3-2*v)};
 const mkCanvas=n=>{const c=document.createElement("canvas");c.width=c.height=n;return c};
 const toBuf=c=>new Promise((ok,no)=>c.toBlob(b=>b?b.arrayBuffer().then(ok,no):no(new Error("tile")),"image/jpeg",.92));
 async function bmp(u,sig){const r=await fetch(u,{signal:sig});if(!r.ok)throw new Error("tile "+r.status);return createImageBitmap(await r.blob())}
+const lights=new Map();   // the city-light pictures are shared by many tiles: fetch and open each one once
+function lightPic(u){if(!lights.has(u)){lights.set(u,bmp(u).catch(()=>{lights.delete(u);return null}));if(lights.size>40)lights.delete(lights.keys().next().value)}return lights.get(u)}
 async function islandTile(p,ctl){const [mode,z0,x0,y0]=p.url.slice(7).split("/"),z=+z0,x=+x0,y=+y0,N=256,c=mkCanvas(N),g=c.getContext("2d",{willReadFrequently:true}),sig=ctl&&ctl.signal;
  const k=Math.max(0,z-8),n=2**k,night=mode==="night";
- const [d,b]=await Promise.all([bmp(`${GIBS}/HLS_S30_Nadir_BRDF_Adjusted_Reflectance/default/${CLEAR_DAY}/GoogleMapsCompatible_Level12/${z}/${y}/${x}.jpg`,sig),night?bmp(`${GIBS}/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/${z-k}/${Math.floor(y/n)}/${Math.floor(x/n)}.png`,sig).catch(()=>null):null]);
+ const [d,b]=await Promise.all([bmp(`${GIBS}/HLS_S30_Nadir_BRDF_Adjusted_Reflectance/default/${CLEAR_DAY}/GoogleMapsCompatible_Level12/${z}/${y}/${x}.jpg`,sig),night?lightPic(`${GIBS}/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/${z-k}/${Math.floor(y/n)}/${Math.floor(x/n)}.png`):null]);
  g.drawImage(d,0,0,N,N);const im=g.getImageData(0,0,N,N),a=im.data;let B=null;
  if(b){const s=b.width/n;g.imageSmoothingQuality="high";g.drawImage(b,(x%n)*s,(y%n)*s,s,s,0,0,N,N);B=g.getImageData(0,0,N,N).data}
  for(let i=0;i<a.length;i+=4){const r=a[i],q=a[i+1],u=a[i+2],l=(r*.4+q*.45+u*.15)/255,w=1-ss(14,44,r);let R,G,U;
-  if(!night){const f=v=>255*Math.pow(v/255,.86)*1.06;R=f(r);G=f(q);U=f(u);const m=(R+G+U)/3,wl=Math.pow(Math.max(r,q,u,9)/255,.8);R=m+(R-m)*1.4+8;G=m+(G-m)*1.15-1;U=m+(U-m)*1.3-2;
+  if(!night){const f=v=>255*Math.pow(v/255,.86)*1.06;R=f(r);G=f(q);U=f(u);const m=(R+G+U)/3,wl=Math.pow(Math.max(r,q,u,22)/255,.8);R=m+(R-m)*1.4+8;G=m+(G-m)*1.15-1;U=m+(U-m)*1.3-2;
    R=R*(1-w)+w*(20+wl*70);G=G*(1-w)+w*(64+wl*160);U=U*(1-w)+w*(78+wl*145)}
-  else{const m=Math.pow(Math.max(l,.03),.74);let L=B?Math.min(1,Math.max(0,(B[i]*.5+B[i+1]*.4+B[i+2]*.1)/255-.15)*1.2):0;const t=Math.pow(Math.min(1.15,Math.max(0,l-.19)*3.1),2.1),e=L*(t*1.05+.14)*(1-w);
+  else{const m=Math.pow(Math.max(l,.075),.74);let L=B?Math.min(1,Math.max(0,(B[i]*.5+B[i+1]*.4+B[i+2]*.1)/255-.15)*1.2):0;const t=Math.pow(Math.min(1.15,Math.max(0,l-.19)*3.1),2.1),e=L*(t*1.05+.14)*(1-w);
    R=(24+m*92)*(1-w)+w*(22+m*62);G=(36+m*108)*(1-w)+w*(44+m*98);U=(42+m*106)*(1-w)+w*(52+m*104);R+=e*255;G+=e*172;U+=e*84}
   a[i]=R;a[i+1]=G;a[i+2]=U}
  g.putImageData(im,0,0);return{data:await toBuf(c)}}
@@ -38,7 +40,7 @@ function startWorld(view){
  catch(e){box.classList.add("flat");return}
  W.map=map;map.scrollZoom.disable();map.doubleClickZoom.disable();if(touch){map.dragPan.disable();map.touchZoomRotate.disable();map.touchPitch.disable()}
  map.on("error",()=>{});["mousedown","touchstart","wheel"].forEach(e=>map.on(e,()=>{W.userAt=Date.now()}));
- map.on("load",()=>{W.ok=true;addLayers();loadRadar();loadTemps();drawCams();drawAreas();drawTown();applyLayers()});
+ map.once("style.load",()=>{W.ok=true;addLayers();loadRadar();loadTemps();drawCams();drawAreas();drawTown();applyLayers()});
  map.once("idle",()=>box.classList.add("ready"));return map}
 
 function addLayers(){const m=W.map;
