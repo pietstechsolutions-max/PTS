@@ -116,7 +116,8 @@ details summary{cursor:pointer;list-style:none}details summary::-webkit-details-
 .key{display:grid;gap:5px;margin-top:10px;font-size:12.5px;color:var(--ink)}.key span{display:flex;align-items:center;gap:8px}.key i{flex:none;width:11px;height:11px;border-radius:50%}
 /* live pictures: tiles, the strip along the bottom, the wall of every camera */
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.tile{position:relative;display:block;padding:0;min-height:0;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#07080b;aspect-ratio:4/3;text-align:left}
+.tile{position:relative;display:block;padding:0;min-height:0;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#07080b;text-align:left}
+.tile::before{content:"";display:block;padding-top:75%}
 .tile:hover{border-color:var(--amber)}
 .tile img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;display:block}
 .tile span{position:absolute;left:0;right:0;bottom:0;padding:18px 9px 7px;font-size:11.5px;font-weight:600;line-height:1.25;color:#fff;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.86));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -137,7 +138,7 @@ body.detail-open #strip{right:444px}
 .whead h3{font:700 24px/1.1 var(--head);color:#fff;margin:0 8px 0 0}.whead h3 i{font-style:normal;color:var(--amber)}
 #wallq{flex:1 1 220px;font-size:16px}
 #wallscope{display:flex;flex-wrap:wrap;gap:7px;padding:2px 20px 6px}#wallcount{padding:2px 22px 10px;color:var(--dim);font-size:12.5px}
-#wallgrid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;align-content:start;padding:2px 20px 26px}
+#wallgrid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));grid-auto-rows:max-content;gap:10px;align-content:start;padding:2px 20px 26px}
 /* the detail panel: what you get when you tap a camera */
 #detail{position:fixed;z-index:1001;top:74px;top:calc(74px + env(safe-area-inset-top));right:12px;right:max(12px,env(safe-area-inset-right));bottom:12px;width:420px;max-width:calc(100vw - 24px);display:flex;flex-direction:column;overflow:hidden;border-radius:28px;visibility:hidden;opacity:0;transform:translateX(40px);transition:transform .34s cubic-bezier(.2,.8,.2,1),opacity .24s,visibility 0s linear .34s}
 #detail.open{visibility:visible;opacity:1;transform:none;transition:transform .34s cubic-bezier(.2,.8,.2,1),opacity .24s}
@@ -147,10 +148,11 @@ body.detail-open #strip{right:444px}
 .live i{width:7px;height:7px;border-radius:50%;background:#ff5a4f;animation:blink 1.6s ease-in-out infinite}
 #dclose{margin-left:auto;width:40px;min-height:40px;padding:0;font-size:20px;line-height:1}
 #dscroll{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 16px 18px}
-.dmedia{position:relative;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:4/3;border:1px solid var(--line2);box-shadow:0 16px 40px rgba(0,0,0,.45)}
+.dmedia{position:relative;border-radius:18px;overflow:hidden;background:#000;border:1px solid var(--line2);box-shadow:0 16px 40px rgba(0,0,0,.45)}
+.dmedia::before{content:"";display:block;padding-top:calc(100% / var(--r,1.3333))}
 .dmedia video,.dmedia img,.dmedia svg{position:absolute;top:0;left:0;width:100%;height:100%;display:block}
 .dmedia video,.dmedia img{object-fit:contain;background:#000}
-.dmedia.aerial{aspect-ratio:16/9}.dmedia.aerial img{object-fit:cover}
+.dmedia.aerial::before{padding-top:56.25%}.dmedia.aerial img{object-fit:cover}
 .dmedia.fitted video,.dmedia.fitted img{object-fit:cover}
 .dmedia .cap{position:absolute;left:0;right:0;bottom:0;padding:18px 12px 8px;font-size:11.5px;color:#fff;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.8))}
 #dtitle{font:700 22px/1.16 var(--head);color:#fff;margin:14px 2px 4px;overflow-wrap:anywhere}
@@ -471,11 +473,11 @@ function moreCams(){const b=mB();if(!b||mZ()<10)return;const s=b.s,w=b.w,n=b.n,e
  const ql='[out:json][timeout:25];node["surveillance:type"="ALPR"]('+[s,w,n,e].map(x=>x.toFixed(4)).join(",")+');out body;';
  camLine("checking this area\u2026");
  ovAsk(ql).then(j=>{addOv(j);camLine()})
-  .catch(()=>{delete ovDone[key];camLine("couldn't check this area right now")})}
+  .catch(()=>{delete ovDone[key];camLine("this area could not be re-checked right now")})}
 function camLine(note){const pts=[].concat(...tags.map(ptsOf)).map(p=>({lat:p[0],lon:p[1]}));let n=0;
  if(pts.length){const R=6371,r=Math.PI/180;allCams.forEach(c=>{if(pts.some(t=>{const dy=(c.lat-t.lat)*r,dx=(c.lon-t.lon)*r*Math.cos(t.lat*r);return R*Math.sqrt(dx*dx+dy*dy)<=5}))n++})}
  const tm=liveAt?new Date(liveAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"";
- $("camcount").textContent=note||(allCams.length+" plate readers"+(pts.length?" \u00B7 "+n+" near your towns":"")+(tm?" \u00B7 checked live "+tm:liveBusy?" \u00B7 checking live\u2026":liveTry?" \u00B7 saved list from Jan 1, live check retrying":" \u00B7 saved list from Jan 1"))}
+ $("camcount").textContent=allCams.length.toLocaleString()+" plate readers"+(pts.length?" \u00B7 "+n+" near your towns":"")+" \u00B7 "+(note||(tm?"checked live "+tm:liveBusy?"checking live\u2026":liveTry?"saved list from Jan 1, live check retrying":"saved list from Jan 1"))}
 /* real live road cameras: New York State's own 511 feed (the same one 511ny.org uses). Every camera has live video and a fresh still picture. */
 const RC={list:[],byId:{},on:true,at:0,bad:false,tries:0};
 const isStill=c=>/image|still/i.test(c.ty)||/\.(jpe?g|png)(\?|$)/i.test(c.u);
@@ -508,9 +510,9 @@ function stripDraw(){const l=RC.on?nearCams(36):[],has=l.length>0;$("strip").hid
  $("striprow").replaceChildren(...l.map(x=>tile(x.c,x.d)));$("strip2").replaceChildren(...l.slice(0,14).map(x=>tile(x.c,x.d)))}
 setInterval(()=>{if(document.hidden)return;document.querySelectorAll(".tile img").forEach(im=>{if(im.dataset.u)im.src=stamp(im.dataset.u)})},60000);
 /* every live camera on one wall */
-const LI=[40.54,-73.78,41.30,-71.80];let wallScope="li";
+const inLI=c=>c.lon>=-73.78&&c.lon<=-71.8&&c.lat>=40.54&&c.lat<=40.865+(c.lon+73.75)*0.3;let wallScope="li";
 function wallDraw(){const q=$("wallq").value.trim().toLowerCase();let l=RC.list;
- if(wallScope==="near")l=nearCams(600).map(x=>x.c);else if(wallScope==="li")l=l.filter(c=>c.lat>=LI[0]&&c.lat<=LI[2]&&c.lon>=LI[1]&&c.lon<=LI[3]);
+ if(wallScope==="near")l=nearCams(600).map(x=>x.c);else if(wallScope==="li")l=l.filter(inLI);
  if(q)l=l.filter(c=>(c.n+" "+c.rt+" "+c.o).toLowerCase().includes(q));
  $("wallcount").textContent=l.length.toLocaleString()+" live camera"+(l.length===1?"":"s")+(l.length>360?" \u00B7 showing the first 360: type a road or place to narrow it":"");
  $("wallgrid").replaceChildren(...l.slice(0,360).map(c=>tile(c,null,closeWall)));
@@ -571,8 +573,8 @@ function showRadio(pl,tok){if(tok!==selTok||!pl||!isDefault()||!/suffolk/i.test(
  b.type="button";b.disabled=has;b.onclick=()=>{b.disabled=true;addQuery(k).then(()=>{b.textContent=TITLE(k)+" is on your scanner"})};box.replaceChildren(el("h2",null,"Radio for this area"),b);box.hidden=false}
 function openCam(id){const c=RC.byId[id];if(!c||(sel&&sel.k==="cam"&&sel.id===c.id))return;stopVid();sel={k:"cam",id:c.id};const tok=++selTok,still=isStill(c),poster=c.p||(still?c.u:"");showDetail();
  $("dkick").textContent="Live road camera";$("dlive").hidden=false;$("dlivetxt").textContent=still?"LIVE PICTURE":"LIVE";$("dtitle").textContent=c.n;$("dsub").textContent="Finding the town\u2026";
- const box=$("dmedia");box.className="dmedia";box.style.aspectRatio="";box.replaceChildren();
- const shape=(w,h)=>{if(tok!==selTok||!(w>0&&h>0))return;const r=Math.max(1.2,Math.min(1.9,w/h));box.style.aspectRatio=String(r);box.classList.add("fitted")};
+ const box=$("dmedia");box.className="dmedia";box.style.removeProperty("--r");box.replaceChildren();
+ const shape=(w,h)=>{if(tok!==selTok||!(w>0&&h>0))return;const r=Math.max(1.2,Math.min(1.9,w/h));box.style.setProperty("--r",r.toFixed(4));box.classList.add("fitted")};
  const toStill=()=>{stopVid();box.replaceChildren();if(!poster)return;const im=el("img");im.alt="";im.onerror=()=>{im.style.visibility="hidden";if(tok===selTok)$("dnote").textContent="This camera is not sending a picture right now. Try another one."};im.onload=()=>{im.style.visibility="";shape(im.naturalWidth,im.naturalHeight)};im.src=stamp(poster);box.append(im);vidT=setInterval(()=>{im.src=poster+(poster.includes("?")?"&":"?")+"t="+Date.now()},20000)};
  if(still){toStill();$("dnote").textContent="This camera sends a fresh picture every few seconds, not video."}
  else{const v=el("video");v.muted=true;v.autoplay=true;v.controls=true;v.playsInline=true;v.setAttribute("playsinline","");if(poster)v.poster=stamp(poster);v.onloadedmetadata=()=>shape(v.videoWidth,v.videoHeight);box.append(v);vid=v;
@@ -593,7 +595,7 @@ function cone(ds){const ns="http://www.w3.org/2000/svg",s=document.createElement
  mk("circle",{cx:"80",cy:"45",r:"3.2",fill:"#D8C4FF",stroke:"#fff","stroke-width":"1.2"});return s}
 function openLpr(i){const c=allCams[i];if(!c||(sel&&sel.k==="lpr"&&sel.id===i))return;stopVid();sel={k:"lpr",id:i};const tok=++selTok,v=VC[c.v]?c.v:"U",ds=dirs(c.d);showDetail();
  $("dkick").textContent="Plate reader";$("dlive").hidden=true;$("dtitle").textContent=v==="U"?"Plate-reader camera":VC[v]+" plate reader";$("dsub").textContent="Finding the road\u2026";
- const box=$("dmedia");box.className="dmedia aerial";box.style.aspectRatio="";box.replaceChildren();const im=el("img");im.alt="Aerial picture of this spot";im.onerror=()=>{im.style.visibility="hidden"};im.src=aerial(c);
+ const box=$("dmedia");box.className="dmedia aerial";box.style.removeProperty("--r");box.replaceChildren();const im=el("img");im.alt="Aerial picture of this spot";im.onerror=()=>{im.style.visibility="hidden"};im.src=aerial(c);
  box.append(im,cone(ds),el("span","cap",ds.length?"Real aerial picture. The light shape shows which way it points.":"Real aerial picture of the spot."));
  $("dfacts").replaceChildren(fact("Points",ds.length?ds.map(d=>compass(d.mid)).join(" and "):"Not mapped"),fact("Maker",v==="U"?"Not listed":VC[v]),fact("Live video","None. Nobody publishes it."),fact("Source","OpenStreetMap / DeFlock"),
   fact("What it does","It photographs the plates of passing cars so police can check them against their lists. Where it stands is public. What it records is not.",1));

@@ -75,6 +75,8 @@ def phone(vw,vh,shot):
         # the wall of every live camera
         pg.evaluate("document.getElementById('wallbtn3').click()"); pg.wait_for_timeout(500)
         need(pg.evaluate("document.getElementById('wall').classList.contains('open')") and pg.evaluate("document.querySelectorAll('#wallgrid .tile').length")>=1,f"{tag}: the camera wall did not open")
+        wr=pg.evaluate("""(()=>{const t=[...document.querySelectorAll('#wallgrid .tile')].map(e=>e.getBoundingClientRect());let bad=0;for(let i=0;i<t.length;i++)for(let j=i+1;j<t.length;j++){const a=t[i],b=t[j];if(a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1)bad++}return [t.length,bad,t.length?Math.round(t[0].height):0]})()""")
+        need(wr[0]>=10 and wr[1]==0 and wr[2]>=80,f"{tag}: camera wall pictures overlap or are squeezed flat {wr}")
         overflow(pg,tag+" camera wall")
         pg.tap('#wallclose'); pg.wait_for_timeout(300)
         # search: the sheet goes full so the town list fits above the keyboard, then back to half

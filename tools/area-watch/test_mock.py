@@ -106,12 +106,29 @@ def run(vw,vh,shot,extra=None):
         pg.keyboard.press('Escape'); pg.wait_for_timeout(300); need(pg.evaluate("PAW.sel")=="",'Escape did not close the details')
         R['local']=[pg.inner_text('#localn'),len(pg.query_selector_all('#localcams a'))]; need(R['local'][1]==12,'local live cams: expected 11 cams + the all-cams link, got '+str(R['local'][1]))
         pg.evaluate("document.getElementById('wallbtn3').click()"); pg.wait_for_timeout(400); R['wall']=[pg.inner_text('#wallcount'),len(pg.query_selector_all('#wallgrid .tile'))]
-        need(R['wall'][1]>=1,'camera wall is empty'); pg.keyboard.press('Escape'); pg.wait_for_timeout(200); need(not pg.evaluate("document.getElementById('wall').classList.contains('open')"),'Escape did not close the camera wall')
+        R['wall_rows']=pg.evaluate("""(()=>{const t=[...document.querySelectorAll('#wallgrid .tile')].map(e=>e.getBoundingClientRect());let bad=0;for(let i=0;i<t.length;i++)for(let j=i+1;j<t.length;j++){const a=t[i],b=t[j];if(a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1)bad++}return [t.length,bad,t.length?Math.round(t[0].height):0]})()""")
+        need(R['wall'][1]>=10 and R['wall_rows'][1]==0 and R['wall_rows'][2]>=80,'camera wall: empty, or its pictures overlap or are squeezed flat: '+str(R['wall_rows'])); pg.keyboard.press('Escape'); pg.wait_for_timeout(200); need(not pg.evaluate("document.getElementById('wall').classList.contains('open')"),'Escape did not close the camera wall')
         # reload: persistence
         pg.reload(); pg.wait_for_timeout(1000); R['tags_after_reload']=pg.eval_on_selector_all('#tags .tag','e=>e.map(x=>x.firstChild.textContent)')
         b.close(); return R
+def wallfull(vw,vh,phone=False):
+    """a full camera wall (hundreds of cameras): the pictures must keep their shape and never overlap"""
+    global MOCK
+    keep=MOCK; MOCK='window.__manycams=400;'+MOCK
+    try:
+        with sync_playwright() as p:
+            b,pg=open_page(p,vw,vh,phone=phone)
+            pg.evaluate("document.getElementById('wallbtn3').click()"); pg.wait_for_timeout(700)
+            w=pg.evaluate("""(()=>{const t=[...document.querySelectorAll('#wallgrid .tile')].map(e=>e.getBoundingClientRect());let bad=0;for(let i=0;i<t.length;i++)for(let j=i+1;j<t.length;j++){const a=t[i],b=t[j];if(a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1)bad++}return [t.length,bad,t.length?Math.round(t[0].height):0,document.getElementById('wallcount').textContent]})()""")
+            print(f'full wall {vw}x{vh} =>',w)
+            if not (w[0]==360 and w[1]==0 and w[2]>=80 and 'first 360' in w[3]): errs.append(f'{vw}x{vh} full camera wall: pictures overlap or are squeezed flat: {w}')
+            pg.fill('#wallq','extra cam 7'); pg.wait_for_timeout(400); n=len(pg.query_selector_all('#wallgrid .tile'))
+            if not 1<=n<40: errs.append(f'{vw}x{vh} full camera wall: the search box did not narrow the list ({n})')
+            pg.screenshot(path=str(HERE/f'shot_wall_{vw}.png')); b.close()
+    finally: MOCK=keep
 if __name__=='__main__':
     R=run(1280,860,'shot_desktop.png')
     for k,v in R.items(): print(k,'=>',v)
     R2=run(390,844,'shot_phone.png'); print('phone ok tags:',R2['tags1'],'| now:',R2['now2'])
+    wallfull(1440,900); wallfull(390,844,phone=True)
     print('ERRORS:',errs)
