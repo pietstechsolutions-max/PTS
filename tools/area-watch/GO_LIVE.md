@@ -22,26 +22,29 @@ Written Jan 1 2027. Nothing here has been done to the live site. `master` is unt
 
 ## 3. Ready now (done on the preview branch)
 - The page comes out of the site build unchanged (`node tools/area-watch/check_build.mjs`). This is the check that would have caught the black map.
-- Three test runs pass on the page as the build leaves it: desktop, phones and tablets, Safari's engine.
+- Three test runs pass on the page as the build leaves it: desktop, phones and tablets, Safari's engine. Since v9.1 the 3D map stays up for the whole run, and the fake data is hostile on purpose.
 - Outside code is pinned to exact versions and fingerprint-checked.
 - A map always shows (3D, then flat, then street map).
 - Logo goes home. Phone number, domain and the AI line are on the page. No personal name. Title case.
 - Share tags and icons are in the head. The share picture is `public/area-watch-og.jpg`.
-- Security review of the page code: see `SECURITY.md` in this folder.
+- Security review of the page code: done Jan 1 2027. 6 things found in this page (none critical or high), all fixed in v9.1, each with a test. See `SECURITY.md` in this folder.
 
 ## 4. The go-live steps (when Matt says "go live")
 1. Put the Esri key in `ESRI_KEY` (`tools/area-watch/template.html`), run `python3 tools/area-watch/build.py`, check the map on the preview link.
-2. In `template.html`: `robots` to `index,follow` (choice 3), footer label "v9 preview" to the version number.
+2. In `template.html`: `robots` to `index,follow` (choice 3), footer label "v9.1 preview" to the version number.
 3. Add `/area-watch` to the sitemap list in `scripts/build-blog.js` (choice 3).
 4. Run: `node tools/area-watch/check_build.mjs`, then the three tests with `AW_PAGE` set to the built page.
 5. Push `area-watch-preview`. Open this compare page: github.com/pietstechsolutions-max/PTS/compare/master...area-watch-preview . Matt presses Create pull request, then Merge. Vercel puts it live.
 6. Check the live page from outside, logged out: map, one camera, Listen Live, a phone.
+7. Optional, after it is live and checked: a script policy (Content-Security-Policy) for `/area-watch` as a header in `vercel.json`. Try it on the preview link first: a wrong policy blanks the page. See `SECURITY.md`, "Still open".
 
 ## 5. NOT CHECKED
 - Matt's exact preview link (it needs his Vercel sign-in). Checked instead: the real site build of each commit, and real data through a public copy of the same file.
 - The 3D tilted map with real satellite pictures on a real graphics card.
 - A real iPhone, Safari on a Mac, Firefox, a real Android phone.
 - The keyed Esri service (no key yet).
+- The real US Census answer through the locked frame in a real browser, in one go. (The real answer's shape was read, and the locked frame passes in Chrome's and Safari's engines with a fake answer.)
+- Whether the share picture may show Esri's satellite picture and state camera pictures on a public page (`SECURITY.md`, Piets list).
 
 ## 6. Known limits (true today)
 - Live road cameras come from New York State's 511 map feed. It needs no key, but it is the state site's own feed and could change without notice. The official 511NY API needs a free key and a small server to keep the key private.

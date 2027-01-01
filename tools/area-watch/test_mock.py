@@ -23,10 +23,17 @@ def pic(r,body=None,cors=True):
     return r.fulfill(status=200,content_type='image/png',headers={'Access-Control-Allow-Origin':'*'} if cors else {},body=body or PIC)
 def is_pic(u): return 'example.invalid' in u and ('.png' in u or '.jpg' in u)
 IPHONE_UA='Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
+def _tile(rgba,w=16,h=16):
+    """A small but REAL picture for every fake map tile. (Until Jan 1 2027 the fake tile was a broken picture: the flat map did not care, but the
+    3D map could not read it, so after 12 seconds the page fell back to the flat map and the rest of each test ran on the flat map.)"""
+    import zlib,struct
+    raw=b''.join(b'\x00'+bytes(rgba)*w for _ in range(h)); ch=lambda t,d: struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
+    return b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',struct.pack('>IIBBBBB',w,h,8,6,0,0,0))+ch(b'IDAT',zlib.compress(raw))+ch(b'IEND',b'')
+TILE=_tile((34,56,44,255)); CLEAR=_tile((0,0,0,0))      # satellite tiles are solid; the place-name layer that lies over them is see-through, as the real one is
 def open_page(p,vw,vh,phone=False,hook=None,ready="window.PAW&&PAW.mapok"):
     """Opens the page with the fake server. phone=True: touch screen, phone pixel density, iPhone name (still Chrome's engine).
     hook(pg): lets a script add its own routes before the page loads. ready: what to wait for."""
-    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=["--autoplay-policy=no-user-gesture-required","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"])   # software 3D so the map can draw in the test box
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=["--autoplay-policy=no-user-gesture-required","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist","--disable-features=IsolateSandboxedIframes"])   # software 3D so the map can draw in the test box; the last switch keeps the locked Census frame where this test tool can answer its request (a real browser isolates it even more)
     if phone: ctx=b.new_context(viewport={'width':vw,'height':vh},device_scale_factor=2,is_mobile=True,has_touch=True,user_agent=IPHONE_UA)
     else: ctx=b.new_context(viewport={'width':vw,'height':vh})
     pg=ctx.new_page()
@@ -42,7 +49,7 @@ def open_page(p,vw,vh,phone=False,hook=None,ready="window.PAW&&PAW.mapok"):
         if 'arcgisonline' in u:
             if TILE_OK.match(u): TILES['ok']+=1
             else: TILES['bad'].append(u)
-        if 'arcgisonline' in u or 'tile.openstreetmap' in u: return r.fulfill(status=200,content_type='image/png',body=bytes.fromhex('89504e470d0a1a0a0000000d4948445200000001000000010806000000'+'1f15c489'+'0000000d49444154789c6360f8cfc0000003010100c9fe92ef0000000049454e44ae426082'))
+        if 'arcgisonline' in u or 'tile.openstreetmap' in u: return r.fulfill(status=200,content_type='image/png',body=CLEAR if 'World_Boundaries_and_Places' in u else TILE)
         if 'fonts.g' in u: return r.abort()
         if is_pic(u): return pic(r)          # every fake camera has a real-looking picture
         if 'geocoding.geo.census.gov' in u:      # the fake Census answer (a script that calls the page back)
@@ -198,6 +205,91 @@ def pinpics():
         nocors=pg.evaluate(LAB); b.close()
         if not nocors: errs.append('pinned pictures: nothing is pinned when the picture host does not allow reading pictures')
         print('pinned pictures =>',len(base),len(dark),len(nocors))
+def labels():
+    """A radio zone's name tag must never sit under a panel, the bar, the key or an open camera, at rest, in either view, after the map moves."""
+    JS="""(()=>{const vis=e=>{if(!e||e.hidden)return null;const s=getComputedStyle(e);if(s.display==='none'||s.visibility==='hidden'||+s.opacity<.05)return null;const r=e.getBoundingClientRect();return r.width>1&&r.height>1?r:null};
+      const obs=['bar','panel','camfind','mapkey','detail','strip'].map(i=>[i,vis(document.getElementById(i))]).filter(x=>x[1]).concat([...document.querySelectorAll('.pin:not(.wait)')].flatMap(p=>{const r=vis(p);if(!r)return[];const cx=(r.left+r.right)/2;return[['a camera picture',r],['the line under a camera picture',{left:cx-1,right:cx+1,top:r.bottom,bottom:r.bottom+(parseFloat(p.style.getPropertyValue('--lift'))||0)+11}]]})),out=[];let shown=0;
+      document.querySelectorAll('#map .maplibregl-ctrl,#map .leaflet-control').forEach(e=>{const r=vis(e);if(r)obs.push(['a map button',r])});const tags=[];
+      document.querySelectorAll('.zlab').forEach(b=>{const r=vis(b);if(!r)return;shown++;obs.concat(tags).forEach(([i,o])=>{if(r.left<o.right&&r.right>o.left&&r.top<o.bottom&&r.bottom>o.top)out.push(b.textContent+' under '+i)});tags.push(['the name tag '+b.textContent,r]);if(r.left<0||r.right>innerWidth||r.bottom>innerHeight)out.push(b.textContent+' off the screen')});
+      return [document.querySelectorAll('.zlab').length,shown,out]})()"""
+    for vw,vh in ((1440,900),(1280,860),(1024,768)):
+        with sync_playwright() as p:
+            b,pg=open_page(p,vw,vh); pg.wait_for_timeout(2600); seen=[]
+            def look(what):
+                r=pg.evaluate(JS)
+                if r[2]:                           # a picture that pops in can sit on a tag for a blink (the tag moves within half a second): only a problem that STAYS counts
+                    pg.wait_for_timeout(900); r2=pg.evaluate(JS); r[2]=[x for x in r[2] if x in r2[2]]; r[1]=r2[1]
+                seen.append((what,r[1]))
+                if r[0]!=3: errs.append(f'{vw}x{vh} zone name tags: expected 3 on the map, found {r[0]} ({what})')
+                if r[2]: errs.append(f'{vw}x{vh} zone name tag hidden or cut ({what}): '+'; '.join(r[2][:4]))
+            look('scanner view')
+            pg.evaluate("PAW.setMode('map')"); pg.wait_for_timeout(2600); look('camera map')
+            for dx,dy in ((260,0),(-420,80),(0,-160)):
+                pg.evaluate(f"PAW.gl?PAW.gl.panBy([{dx},{dy}],{{duration:0}}):0"); pg.wait_for_timeout(1900); look(f'camera map moved {dx},{dy}')
+            pg.evaluate("PAW.open('cam','1')"); pg.wait_for_timeout(3400); look('camera open')      # the map takes 2.2 seconds to fly to the camera: look once it has arrived
+            pg.evaluate("document.getElementById('dclose').click();PAW.setMode('scan')"); pg.wait_for_timeout(2600); look('back in the scanner view')
+            print(f'zone name tags {vw}x{vh} => shown per step',[n for _,n in seen])
+            if not any(n for _,n in seen): errs.append(f'{vw}x{vh} zone name tags: none showed in any view (the fit hides too much)')
+            b.close()
+    for vw,vh in ((390,844),(430,932)):        # phones: the name tags show when the sheet is down (the map is showing)
+        with sync_playwright() as p:
+            b,pg=open_page(p,vw,vh,phone=True); pg.wait_for_timeout(2600)
+            pg.evaluate("document.getElementById('grab').click()"); pg.wait_for_timeout(2600)
+            r=pg.evaluate(JS)
+            if r[2]: pg.wait_for_timeout(900); r2=pg.evaluate(JS); r[2]=[x for x in r[2] if x in r2[2]]
+            print(f'zone name tags, phone {vw}x{vh} => sheet',pg.evaluate("PAW.sheet"),'| tags on the map',r[0],'| shown',r[1],'| problems',r[2])
+            if pg.evaluate("PAW.sheet")!='peek' or r[0]!=3: errs.append(f'phone {vw}x{vh} zone name tags: sheet not down or tags missing: '+str(r[:2]))
+            if r[2]: errs.append(f'phone {vw}x{vh} zone name tag hidden or cut: '+'; '.join(r[2][:4]))
+            pg.evaluate("PAW.setMode('map')"); pg.wait_for_timeout(2600); r=pg.evaluate(JS)
+            if r[2]: pg.wait_for_timeout(900); r2=pg.evaluate(JS); r[2]=[x for x in r[2] if x in r2[2]]
+            if r[2]: errs.append(f'phone {vw}x{vh} zone name tag hidden or cut (camera map): '+'; '.join(r[2][:4]))
+            b.close()
+def hostile():
+    """Data from outside must not be able to freeze or take over the page: a wild camera direction on the public map (the fake map data always
+    holds two: see mock_server.py), a channel list with giant names or the wrong shapes, audio that claims a giant size, a message that is not
+    a list, and an old call the page never asked for on the history line."""
+    with sync_playwright() as p:
+        b,pg=open_page(p,1280,860); pg.wait_for_timeout(2500)
+        def need(ok,what):
+            if not ok: errs.append('hostile data: '+what)
+        # 1. camera directions from the public map
+        n=pg.evaluate("[PAW.wedgeN('0-999999999'),PAW.wedgeN('1e9;-5;400;10;20;30;40;50;60;70;80'),PAW.wedgeN('0-360'),PAW.wedgeN('350-10'),PAW.wedgeN('90'),PAW.wedgeN('90;270'),PAW.wedgeN('-90'),PAW.wedgeN('9'.repeat(5000)),PAW.wedgeN('1-2;'.repeat(3000))]")
+        print('hostile directions => points',n)
+        need(n[0]==0 and n[6]==0 and n[7]==0,'a direction that is not a plain compass number was drawn: '+str(n))
+        need(0<n[1]<=6*10 and 0<n[2]<=62 and 0<n[3]<=12 and 0<n[4]<=10 and n[5]==2*n[4] and 0<n[8]<=6*6,'the fan shapes are not bounded: '+str(n))
+        t0=pg.evaluate("(()=>{const t=performance.now();for(let i=0;i<2000;i++)PAW.wedgeN('0-360;0-360;0-360;0-360;0-360;0-360;0-360');return performance.now()-t})()")
+        need(t0<1500,'drawing directions is slow: %d ms for 2000 cameras'%t0)
+        need(pg.evaluate("PAW.mapok")==True and pg.evaluate("PAW.cams")>=402,'the map did not take the fake plate readers: '+str(pg.evaluate("PAW.cams")))
+        rc=pg.evaluate("[PAW.road,['901','902','903','904','905','906','907','908'].filter(i=>PAW.xy('cam',i)).length]")
+        print('hostile road cameras => kept',rc)
+        need(rc==[15,0],'a road camera with a bad address or place was kept (15 good ones, 8 bad ones in the fake feed): '+str(rc))
+        # 2. the radio server: listening, then hostile messages on the live line
+        pg.click('#go'); pg.wait_for_timeout(700)
+        need(pg.evaluate("PAW.running")==True and pg.evaluate("!!(window.__lastws&&window.__lastws.onmessage)"),'could not start listening for the test')
+        r=pg.evaluate("""(()=>{const W=window.__lastws,t=performance.now(),out=[];const send=o=>{try{W.onmessage({data:typeof o==='string'?o:JSON.stringify(o)});out.push('ok')}catch(e){out.push('threw '+e)}};
+            send({not:'a list'}); send('x'.repeat(41000000)); send(['CFG',null]); send(['CFG',{systems:'no'}]); send(['CFG',{systems:[null,7,'x',{id:{a:1},label:{b:2},talkgroups:'zz'},{id:1,label:'S',talkgroups:[null,3,{id:[1],label:5,name:{},group:[],tag:9}]}]}]);
+            send(['CFG',{systems:[{id:1,label:'X'.repeat(50000),talkgroups:[{id:103,label:'('.repeat(40000),name:'('.repeat(40000),group:'('.repeat(40000),tag:'Law Dispatch'}]}]}]);
+            send(['CAL',{id:5,system:1,talkgroup:103,dateTime:new Date().toISOString(),audioType:'audio/wav',audio:{type:'Buffer',data:{length:4e9}}}]);
+            send(['CAL',{id:6,system:1,talkgroup:103,dateTime:new Date().toISOString(),audioType:'audio/wav',audio:'A'.repeat(17000000)}]);
+            return [out,Math.round(performance.now()-t)]})()""")
+        pg.wait_for_timeout(500)
+        alive=pg.evaluate("[typeof PAW,PAW.cfg,PAW.running,document.getElementById('now').textContent.length>=0]")
+        print('hostile server =>',r,alive)
+        need(all(x=='ok' for x in r[0]) and r[1]<3000,'a bad message from the radio server broke or froze the page: '+str(r))
+        need(alive[0]=='object' and alive[1]==1,'the page did not survive the bad channel list: '+str(alive))
+        z=pg.evaluate("[PAW.bytesN({type:'Buffer',data:{length:4e9}}),PAW.bytesN({type:'Buffer',data:[82,73,70,70]}),PAW.bytesN('A'.repeat(17000000)),PAW.bytesN('UklGRg=='),PAW.bytesN(null),PAW.bytesN({data:'abc'})]")
+        print('hostile audio sizes =>',z)
+        need(z==[-1,4,-1,4,-1,-1],'audio that claims a giant or wrong size is not refused: '+str(z))
+        # 3. the history line: a call nobody asked for must not play, and Stop closes that line
+        pg.click('#go'); pg.wait_for_timeout(300)                       # stop listening
+        pg.evaluate("window.__lastws.onmessage&&window.__lastws.onmessage({data:JSON.stringify(['CFG',{systems:[{id:1,label:'Suffolk',talkgroups:[{id:103,label:'RPD',name:'Riverhead Police',group:'Riverhead',tag:'Law Dispatch'}]}]}])})")
+        pg.evaluate("document.getElementById('histcard').open=true;document.getElementById('histcard').dispatchEvent(new Event('toggle'))"); pg.wait_for_timeout(900)
+        h=pg.evaluate("""(()=>{const W=window.__lastws;if(!W||!W.onmessage)return ['no history line'];const before=PAW.au.src.slice(0,40),c0=window.__calreq||0;
+            W.onmessage({data:JSON.stringify(['CAL',{id:777,system:1,talkgroup:103,dateTime:new Date().toISOString(),audioType:'audio/wav',audio:{type:'Buffer',data:[82,73,70,70]}},'p'])});
+            return [before,PAW.au.src.slice(0,40),c0,document.getElementById('now').textContent.slice(0,60)]})()""")
+        print('hostile history =>',h)
+        need(len(h)==4 and h[0]==h[1],'the history line played a call nobody asked for: '+str(h))
+        b.close()
 def fallbacks():
     """A map must always show. No satellite pictures in the 3D map: the flat map takes over by itself. None there either: the street map shows."""
     global MOCK
@@ -213,12 +305,19 @@ def fallbacks():
             if not (n[0]>=19 and n[1]>0): errs.append('fall-back: the flat map came up without its circles or cameras: '+str(n))
             b.close()
     finally: MOCK=keep
+    # the quick way: every satellite picture fails at once (blocked). The flat map must take over in a few seconds, not after the full 12.
+    with sync_playwright() as p:
+        import time; t0=time.time()
+        b,pg=open_page(p,1280,860,hook=lambda pg:pg.route(re.compile(r'arcgisonline'),lambda r:r.abort()),ready="window.PAW&&PAW.engine==='flat'&&PAW.mapok")
+        dt=time.time()-t0; print('fall-back, quick way => flat after %.1f s'%dt, pg.evaluate("PAW.engine"))
+        if pg.evaluate("PAW.engine")!='flat' or dt>9: errs.append('fall-back: with every satellite picture failing, the flat map took %.1f s to take over (engine %s)'%(dt,pg.evaluate("PAW.engine")))
+        b.close()
 if __name__=='__main__':
     R=run(1280,860,'shot_desktop.png')
     for k,v in R.items(): print(k,'=>',v)
     R2=run(390,844,'shot_phone.png'); print('phone ok tags:',R2['tags1'],'| now:',R2['now2'])
     wallfull(1440,900); wallfull(390,844,phone=True)
-    pinpics(); fallbacks()
+    pinpics(); fallbacks(); hostile(); labels()
     if TILES['bad'] or not TILES['ok']: errs.append('map pictures: a wrong address was asked for, or none at all: ok '+str(TILES['ok'])+' bad '+str(TILES['bad'][:2]))
     print('map picture addresses =>',TILES['ok'],'right,',len(TILES['bad']),'wrong')
     print('ERRORS:',errs)

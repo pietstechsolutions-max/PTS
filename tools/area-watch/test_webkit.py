@@ -33,6 +33,9 @@ import re as _re
 html = _re.sub(r' integrity="sha384-[^"]+" crossorigin="anonymous"', "", html)    # local files cannot pass a cross-origin fingerprint check: taken out of this test copy only
 html, _n = _re.subn(r'SRI=\{[^}]*\}', "SRI={}", html); assert _n == 1
 html = "\n".join(l for l in html.split("\n") if "fonts.googleapis.com" not in l)
+CENSUS = "https://geocoding.geo.census.gov/geocoder/geographies/coordinates"; assert html.count(CENSUS) == 1
+html = html.replace(CENSUS, "census.js")        # the Census answer comes from this box, so the locked frame that reads it can be tested for real
+(tmp / "census.js").write_text('/**/cb(' + json.dumps({"result": {"geographies": {"County Subdivisions": [{"BASENAME": "Brook<b>haven", "NAME": "Brook<b>haven town"}], "Census Designated Places": [{"BASENAME": "Yaphank", "NAME": "Yaphank CDP"}], "Counties": [{"BASENAME": "Suffolk", "NAME": "Suffolk County"}]}}}) + ');', encoding="utf-8")
 (tmp / "area-watch.html").write_text(html, encoding="utf-8"); shutil.copytree(LEAF, tmp / "leaflet")
 (tmp / "maplibre").mkdir()
 for f in ("maplibre-gl.js", "maplibre-gl.css"): shutil.copy(MAPL / f, tmp / "maplibre" / f)
@@ -144,7 +147,13 @@ def desk(w, h, name):
     k = pg.js(BOX + "return {sel:PAW.sel,d:B('#detail'),strip:B('#strip'),sub:document.getElementById('dsub').textContent,errs:window.__errs}")
     need(k["sel"] == "cam:1" and k["d"] and k["d"]["r"] <= a["iw"] and k["d"]["b"] <= a["ih"] and "Riverhead" in k["sub"] and not k["errs"], f"{tag}: camera details wrong {k}")
     need(k["strip"]["r"] <= k["d"]["x"], f"{tag}: the camera strip runs under the details {k['strip']} {k['d']}")
-    pg.shot(f"shot_wk_{name}_camera.png"); pg.close()
+    pg.shot(f"shot_wk_{name}_camera.png")
+    pg.js("window.__nonom=1;PAW.open('lpr',7);return 1"); pg.wait(3000)      # the first town lookup is down: the Census answer must come through the locked frame
+    c = pg.js("return {sub:document.getElementById('dsub').textContent,frames:document.querySelectorAll('iframe').length,bold:document.querySelectorAll('#dsub b').length,errs:window.__errs}")
+    print(tag, "| town from the locked Census frame:", c["sub"])
+    need("Yaphank" in c["sub"] and "Town of Brook<b>haven" in c["sub"] and "Suffolk County" in c["sub"] and c["bold"] == 0, f"{tag}: the Census town lookup through the locked frame did not fill in (or its text was read as code): {c}")
+    need(c["frames"] == 0 and not c["errs"], f"{tag}: the locked frame was left behind, or a script error: {c}")
+    pg.close()
 
 if __name__ == "__main__":
     print("engine: WebKitGTK", WebKit2.get_major_version(), WebKit2.get_minor_version(), WebKit2.get_micro_version())

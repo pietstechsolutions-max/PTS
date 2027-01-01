@@ -161,7 +161,7 @@ body.detail-open #strip{right:444px}
 #panel{transition:transform .34s cubic-bezier(.2,.8,.2,1),opacity .24s}
 body.mapmode #panel{transform:translateX(-112%);opacity:0;pointer-events:none}
 body.mapmode #strip{display:none}
-@media (min-width:1000px){body.mapmode #detail{width:max(420px,min(560px,40vw))}}
+@media (min-width:1000px){body.mapmode #detail{width:max(420px,min(560px,40vw))}body.mapmode.detail-open #map .maplibregl-ctrl-top-right,body.mapmode.detail-open #map .leaflet-top.leaflet-right{right:calc(max(420px,min(560px,40vw)) + 14px)}}
 #camfind{display:none;position:fixed;z-index:1000;top:74px;top:calc(74px + env(safe-area-inset-top));left:12px;left:max(12px,env(safe-area-inset-left));width:344px;padding:10px;border-radius:22px;border:1px solid var(--line2);background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.02) 38%),var(--card);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow)}
 body.mapmode #camfind{display:block}body.mapmode #mapkey{left:368px;top:84px;top:calc(84px + env(safe-area-inset-top))}
 #camq{width:100%;font-size:15px;min-height:44px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.28);color:var(--ink);padding:0 14px;font-family:inherit}
@@ -358,7 +358,7 @@ body.detail-open #map .maplibregl-ctrl-top-right{right:434px}
   <details id="allwrap"><summary>All Channels on This Server <span id="alln"></span></summary>
    <input id="allfilter" placeholder="Filter: Town, Department, Channel" aria-label="Filter channels"><div id="alllist"></div></details>
  </details>
- <div class="foot"><b>Questions? We're here 24/7.</b> Piets Technology Solutions &middot; <a href="tel:+16318715957" style="color:inherit">631-871-5957</a> &middot; pietstechsolutions.com<br>Radio comes from the server shown above and stops if that server is down. Camera spots are public community data and can be incomplete. Not for emergencies: call 911. Map and search &copy; OpenStreetMap contributors, imagery &copy; Esri. Brand names belong to their owners. Piets is an independent installer, not affiliated with or endorsed by any of them. Some of this page was built with AI assistance. Spot a mistake or have a suggestion? Tell us at pietstechsolutions@gmail.com and we'll fix it. v9 preview.</div>
+ <div class="foot"><b>Questions? We're here 24/7.</b> Piets Technology Solutions &middot; <a href="tel:+16318715957" style="color:inherit">631-871-5957</a> &middot; pietstechsolutions.com<br>Radio comes from the server shown above and stops if that server is down. Camera spots are public community data and can be incomplete. Not for emergencies: call 911. Map and search &copy; OpenStreetMap contributors, imagery &copy; Esri. Brand names belong to their owners. Piets is an independent installer, not affiliated with or endorsed by any of them. Some of this page was built with AI assistance. Spot a mistake or have a suggestion? Tell us at pietstechsolutions@gmail.com and we'll fix it. v9.1 preview.</div>
  </div>
 </main>
 <section id="strip" hidden aria-label="Live cameras">
@@ -481,9 +481,12 @@ const calm=!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").
 let map=null,mapOk=false,satOn=true,camOn={F:1,A:1,G:1,M:1,X:1,U:1},lprOn=true,allCams=CAMS.slice(),seen=new Set(),ovDone={},ovTimer=null,selMk=null,sel=null,selTok=0,userAt=0,actAt=Date.now(),driftDir=1,lprT=null;
 CAMS.forEach(c=>seen.add(c.lat.toFixed(5)+","+c.lon.toFixed(5)));
 const EMPTY={type:"FeatureCollection",features:[]};
-function wedge(lat,lon,a0,a1){const R=6378137,rad=45,p=[[lon,lat]],latR=lat*Math.PI/180;let s=a0,e=a1;if(e<s)e+=360;
- for(let a=s;a<=e+.01;a+=8){const t=a*Math.PI/180;p.push([lon+(rad*Math.sin(t)/(R*Math.cos(latR)))*180/Math.PI,lat+(rad*Math.cos(t)/R)*180/Math.PI])}p.push([lon,lat]);return p}
-function dirs(d){return String(d||"").split(";").filter(Boolean).map(s=>{if(s.includes("-")){const[x,y]=s.split("-").map(Number);return isFinite(x)&&isFinite(y)?{a0:x-6,a1:y+6,mid:(x+((y-x+360)%360)/2)%360}:null}const a=Number(s);return isFinite(a)?{a0:a-20,a1:a+20,mid:a}:null}).filter(Boolean)}
+function wedge(lat,lon,a0,a1){const R=6378137,rad=45,p=[[lon,lat]],latR=lat*Math.PI/180;let s=a0,e=a1;if(e<s)e+=360;if(!(e-s<=372))e=s+372;
+ for(let a=s,i=0;a<=e+.01&&i<60;a+=8,i++){const t=a*Math.PI/180;p.push([lon+(rad*Math.sin(t)/(R*Math.cos(latR)))*180/Math.PI,lat+(rad*Math.cos(t)/R)*180/Math.PI])}p.push([lon,lat]);return p}
+function dirs(d){const ok=v=>v>=0&&v<=360;   // public map data: only plain compass numbers (0 to 360) are used, at most 6 for one camera
+ return String(d||"").slice(0,80).split(";").filter(Boolean).slice(0,6).map(s=>{let m=/^(\d{1,3})-(\d{1,3})$/.exec(s);
+  if(m){const x=+m[1],y=+m[2];return ok(x)&&ok(y)?{a0:x-6,a1:y+6,mid:(x+((y-x+360)%360)/2)%360}:null}
+  if(/^\d{1,3}$/.test(s)){const a=+s;return ok(a)?{a0:a-20,a1:a+20,mid:a}:null}return null}).filter(Boolean)}
 function lprDraw(){clearTimeout(lprT);lprT=setTimeout(()=>{if(!mapOk)return;
   if(flat){fLpr.clearLayers();if(lprOn)allCams.forEach((c,i)=>{if(camOn[VC[c.v]?c.v:"U"])L.circleMarker([c.lat,c.lon],{radius:mode==="map"?3:4.5,color:"#14161c",weight:1.2,opacity:mode==="map"?.5:1,fillColor:"#F1F3F6",fillOpacity:mode==="map"?.5:.96}).on("click",e=>{L.DomEvent.stopPropagation(e);openLpr(i)}).addTo(fLpr)});return}
   const pts=[],wed=[];
@@ -497,8 +500,8 @@ function toFlat(){if(!map)return;try{for(const id in pins)pins[id].remove();pins
  map=null;mapOk=false;const m=$("map");m.replaceChildren();m.className="";init2D()}
 function initMap(){const gl=window.maplibregl;if(!gl)return init2D();
  try{map=new gl.Map({container:"map",style:STYLE,center:[HOME[1],HOME[0]],zoom:9.4,pitch:PH()?36:48,bearing:-6,maxPitch:68,attributionControl:false})}catch(e){map=null;$("map").replaceChildren();$("map").className="";return init2D()}
- map.on("error",()=>{});                                   // a map picture that fails to load must not stop the page
- /* The satellite pictures must really arrive. If none has after 12 seconds (blocked, or this computer cannot use them in 3D), the flat map takes over: it loads its pictures the plain way. */
+ let satBad=0;map.on("error",e=>{if(e&&e.sourceId==="sat"&&map&&!satSeen&&++satBad===8)setTimeout(toFlat,0)});   // a map picture that fails to load must not stop the page; when the first eight satellite pictures all fail, the flat map takes over at once
+ /* The satellite pictures must really arrive. If the first eight all fail, or none has arrived after 12 seconds (blocked, or this computer cannot use them in 3D), the flat map takes over: it loads its pictures the plain way. */
  map.on("data",e=>{if(e.sourceId==="sat"&&e.tile)satSeen++});setTimeout(()=>{if(map&&!satSeen)toFlat()},window.__satWait||12000);
  map.addControl(new gl.NavigationControl({visualizePitch:true}),"top-right");
  map.addControl({onAdd(){const d=el("div","maplibregl-ctrl maplibregl-ctrl-group"),b=el("button","basebtn","Street Map");b.type="button";b.id="basebtn";b.setAttribute("aria-label","Switch between the satellite picture and a street map");
@@ -517,7 +520,7 @@ function initMap(){const gl=window.maplibregl;if(!gl)return init2D();
   mapOk=true;lprDraw();lprFilter();camsDraw();areasDraw();dotStyle();fit();roadLine();setTimeout(pinsDraw,calm?200:2300)};
  /* the dots go on as soon as the map's own setup is done; they do not wait for every satellite picture (slow on a weak connection) */
  if(map.isStyleLoaded())ready();else{map.once("style.load",ready);map.once("load",ready)}
- map.on("moveend",()=>{clearTimeout(ovTimer);ovTimer=setTimeout(moreCams,900);roadLine();if(!tags.length)stripDraw();if(drifting)drifting=false;else pinsDraw();setTimeout(drift,0)});
+ map.on("move",zmove);map.on("moveend",()=>{clearTimeout(ovTimer);ovTimer=setTimeout(moreCams,900);roadLine();if(!tags.length)stripDraw();if(drifting)drifting=false;else pinsDraw();zfit();setTimeout(drift,0)});
  map.on("click",e=>{if(!mapOk)return;const p=e.point,r=PH()?14:10,box=[[p.x-r,p.y-r],[p.x+r,p.y+r]];
   let f=RC.on?map.queryRenderedFeatures(box,{layers:["cams"]})[0]:null;if(f)return openCam(String(f.properties.id));
   f=lprOn?map.queryRenderedFeatures(box,{layers:["lpr"]})[0]:null;if(f)return openLpr(Number(f.properties.i));if(sel)return closeDetail();pickArea(areaAt(e.lngLat.lat,e.lngLat.lng))});
@@ -539,7 +542,7 @@ function init2D(){const no=()=>{$("map").style.display="none";$("nomap").style.d
     b.onclick=()=>{satOn=!satOn;b.textContent=satOn?"Street Map":"Satellite";if(satOn){flat.removeLayer(osm);sat.addTo(flat);lab.addTo(flat)}else{flat.removeLayer(sat);flat.removeLayer(lab);osm.addTo(flat)}};d.append(b);return d}});new B({position:"topright"}).addTo(flat);
   let tOk=0,tBad=0;sat.on("tileload",()=>{tOk++});sat.on("tileerror",()=>{if(++tBad>=8&&!tOk&&satOn){$("basebtn").click();say("The satellite pictures are not loading right now, so this is the street map.")}});   // no satellite pictures at all: show the street map instead of a black map
   flat.createPane("areas");flat.getPane("areas").style.zIndex=350;flat.getPane("areas").style.pointerEvents="none";fAreas=L.layerGroup().addTo(flat);fLpr=L.layerGroup().addTo(flat);fCams=L.layerGroup().addTo(flat);
-  flat.on("moveend",()=>{clearTimeout(ovTimer);ovTimer=setTimeout(moreCams,900);roadLine();if(!tags.length)stripDraw();pinsDraw()});
+  flat.on("move",zmove);flat.on("moveend",()=>{clearTimeout(ovTimer);ovTimer=setTimeout(moreCams,900);roadLine();if(!tags.length)stripDraw();pinsDraw();zfit()});
   flat.on("click",e=>{if(sel)return closeDetail();pickArea(areaAt(e.latlng.lat,e.latlng.lng))});
   mapOk=true;lprDraw();camsDraw();areasDraw();fit();roadLine();setTimeout(pinsDraw,1200)};
  if(window.L)return go();
@@ -556,8 +559,8 @@ const OVS=["https://overpass.kumi.systems/api/interpreter","https://overpass.pri
 function ovAsk(ql,i,ms){i=i||0;if(i>=OVS.length)return Promise.reject("all busy");const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms||12000);
  return fetch(OVS[i],{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(ql),signal:ac.signal})
   .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{clearTimeout(tm);if(!j||!Array.isArray(j.elements))throw 0;return j}).catch(()=>{clearTimeout(tm);return ovAsk(ql,i+1,ms)})}
-function addOv(j){let n=0;(j.elements||[]).forEach(x=>{if(typeof x.lat!=="number")return;const k=x.lat.toFixed(5)+","+x.lon.toFixed(5);if(seen.has(k))return;seen.add(k);
-  const t=x.tags||{};allCams.push({lat:x.lat,lon:x.lon,d:String(t.direction||t["camera:direction"]||"").replace(/[^0-9;\-]/g,""),v:vendorOf(t)});n++});if(n)lprDraw()}
+function addOv(j){let n=0;(Array.isArray(j&&j.elements)?j.elements:[]).slice(0,20000).forEach(x=>{if(!x||typeof x.lat!=="number"||typeof x.lon!=="number"||allCams.length>=60000)return;const k=x.lat.toFixed(5)+","+x.lon.toFixed(5);if(seen.has(k))return;seen.add(k);
+  const t=x.tags||{};allCams.push({lat:x.lat,lon:x.lon,d:String(t.direction||t["camera:direction"]||"").slice(0,80).replace(/[^0-9;\-]/g,""),v:vendorOf(t)});n++});if(n)lprDraw()}
 /* the whole county, straight from the public database, on every visit and again every 30 minutes */
 const SUFBOX=[40.58,-73.50,41.32,-71.80];let liveAt=0,liveBusy=false,liveTry=0;
 function liveCams(){if(liveBusy)return;liveBusy=true;camLine();
@@ -579,11 +582,15 @@ function camLine(note){const pts=[].concat(...tags.map(ptsOf)).map(p=>({lat:p[0]
 const RC={list:[],byId:{},on:true,at:0,bad:false,tries:0};
 const isStill=c=>/image|still/i.test(c.ty)||/\.(jpe?g|png)(\?|$)/i.test(c.u);
 const stamp=u=>u+(u.includes("?")?"&":"?")+"t="+Math.floor(Date.now()/60000);   // a fresh picture each minute
-const web=u=>/^https:\/\//i.test(u)?u:"";
+/* An address from a feed is used only if it is a plain https address on somebody else's public computer: never this website itself,
+   never one with a name and password in it, never a computer on the visitor's own network (their router, their cameras). */
+const homeNet=h=>{if(/^(localhost|.*\.(local|lan|internal|home|arpa))$/i.test(h)||h.includes(":")||h.startsWith("["))return true;const m=/^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(h);if(!m)return false;const a=+m[1],b=+m[2];
+ return a===0||a===10||a===127||(a===169&&b===254)||(a===172&&b>=16&&b<=31)||(a===192&&b===168)||(a===100&&b>=64&&b<=127)||a>=224};
+const web=u=>{try{u=String(u);if(u.length>2000)return"";const x=new URL(u),h=x.hostname;return x.protocol==="https:"&&!x.username&&!x.password&&h&&h!==location.hostname&&!/(^|\.)pietstechsolutions\.com$/i.test(h)&&!homeNet(h)?u:""}catch(e){return""}};
 function loadRoad(){fetch("https://api-511x-nysdot.carsprogram.org/cameras/map-features").then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{
-  const list=(j.features||[]).map(f=>{const g=f.geometry&&f.geometry.coordinates,p=f.properties||{},v=(p.views||[]).find(x=>x&&x.url&&!x.broken);
-   return g&&v&&p.public!==false&&typeof g[0]==="number"&&web(String(v.url))?{id:String(p.id),lat:g[1],lon:g[0],n:String(p.name||"Road camera"),o:String(p.cameraOwner||""),u:String(v.url),ty:String(v.type||""),p:web(String(v.videoPreviewUrl||"")),rt:String(p.route||"")}:null}).filter(Boolean);
-  if(list.length){RC.list=list;RC.byId={};list.forEach(c=>{RC.byId[c.id]=c});RC.at=Date.now();RC.bad=false;RC.tries=0}camsDraw();roadLine();stripDraw();pinsDraw();camHint()}).catch(()=>{RC.bad=true;roadLine();if(++RC.tries<=6)setTimeout(loadRoad,12000*RC.tries)})}
+  const S=(v,n)=>String(v==null?"":v).slice(0,n),list=(Array.isArray(j&&j.features)?j.features:[]).slice(0,20000).map(f=>{const g=f&&f.geometry&&f.geometry.coordinates,p=(f&&f.properties)||{},v=(Array.isArray(p.views)?p.views:[]).find(x=>x&&x.url&&!x.broken);
+   return Array.isArray(g)&&v&&p.public!==false&&isFinite(g[0])&&isFinite(g[1])&&typeof g[0]==="number"&&typeof g[1]==="number"&&Math.abs(g[1])<=90&&Math.abs(g[0])<=180&&web(v.url)?{id:S(p.id,60),lat:g[1],lon:g[0],n:S(p.name||"Road camera",160),o:S(p.cameraOwner,120),u:String(v.url),ty:S(v.type,40),p:web(v.videoPreviewUrl||""),rt:S(p.route,60)}:null}).filter(Boolean);
+  if(list.length){RC.list=list;RC.byId=Object.create(null);list.forEach(c=>{RC.byId[c.id]=c});RC.at=Date.now();RC.bad=false;RC.tries=0}camsDraw();roadLine();stripDraw();pinsDraw();camHint()}).catch(()=>{RC.bad=true;roadLine();if(++RC.tries<=6)setTimeout(loadRoad,12000*RC.tries)})}
 function camsDraw(){if(!mapOk)return;
  if(flat){fCams.clearLayers();if(RC.on)RC.list.forEach(c=>{L.circleMarker([c.lat,c.lon],{radius:mode==="map"?7.5:6,color:"#fff",weight:1.5,fillColor:"#FFB066",fillOpacity:1}).on("click",e=>{L.DomEvent.stopPropagation(e);openCam(c.id)}).addTo(fCams)});return}
  map.getSource("cams").setData({type:"FeatureCollection",features:RC.list.map(c=>({type:"Feature",geometry:{type:"Point",coordinates:[c.lon,c.lat]},properties:{id:c.id}}))});
@@ -608,7 +615,7 @@ function blackPic(im){try{const cv=blackPic.c||(blackPic.c=document.createElemen
 function pinEl(c){const w=el("div","pinw"),b=el("button","pin wait"),im=el("img"),src=c.p||(isStill(c)?c.u:""),h=phost(src);let cors=PICOK[h]!==false,fell=false;
  b.type="button";im.alt="";im.decoding="async";im.dataset.u=src;
  const drop=()=>{DARK[c.id]=Date.now();pinsDraw()};
- im.onload=()=>{if(cors)PICOK[h]=true;else if(fell)PICOK[h]=false;fell=false;if(cors&&blackPic(im))return drop();b.classList.remove("wait")};
+ im.onload=()=>{if(cors)PICOK[h]=true;else if(fell)PICOK[h]=false;fell=false;if(cors&&blackPic(im))return drop();b.classList.remove("wait");zfit()};
  im.onerror=()=>{if(cors){cors=false;fell=true;im.removeAttribute("crossorigin");im.src=stamp(src);return}fell=false;drop()};
  if(cors)im.crossOrigin="anonymous";im.src=stamp(src);b.append(im,el("i"),el("span",null,c.n));b.setAttribute("aria-label","Watch "+c.n);b.title=c.n;
  b.onclick=e=>{e.stopPropagation();openCam(c.id)};w.append(b);return w}
@@ -630,7 +637,7 @@ function pinsDraw(){clearTimeout(pinT);pinT=setTimeout(()=>{if(!mapOk)return;con
      boxes.push(r);if(up)boxes.push([q[0]-2,q[1]-11-lift,q[0]+2,q[1]]);want.push([c,lift]);break}}}
   const keep={};want.forEach(([c,lift])=>{keep[c.id]=1;const p=pins[c.id];
    if(p&&p.pw===pinW()){if(p.lift!==lift){p.lift=lift;p.b.style.setProperty("--lift",lift+"px")}}else{if(p)p.remove();pins[c.id]=pinAdd(c,lift)}});
-  for(const id in pins)if(!keep[id]){pins[id].remove();delete pins[id]}},180)}
+  for(const id in pins)if(!keep[id]){pins[id].remove();delete pins[id]}zfit()},180)}
 /* ---------- radio areas: a coloured circle for each town the radio covers, one colour for each police radio. Click a circle (or an area's name) and only that area plays.
    The circles show about where each town is (its centre and about 2 km around it). They are not official borders. ---------- */
 const AREA={riverhead:{n:"Riverhead Town Police",c:"#5BB8FF"},pct7:{n:"Suffolk Police 7th Precinct",c:"#D5A6FF"},shamp:{n:"Southampton Town Police",c:"#62D992"}},AREA0="#F4EEE8";
@@ -649,7 +656,26 @@ function pickArea(hit){if(!hit)return;
  if(hit.town){const a=hit.town;tags=[];addTag(townTag(a.k));refresh();say("Only "+a.n+" now. Press + All My Towns to hear them all again.")}
  else{const g=hit.zone.g;tags=[];Object.keys(TOWNS).filter(k=>TOWNS[k][2].includes(g)).forEach(k=>addTag(townTag(k)));refresh();say("Only the "+AREA[g].n+" area now. Press + All My Towns to hear them all again.")}}
 function zlab(z){const b=el("button","zlab");b.type="button";const i=el("i");i.style.background=AREA[z.g].c;b.append(i,document.createTextNode(z.n));b.title="Hear only this area";b.onclick=e=>{e.stopPropagation();pickArea({zone:z})};return b}
-function areasDraw(){AR=areaList();areaLegend();if(!mapOk)return;const col=a=>a.g&&AREA[a.g]?AREA[a.g].c:AREA0;zoneMk.forEach(m=>m.remove());zoneMk=[];$("mk3").hidden=!AR.towns.length;
+/* A zone's name tag never sits under a panel, under a camera picture or half off the screen: it moves to the nearest free spot beside the panel,
+   the bar, the key, the map's buttons, the pictures, the other name tags and an open camera, and hides only when there is no room near by or its
+   circle's top has left the screen. Checked while the map moves, and three times after every change (a panel or a picture may still be sliding in
+   at the first look). */
+let zT=[],zLast=0;const zfit=()=>{zT.forEach(clearTimeout);zT=[160,560,1250].map(ms=>setTimeout(zlabFit,ms))},zmove=()=>{const n=Date.now();if(n-zLast>120){zLast=n;zlabFit()}};
+const ZSPOT=(()=>{const a=[];for(let y=-56;y<=154;y+=14)for(let x=-288;x<=288;x+=18)a.push([x,y]);return a.sort((p,q)=>Math.hypot(p[0],p[1]*1.5)-Math.hypot(q[0],q[1]*1.5))})();   // nearest first; sideways before up or down
+function zlabFit(){const tags=document.querySelectorAll(".zlab");if(!tags.length)return;
+ const W=innerWidth,H=innerHeight,m=8,box=id=>{const e=$(id);if(!e||e.hidden)return null;const s=getComputedStyle(e);if(s.display==="none"||s.visibility==="hidden"||+s.opacity<.05)return null;const r=e.getBoundingClientRect();return r.width>1&&r.height>1?r:null},
+  ctl=[...document.querySelectorAll("#map .maplibregl-ctrl,#map .leaflet-control")].map(e=>e.getBoundingClientRect()).filter(r=>r.width>1&&r.height>1),
+  obs=["bar","panel","camfind","mapkey","detail","strip"].map(box).filter(Boolean).concat(ctl,[...document.querySelectorAll(".pin:not(.wait)")].flatMap(p=>{const r=p.getBoundingClientRect();if(!(r.width>1&&r.right>0&&r.left<W&&r.bottom>0&&r.top<H))return[];
+    const cx=(r.left+r.right)/2;return[r,{left:cx-2,right:cx+2,top:r.bottom,bottom:r.bottom+(parseFloat(p.style.getPropertyValue("--lift"))||0)+11}]})),   // each picture, and the thin line from it down to its dot
+  hit=(r,o)=>r.left<o.right+m&&r.right>o.left-m&&r.top<o.bottom+m&&r.bottom>o.top-m;
+ tags.forEach(b=>{b.style.transform="";b.style.visibility="";const r0=b.getBoundingClientRect();if(!r0.width)return;
+  const ax=(r0.left+r0.right)/2,ay=r0.bottom;if(ax<0||ax>W||ay<0||ay>H){b.style.visibility="hidden";return}     // the top of its circle is off the screen
+  const bx=r0.left<m?m-r0.left:r0.right>W-m?W-m-r0.right:0,by=r0.top<m?m-r0.top:0;let got=null;                  // first back onto the screen, then the nearest free spot
+  for(const s of ZSPOT){const r={left:r0.left+bx+s[0],right:r0.right+bx+s[0],top:r0.top+by+s[1],bottom:r0.bottom+by+s[1]};
+   if(r.left<m-1||r.right>W-m+1||r.top<m-1||r.bottom>H-m+1||obs.some(o=>hit(r,o)))continue;got=[bx+s[0],by+s[1],r];break}
+  if(!got){b.style.visibility="hidden";return}
+  obs.push(got[2]);if(got[0]||got[1])b.style.transform="translate(calc(-50% + "+Math.round(got[0])+"px),"+Math.round(got[1])+"px)"})}   // a placed tag is in the way of the next one: two tags never sit on each other
+function areasDraw(){zfit();AR=areaList();areaLegend();if(!mapOk)return;const col=a=>a.g&&AREA[a.g]?AREA[a.g].c:AREA0;zoneMk.forEach(m=>m.remove());zoneMk=[];$("mk3").hidden=!AR.towns.length;
  if(flat){if(!fAreas)return;fAreas.clearLayers();
   AR.zones.forEach(z=>{L.circle([z.lat,z.lon],{pane:"areas",interactive:false,radius:z.km*1000,color:col(z),weight:1.4,opacity:.8,dashArray:"6 6",fillColor:col(z),fillOpacity:z.on?.08:.03}).addTo(fAreas);
    zoneMk.push(L.marker([z.lat+z.km*kmDeg(z.lat)[0],z.lon],{keyboard:false,icon:L.divIcon({className:"zwrap",html:zlab(z),iconSize:[0,0]})}).addTo(flat))});
@@ -669,7 +695,7 @@ function dotStyle(){if(!mapOk)return;const m=mode==="map";if(flat){lprDraw();cam
  const z=(a,b,c)=>["interpolate",["linear"],["zoom"],7,a,11,b,15,c];
  map.setPaintProperty("lpr","circle-radius",m?z(1.5,2.8,5.5):z(2.2,4.2,7));map.setPaintProperty("lpr","circle-opacity",m?.5:.96);map.setPaintProperty("lpr","circle-stroke-opacity",m?.4:1);
  map.setPaintProperty("cams","circle-radius",m?z(5.2,8.6,12):z(4.2,7,10.5))}
-function setMode(m,quiet){mode=m==="map"?"map":"scan";document.body.classList.toggle("mapmode",mode==="map");[...$("mode").children].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.m===mode)));store.set("mode",mode);camHint();dotStyle();
+function setMode(m,quiet){mode=m==="map"?"map":"scan";document.body.classList.toggle("mapmode",mode==="map");[...$("mode").children].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.m===mode)));store.set("mode",mode);camHint();dotStyle();zfit();
  if(PH()&&!quiet)sheet(mode==="map"?"peek":"half");if(!quiet)setTimeout(()=>{if(!sel)fit();pinsDraw()},380)}
 let stripOff=store.get("stripoff",false);
 function stripDraw(){const l=RC.on?nearCams(36):[],has=l.length>0;$("strip").hidden=!has;$("strip2card").hidden=!has;if(!has)return;
@@ -715,20 +741,25 @@ function link(t,u,pri){const a=el("a",pri?"pri":null,t);a.href=u;a.target="_blan
 const placeCache={};
 async function placeOf(lat,lon){const k=lat.toFixed(4)+","+lon.toFixed(4);if(placeCache[k]!==undefined)return placeCache[k];let out=null;
  try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),7000);const r=await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&addressdetails=1&lat="+lat.toFixed(6)+"&lon="+lon.toFixed(6),{signal:ctl.signal,headers:{"Accept":"application/json"}});clearTimeout(to);
-  if(r.ok){const j=await r.json(),a=j&&j.address;if(a)out={road:String(a.road||""),place:String(a.hamlet||a.village||a.suburb||a.neighbourhood||a.town||a.city||""),town:String(a.town||a.city||a.municipality||""),county:String(a.county||"")}}}catch(e){}
+  if(r.ok){const j=await r.json(),a=j&&j.address;if(a){const S=v=>String(v||"").slice(0,80);out={road:S(a.road),place:S(a.hamlet||a.village||a.suburb||a.neighbourhood||a.town||a.city),town:S(a.town||a.city||a.municipality),county:S(a.county)}}}}catch(e){}
  if(!out||(!out.place&&!out.town))out=await census(lat,lon)||out;
  placeCache[k]=out;return out}
-/* second source for the town: the US Census Bureau's public lookup (answers as a script, so no key and no server are needed) */
-function census(lat,lon){return new Promise(res=>{const cb="__cen"+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36),s=document.createElement("script");let done=false;
- const fin=v=>{if(done)return;done=true;clearTimeout(to);window[cb]=()=>{};s.remove();res(v)},to=setTimeout(()=>fin(null),8000);
- window[cb]=d=>{try{const g=d.result.geographies,one=k=>g[k]&&g[k][0]?g[k][0]:null,S=x=>String(x||""),sub=one("County Subdivisions"),pl=one("Incorporated Places")||one("Census Designated Places"),co=one("Counties");
+/* Second source for the town: the US Census Bureau's public lookup (no key and no server needed).
+   It answers only as a script (JSONP). That script is not let into this page: it runs inside a locked, empty frame
+   (sandbox, its own origin, no access to the page, its storage or the site) and hands back plain data, which is read as text only. */
+function census(lat,lon){return new Promise(res=>{const id="c"+Date.now().toString(36)+Math.floor(Math.random()*1e9).toString(36),f=document.createElement("iframe");let done=false;
+ const fin=v=>{if(done)return;done=true;clearTimeout(to);removeEventListener("message",on);f.remove();res(v)},to=setTimeout(()=>fin(null),8000);
+ const on=e=>{if(e.source!==f.contentWindow||!e.data||e.data.paw!==id)return;
+  try{const g=e.data.d.result.geographies,one=k=>g[k]&&g[k][0]?g[k][0]:null,S=x=>String(x||"").slice(0,80),sub=one("County Subdivisions"),pl=one("Incorporated Places")||one("Census Designated Places"),co=one("Counties");
    const tn=sub?S(sub.BASENAME):"",kind=sub?S(sub.NAME).slice(tn.length).trim().toLowerCase():"";
-   fin(pl||sub||co?{road:"",place:S(pl?pl.BASENAME:tn),town:tn?(kind==="town"?"Town of "+tn:kind==="city"?"City of "+tn:tn):"",county:S(co?co.NAME:"")}:null)}catch(e){fin(null)}};
- s.onerror=()=>fin(null);
- s.src="https://geocoding.geo.census.gov/geocoder/geographies/coordinates?x="+lon.toFixed(6)+"&y="+lat.toFixed(6)+"&benchmark=Public_AR_Current&vintage=Current_Current&layers="+encodeURIComponent("County Subdivisions,Census Designated Places,Incorporated Places,Counties")+"&format=jsonp&callback="+cb;
- document.head.append(s)})}
-function showDetail(){setTimeout(pinsDraw,2400);const d=$("detail");d.classList.add("open");d.setAttribute("aria-hidden","false");document.body.classList.add("detail-open");$("dscroll").scrollTop=0;$("dnote").textContent="";$("dradio").hidden=true;$("dnearwrap").hidden=true}
-function closeDetail(){setTimeout(pinsDraw,60);stopVid();sel=null;selTok++;const d=$("detail");d.classList.remove("open");d.setAttribute("aria-hidden","true");document.body.classList.remove("detail-open");if(selMk){selMk.remove();selMk=null}if(fSel){flat.removeLayer(fSel);fSel=null}}
+   fin(pl||sub||co?{road:"",place:S(pl?pl.BASENAME:tn),town:tn?(kind==="town"?"Town of "+tn:kind==="city"?"City of "+tn:tn):"",county:S(co?co.NAME:"")}:null)}catch(_){fin(null)}};
+ addEventListener("message",on);
+ const u="https://geocoding.geo.census.gov/geocoder/geographies/coordinates?x="+lon.toFixed(6)+"&y="+lat.toFixed(6)+"&benchmark=Public_AR_Current&vintage=Current_Current&layers="+encodeURIComponent("County Subdivisions,Census Designated Places,Incorporated Places,Counties")+"&format=jsonp&callback=cb";
+ f.setAttribute("sandbox","allow-scripts");f.setAttribute("aria-hidden","true");f.tabIndex=-1;f.style.cssText="position:absolute;width:0;height:0;border:0;visibility:hidden";
+ f.srcdoc='<!doctype html><meta charset="utf-8"><script>var K='+JSON.stringify(id)+';function cb(d){parent.postMessage({paw:K,d:d},"*")}<\/script><script src="'+u.replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'" onerror="parent.postMessage({paw:K,d:null},\'*\')"><\/script>';
+ document.body.append(f)})}
+function showDetail(){setTimeout(pinsDraw,2400);zfit();const d=$("detail");d.classList.add("open");d.setAttribute("aria-hidden","false");document.body.classList.add("detail-open");$("dscroll").scrollTop=0;$("dnote").textContent="";$("dradio").hidden=true;$("dnearwrap").hidden=true}
+function closeDetail(){setTimeout(pinsDraw,60);zfit();stopVid();sel=null;selTok++;const d=$("detail");d.classList.remove("open");d.setAttribute("aria-hidden","true");document.body.classList.remove("detail-open");if(selMk){selMk.remove();selMk=null}if(fSel){flat.removeLayer(fSel);fSel=null}}
 function mark(lat,lon){
  if(flat){if(fSel)flat.removeLayer(fSel);fSel=L.marker([lat,lon],{interactive:false,icon:L.divIcon({className:"",html:'<div class="selmk"></div>',iconSize:[22,22],iconAnchor:[11,11]})}).addTo(flat);const p=vis();
   flat.flyToBounds([[lat,lon],[lat,lon]],{maxZoom:Math.max(flat.getZoom(),mode==="map"&&!PH()?13:15),duration:.9,paddingTopLeft:[p.left,p.top],paddingBottomRight:[p.right,p.bottom]});return}
@@ -739,7 +770,7 @@ function showNear(lat,lon,skip,title){const l=RC.list.filter(c=>c.id!==skip).map
 function showRadio(pl,tok){if(tok!==selTok||!pl||!isDefault()||!/suffolk/i.test(pl.county))return;
  const k=[pl.place,pl.town.replace(/^town of /i,"")].map(s=>String(s||"").toLowerCase().trim()).find(nm=>nm&&(TOWNS[nm]||H[nm]));if(!k)return;
  const box=$("dradio"),has=tags.some(t=>String(t.q||t.label).toLowerCase()===k),b=el("button",null,has?TITLE(k)+" Is on Your Scanner":"Add "+TITLE(k)+" Police, Fire and Ambulance");
- b.type="button";b.disabled=has;b.onclick=()=>{b.disabled=true;addQuery(k).then(()=>{b.textContent=TITLE(k)+" Is on Your Scanner"})};box.replaceChildren(el("h2",null,"Radio for this area"),b);box.hidden=false}
+ b.type="button";b.disabled=has;b.onclick=()=>{b.disabled=true;addQuery(k).then(()=>{b.textContent=TITLE(k)+" Is on Your Scanner"})};box.replaceChildren(el("h2",null,"Radio for This Area"),b);box.hidden=false}
 function bigBtn(){const b=el("button","bigbtn","Full Screen");b.type="button";b.setAttribute("aria-label","Fill the screen with this picture");
  b.onclick=e=>{e.stopPropagation();const box=$("dmedia"),d=document,v=box.querySelector("video"),im=box.querySelector("img");
   if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d);return}
@@ -860,14 +891,19 @@ function connect(){closeWs();const list=urls();
   if(!w){if(++i<list.length)return attempt();return failed()}
   ws=w;
   w.onopen=()=>{opened=true;okUrl=list[i];try{w.send('["CFG"]')}catch(e){}};
-  w.onmessage=e=>{if(w!==ws)return;lastMsg=Date.now();let x;try{x=JSON.parse(e.data)}catch(_){return}if(Array.isArray(x))onMsg(x)};
+  w.onmessage=e=>{if(w!==ws)return;lastMsg=Date.now();if(typeof e.data!=="string"||e.data.length>MSGMAX)return;let x;try{x=JSON.parse(e.data)}catch(_){return}if(Array.isArray(x))onMsg(x)};
   w.onclose=()=>{if(w!==ws)return;ws=null;if(!opened){if(++i<list.length)return attempt();return failed()}
    if(run){net("lost the server, trying again\u2026","bad");timer=setTimeout(connect,Math.min(30000,2000*Math.pow(2,tries++)))}else if(!cfg)failed()}};
  const failed=()=>{net("can't reach the server","bad");renderServer("Can't reach "+cleanHost().h+(cleanHost().p?":"+cleanHost().p:"")+". Check the address and port.");
   if(pending.length){say("Can't reach the server to look that up.");pending=[]}
   if(run)timer=setTimeout(connect,Math.min(30000,2000*Math.pow(2,tries++)))};
  attempt()}
-function onMsg(x){const t=x[0],d=x[1];
+const MSGMAX=4e7;   // the longest message a radio server may send (one long call is far smaller); anything longer is not read
+/* a server's channel list, made safe: sane counts, short names, plain types */
+function cleanCfg(d){if(!d||!Array.isArray(d.systems))return null;const S=v=>String(v==null?"":v).slice(0,160),ID=v=>typeof v==="number"&&isFinite(v)?v:String(v==null?"":v).slice(0,40);
+ return Object.assign({},d,{systems:d.systems.slice(0,400).filter(s=>s&&typeof s==="object").map(s=>Object.assign({},s,{id:ID(s.id),label:S(s.label),
+  talkgroups:(Array.isArray(s.talkgroups)?s.talkgroups:[]).slice(0,5000).filter(g=>g&&typeof g==="object").map(g=>Object.assign({},g,{id:ID(g.id),label:S(g.label),name:S(g.name),group:S(g.group),tag:S(g.tag)}))}))})}
+function onMsg(x){if(!Array.isArray(x))return;const t=x[0],d=t==="CFG"?cleanCfg(x[1]):x[1];
  if(t==="CFG"&&d&&Array.isArray(d.systems)){cfg=d;tries=0;buildIdx();recompute();renderServer();flushPending();renderChans();
   if(run){sendMap();net("live","on")}else{net("ready","on");closeWs()}renderLive()}
  else if(t==="CAL"&&d&&d.audio){if(run&&matchId(d)){q.push(d);if(q.length>40)q.shift();next()}}
@@ -877,7 +913,7 @@ function sendMap(){if(!ws||ws.readyState!==1||!cfg)return;const m={};cfg.systems
 
 /* ---------- player ---------- */
 const timeOf=c=>{const d=new Date(c.dateTime||Date.now());return isNaN(d)?"":d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})};
-function bytesOf(a){if(!a)return null;if(a.data&&a.data.length!=null)return new Uint8Array(a.data);if(typeof a==="string"){try{const b=atob(a),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}catch(e){return null}}return null}
+function bytesOf(a){if(!a)return null;if(a.data){return (Array.isArray(a.data)||ArrayBuffer.isView(a.data))&&a.data.length<=12e6?new Uint8Array(a.data):null}if(typeof a==="string"){if(a.length>16e6)return null;try{const b=atob(a),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}catch(e){return null}}return null}
 function play(c,id){const b=bytesOf(c.audio);if(!b){end();return}cur=c;curId=id||matchId(c)||(c.system+"/"+c.talkgroup);if(url)URL.revokeObjectURL(url);
  url=URL.createObjectURL(new Blob([b],{type:c.audioType||"audio/mp4"}));au.src=url;const p=au.play();
  if(p)p.catch(e=>{if(e&&e.name==="NotAllowedError")net("press Stop, then Listen Live, to allow sound","bad");else if(!e||e.name!=="AbortError")end()});renderLive()}
@@ -895,7 +931,7 @@ function hSend(m){const go=()=>{try{hws.send(JSON.stringify(m))}catch(e){}};
  if(!okUrl){hwait=[];histMsg("Still connecting to the server. Try again in a moment.");if(!cfg)loadConfig();return}
  let w;try{w=new WebSocket(okUrl)}catch(e){hwait=[];histMsg("Can't reach the server right now.");return}
  hws=w;w.onopen=()=>{if(w!==hws)return;const a=hwait;hwait=[];a.forEach(f=>f())};
- w.onmessage=e=>{if(w!==hws)return;let x;try{x=JSON.parse(e.data)}catch(_){return}if(Array.isArray(x))onHist(x)};
+ w.onmessage=e=>{if(w!==hws)return;if(typeof e.data!=="string"||e.data.length>MSGMAX)return;let x;try{x=JSON.parse(e.data)}catch(_){return}if(Array.isArray(x))onHist(x)};
  w.onclose=()=>{if(w!==hws)return;hws=null;if(hwait.length||hpend){hwait=[];hpend=0;clearTimeout(htimer);histMsg("Lost the server. Tap again.")}}}
 function histIds(){return Object.keys(ACT).filter(id=>IDX[id]&&(hold?id===hold:(kinds[ACT[id].k]&&!muted[id])))}
 /* one quick question to the server: its newest 500 calls (about the last 10 to 15 minutes), kept only for the channels that are on */
@@ -903,19 +939,20 @@ function loadHist(more){const ids=histIds();
  if(!ids.length){hist=[];renderHist();$("histmore").hidden=true;histMsg(Object.keys(ACT).length?"Every channel is turned off.":"Pick a town first.");return}
  if(more!==true){hbuf=[];hoff=0;hend=false;hback=""}hpend=1;histMsg(more===true?"Looking further back\u2026":"Getting the last calls\u2026");hSend(["LCL",{limit:500,offset:hoff,sort:-1}]);
  clearTimeout(htimer);htimer=setTimeout(()=>{if(hpend){hpend=0;showHist()}},12000)}
-function onHist(x){const t=x[0],d=x[1];
+let hask=null;   // the one old call the visitor asked to hear
+function onHist(x){if(!Array.isArray(x))return;const t=x[0],d=x[1];
  if(t==="LCL"&&d&&Array.isArray(d.results)){clearTimeout(htimer);hpend=0;const on=new Set(histIds());
   d.results.forEach(r=>{if(r&&r.id!=null&&r.dateTime){hback=r.dateTime;if(on.has(r.system+"/"+r.talkgroup))hbuf.push(r)}});hoff+=d.results.length;hend=d.results.length<500;
   if(hbuf.length<12&&!hend&&hoff<2000){hpend=1;histMsg("Looking further back\u2026");hSend(["LCL",{limit:500,offset:hoff,sort:-1}]);htimer=setTimeout(()=>{if(hpend){hpend=0;showHist()}},12000)}
   showHist()}
- else if(t==="CAL"&&d&&d.audio){try{au.pause()}catch(e){}cur=null;histMsg("");play(d,d.system+"/"+d.talkgroup)}
+ else if(t==="CAL"&&d&&d.audio){if(hask==null||(d.id!=null&&String(d.id)!==String(hask)))return;hask=null;try{au.pause()}catch(e){}cur=null;histMsg("");play(d,d.system+"/"+d.talkgroup)}
  else if(t==="PIN"){hClose();histMsg("This server asks for an access code. Codes are not supported on this page yet.")}
  else if(t==="MAX"){hClose();histMsg("That server is full right now. Try again in a minute.")}}
 function showHist(){const got=new Set();hist=hbuf.filter(r=>{if(got.has(r.id))return false;got.add(r.id);return true}).sort((a,b)=>new Date(b.dateTime)-new Date(a.dateTime)).slice(0,80);
  const back=hback?whenOf({dateTime:hback}):"";if(!hpend)histMsg(hist.length?"Newest first"+(back?", back to "+back:"")+". Tap Play to hear one.":"No calls on these channels"+(back?" since "+back:"")+".");
  $("histmore").hidden=hend||!!hpend;renderHist()}
 function renderHist(){$("hist").replaceChildren(...hist.map(r=>{const id=r.system+"/"+r.talkgroup,c=info(id)||{n:"Channel "+r.talkgroup};const li=el("li");const b=el("button",null,"Play");b.setAttribute("aria-label","Play "+c.n+" from "+whenOf(r));
-  b.onclick=()=>{if(!cur){try{au.src=SILENT;const p=au.play();if(p)p.catch(()=>{})}catch(e){}}histMsg("Getting that call\u2026");hSend(["CAL",r.id,"p"])};li.append(el("time",null,whenOf(r)),el("div",null,c.n),b);return li}))}
+  b.onclick=()=>{if(!cur){try{au.src=SILENT;const p=au.play();if(p)p.catch(()=>{})}catch(e){}}histMsg("Getting that call\u2026");hask=r.id;hSend(["CAL",r.id,"p"])};li.append(el("time",null,whenOf(r)),el("div",null,c.n),b);return li}))}
 
 /* ---------- drawing the panel ---------- */
 function renderTags(){const tn=$("tagnote"),has=tags.some(t=>t.q===ALLQ);tn.hidden=!has;if(has)tn.textContent=Object.keys(TOWNS).length+" towns: "+Object.keys(TOWNS).map(TITLE).join(", ")+".";const w=$("tags");w.replaceChildren(...tags.map(t=>{const e=el("span","tag"+(t.kind==="place"?" place":""));e.append(document.createTextNode(t.label));
@@ -964,7 +1001,7 @@ $("search").addEventListener("keydown",e=>{const bs=[...$("sugg").children];
  else if(e.key==="Escape")hideSugg()});
 $("add").onclick=submit;
 $("go").onclick=()=>{if(!Object.keys(ACT).length)return;run=!run;
- if(run){try{au.src=SILENT;const p=au.play();if(p)p.catch(()=>{})}catch(e){}tries=0;connect()}else{q=[];halt();closeWs();hold=null;net("stopped");renderChans()}renderLive()};
+ if(run){try{au.src=SILENT;const p=au.play();if(p)p.catch(()=>{})}catch(e){}tries=0;connect()}else{q=[];halt();closeWs();hask=null;hClose();hold=null;net("stopped");renderChans()}renderLive()};
 $("skip").onclick=()=>{try{au.pause()}catch(e){}end()};
 $("mute").onclick=()=>{if(curId){muted[curId]=true;changed()}};
 $("hold").onclick=()=>{if(hold)hold=null;else if(curId&&ACT[curId])hold=curId;else return;changed()};
@@ -975,7 +1012,7 @@ $("reset").onclick=()=>{$("host").value=DEFAULT.host;$("port").value=DEFAULT.por
 $("allwrap").addEventListener("toggle",()=>{if($("allwrap").open){if(!cfg)loadConfig();renderAll()}});$("allfilter").addEventListener("input",renderAll);
 
 /* ---------- phone: the panel is a sheet with three sizes: peek (just the player, most map), half, full ---------- */
-function sheet(s){sheetS=s;document.body.dataset.sheet=s;const p=$("panel");p.classList.remove("s-peek","s-half","s-full");p.classList.add("s-"+s);
+function sheet(s){zfit();sheetS=s;document.body.dataset.sheet=s;const p=$("panel");p.classList.remove("s-peek","s-half","s-full");p.classList.add("s-"+s);
  $("grab").setAttribute("aria-expanded",String(s!=="peek"));$("grabtxt").textContent=s==="peek"?"Tap for towns and search":"Tap to see the map";if(s==="peek")$("scroll").scrollTop=0}
 (function(){const g=$("grab");let y0=null,swiped=false;
  g.addEventListener("pointerdown",e=>{y0=e.clientY;swiped=false;try{g.setPointerCapture(e.pointerId)}catch(_){}});
@@ -1006,13 +1043,13 @@ const LOCAL=[["Hampton Bays",[["Ponquogue Bridge","ponquogue-bridge/"],["Ponquog
 ].forEach(([t,s,u])=>{const a=el("a",null,t);a.href=u;a.target="_blank";a.rel="noopener";a.append(el("small",null,s));$("livelinks").append(a)});
 
 window.PAW={au,get areas(){return AR.towns.length},get zones(){return AR.zones.length},get tags(){return tags.map(t=>t.label)},areaXY(k){const a=AR.towns.find(x=>x.k===k);if(!a||!mapOk)return null;const q=map?map.project([a.lon,a.lat]):flat.latLngToContainerPoint([a.lat,a.lon]);return[q.x,q.y]},get pins(){return Object.keys(pins).length},get mode(){return mode},setMode,get sheet(){return sheetS},get recent(){return recent.length},get queue(){return q.length},get running(){return run},get channels(){return Object.keys(ACT).length},get cfg(){return cfg?cfg.systems.length:0},get hold(){return hold},get hist(){return hist.length},get road(){return RC.list.length},get cams(){return allCams.length},get liveAt(){return liveAt},get names(){return NAMES.length},get mapok(){return mapOk},get sel(){return sel?sel.k+":"+sel.id:""},get strip(){return document.querySelectorAll("#striprow .tile").length},
- get engine(){return map?"3d":flat?"flat":""},get sat(){return satSeen},get gl(){return map},xy(k,id){if(!mapOk)return null;const c=k==="cam"?RC.byId[id]:allCams[id];if(!c)return null;const q=map?map.project([c.lon,c.lat]):flat.latLngToContainerPoint([c.lat,c.lon]);return[q.x,q.y]},open(k,id){return k==="cam"?openCam(String(id)):openLpr(Number(id))}};
+ get engine(){return map?"3d":flat?"flat":""},wedgeN(d){return dirs(d).reduce((n,x)=>n+wedge(40.9,-72.9,x.a0,x.a1).length,0)},bytesN(a){const b=bytesOf(a);return b?b.length:-1},zfitNow:()=>zlabFit(),get sat(){return satSeen},get gl(){return map},xy(k,id){if(!mapOk)return null;const c=k==="cam"?RC.byId[id]:allCams[id];if(!c)return null;const q=map?map.project([c.lon,c.lat]):flat.latLngToContainerPoint([c.lat,c.lon]);return[q.x,q.y]},open(k,id){return k==="cam"?openCam(String(id)):openLpr(Number(id))}};
 /* ---------- start ---------- */
 [["F","Flock"],["A","Axis"],["G","Genetec"],["M","Motorola"],["X","Other"]].forEach(([k,nm])=>{const b=chip(nm,true,null,()=>{const p=b.getAttribute("aria-pressed")==="true";b.setAttribute("aria-pressed",String(!p));(k==="X"?["X","U"]:[k]).forEach(kk=>{camOn[kk]=!p});lprFilter()});$("vendorchips").append(b)});
 {const b1=chip("Live Road Cameras",true,"#FFB066",()=>{RC.on=!RC.on;$("mk1").hidden=!RC.on;b1.setAttribute("aria-pressed",String(RC.on));camsDraw();stripDraw();if(!RC.on&&sel&&sel.k==="cam")closeDetail()});
  const b2=chip("Plate Readers",true,"#F1F3F6",()=>{lprOn=!lprOn;$("mk2").hidden=!lprOn;b2.setAttribute("aria-pressed",String(lprOn));$("vendorchips").hidden=!lprOn;lprFilter();if(!lprOn&&sel&&sel.k==="lpr")closeDetail()});const b3=chip("Pictures on the Map",pinsOn,"",()=>{pinsOn=!pinsOn;store.set("pins",pinsOn);b3.setAttribute("aria-pressed",String(pinsOn));pinsDraw()});const b4=chip("Radio Areas",areasOn,"#5BB8FF",()=>{areasOn=!areasOn;store.set("areas",areasOn);b4.setAttribute("aria-pressed",String(areasOn));areasDraw()});$("layerchips").append(b1,b2,b3,b4)}
 [...$("mode").children].forEach(b=>{b.onclick=()=>setMode(b.dataset.m)});$("camq").addEventListener("input",camFind);$("camq").addEventListener("keydown",e=>{if(e.key==="Enter"){const b=$("camres").querySelector("button");if(b)b.click()}});
-setMode(mode,true);addEventListener("resize",()=>{pinsDraw()});
+setMode(mode,true);addEventListener("resize",()=>{pinsDraw();zfit()});
 $("dclose").onclick=closeDetail;$("wallclose").onclick=closeWall;["wallbtn","wallbtn2","wallbtn3","wallbtn4"].forEach(i=>{$(i).onclick=openWall});$("wallq").addEventListener("input",wallDraw);
 [...$("wallscope").children].forEach(b=>{b.onclick=()=>{wallScope=b.dataset.s;wallDraw()}});
 $("stripmin").onclick=()=>{stripOff=!stripOff;store.set("stripoff",stripOff);stripDraw()};

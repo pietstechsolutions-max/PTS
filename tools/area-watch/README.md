@@ -18,7 +18,8 @@ python3 tools/area-watch/test_mock.py    # every button, computer + phone size, 
 python3 tools/area-watch/test_phone.py   # 5 phone sizes with touch, sideways, tablet, wake-up, flat-map fallback. Must end with: PHONE ERRORS: []
 xvfb-run -a -s "-screen 0 1500x1100x24" /usr/bin/python3.12 tools/area-watch/test_webkit.py   # Safari's engine family. Must end with: WEBKIT ERRORS: []
 ```
-All three use a FAKE scanner server and fake map data (`mock_server.py`). Map pictures and the brand fonts do not load in the test box, so its screenshots show a blank map.
+All three use a FAKE scanner server and fake map data (`mock_server.py`). Map pictures are small plain-colour squares and the brand fonts do not load in the test box, so its screenshots show a plain map.
+The fake data is also hostile on purpose (wild camera directions, bad camera addresses, giant names): the page must shrug all of it off. See `SECURITY.md`.
 Pipe the output through `tail` or `cut`: the 3D map library is loud when something is wrong.
 - The 3D map needs 3D graphics. The Chrome tests turn on software 3D (`--use-angle=swiftshader --enable-unsafe-swiftshader`). `test_phone.py` also runs once with 3D switched off to prove the flat map takes over.
 - `test_phone.py` is Chrome made to look like a phone (touch, phone sizes). It is not a real iPhone.
@@ -31,7 +32,7 @@ None of them proves the real link works. For that, open the real link in a real 
   If the 3D map cannot start, `init2D()` loads Leaflet 1.9.4 and draws the same dots flat. `PAW.engine` says `3d` or `flat`.
   The page also loads the map library by itself if the `<script>` tag in the head did not run (`boot()`), which is what lets a GitHub mirror show it.
 - Detail panel (`#detail`): `openCam()`, `openLpr()`, `showDetail()`, `closeDetail()`, `mark()`, `showNear()`, `showRadio()`. Escape or the X closes it.
-  Town and county come from OpenStreetMap's lookup (Nominatim); if that does not answer, from the US Census Bureau's public lookup (`census()`, answers as a script, no key).
+  Town and county come from OpenStreetMap's lookup (Nominatim); if that does not answer, from the US Census Bureau's public lookup (`census()`, no key). The Census answers only as a script, so since v9.1 it runs in a locked, empty frame and hands back plain data.
 - v7 (Jan 1 2027, about noon, after Matt's 11:27 AM note "display the map where you can click on a certain camera and get the live view"):
   - Live pictures on the map (`pinsDraw()`, `pinEl()`, `pinAdd()`): real camera pictures stand on the map at their cameras. Picked nearest the chosen towns first, then nearest the middle of the view. They never overlap and never sit under a panel. Up to 5 on a phone, 9 in the Scanner view, 16 in the Camera map view. The "Pictures on the map" chip turns them off. A click opens the live view.
   - Two views (`setMode()`, the `#mode` switch in the bar): **Scanner** (radio panel + camera strip) and **Camera map** (the whole screen is the map; `#camfind` finds a camera by road or place; the live view panel is bigger, up to 560px; a click keeps the cameras around it in view). The choice is remembered. Phones have no switch: the sheet handle already gives the full map.
@@ -68,10 +69,22 @@ Review fixes (fresh reviewer, round 1 on v7, verdict "fix", 7 items):
 Go-live readiness:
 - **Map pictures (Esri).** Esri's terms ask apps outside their own tools to use their keyed service (free developer account, 2,000,000 map pictures a month free; source: Esri's ArcGIS blog, "Open source developers: time to upgrade to the new ArcGIS basemap layer service"). Put the key in `ESRI_KEY` in `template.html`: the page then uses `ibasemaps-api.arcgis.com` (satellite) and the static basemap tiles service (labels) and shows "Powered by Esri" with the sources. Empty key = the open service, for the private preview only. **The keyed addresses are NOT CHECKED (no key yet).** USGS public-domain pictures were tried and rejected: white blocks over the ocean.
 - **Outside code is pinned and fingerprinted.** MapLibre 5.24.2, Leaflet 1.9.4 and hls.js 1.7.5 load from jsDelivr with `integrity` + `crossorigin` (`LIB`, `SRI`, `lib()`). The fingerprints were computed from the npm packages; Leaflet's match the ones on leafletjs.com.
-- **A map always shows.** No satellite picture in the 3D map after 12 seconds: the flat map takes over (`toFlat()`). None in the flat map either: the street map shows. Test: `fallbacks()` in `test_mock.py`.
+- **A map always shows.** No satellite picture in the 3D map after 12 seconds (since v9.1 also: the first eight all fail): the flat map takes over (`toFlat()`). None in the flat map either: the street map shows. Test: `fallbacks()` in `test_mock.py`.
 - **Site rules** (skill `piets-website`): the logo goes to the home page; no personal name (the AI line says "Tell us at pietstechsolutions@gmail.com"); a brand line under the maker names; names of things in title case; share tags, canonical and the site's own icons in the head. `robots` stays `noindex,nofollow` until go-live.
 - The plate-reader close-up is now put together from the map's own pictures (`aerial()`), so it works with or without the key.
 - Go-live steps and what only Matt can do: `GO_LIVE.md` in this folder.
+
+## v9.1 (Jan 1 2027, about 2:45 PM): security fixes, name tags that stay readable, a quicker fall-back
+- **Security check of the page code** (skill `security-audit`, 4 read-only agents): 2 medium, 3 low and 1 weak spot in this page, all fixed, each with a test. What, why and where: `SECURITY.md`.
+  In short: data from outside (map tags, the camera feed, the radio server, the Census) is size-checked and shape-checked before use (`dirs()`, `wedge()`, `addOv()`, `web()`, `homeNet()`, `cleanCfg()`, `MSGMAX`, `bytesOf()`), "Missed Something?" plays only the call that was asked for (`hask`), the Census script runs in a locked frame (`census()`), and `build.py` can no longer write a `<` into the page.
+- **Zone name tags stay readable** (`zlabFit()`, `zfit()`, `zmove()`, `ZSPOT`): a radio area's name tag moves to the nearest free spot beside the panels, the bar, the key, the map's buttons, the camera pictures (and the line under each) and the other name tags. It hides only when there is no room near by or the top of its circle has left the screen. Checked about 8 times a second while the map moves and three times after every change. Test: `labels()` in `test_mock.py` (3 computer sizes, 2 phone sizes).
+- **A quicker fall-back to the flat map**: when the first eight satellite pictures all fail (blocked), the flat map takes over at once (about 2 seconds) instead of after the full 12. Test: `fallbacks()`.
+- In the Camera Map view the map's buttons move left of the open live view (they used to sit under it). The live view's box is titled "Radio for This Area".
+- Share picture: `public/area-watch-og.jpg` (a capture of the page with real data).
+- **A test mistake found and fixed**: the fake map tile in `test_mock.py` was a broken picture. The flat map did not care, but the 3D map could not read it, so 12 seconds into every test the page fell back to the flat map and the rest ran there. The tests now serve real pictures (`TILE`, `CLEAR`) and the 3D map stays up for the whole run. Nothing in the page was wrong, but "tested in 3D" before v9.1 was true only for the first 12 seconds of each test.
+- `test_mock.py` starts Chrome with `--disable-features=IsolateSandboxedIframes`: the test tool cannot answer a request made from an isolated locked frame. A real browser isolates that frame even more. `test_webkit.py` serves a fake Census answer from the test box and checks the locked frame in Safari's engine too.
+- New test hooks: `PAW.wedgeN(text)`, `PAW.bytesN(audio)`, `PAW.zfitNow()`.
+- The real Census answer was read on Jan 1 2027 (cloud browser): it has the shape the page reads (`result.geographies["County Subdivisions"][0].BASENAME`, ...). NOT CHECKED: the real Census answer through the locked frame in one go in a real browser (each half was checked).
 
 ## Where the live cameras come from (checked Jan 1 2027)
 - Road cameras: New York State's own 511 map feed, `api-511x-nysdot.carsprogram.org/cameras/map-features` (2,902 cameras statewide, no key). NYSDOT ones play live video (HLS), NYC DOT ones send a fresh picture.
