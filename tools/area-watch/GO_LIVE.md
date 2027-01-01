@@ -32,7 +32,7 @@ Written Jan 1 2027. Nothing here has been done to the live site. `master` is unt
 
 ## 4. The go-live steps (when Matt says "go live")
 1. Put the Esri key in `ESRI_KEY` (`tools/area-watch/template.html`), run `python3 tools/area-watch/build.py`, check the map on the preview link.
-2. In `template.html`: `robots` to `index,follow` (choice 3), footer label "v9.4 preview" to the version number.
+2. In `template.html`: `robots` to `index,follow` (choice 3), footer label "v9.5 preview" to the version number.
 3. Add `/area-watch` to the sitemap list in `scripts/build-blog.js` (choice 3).
 4. Run: `node tools/area-watch/check_build.mjs`, then the three tests with `AW_PAGE` set to the built page.
 5. Push `area-watch-preview`. Open this compare page: github.com/pietstechsolutions-max/PTS/compare/master...area-watch-preview . Matt presses Create pull request, then Merge. Vercel puts it live.

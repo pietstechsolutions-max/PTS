@@ -119,6 +119,12 @@ More of the fresh review's list (items 1, 3, 4, 5, 6, 7, each in part), plus the
 - Phones (items 1 and 7, in part): the towns are framed below the key and the map buttons, never under them (`vis()`). When the sheet goes up or down, the map frames the towns again for the new free space (`sheet()`; not when the person has moved the map by hand since the last framing: `userAt` against `fitAt`) and the pictures are placed again. A picture never sits under the key or the map buttons (`pinsDraw()`).
 - Footer label: "v9.4 preview".
 
+## v9.5 (Jan 1 2027, about 4:36 PM): three fixes found by looking at v9.4 with real data
+- The map hides at once and is hidden from the very first paint (`<body class="mapwait">`, and no transition while hidden). On v9.4 with real data the dots could be seen fading out on black for half a second before the "Loading" line took over.
+- A camera picture never sits under the camera finder box either (seen with real data: one picture was half under it). `pinsDraw()` treats the key, the finder and the map buttons as taken.
+- The live view's radio button named the wrong town for a camera that is in no hamlet: "Town of Brookhaven" was read as the hamlet of Brookhaven (miles away, on another police radio). Seen on the real camera "LIE at Edwards Ave (CR94) - Exit 71": the button said "Hear Brookhaven...". Now `radioTown()` picks the hamlet; with no hamlet name the nearest listed town within 4.5 km (that camera is 2.7 km from Calverton); a township's name only when it is one of the listed towns. Test in `hear()` (`PAW.radioTown`).
+- Footer label: "v9.5 preview".
+
 ## Fresh review, round 2 (Jan 1 2027, 3:30 PM, on v9.2): `fix`. This is the list for the next piece
 A fresh reviewer looked at 10 pictures of v9.2 (9 from the test box at 1440, 768 and 390 wide, 1 with real data on the flat map), the v7 pictures and suffolkscanner.com. Two rounds are the limit, so nothing more was changed after it. Better than v7: yes.
 Round-1 items: 1 (plate readers dim) resolved, 2 (bigger pictures, names) partial, 3 (one build) resolved, 4 (phone finder, key) resolved, 5 (phone glass, map colour) partial, 6 (Full Screen, freshness) partial, 7 (caption strips) resolved.
@@ -187,6 +193,9 @@ Loads, connects, 336 channels, live calls play, past calls list and play, town s
 ## Checked with real data through the GitHub mirror (cloud browser, Jan 1 2027, about 10 AM)
 The v6 page loads, the radio server connects (336 channels), 2,902 live road cameras load, the strip shows real pictures, two cameras opened with live video playing (the time stamp in the picture moved), the town line filled in ("Hampton Bays · Town of Southampton · Suffolk County"), the "Add Hampton Bays police, fire and ambulance" button showed, Street View / Directions links are right, close-by cameras show, the camera wall shows 504 Long Island cameras with real pictures. Seen with the flat map only: that browser has no 3D graphics.
 A bug found this way and fixed: with hundreds of cameras the wall rows were squeezed flat (the test only had 2 cameras). `test_mock.py` now has a 400-camera wall test.
+
+## Checked with real data through the GitHub mirror, v9.4 (cloud browser, Jan 1 2027, 4:33 PM)
+The pushed commit 97693ba, opened through html-preview.github.io (flat map: that browser has no 3D). 2,902 live road cameras, 401 plate readers, radio "suffolkscanner.com:443 connected 336 channels", footer "v9.4 preview". "Loading the live map..." showed first, then the real satellite picture came in. Real camera names sit under their pictures. A real camera opened ("LIE at Edwards Ave (CR94) - Exit 71"): live video playing, "Live video - playing now", the amber Hear button, three plain links with arrows. Found there and fixed in v9.5: the three points above. NOT looked at with real data: a phone size (the cloud browser goes blank when made narrow), the 3D map.
 
 ## NOT CHECKED
 - THE REAL LINK after the Jan 1 changes (8 AM phone work, 10 AM v6 look). This chat could not open it (the cloud browser only gets the Vercel login page, and no Chrome was linked).

@@ -238,6 +238,10 @@ def hear():
         pg.click('#dradio button'); pg.wait_for_timeout(1800)
         t1=pg.evaluate("(()=>{const b=document.querySelector('#dradio button');return [b.textContent,b.disabled,PAW.tags,document.getElementById('go').textContent,getComputedStyle(b).backgroundImage.includes('gradient')]})()")
         print('live view radio button =>',t0[0],'|',t0[3],'| after:',t1)
+        B="{place:'',town:'Town of Brookhaven',county:'Suffolk County'}"
+        rt=pg.evaluate("[PAW.radioTown("+B+",40.90387,-72.740505),PAW.radioTown("+B+",40.80,-73.00),PAW.radioTown({place:'Riverhead',town:'Town of Riverhead',county:'Suffolk County'},40.917,-72.662),PAW.radioTown({place:'Brookhaven',town:'Town of Brookhaven',county:'Suffolk County'},40.78,-72.91)]")
+        print('live view radio town =>',rt)
+        if rt!=['calverton','','riverhead','brookhaven']: errs.append('live view radio town: a spot with no hamlet name must get the nearest listed town when it is close, and a township name must never be read as a hamlet: '+str(rt))
         if t1[0]!='Riverhead Is on Your Scanner' or not t1[1] or t1[2]!=['Riverhead'] or t1[3]!='Stop' or t1[4]: errs.append('live view radio button: the press did not put the town on and start the radio: '+str(t1))
         b.close()
 def reveal():

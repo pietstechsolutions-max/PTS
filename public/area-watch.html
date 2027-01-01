@@ -35,7 +35,7 @@ body{font:15px/1.5 Inter,"Segoe UI",system-ui,-apple-system,sans-serif;color:var
 #map{position:fixed;top:0;right:0;bottom:0;left:0;background:var(--bg)}
 #map canvas{outline:none}
 #vig{position:fixed;top:0;right:0;bottom:0;left:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(6,7,10,.4),rgba(6,7,10,0) 15%,rgba(6,7,10,0) 80%,rgba(6,7,10,.28)),radial-gradient(130% 100% at 50% 46%,rgba(6,7,10,0) 58%,rgba(6,7,10,.26) 100%)}
-#map{transition:opacity .6s ease}body.mapwait #map{opacity:0}
+#map{transition:opacity .6s ease}body.mapwait #map{opacity:0;transition:none}   /* hidden at once, shown with a fade */
 #mapload{position:fixed;top:0;right:0;bottom:0;left:0;z-index:1;display:none;place-items:center;padding-left:392px;pointer-events:none;color:var(--dim);font:600 13px/1 var(--head);letter-spacing:.3px}body.mapwait #mapload{display:grid}
 #nomap{position:fixed;top:0;right:0;bottom:0;left:0;display:none;place-items:center;color:var(--dim);font-size:14px;padding:24px;text-align:center}
 /* the menu bar: one floating strip of glass */
@@ -303,7 +303,7 @@ body.detail-open #map .maplibregl-ctrl-top-right{right:434px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
-<body>
+<body class="mapwait">
 <header id="bar"><h1 class="sr">Piet Area Watch: live scanner and camera map</h1><a class="logo" href="/" id="home" aria-label="Piets Technology Solutions home">PIET <b>Area Watch</b></a><span class="tag0">Live Radio + Live Cameras</span><div class="seg" id="mode" role="group" aria-label="View"><button type="button" data-m="scan" aria-pressed="true">Scanner</button><button type="button" data-m="map" aria-pressed="false">Camera Map</button></div><span class="onair" id="onair"><i></i><span id="onairtxt">Ready</span></span><a class="ph" href="tel:+16318715957"><small>24/7</small>631-871-5957</a></header>
 <main id="panel" class="s-half">
  <button id="grab" type="button" aria-controls="scroll" aria-expanded="true"><i aria-hidden="true"></i><span id="grabtxt">Tap to see the map</span></button>
@@ -362,7 +362,7 @@ body.detail-open #map .maplibregl-ctrl-top-right{right:434px}
   <details id="allwrap"><summary>All Channels on This Server <span id="alln"></span></summary>
    <input id="allfilter" placeholder="Filter: Town, Department, Channel" aria-label="Filter channels"><div id="alllist"></div></details>
  </details>
- <div class="foot"><b>Questions? We're here 24/7.</b> Piets Technology Solutions &middot; <a href="tel:+16318715957" style="color:inherit">631-871-5957</a> &middot; pietstechsolutions.com<br>Radio comes from the server shown above and stops if that server is down. Camera spots are public community data and can be incomplete. Not for emergencies: call 911. Map and search &copy; OpenStreetMap contributors, imagery &copy; Esri. Brand names belong to their owners. Piets is an independent installer, not affiliated with or endorsed by any of them. Some of this page was built with AI assistance. Spot a mistake or have a suggestion? Tell us at pietstechsolutions@gmail.com and we'll fix it. v9.4 preview.</div>
+ <div class="foot"><b>Questions? We're here 24/7.</b> Piets Technology Solutions &middot; <a href="tel:+16318715957" style="color:inherit">631-871-5957</a> &middot; pietstechsolutions.com<br>Radio comes from the server shown above and stops if that server is down. Camera spots are public community data and can be incomplete. Not for emergencies: call 911. Map and search &copy; OpenStreetMap contributors, imagery &copy; Esri. Brand names belong to their owners. Piets is an independent installer, not affiliated with or endorsed by any of them. Some of this page was built with AI assistance. Spot a mistake or have a suggestion? Tell us at pietstechsolutions@gmail.com and we'll fix it. v9.5 preview.</div>
  </div>
 </main>
 <div id="camfind"><input id="camq" type="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Find a Camera: Road or Place" aria-label="Find a live camera by road or place"><div id="camres"></div><div id="camhint"></div><button id="wallbtn4" class="linkbtn" type="button">See Every Live Camera as Pictures</button></div>
@@ -645,7 +645,7 @@ function pinAdd(c,lift){const pw=pinW(),e=pinEl(c),b=e.firstChild;e.style.width=
  const m=L.marker([c.lat,c.lon],{keyboard:false,icon:L.divIcon({className:"pinw",html:b,iconSize:[pw,0],iconAnchor:[pw/2,0]})}).addTo(flat);return{b,lift,pw,remove(){flat.removeLayer(m)}}}
 function pinsDraw(){clearTimeout(pinT);pinT=setTimeout(()=>{if(!mapOk)return;const want=[],b=mB();
   if(b&&RC.on&&pinsOn){const W=innerWidth,H=innerHeight,pad=vis(),pw=pinW(),ph=pw*.68+3+(PH()?24:36),up1=Math.round(ph+14),max=PH()?5:mode==="map"?(mZ()>=11.5?26:18):10,boxes=[];
-   [$("mapkey"),document.querySelector("#map .maplibregl-ctrl-top-right,#map .leaflet-top.leaflet-right")].forEach(e=>{if(!e)return;const s=getComputedStyle(e);if(s.display==="none"||s.visibility==="hidden")return;const r=e.getBoundingClientRect();if(r.width>1&&r.height>1)boxes.push([r.left,r.top,r.right,r.bottom])});   // a picture never sits under the key or the map buttons
+   [$("mapkey"),$("camfind"),document.querySelector("#map .maplibregl-ctrl-top-right,#map .leaflet-top.leaflet-right")].forEach(e=>{if(!e)return;const s=getComputedStyle(e);if(s.display==="none"||s.visibility==="hidden")return;const r=e.getBoundingClientRect();if(r.width>1&&r.height>1)boxes.push([r.left,r.top,r.right,r.bottom])});   // a picture never sits under the key, the camera finder or the map buttons
    const near=tags.length?nearCams(90).map(x=>x.c):[],seen={};near.forEach(c=>{seen[c.id]=1});
    const cx=(b.w+b.e)/2,cy=(b.s+b.n)/2,rest=RC.list.filter(c=>!seen[c.id]&&inB(b,c)).sort((p,q)=>((p.lon-cx)**2+(p.lat-cy)**2)-((q.lon-cx)**2+(q.lat-cy)**2)).slice(0,140);
    const now=Date.now(),busy=Object.keys(DARK).filter(k=>now-DARK[k]<3e5).length>40;   // many black pictures (night, or the feed is down): stop trying new ones for a while
@@ -797,8 +797,12 @@ function mark(lat,lon){
  map.flyTo({center:[lon,lat],zoom:Math.max(map.getZoom(),mode==="map"&&!PH()?13:14.4),pitch:PH()?45:58,padding:vis(),duration:calm?0:2200});userAt=Date.now()-9000}
 function showNear(lat,lon,skip,title){const l=RC.list.filter(c=>c.id!==skip).map(c=>({c,d:miles(lat,lon,c.lat,c.lon)})).sort((a,b)=>a.d-b.d).slice(0,6).filter(x=>x.d<=40);
  $("dnearwrap").hidden=!l.length;$("dnearh").textContent=title;$("dnear").replaceChildren(...l.map(x=>tile(x.c,x.d)))}
-function showRadio(pl,tok){if(tok!==selTok||!pl||!isDefault()||!/suffolk/i.test(pl.county))return;
- const k=[pl.place,pl.town.replace(/^town of /i,"")].map(s=>String(s||"").toLowerCase().trim()).find(nm=>nm&&(TOWNS[nm]||H[nm]));if(!k)return;
+/* Which town's radio belongs to a spot? The hamlet the spot is in. With no hamlet name: the nearest of the listed towns when it is close. A township's name is never read
+   as a hamlet ("Town of Brookhaven" is not the hamlet of Brookhaven, which sits miles away on another police radio). */
+function radioTown(pl,lat,lon){const low=s=>String(s||"").toLowerCase().trim(),pn=low(pl&&pl.place),tn=low(String(pl&&pl.town||"").replace(/^(town|city|village) of /i,""));let k=pn&&(TOWNS[pn]||H[pn])?pn:"";
+ if(!k&&lat!=null){let bd=4.5;Object.keys(TOWNS).forEach(t=>{const d=kmTo(lat,lon,TOWNS[t][0],TOWNS[t][1]);if(d<bd){bd=d;k=t}})}
+ if(!k&&tn&&TOWNS[tn])k=tn;return k}
+function showRadio(pl,tok,lat,lon){if(tok!==selTok||!pl||!isDefault()||!/suffolk/i.test(pl.county))return;const k=radioTown(pl,lat,lon);if(!k)return;
  const box=$("dradio"),has=tags.some(t=>String(t.q||t.label).toLowerCase()===k),b=el("button",null,has?TITLE(k)+" Is on Your Scanner":"Hear "+TITLE(k)+" Police, Fire and Ambulance"),all=tags.some(t=>t.q===ALLQ),tip=el("div","tiny",has?"":all&&TOWNS[k]?"Plays only "+TITLE(k)+". Press + All My Towns to hear them all again.":tags.length?"Adds "+TITLE(k)+" to the towns you hear.":"");
  b.type="button";b.disabled=has;
  b.onclick=()=>{b.disabled=true;const was=run;if(!was)try{au.src=SILENT;const p=au.play();if(p)p.catch(()=>{})}catch(e){}   // the press itself unlocks sound; the radio starts once the town is in
@@ -827,7 +831,7 @@ function openCam(id){const c=RC.byId[id];if(!c||(sel&&sel.k==="cam"&&sel.id===c.
  $("dact").replaceChildren(link("Street View",gmap(c.lat,c.lon)),link("Directions",gdir(c.lat,c.lon)),link("NY 511","https://511ny.org/"));
  showNear(c.lat,c.lon,c.id,"More Live Cameras Close By");mark(c.lat,c.lon);
  placeOf(c.lat,c.lon).then(pl=>{if(tok!==selTok)return;$("dsub").textContent=pl?[pl.place,pl.town&&pl.town.replace(/^(town|city|village) of /i,"").toLowerCase()!==pl.place.toLowerCase()?pl.town:"",pl.county].filter(Boolean).join(" \u00B7 "):c.lat.toFixed(4)+", "+c.lon.toFixed(4);
-  showRadio(pl,tok)})}
+  showRadio(pl,tok,c.lat,c.lon)})}
 function aerial(c){   // a real aerial close-up, about 210 m across, put together from the map's own pictures
  const z=18,n=2**z,r=c.lat*Math.PI/180,fx=(c.lon+180)/360*n,fy=(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n,W=466,H=W*9/16,x0=fx*256-W/2,y0=fy*256-H/2,box=el("div","aer");
  box.setAttribute("role","img");box.setAttribute("aria-label","Aerial picture of this spot");
@@ -847,7 +851,7 @@ function openLpr(i){const c=allCams[i];if(!c||(sel&&sel.k==="lpr"&&sel.id===i))r
   fact("What It Does","It photographs the plates of passing cars so police can check them against their lists. Where it stands is public. What it records is not.",1));
  $("dact").replaceChildren(link("Street View",gmap(c.lat,c.lon,ds[0]?ds[0].mid:null)),link("Directions",gdir(c.lat,c.lon)),link("OpenStreetMap","https://www.openstreetmap.org/?mlat="+c.lat.toFixed(6)+"&mlon="+c.lon.toFixed(6)+"#map=19/"+c.lat.toFixed(6)+"/"+c.lon.toFixed(6)));
  showNear(c.lat,c.lon,null,"Closest Live Road Cameras");mark(c.lat,c.lon);
- placeOf(c.lat,c.lon).then(pl=>{if(tok!==selTok)return;$("dsub").textContent=pl?[pl.road,pl.place,!pl.road&&pl.town&&pl.town.replace(/^(town|city|village) of /i,"").toLowerCase()!==pl.place.toLowerCase()?pl.town:"",pl.county].filter(Boolean).join(" \u00B7 "):c.lat.toFixed(5)+", "+c.lon.toFixed(5);showRadio(pl,tok)})}
+ placeOf(c.lat,c.lon).then(pl=>{if(tok!==selTok)return;$("dsub").textContent=pl?[pl.road,pl.place,!pl.road&&pl.town&&pl.town.replace(/^(town|city|village) of /i,"").toLowerCase()!==pl.place.toLowerCase()?pl.town:"",pl.county].filter(Boolean).join(" \u00B7 "):c.lat.toFixed(5)+", "+c.lon.toFixed(5);showRadio(pl,tok,c.lat,c.lon)})}
 
 /* ---------- channels ---------- */
 function kindOf(t,sl){const tg=String(t.tag||"").toLowerCase(),s=[t.tag,t.group,t.name,t.label].join(" ").toLowerCase();
@@ -1078,7 +1082,7 @@ const LOCAL=[["Hampton Bays",[["Ponquogue Bridge","ponquogue-bridge/"],["Ponquog
 ].forEach(([t,s,u])=>{const a=el("a",null,t);a.href=u;a.target="_blank";a.rel="noopener";a.append(el("small",null,s));$("livelinks").append(a)});
 
 window.PAW={au,get areas(){return AR.towns.length},get zones(){return AR.zones.length},get tags(){return tags.map(t=>t.label)},areaXY(k){const a=AR.towns.find(x=>x.k===k);if(!a||!mapOk)return null;const q=map?map.project([a.lon,a.lat]):flat.latLngToContainerPoint([a.lat,a.lon]);return[q.x,q.y]},get pins(){return Object.keys(pins).length},get mode(){return mode},setMode,get sheet(){return sheetS},get recent(){return recent.length},get queue(){return q.length},get running(){return run},get channels(){return Object.keys(ACT).length},get cfg(){return cfg?cfg.systems.length:0},get hold(){return hold},get hist(){return hist.length},get road(){return RC.list.length},get cams(){return allCams.length},get liveAt(){return liveAt},get names(){return NAMES.length},get mapok(){return mapOk},get sel(){return sel?sel.k+":"+sel.id:""},get strip(){return document.querySelectorAll("#striprow .tile").length},
- get engine(){return map?"3d":flat?"flat":""},get shown(){return !document.body.classList.contains("mapwait")},wedgeN(d){return dirs(d).reduce((n,x)=>n+wedge(40.9,-72.9,x.a0,x.a1).length,0)},bytesN(a){const b=bytesOf(a);return b?b.length:-1},zfitNow:()=>zlabFit(),get sat(){return satSeen},get gl(){return map},xy(k,id){if(!mapOk)return null;const c=k==="cam"?RC.byId[id]:allCams[id];if(!c)return null;const q=map?map.project([c.lon,c.lat]):flat.latLngToContainerPoint([c.lat,c.lon]);return[q.x,q.y]},open(k,id){return k==="cam"?openCam(String(id)):openLpr(Number(id))}};
+ get engine(){return map?"3d":flat?"flat":""},get shown(){return !document.body.classList.contains("mapwait")},radioTown:(pl,lat,lon)=>radioTown(pl,lat,lon),wedgeN(d){return dirs(d).reduce((n,x)=>n+wedge(40.9,-72.9,x.a0,x.a1).length,0)},bytesN(a){const b=bytesOf(a);return b?b.length:-1},zfitNow:()=>zlabFit(),get sat(){return satSeen},get gl(){return map},xy(k,id){if(!mapOk)return null;const c=k==="cam"?RC.byId[id]:allCams[id];if(!c)return null;const q=map?map.project([c.lon,c.lat]):flat.latLngToContainerPoint([c.lat,c.lon]);return[q.x,q.y]},open(k,id){return k==="cam"?openCam(String(id)):openLpr(Number(id))}};
 /* ---------- start ---------- */
 [["F","Flock"],["A","Axis"],["G","Genetec"],["M","Motorola"],["X","Other"]].forEach(([k,nm])=>{const b=chip(nm,true,null,()=>{const p=b.getAttribute("aria-pressed")==="true";b.setAttribute("aria-pressed",String(!p));(k==="X"?["X","U"]:[k]).forEach(kk=>{camOn[kk]=!p});lprFilter()});$("vendorchips").append(b)});
 {const b1=chip("Live Road Cameras",true,"#FFB066",()=>{RC.on=!RC.on;$("mk1").hidden=!RC.on;b1.setAttribute("aria-pressed",String(RC.on));camsDraw();stripDraw();if(!RC.on&&sel&&sel.k==="cam")closeDetail()});
