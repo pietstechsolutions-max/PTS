@@ -10,6 +10,13 @@ PAGE=HERE.parents[1]/'public'/'area-watch.html'   # the page people open
 MAPL=HERE/'node_modules'/'maplibre-gl'/'dist'      # npm install --prefix tools/area-watch maplibre-gl@5.24.2
 from mock_server import MOCK   # the fake scanner server + fake map data
 errs=[]
+def _png(color):
+    from PIL import Image; import io
+    im=Image.new('RGB',(96,64),color); b=io.BytesIO(); im.save(b,'PNG'); return b.getvalue()
+PIC=_png((120,150,170)); BLACK=_png((0,0,0))     # a normal camera picture, and the black "stream not available" one
+def pic(r,body=None,cors=True):
+    return r.fulfill(status=200,content_type='image/png',headers={'Access-Control-Allow-Origin':'*'} if cors else {},body=body or PIC)
+def is_pic(u): return 'example.invalid' in u and ('.png' in u or '.jpg' in u)
 IPHONE_UA='Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
 def open_page(p,vw,vh,phone=False,hook=None,ready="window.PAW&&PAW.mapok"):
     """Opens the page with the fake server. phone=True: touch screen, phone pixel density, iPhone name (still Chrome's engine).
@@ -27,6 +34,7 @@ def open_page(p,vw,vh,phone=False,hook=None,ready="window.PAW&&PAW.mapok"):
         if 'maplibre-gl' in u and u.endswith('.css') and MAPL.exists(): return r.fulfill(path=str(MAPL/'maplibre-gl.css'),content_type='text/css')
         if 'arcgisonline' in u or 'tile.openstreetmap' in u: return r.fulfill(status=200,content_type='image/png',body=bytes.fromhex('89504e470d0a1a0a0000000d4948445200000001000000010806000000'+'1f15c489'+'0000000d49444154789c6360f8cfc0000003010100c9fe92ef0000000049454e44ae426082'))
         if 'fonts.g' in u: return r.abort()
+        if is_pic(u): return pic(r)          # every fake camera has a real-looking picture
         if 'geocoding.geo.census.gov' in u:      # the fake Census answer (a script that calls the page back)
             cb=u.split('callback=')[-1].split('&')[0]
             return r.fulfill(status=200,content_type='application/javascript',body='/**/'+cb+'('+json.dumps({"result":{"geographies":{"County Subdivisions":[{"BASENAME":"Brook<b>haven","NAME":"Brook<b>haven town"}],"Census Designated Places":[{"BASENAME":"Yaphank","NAME":"Yaphank CDP"}],"Counties":[{"BASENAME":"Suffolk","NAME":"Suffolk County"}]}}})+');')
@@ -142,9 +150,25 @@ def wallfull(vw,vh,phone=False):
             if not 1<=n<40: errs.append(f'{vw}x{vh} full camera wall: the search box did not narrow the list ({n})')
             pg.screenshot(path=str(HERE/f'shot_wall_{vw}.png')); b.close()
     finally: MOCK=keep
+def pinpics():
+    """Pictures pinned on the map: a camera that sends a black 'stream not available' picture is never pinned, the others are;
+    and pins still show when the picture host does not let the page read its pictures."""
+    import re
+    LAB="[...document.querySelectorAll('.pin:not(.wait)')].map(b=>b.getAttribute('aria-label'))"
+    with sync_playwright() as p:
+        b,pg=open_page(p,1440,900); pg.wait_for_timeout(3500); base=pg.evaluate(LAB); b.close()
+        if not any('NY25 at' in n for n in base): errs.append('pinned pictures: the Riverhead test camera is not pinned in the normal run: '+str(base))
+        b,pg=open_page(p,1440,900,hook=lambda pg:pg.route(re.compile(r'example\.invalid/a\.png'),lambda r:pic(r,BLACK))); pg.wait_for_timeout(3500)
+        dark=pg.evaluate(LAB); b.close()
+        if any('NY25 at' in n for n in dark) or not dark: errs.append('pinned pictures: a black "stream not available" picture was pinned, or nothing was: '+str(dark))
+        b,pg=open_page(p,1440,900,hook=lambda pg:pg.route(re.compile(r'example\.invalid/.*\.(png|jpg)'),lambda r:pic(r,cors=False))); pg.wait_for_timeout(3500)
+        nocors=pg.evaluate(LAB); b.close()
+        if not nocors: errs.append('pinned pictures: nothing is pinned when the picture host does not allow reading pictures')
+        print('pinned pictures =>',len(base),len(dark),len(nocors))
 if __name__=='__main__':
     R=run(1280,860,'shot_desktop.png')
     for k,v in R.items(): print(k,'=>',v)
     R2=run(390,844,'shot_phone.png'); print('phone ok tags:',R2['tags1'],'| now:',R2['now2'])
     wallfull(1440,900); wallfull(390,844,phone=True)
+    pinpics()
     print('ERRORS:',errs)

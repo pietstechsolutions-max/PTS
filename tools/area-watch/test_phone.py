@@ -155,9 +155,12 @@ def flat():
             if 'leaflet.min.js' in u: return r.fulfill(path=str(HERE/'node_modules'/'leaflet'/'dist'/'leaflet.js'),content_type='application/javascript')
             if 'leaflet.min.css' in u: return r.fulfill(path=str(HERE/'node_modules'/'leaflet'/'dist'/'leaflet.css'),content_type='text/css')
             if 'arcgisonline' in u or 'tile.openstreetmap' in u or 'fonts.g' in u: return r.abort()
+            if T.is_pic(u): return T.pic(r)
             return r.continue_()
         pg.route('**/*',route); pg.goto(T.PAGE.as_uri()); pg.wait_for_timeout(3000)
         need(pg.evaluate("PAW.engine")=="flat" and pg.evaluate("PAW.mapok"),"flat: the flat map did not take over: "+str(pg.evaluate("PAW.engine")))
+        pg.wait_for_timeout(1500); n=pg.evaluate("document.querySelectorAll('.leaflet-marker-icon .pin:not(.wait)').length")
+        need(n>=1,"flat: no live picture is pinned on the flat map")
         pt=pg.evaluate("PAW.xy('cam','1')")
         if need(pt is not None,"flat: no camera dot"):
             pg.mouse.click(pt[0],pt[1]); pg.wait_for_timeout(1800)

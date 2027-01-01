@@ -153,13 +153,14 @@ body.mapmode #camfind{display:block}body.mapmode #mapkey{left:368px;top:84px;top
 #camres{display:grid;gap:5px}#camres:not(:empty){margin-top:8px}#camres button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;min-height:40px;padding:8px 12px;border-radius:12px;font-size:13px;font-weight:600}#camres button small{color:var(--dim);font-weight:500;flex:none}
 /* a live picture pinned where its camera stands */
 .pinw{width:112px;height:0;pointer-events:none}   /* the map library positions this box; the picture hangs above the spot */
-.pin{position:absolute;left:0;bottom:11px;width:112px;padding:0;min-height:0;border-radius:13px;border:1.5px solid rgba(255,255,255,.92);background:#1a1511;box-shadow:0 12px 28px rgba(0,0,0,.55);cursor:pointer;display:block;pointer-events:auto;transition:transform .16s,border-color .16s}
+.pin{position:absolute;left:0;bottom:11px;width:112px;padding:0;min-height:0;border-radius:13px;border:1.5px solid rgba(255,255,255,.92);background:#1a1511;box-shadow:0 12px 28px rgba(0,0,0,.55);cursor:pointer;display:block;pointer-events:auto;transition:transform .2s,border-color .16s,opacity .3s}
+.pin.wait{opacity:0;pointer-events:none;transform:translateY(6px) scale(.96)}   /* a pin shows only once its real picture is in */
 .pin::before{content:"";display:block;padding-top:68%}
 .pin::after{content:"";position:absolute;left:50%;bottom:-11px;width:2px;height:10px;margin-left:-1px;background:rgba(255,255,255,.92)}
 .pin img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;border-radius:11.5px;display:block}
 .pin span{position:absolute;left:0;right:0;bottom:0;padding:14px 7px 5px;font:600 9.5px/1.2 Inter,system-ui,sans-serif;color:#fff;text-align:left;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.88));border-radius:0 0 11.5px 11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pin i{position:absolute;top:6px;left:6px;width:7px;height:7px;border-radius:50%;background:#FF5A4D;box-shadow:0 0 0 2px rgba(0,0,0,.45)}
-.pin:hover,.pin:focus-visible{transform:scale(1.07);border-color:var(--amber);z-index:5}.pin.off{display:none}
+.pin:hover,.pin:focus-visible{transform:scale(1.07);border-color:var(--amber);z-index:5}
 .leaflet-marker-icon.pinw{overflow:visible}
 #tip{position:fixed;z-index:997;transform:translate(-50%,-150%);pointer-events:none;padding:6px 10px;border-radius:10px;font:600 11.5px/1.2 var(--head);color:#fff;background:rgba(16,14,12,.86);border:1px solid var(--line2);white-space:nowrap;max-width:60vw;overflow:hidden;text-overflow:ellipsis}#tip[hidden]{display:none}
 #strip2card{display:none}#strip2{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-top:2px}#strip2::-webkit-scrollbar{display:none}#strip2 .tile{flex:0 0 150px}
@@ -548,8 +549,15 @@ function tile(c,d,then){const b=el("button","tile");b.type="button";const src=c.
 /* ---------- live pictures pinned on the map: the nearest cameras show their picture right where they stand ---------- */
 let pins={},pinT=0,pinsOn=store.get("pins",true),drifting=false,mode=store.get("mode","scan")==="map"?"map":"scan";
 const sxy=c=>{try{if(map){const q=map.project([c.lon,c.lat]);return[q.x,q.y]}if(flat){const q=flat.latLngToContainerPoint([c.lat,c.lon]);return[q.x,q.y]}}catch(e){}return null};
-function pinEl(c){const w=el("div","pinw"),b=el("button","pin"),im=el("img"),src=c.p||(isStill(c)?c.u:"");b.type="button";im.alt="";im.decoding="async";im.dataset.u=src;
- im.onerror=()=>{b.classList.add("off")};im.onload=()=>{b.classList.remove("off")};im.src=stamp(src);b.append(im,el("i"),el("span",null,c.n));b.setAttribute("aria-label","Watch "+c.n);b.title=c.n;
+/* A camera whose feed is off sends a black "stream not available" picture. Where the picture host lets the page read the picture, a black or missing picture is never pinned on the map (the camera keeps its dot and still opens). */
+const PICOK={},DARK={},phost=u=>{try{return new URL(u).host}catch(e){return""}},isDark=id=>DARK[id]&&Date.now()-DARK[id]<3e5;
+function blackPic(im){try{const cv=blackPic.c||(blackPic.c=document.createElement("canvas")),W=24,H=14;cv.width=W;cv.height=H;const g=cv.getContext("2d");g.drawImage(im,0,0,W,H);const d=g.getImageData(0,0,W,H).data;let k=0;for(let i=0;i<d.length;i+=4)if(Math.max(d[i],d[i+1],d[i+2])<24)k++;return k>=W*H*.88}catch(e){return false}}
+function pinEl(c){const w=el("div","pinw"),b=el("button","pin wait"),im=el("img"),src=c.p||(isStill(c)?c.u:""),h=phost(src);let cors=PICOK[h]!==false,fell=false;
+ b.type="button";im.alt="";im.decoding="async";im.dataset.u=src;
+ const drop=()=>{DARK[c.id]=Date.now();pinsDraw()};
+ im.onload=()=>{if(cors)PICOK[h]=true;else if(fell)PICOK[h]=false;fell=false;if(cors&&blackPic(im))return drop();b.classList.remove("wait")};
+ im.onerror=()=>{if(cors){cors=false;fell=true;im.removeAttribute("crossorigin");im.src=stamp(src);return}fell=false;drop()};
+ if(cors)im.crossOrigin="anonymous";im.src=stamp(src);b.append(im,el("i"),el("span",null,c.n));b.setAttribute("aria-label","Watch "+c.n);b.title=c.n;
  b.onclick=e=>{e.stopPropagation();openCam(c.id)};w.append(b);return w}
 function pinAdd(c){const e=pinEl(c);
  if(map){const m=new maplibregl.Marker({element:e,anchor:"bottom"}).setLngLat([c.lon,c.lat]).addTo(map);return{remove(){m.remove()}}}
@@ -558,7 +566,8 @@ function pinsDraw(){clearTimeout(pinT);pinT=setTimeout(()=>{if(!mapOk)return;con
   if(b&&RC.on&&pinsOn){const W=innerWidth,H=innerHeight,pad=vis(),pw=PH()?92:112,ph=pw*.68+14,max=PH()?5:mode==="map"?16:9,boxes=[];
    const near=tags.length?nearCams(90).map(x=>x.c):[],seen={};near.forEach(c=>{seen[c.id]=1});
    const cx=(b.w+b.e)/2,cy=(b.s+b.n)/2,rest=RC.list.filter(c=>!seen[c.id]&&inB(b,c)).sort((p,q)=>((p.lon-cx)**2+(p.lat-cy)**2)-((q.lon-cx)**2+(q.lat-cy)**2)).slice(0,120);
-   const all=near.concat(rest).filter(c=>(c.p||isStill(c))&&inB(b,c)),first=all.filter(c=>pins[c.id]||(sel&&sel.k==="cam"&&sel.id===c.id)),later=all.filter(c=>first.indexOf(c)<0);   // pins already up stay put
+   const now=Date.now(),busy=Object.keys(DARK).filter(k=>now-DARK[k]<3e5).length>40;   // many black pictures (night, or the feed is down): stop trying new ones for a while
+   const all=near.concat(rest).filter(c=>(c.p||isStill(c))&&inB(b,c)&&!isDark(c.id)),first=all.filter(c=>pins[c.id]||(sel&&sel.k==="cam"&&sel.id===c.id)),later=busy?[]:all.filter(c=>first.indexOf(c)<0);   // pins already up stay put
    for(const c of first.concat(later)){if(want.length>=max)break;const q=sxy(c);if(!q)continue;const r=[q[0]-pw/2,q[1]-ph-12,q[0]+pw/2,q[1]];
     if(r[0]<pad.left-8||r[2]>W-pad.right+8||r[1]<pad.top-4||r[3]>H-pad.bottom+8)continue;
     if(boxes.some(o=>r[0]<o[2]+8&&o[0]<r[2]+8&&r[1]<o[3]+8&&o[1]<r[3]+8))continue;boxes.push(r);want.push(c)}}
