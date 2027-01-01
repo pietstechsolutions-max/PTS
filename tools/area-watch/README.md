@@ -109,6 +109,16 @@ Matt, 3:39 PM: "go ... make sure this is perfect and everything is up to date". 
 - Footer label: "v9.3 preview".
 - Also on Jan 1 (3:39 PM): Matt wants Area Watch built into the LI Weather app. That is another chat's job ("40 Apps - LI Weather App v2", brief in the 40 Apps project doc "LI Weather App/V2_BRIEF"). This page stays his own and this folder is changed by the Area Watch chat only.
 
+## v9.4 (Jan 1 2027, about 4:25 PM): names under the pictures, a live view whose button says what it does, a key for both kinds of circle, a map that fades in, phones framed below the key
+More of the fresh review's list (items 1, 3, 4, 5, 6, 7, each in part), plus the parked idea.
+- Names under the pictures (item 5): a small camera picture is never covered by its name. Pins: the picture, then the name under it (two lines; one line on a phone). Tiles (the strip, the close-by cameras, the wall): the same. `.pic` holds the picture, `.nm` the name. The pin height in `pinsDraw()` counts the name (36 px, 24 px on a phone). `flatpics()` fails when a name sits on its picture, sticks out of its card or is missing.
+- Live view (item 6): the one amber button is the radio: "Hear <Town> Police, Fire and Ambulance". One press puts the town on the scanner and starts the radio (the press itself unlocks sound; the radio starts once the town is in). The line under it says what will happen: "Plays only Riverhead. Press + All My Towns to hear them all again." while All My Towns is on, "Adds <Town> to the towns you hear." otherwise. Street View, Directions and NY 511 are plain buttons with an arrow: they leave the page. A still picture's line ends "looks again every 20 seconds". Test: `hear()`.
+- The key (item 3): two lines. Cameras: Live Camera, Plate Reader. Radio: Town on the Radio (a colored dot), Police Radio Area (a dashed ring). The panel's help line explains the dashed ring. Still open from item 3: a town name on each small circle.
+- One leader per view (item 4, in part): in the Camera Map view the radio circles are drawn at 45% strength (`aK()`), so the cameras lead there.
+- The map fades in (the parked idea, and Matt's "black with dots"): the map is out of sight, with "Loading the live map...", until its first real picture is in, then it fades in (0.6 s). `mapHide()`, `mapShow()`, `body.mapwait`, `PAW.shown`. It can never stay hidden: the fall-back chain still runs, and with no map pictures at all the flat map comes into sight after 8 seconds with a line that says the pictures are not loading. Test: `reveal()` (holds the map pictures back, checks, lets them through; then blocks every map picture).
+- Phones (items 1 and 7, in part): the towns are framed below the key and the map buttons, never under them (`vis()`). When the sheet goes up or down, the map frames the towns again for the new free space (`sheet()`; not when the person has moved the map by hand since the last framing: `userAt` against `fitAt`) and the pictures are placed again. A picture never sits under the key or the map buttons (`pinsDraw()`).
+- Footer label: "v9.4 preview".
+
 ## Fresh review, round 2 (Jan 1 2027, 3:30 PM, on v9.2): `fix`. This is the list for the next piece
 A fresh reviewer looked at 10 pictures of v9.2 (9 from the test box at 1440, 768 and 390 wide, 1 with real data on the flat map), the v7 pictures and suffolkscanner.com. Two rounds are the limit, so nothing more was changed after it. Better than v7: yes.
 Round-1 items: 1 (plate readers dim) resolved, 2 (bigger pictures, names) partial, 3 (one build) resolved, 4 (phone finder, key) resolved, 5 (phone glass, map colour) partial, 6 (Full Screen, freshness) partial, 7 (caption strips) resolved.
@@ -124,7 +134,7 @@ Open, most important first:
 Also: the page says "coloured" (US spelling: "colored").
 The reviewer asked to confirm "24/7": it is Matt's own statement (Oct 14 2026: support is 24/7 on every plan).
 Idea parked (seen with real data): for a second the flat map shows dots on black before the satellite picture arrives. Hide the dots until the first picture is in.
-Done since this list was written: v9.3 did item 6's "checked", item 7's key and Street Map button, and "colored".
+Done since this list was written: v9.3 did item 6's "checked", item 7's key and Street Map button, and "colored". v9.4 did item 5 (names under pictures), item 6's buttons and refresh line, item 3's key (not the town names), item 4's quieter circles in the Camera Map view, the phone framing below the key (items 1 and 7, in part) and the parked idea (the map fades in with its first picture). Still open: town names on the small circles, the phone's first-look sheet (item 2), the strip that repeats the pins (item 4), the warm glass and the map credit (item 6), cut chips and lines (item 7), and everything in item 8.
 
 ## Where the live cameras come from (checked Jan 1 2027)
 - Road cameras: New York State's own 511 map feed, `api-511x-nysdot.carsprogram.org/cameras/map-features` (2,902 cameras statewide, no key). NYSDOT ones play live video (HLS), NYC DOT ones send a fresh picture.

@@ -215,7 +215,8 @@ def flatpics():
     def hook(pg):
         pg.route(re.compile(r'arcgisonline'),lambda r:r.abort())
         pg.route(re.compile(r'example\.invalid/.*\.(png|jpg)'),lambda r:r.fulfill(status=200,content_type='image/png',headers=ACAO,body=WIDE if sum(map(ord,r.request.url.split('?')[0]))%2 else NARROW))
-    JS="""[...document.querySelectorAll('.pin:not(.wait)')].map(p=>{const i=p.querySelector('img');return [p.clientWidth,p.clientHeight,i.offsetWidth,i.offsetHeight,i.naturalWidth+'x'+i.naturalHeight]})"""
+    JS="""[...document.querySelectorAll('.pin:not(.wait)')].map(p=>{const i=p.querySelector('img'),f=p.querySelector('.pic'),nm=p.querySelector('.nm'),fr=f.getBoundingClientRect(),nr=nm.getBoundingClientRect(),pr=p.getBoundingClientRect();
+      return [f.clientWidth,f.clientHeight,i.offsetWidth,i.offsetHeight,i.naturalWidth+'x'+i.naturalHeight,Math.round(nr.top-fr.bottom),Math.round(pr.bottom-nr.bottom),nm.textContent.length]})"""
     for eng,hk,ready in (('flat',hook,"window.PAW&&PAW.engine==='flat'&&PAW.mapok"),('3d',lambda pg:pg.route(re.compile(r'example\.invalid/.*\.(png|jpg)'),lambda r:r.fulfill(status=200,content_type='image/png',headers=ACAO,body=WIDE if sum(map(ord,r.request.url.split('?')[0]))%2 else NARROW)),"window.PAW&&PAW.mapok")):
         with sync_playwright() as p:
             b,pg=open_page(p,1280,860,hook=hk,ready=ready); pg.wait_for_timeout(4500)
@@ -223,7 +224,45 @@ def flatpics():
             print(f'pictures in their frames, {eng} map =>',len(r),'pictures, shapes',shapes,'| wrong size',bad[:3])
             if pg.evaluate("PAW.engine")!=eng or len(r)<3 or len(shapes)<2: errs.append(f'picture frames ({eng} map): the test did not get its pictures or its map: '+str([pg.evaluate("PAW.engine"),len(r),shapes]))
             if bad: errs.append(f'picture frames ({eng} map): a camera picture does not fill its frame or spills out of it: '+str(bad[:3]))
+            on=[x for x in r if x[5]<0 or x[6]<0 or x[7]<3]
+            if on: errs.append(f'picture names ({eng} map): a camera name sits on its picture, sticks out of its card, or is missing: '+str(on[:3]))
             b.close()
+def hear():
+    """The live view's radio button says what it does ("Hear ...") and does it: the town is on the scanner and the radio plays. The three links that leave the page are not the amber button."""
+    with sync_playwright() as p:
+        b,pg=open_page(p,1280,860); pg.wait_for_timeout(1500)
+        pg.evaluate("PAW.open('cam','1')"); pg.wait_for_timeout(2800)
+        t0=pg.evaluate("(()=>{const b=document.querySelector('#dradio button');return b?[b.textContent,b.disabled,getComputedStyle(b).backgroundImage.includes('gradient'),document.querySelector('#dradio .tiny').textContent,[...document.querySelectorAll('#dact a')].filter(a=>getComputedStyle(a).backgroundImage.includes('gradient')).length,document.getElementById('go').textContent]:null})()")
+        if not t0 or not t0[0].startswith('Hear Riverhead') or t0[1] or not t0[2] or 'only Riverhead' not in t0[3] or t0[4] or t0[5]!='Listen Live':
+            errs.append('live view radio button: wrong before the press: '+str(t0)); b.close(); return
+        pg.click('#dradio button'); pg.wait_for_timeout(1800)
+        t1=pg.evaluate("(()=>{const b=document.querySelector('#dradio button');return [b.textContent,b.disabled,PAW.tags,document.getElementById('go').textContent,getComputedStyle(b).backgroundImage.includes('gradient')]})()")
+        print('live view radio button =>',t0[0],'|',t0[3],'| after:',t1)
+        if t1[0]!='Riverhead Is on Your Scanner' or not t1[1] or t1[2]!=['Riverhead'] or t1[3]!='Stop' or t1[4]: errs.append('live view radio button: the press did not put the town on and start the radio: '+str(t1))
+        b.close()
+def reveal():
+    """Nobody looks at dots on a black screen: the map is out of sight, with a "Loading" line, until its first real picture is in. And it never stays hidden for good."""
+    import re,time
+    PAT=re.compile(r'arcgisonline'); LOOK="[PAW.shown,+getComputedStyle(document.getElementById('map')).opacity,getComputedStyle(document.getElementById('mapload')).display,PAW.engine]"
+    with sync_playwright() as p:
+        held=[]
+        b,pg=open_page(p,1280,860,hook=lambda pg:pg.route(PAT,lambda r:held.append(r)),ready="window.PAW"); pg.wait_for_timeout(1800)
+        a=pg.evaluate(LOOK); pg.unroute(PAT)
+        for r in list(held):
+            try: r.fallback()
+            except Exception: pass
+        try: pg.wait_for_function("PAW.shown&&+getComputedStyle(document.getElementById('map')).opacity>0.99",timeout=30000)   # the fade-in takes 0.6 s; the test box draws the first 3D picture slowly
+        except Exception: pass
+        z=pg.evaluate(LOOK); b.close()
+        print('map reveal => while the pictures are on their way',a,'| once they are in',z)
+        if a[0] or a[1]>0.01 or a[2]=='none' or not held: errs.append('map reveal: the map showed before its first picture was in (or the test held nothing): '+str([a,len(held)]))
+        if not z[0] or z[1]<0.99 or z[2]!='none' or z[3]!='3d': errs.append('map reveal: the map did not come into sight once its pictures were in: '+str(z))
+        b,pg=open_page(p,1280,860,hook=lambda pg:pg.route(re.compile(r'arcgisonline|tile\.openstreetmap'),lambda r:r.abort()),ready="window.PAW"); t0=time.time()
+        try: pg.wait_for_function("PAW.shown",timeout=16000)
+        except Exception: pass
+        dt=time.time()-t0; w=pg.evaluate(LOOK); b.close()
+        print('map reveal, no map pictures at all => in sight after %.1f s'%dt,w)
+        if not w[0]: errs.append('map reveal: with no map pictures at all the map stayed hidden for good: '+str(w))
 def keys():
     """The page must work with the keyboard alone: the Tab key goes in the order of the screen, never into a panel that is out of sight, and a camera
     opened with the keyboard takes the keyboard with it and gives it back."""
@@ -396,7 +435,7 @@ if __name__=='__main__':
     for k,v in R.items(): print(k,'=>',v)
     R2=run(390,844,'shot_phone.png'); print('phone ok tags:',R2['tags1'],'| now:',R2['now2'])
     wallfull(1440,900); wallfull(390,844,phone=True)
-    pinpics(); fallbacks(); hostile(); labels(); flatpics(); keys()
+    pinpics(); fallbacks(); hostile(); labels(); flatpics(); keys(); hear(); reveal()
     if TILES['bad'] or not TILES['ok']: errs.append('map pictures: a wrong address was asked for, or none at all: ok '+str(TILES['ok'])+' bad '+str(TILES['bad'][:2]))
     print('map picture addresses =>',TILES['ok'],'right,',len(TILES['bad']),'wrong')
     print('ERRORS:',errs)
