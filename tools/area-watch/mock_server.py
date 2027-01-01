@@ -42,13 +42,14 @@ MOCK = r"""
    fire(sys,tg){this.onmessage&&this.onmessage({data:JSON.stringify(["CAL",{id:Math.random(),system:sys,talkgroup:tg,dateTime:new Date().toISOString(),audioType:"audio/wav",audio:{type:"Buffer",data:Array.from(atob("UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=")).map(c=>c.charCodeAt(0))}}])})}}
   window.WebSocket=FakeWS;
   const of=window.fetch;
-  window.fetch=(u,o)=>{u=String(u);window.__fetches=(window.__fetches||[]).concat(u.slice(0,80));
+  window.fetch=(u0,o)=>{const u=typeof u0==="string"?u0:String((u0&&u0.url)||u0);if(!/arcgisonline|tile\.openstreetmap/.test(u))window.__fetches=(window.__fetches||[]).concat(u.slice(0,80));
+    if(u.includes("nominatim.openstreetmap.org/reverse"))return Promise.resolve(new Response(JSON.stringify({address:{road:"Main <i>Road</i>",hamlet:"Riverhead",town:"Town of Riverhead",county:"Suffolk County"}}),{status:200}));
     if(u.includes("nominatim"))return Promise.resolve(new Response(JSON.stringify(/zzzz/.test(u)?[]:/bellport/i.test(u)?[{lat:"40.7570",lon:"-72.9393",address:{village:"Bellport",town:"Town of Brookhaven",county:"Suffolk County"}}]:[{lat:"41.0648",lon:"-72.4262"}]),{status:200}));
     if(u.includes("carsprogram"))return Promise.resolve(new Response(JSON.stringify({type:"FeatureCollection",features:[
-      {type:"Feature",geometry:{type:"Point",coordinates:[-72.66,40.92]},properties:{id:1,name:"NY25 at <b>Test</b> Rd",public:true,cameraOwner:"NYSDOT",views:[{type:"WMP",url:"https://example.invalid/a/playlist.m3u8",broken:false}]}},
+      {type:"Feature",geometry:{type:"Point",coordinates:[-72.66,40.92]},properties:{id:1,name:"NY25 at <b>Test</b> Rd",public:true,route:"NY 25",cameraOwner:"NYSDOT",views:[{type:"WMP",url:"https://example.invalid/a/playlist.m3u8",videoPreviewUrl:"https://example.invalid/a.png",broken:false}]}},
       {type:"Feature",geometry:{type:"Point",coordinates:[-72.70,40.93]},properties:{id:2,name:"Still cam",public:true,cameraOwner:"NYSDOT",views:[{type:"STILL_IMAGE",url:"https://example.invalid/b.jpg",broken:false}]}},
       {type:"Feature",geometry:{type:"Point",coordinates:[-73.97,40.78]},properties:{id:3,name:"Far away",public:true,cameraOwner:"NYC DOT",views:[{type:"STILL_IMAGE",url:"https://example.invalid/c.jpg",broken:false}]}}]}),{status:200}));
     if(u.includes("overpass"))return Promise.resolve(new Response(JSON.stringify({elements:[{type:"node",id:1,lat:41.07,lon:-72.43,tags:{manufacturer:"Flock Safety",direction:"90"}},{type:"node",id:2,lat:41.071,lon:-72.431,tags:{"surveillance:brand":"<img onerror=window.__xss=1 src=x>"}}]}),{status:200}));
-    return of(u,o)};
+    return of(u0,o)};
 })();
 """

@@ -1,19 +1,19 @@
 """Piet Area Watch self-test: opens public/area-watch.html with a FAKE scanner server and fake map data,
 at desktop (1280x860) and phone (390x844) size. Must end with: ERRORS: []
 Phone sizes, the phone sheet and the wake-up reconnect are in test_phone.py.
-Needs: pip install playwright, Chrome at /usr/bin/google-chrome, and  npm install --prefix tools/area-watch leaflet
+Needs: pip install playwright, Chrome at /usr/bin/google-chrome, and  npm install --prefix tools/area-watch maplibre-gl@5.24.2
 This does not prove the real link works: open the real link in a real browser for that."""
 from playwright.sync_api import sync_playwright
 import json, pathlib
 HERE=pathlib.Path(__file__).resolve().parent
 PAGE=HERE.parents[1]/'public'/'area-watch.html'   # the page people open
-LEAF=HERE/'node_modules'/'leaflet'/'dist'          # npm install --prefix tools/area-watch leaflet
+MAPL=HERE/'node_modules'/'maplibre-gl'/'dist'      # npm install --prefix tools/area-watch maplibre-gl@5.24.2
 from mock_server import MOCK   # the fake scanner server + fake map data
 errs=[]
 IPHONE_UA='Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
 def open_page(p,vw,vh,phone=False):
     """Opens the page with the fake server. phone=True: touch screen, phone pixel density, iPhone name (still Chrome's engine)."""
-    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=["--autoplay-policy=no-user-gesture-required"])
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=["--autoplay-policy=no-user-gesture-required","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"])   # software 3D so the map can draw in the test box
     if phone: ctx=b.new_context(viewport={'width':vw,'height':vh},device_scale_factor=2,is_mobile=True,has_touch=True,user_agent=IPHONE_UA)
     else: ctx=b.new_context(viewport={'width':vw,'height':vh})
     pg=ctx.new_page()
@@ -22,13 +22,16 @@ def open_page(p,vw,vh,phone=False):
     pg.add_init_script(MOCK)
     def route(r):
         u=r.request.url
-        if 'leaflet.min.js' in u and LEAF.exists(): return r.fulfill(path=str(LEAF/'leaflet.js'),content_type='application/javascript')
-        if 'leaflet.min.css' in u and LEAF.exists(): return r.fulfill(path=str(LEAF/'leaflet.css'),content_type='text/css')
+        if 'maplibre-gl' in u and u.endswith('.js') and MAPL.exists(): return r.fulfill(path=str(MAPL/'maplibre-gl.js'),content_type='application/javascript')
+        if 'maplibre-gl' in u and u.endswith('.css') and MAPL.exists(): return r.fulfill(path=str(MAPL/'maplibre-gl.css'),content_type='text/css')
         if 'arcgisonline' in u or 'tile.openstreetmap' in u: return r.fulfill(status=200,content_type='image/png',body=bytes.fromhex('89504e470d0a1a0a0000000d4948445200000001000000010806000000'+'1f15c489'+'0000000d49444154789c6360f8cfc0000003010100c9fe92ef0000000049454e44ae426082'))
         if 'fonts.g' in u: return r.abort()
         return r.continue_()
     pg.route('**/*',route)
     pg.goto(PAGE.as_uri()); pg.wait_for_timeout(1200)
+    try: pg.wait_for_function("window.PAW&&PAW.mapok",timeout=8000)     # the 3D map has drawn its first frame
+    except Exception: errs.append('the map did not start')
+    pg.wait_for_timeout(400)
     return b,pg
 def run(vw,vh,shot,extra=None):
     with sync_playwright() as p:
@@ -36,7 +39,7 @@ def run(vw,vh,shot,extra=None):
         R={}
         R['tags0']=pg.eval_on_selector_all('#tags .tag','e=>e.map(x=>x.firstChild.textContent)')
         R['net0']=pg.inner_text('#net'); R['srv']=pg.inner_text('#srvline'); R['cam']=pg.inner_text('#camcount')
-        R['markers']=pg.eval_on_selector_all('path.leaflet-interactive','e=>e.length')
+        R['map']=pg.evaluate('[PAW.mapok,PAW.cams,PAW.road,PAW.strip]')
         R['urls0']=pg.evaluate('window.__urls')
         pg.fill('#search','quogue, rocky point'); pg.press('#search','Enter'); pg.wait_for_timeout(500)
         R['tags1']=pg.eval_on_selector_all('#tags .tag','e=>e.map(x=>x.firstChild.textContent)')
