@@ -220,6 +220,9 @@ A bug found this way and fixed: with hundreds of cameras the wall rows were sque
 ## Checked with real data through the GitHub mirror, v9.4 (cloud browser, Jan 1 2027, 4:33 PM)
 The pushed commit 97693ba, opened through html-preview.github.io (flat map: that browser has no 3D). 2,902 live road cameras, 401 plate readers, radio "suffolkscanner.com:443 connected 336 channels", footer "v9.4 preview". "Loading the live map..." showed first, then the real satellite picture came in. Real camera names sit under their pictures. A real camera opened ("LIE at Edwards Ave (CR94) - Exit 71"): live video playing, "Live video - playing now", the amber Hear button, three plain links with arrows. Found there and fixed in v9.5: the three points above. NOT looked at with real data: a phone size (the cloud browser goes blank when made narrow), the 3D map.
 
+## Checked with real data through the GitHub mirror, v9.6 (cloud browser, Jan 1 2027, 5:10 PM)
+The pushed commit 2d14095 through html-preview.github.io (flat map). At 1.7 seconds: only "Loading the live map..." on the plain background, no dots. A few seconds later: the real satellite picture, 11 real camera pictures with their names under them, none under the Find a Camera box, one warm glass on every panel. "2,902 live road cameras", "786 plate readers - checked live", radio "suffolkscanner.com:443 connected 336 channels", footer "v9.6 preview". Vercel said success for 2d14095. NOT looked at: the Hear button on a real camera in this build (the town choice is covered by the `hear()` test with that camera's real position), a phone size, the 3D map.
+
 ## NOT CHECKED
 - THE REAL LINK after the Jan 1 changes (8 AM phone work, 10 AM v6 look). This chat could not open it (the cloud browser only gets the Vercel login page, and no Chrome was linked).
 - The tilted 3D map with real satellite pictures. Seen only in the test box (software 3D, one real aerial picture laid in by hand) and in WebKitGTK with a blank map.
