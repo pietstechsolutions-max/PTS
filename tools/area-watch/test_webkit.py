@@ -49,7 +49,10 @@ class Page:
         st = self.view.get_settings(); st.set_enable_developer_extras(True); st.set_media_playback_requires_user_gesture(False)
         if ua: st.set_user_agent(ua)
         self.win = Gtk.Window(); self.win.set_default_size(w, h); self.win.set_decorated(False); self.win.add(self.view); self.win.show_all(); self.win.resize(w, h)
-        self.view.load_uri(URL); self.wait(5200)      # the 3D map is tried first; if this engine cannot draw it, the flat map loads
+        self.view.load_uri(URL); self.wait(2500)
+        for _ in range(30):                           # the 3D map is tried first (slow in software); if this engine cannot draw it, the flat map loads
+            if self.js("return !!(window.PAW&&PAW.mapok)"): break
+            self.wait(800)
     def wait(self, ms):
         GLib.timeout_add(ms, self.loop.quit); self.loop.run()
     def js(self, expr):
@@ -70,7 +73,7 @@ class Page:
     def close(self): self.win.destroy()
 
 BOX = "const B=s=>{const e=document.querySelector(s);if(!e)return null;const r=e.getBoundingClientRect();return {x:r.left,y:r.top,r:r.right,b:r.bottom,w:r.width,h:r.height}};"
-OVER = "const W=innerWidth,o=[];document.querySelectorAll('#bar *,#panel *').forEach(e=>{const r=e.getBoundingClientRect();if(r.width&&r.height&&(r.right>W+1||r.left<-1)&&!e.closest('#suggest')&&!e.closest('#sugg')&&getComputedStyle(e).position!=='absolute')o.push((e.id||e.className||e.tagName)+':'+Math.round(r.left)+'-'+Math.round(r.right))});"
+OVER = "const W=innerWidth,o=[];document.querySelectorAll('#bar *,#panel *').forEach(e=>{const r=e.getBoundingClientRect();const clipped=()=>{for(let p=e.parentElement;p&&p!==document.body;p=p.parentElement){const ox=getComputedStyle(p).overflowX;if(ox==='auto'||ox==='scroll'||ox==='hidden'){const q=p.getBoundingClientRect();if(q.left>=-1&&q.right<=W+1)return true}}return false};if(r.width&&r.height&&(r.right>W+1||r.left<-1)&&!e.closest('#suggest')&&!e.closest('#sugg')&&getComputedStyle(e).position!=='absolute'&&!clipped())o.push((e.id||e.className||e.tagName)+':'+Math.round(r.left)+'-'+Math.round(r.right))});"
 
 def phone(w, h, name):
     tag = f"webkit {w}x{h}"; pg = Page(w, h, IPHONE_UA)

@@ -417,12 +417,14 @@ function initMap(){const gl=window.maplibregl;if(!gl)return init2D();
  map.addControl({onAdd(){const d=el("div","maplibregl-ctrl maplibregl-ctrl-group"),b=el("button","basebtn","Street map");b.type="button";b.id="basebtn";b.setAttribute("aria-label","Switch between the satellite picture and a street map");
    b.onclick=()=>{satOn=!satOn;b.textContent=satOn?"Street map":"Satellite";["sat","lab"].forEach(i=>map.setLayoutProperty(i,"visibility",satOn?"visible":"none"));map.setLayoutProperty("osm","visibility",satOn?"none":"visible")};d.append(b);this._d=d;return d},onRemove(){this._d.remove()}},"top-right");
  map.addControl(new gl.AttributionControl({compact:true}),"bottom-right");
- map.on("load",()=>{["wedge","lpr","cams"].forEach(s=>map.addSource(s,{type:"geojson",data:EMPTY}));
+ let up=false;const ready=()=>{if(up)return;up=true;["wedge","lpr","cams"].forEach(s=>map.addSource(s,{type:"geojson",data:EMPTY}));
   map.addLayer({id:"wedge",type:"fill",source:"wedge",minzoom:12,paint:{"fill-color":"#D8C4FF","fill-opacity":0.22}});
   map.addLayer({id:"lpr",type:"circle",source:"lpr",paint:{"circle-radius":["interpolate",["linear"],["zoom"],7,2.2,11,4.2,15,7],"circle-color":"#D8C4FF","circle-opacity":0.96,"circle-stroke-color":"#1a1426","circle-stroke-width":1.2}});
   map.addLayer({id:"cams-glow",type:"circle",source:"cams",paint:{"circle-radius":["interpolate",["linear"],["zoom"],7,8,11,13,15,20],"circle-color":"#FFB066","circle-opacity":0.34,"circle-blur":0.8}});
   map.addLayer({id:"cams",type:"circle",source:"cams",paint:{"circle-radius":["interpolate",["linear"],["zoom"],7,3.6,11,6.2,15,9.5],"circle-color":"#FFB066","circle-stroke-color":"#fff","circle-stroke-width":1.6}});
-  mapOk=true;lprDraw();lprFilter();camsDraw();fit();roadLine()});
+  mapOk=true;lprDraw();lprFilter();camsDraw();fit();roadLine()};
+ /* the dots go on as soon as the map's own setup is done; they do not wait for every satellite picture (slow on a weak connection) */
+ if(map.isStyleLoaded())ready();else{map.once("style.load",ready);map.once("load",ready)}
  map.on("moveend",()=>{clearTimeout(ovTimer);ovTimer=setTimeout(moreCams,900);roadLine();if(!tags.length)stripDraw();setTimeout(drift,0)});
  map.on("click",e=>{if(!mapOk)return;const p=e.point,r=PH()?14:8,box=[[p.x-r,p.y-r],[p.x+r,p.y+r]];
   let f=RC.on?map.queryRenderedFeatures(box,{layers:["cams"]})[0]:null;if(f)return openCam(String(f.properties.id));

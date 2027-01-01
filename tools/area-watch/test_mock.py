@@ -11,8 +11,9 @@ MAPL=HERE/'node_modules'/'maplibre-gl'/'dist'      # npm install --prefix tools/
 from mock_server import MOCK   # the fake scanner server + fake map data
 errs=[]
 IPHONE_UA='Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
-def open_page(p,vw,vh,phone=False):
-    """Opens the page with the fake server. phone=True: touch screen, phone pixel density, iPhone name (still Chrome's engine)."""
+def open_page(p,vw,vh,phone=False,hook=None,ready="window.PAW&&PAW.mapok"):
+    """Opens the page with the fake server. phone=True: touch screen, phone pixel density, iPhone name (still Chrome's engine).
+    hook(pg): lets a script add its own routes before the page loads. ready: what to wait for."""
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=["--autoplay-policy=no-user-gesture-required","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"])   # software 3D so the map can draw in the test box
     if phone: ctx=b.new_context(viewport={'width':vw,'height':vh},device_scale_factor=2,is_mobile=True,has_touch=True,user_agent=IPHONE_UA)
     else: ctx=b.new_context(viewport={'width':vw,'height':vh})
@@ -31,8 +32,9 @@ def open_page(p,vw,vh,phone=False):
             return r.fulfill(status=200,content_type='application/javascript',body='/**/'+cb+'('+json.dumps({"result":{"geographies":{"County Subdivisions":[{"BASENAME":"Brook<b>haven","NAME":"Brook<b>haven town"}],"Census Designated Places":[{"BASENAME":"Yaphank","NAME":"Yaphank CDP"}],"Counties":[{"BASENAME":"Suffolk","NAME":"Suffolk County"}]}}})+');')
         return r.continue_()
     pg.route('**/*',route)
+    if hook: hook(pg)
     pg.goto(PAGE.as_uri()); pg.wait_for_timeout(1200)
-    try: pg.wait_for_function("window.PAW&&PAW.mapok",timeout=25000)    # the 3D map has drawn its first frame (software 3D is slow)
+    try: pg.wait_for_function(ready,timeout=25000)    # the 3D map has drawn its first frame (software 3D is slow)
     except Exception: errs.append(f'the map did not start ({vw}x{vh})')
     pg.wait_for_timeout(400)
     return b,pg
