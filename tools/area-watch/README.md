@@ -86,7 +86,8 @@ None of them proves the real link works. For that, open the real link in a real 
 Loads, connects, 336 channels, live calls play, past calls list and play, town search (Patchogue, Commack, Montauk, Bellport, Lindenhurst, Southold), live road-camera video, plate readers re-checked live, a wrong server address shows a clear message.
 
 ## Checked with real data through the GitHub mirror (cloud browser, Jan 1 2027, about 10 AM)
-The v6 page loads, the radio server connects (336 channels), 2,902 live road cameras load, the strip shows real pictures, a camera opens with live video playing (the time stamp in the picture moved), Street View / Directions links are right, close-by cameras show. Seen with the flat map only: that browser has no 3D graphics.
+The v6 page loads, the radio server connects (336 channels), 2,902 live road cameras load, the strip shows real pictures, two cameras opened with live video playing (the time stamp in the picture moved), the town line filled in ("Hampton Bays · Town of Southampton · Suffolk County"), the "Add Hampton Bays police, fire and ambulance" button showed, Street View / Directions links are right, close-by cameras show, the camera wall shows 504 Long Island cameras with real pictures. Seen with the flat map only: that browser has no 3D graphics.
+A bug found this way and fixed: with hundreds of cameras the wall rows were squeezed flat (the test only had 2 cameras). `test_mock.py` now has a 400-camera wall test.
 
 ## NOT CHECKED
 - THE REAL LINK after the Jan 1 changes (8 AM phone work, 10 AM v6 look). This chat could not open it (the cloud browser only gets the Vercel login page, and no Chrome was linked).
@@ -102,6 +103,9 @@ The v6 page loads, the radio server connects (336 channels), 2,902 live road cam
 - Safari 14.0 to 14.4 (2020 to early 2021) has no spacing between the round buttons (flex gap). Newer versions are fine.
 - An https page can only open `wss://` servers. A server on plain http (no https) cannot be reached from this page. It would need a small relay server. Whether Vercel can run one is NOT CONFIRMED (check vercel.com/docs for WebSocket support); host and price NOT CONFIRMED.
 - Live Flock video is not public anywhere. Only camera locations are (OpenStreetMap / DeFlock). Do not chase it.
+- Satellite pictures come from Esri World Imagery (free, credit shown on the map). Esri's rules for a busy public site are NOT CONFIRMED: read Esri's terms (or get their free developer key) before "go live".
+- The town and county in the detail panel come from free public lookups (OpenStreetMap's Nominatim, then the US Census). Both can be slow or refuse for a while; the panel then shows the map position in numbers.
+- The camera wall shows the first 360 cameras that match; the search box narrows it. Cameras that are not sending show an empty tile.
 - The radio comes from someone else's server (suffolkscanner.com). Before a public launch, get the owner's OK or use Matt's own server.
 
 Much of this was prepared with AI. Matt does his best to keep it right. Spot a mistake? Tell Matt (631-871-5957).

@@ -60,7 +60,8 @@ def phone(vw,vh,shot):
             pg.touchscreen.tap(pt[0],pt[1]); pg.wait_for_timeout(3000)
             need(pg.evaluate("PAW.sel").startswith("cam:"),f"{tag}: tapping a camera dot did not open it ({pg.evaluate('PAW.sel')})")
             d=box(pg,'#detail'); need(d and d['y']>=bar['b']-1 and d['b']<=ih+1 and d['x']>=0 and d['r']<=vw,f"{tag}: camera details run off the screen {d}")
-            md=box(pg,'#dmedia'); need(md and md['w']>=vw*0.8 and md['y']>=d['y'],f"{tag}: camera picture box wrong {md}")
+            md=box(pg,'#dmedia'); need(md and md['w']>=min(vw*0.8,420) and md['y']>=d['y'],f"{tag}: camera picture box wrong {md}")
+            need(float(pg.evaluate("getComputedStyle(document.getElementById('panel')).opacity"))<0.1,f"{tag}: the main sheet still shows under the camera details")
             need(len(pg.inner_text('#dtitle'))>3 and pg.evaluate("document.querySelectorAll('#dact a').length")==3,f"{tag}: camera details are missing the title or the buttons")
             need('Riverhead' in pg.inner_text('#dsub'),f"{tag}: camera details did not find the town: {pg.inner_text('#dsub')}")
             mk=box(pg,'.selmk'); need(mk and mk['y']>bar['b'] and mk['b']<d['y'],f"{tag}: the camera's spot on the map is hidden behind the details {mk}")
@@ -112,7 +113,14 @@ def wide(vw,vh,shot,touch):
             z=box(pg,c); need(z and z['h']>0 and z['b']<=ih and z['r']<=vw,f"{tag}: map button missing {c} {z}")
             top=pg.evaluate("(s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return e.contains(h)})",c)
             need(top,f"{tag}: map button {c} is covered by something")
-        pg.screenshot(path=str(HERE/f"shot_{shot}.png")); b.close()
+        pg.screenshot(path=str(HERE/f"shot_{shot}.png"))
+        # camera details on a wide screen: the panel on the right, the camera's spot still in view
+        pg.evaluate("PAW.open('cam','1')"); pg.wait_for_timeout(3200)
+        d=box(pg,'#detail'); mk=box(pg,'.selmk'); pn=box(pg,'#panel'); op=float(pg.evaluate("getComputedStyle(document.getElementById('panel')).opacity"))
+        need(d and d['r']<=vw and d['b']<=ih and d['y']>=0,f"{tag}: camera details run off the screen {d}")
+        if vw<1000: need(op<0.1,f"{tag}: the left panel is not hidden under the camera details (opacity {op})")
+        need(mk and mk['r']<d['x'] and mk['x']>(0 if vw<1000 else pn['r']),f"{tag}: the camera's spot on the map is hidden behind a panel {mk} (details start at {d and d['x']})")
+        pg.screenshot(path=str(HERE/f"shot_{shot}_camera.png")); b.close()
 
 def wake():
     """phone wakes up: a live link answers and is kept; a dead link is replaced; no link at all reconnects at once"""
@@ -158,6 +166,7 @@ def flat():
 
 if __name__=='__main__':
     for vw,vh,s in [(320,568,'p320'),(360,740,'p360'),(375,667,'p375'),(390,844,'p390'),(430,932,'p430')]: phone(vw,vh,s)
-    wide(844,390,'sideways',True); wide(768,1024,'tablet',True); wide(1280,860,'desk',False)
+    phone(768,1024,'tablet')      # a tablet held upright uses the phone layout
+    wide(844,390,'sideways',True); wide(1024,768,'tabletwide',True); wide(1280,860,'desk',False)
     wake(); flat()
     print('PHONE ERRORS:',bad+T.errs)
