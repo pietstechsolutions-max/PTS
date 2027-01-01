@@ -15,7 +15,8 @@ def overflow(pg,tag):
     w=pg.evaluate("[document.documentElement.scrollWidth,innerWidth]")
     need(w[0]<=w[1],f"{tag}: page is wider than the screen ({w[0]} > {w[1]})")
     out=pg.evaluate("""(()=>{const W=innerWidth,o=[];document.querySelectorAll('#bar *,#panel *').forEach(e=>{const r=e.getBoundingClientRect();
-      if(r.width&&r.height&&(r.right>W+1||r.left<-1)&&!e.closest('#suggest')&&!e.closest('#sugg')&&getComputedStyle(e).position!=='absolute')o.push((e.id||e.className||e.tagName)+':'+Math.round(r.left)+'-'+Math.round(r.right))});return o.slice(0,6)})()""")
+      const clipped=()=>{for(let p=e.parentElement;p&&p!==document.body;p=p.parentElement){const ox=getComputedStyle(p).overflowX;if(ox==='auto'||ox==='scroll'||ox==='hidden'){const q=p.getBoundingClientRect();if(q.left>=-1&&q.right<=W+1)return true}}return false};   // inside a sideways-scrolling row that itself fits: not sticking out
+      if(r.width&&r.height&&(r.right>W+1||r.left<-1)&&!e.closest('#suggest')&&!e.closest('#sugg')&&getComputedStyle(e).position!=='absolute'&&!clipped())o.push((e.id||e.className||e.tagName)+':'+Math.round(r.left)+'-'+Math.round(r.right))});return o.slice(0,6)})()""")
     need(not out,f"{tag}: sticks out past the screen edge: {out}")
 
 def phone(vw,vh,shot):
@@ -28,8 +29,9 @@ def phone(vw,vh,shot):
         g=box(pg,'#grab'); need(g and g['h']>=40 and g['w']>=200,f"{tag}: handle too small {g}")
         go=box(pg,'#go'); need(go and go['b']<=ih,f"{tag}: Listen live is below the screen at first look (bottom {go and round(go['b'])} of {ih})")
         s=box(pg,'#search'); need(s and s['y']>bar['b'] and s['b']<ih,f"{tag}: search box not on screen")
-        lay=box(pg,'.leaflet-control-layers'); pn=box(pg,'#panel')
+        lay=box(pg,'#basebtn'); pn=box(pg,'#panel')
         need(lay and lay['y']>=bar['b'] and lay['b']<=pn['y'] and lay['r']<=vw,f"{tag}: map picker (satellite / street) is hidden: {lay} panel top {pn['y']}")
+        need(pg.evaluate("PAW.engine")=="3d",f"{tag}: the 3D map did not start")
         fs=pg.evaluate("['search','host','port','allfilter'].map(i=>parseFloat(getComputedStyle(document.getElementById(i)).fontSize))")
         need(min(fs)>=16,f"{tag}: a text box is under 16px, an iPhone would zoom in on it: {fs}")
         pg.screenshot(path=str(HERE/f"shot_{shot}_half.png"))
@@ -46,25 +48,35 @@ def phone(vw,vh,shot):
         pg.evaluate("window.__lastws.fire(1,103)"); pg.wait_for_timeout(350)     # the fake call is silent and ends at once
         need(pg.evaluate("PAW.recent")==1,f"{tag}: a live call did not play from the mini player")
         pg.screenshot(path=str(HERE/f"shot_{shot}_peek.png"))
-        # a live road camera: the pop-up must sit between the bar and the sheet
-        pt=pg.evaluate("""(()=>{const ps=[...document.querySelectorAll('path.leaflet-interactive')].filter(e=>e.getAttribute('fill')==='#7CFF6B');
-            const bar=document.getElementById('bar').getBoundingClientRect().bottom,top=document.getElementById('panel').getBoundingClientRect().top;
-            for(const e of ps){const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;if(x>8&&x<innerWidth-8&&y>bar+8&&y<top-8&&document.elementFromPoint(x,y)===e)return [x,y]}return null})()""")
-        if need(pt is not None,f"{tag}: no live road camera dot on the visible map"):
-            pg.tap('#grab'); pg.wait_for_timeout(400)          # back to half, then tap a dot: the sheet must get out of the way
-            pt=pg.evaluate("""(()=>{const ps=[...document.querySelectorAll('path.leaflet-interactive')].filter(e=>e.getAttribute('fill')==='#7CFF6B');
-              const bar=document.getElementById('bar').getBoundingClientRect().bottom,top=document.getElementById('panel').getBoundingClientRect().top;
-              for(const e of ps){const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;if(x>8&&x<innerWidth-8&&y>bar+8&&y<top-8&&document.elementFromPoint(x,y)===e)return [x,y]}return null})()""")
-            if need(pt is not None,f"{tag}: no live road camera dot above the half sheet"):
-                pg.touchscreen.tap(pt[0],pt[1]); pg.wait_for_timeout(900)
-                need(pg.evaluate("PAW.sheet")=="peek",f"{tag}: opening a camera did not shrink the sheet")
-                pop=box(pg,'.leaflet-popup-content-wrapper'); pn=box(pg,'#panel')
-                cl=pg.evaluate("(()=>{const e=document.querySelector('.leaflet-popup-close-button'),r=e.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return e===h||e.contains(h)})()")
-                need(cl,f"{tag}: the pop-up's close button is covered")
-                need(pop and pop['x']>=0 and pop['r']<=vw,f"{tag}: camera pop-up is wider than the screen {pop}")
-                need(pop and pop['y']>=bar['b']-1 and pop['b']<=pn['y']+1,f"{tag}: camera pop-up is hidden behind the bar or the sheet: {pop and [round(pop['y']),round(pop['b'])]} bar {round(bar['b'])} sheet {round(pn['y'])}")
-                pg.screenshot(path=str(HERE/f"shot_{shot}_camera.png"))
-                pg.evaluate("document.querySelector('.leaflet-popup-close-button').click()"); pg.wait_for_timeout(200)
+        # tap a live road camera on the map: the detail sheet opens with its picture, facts and buttons, all on screen
+        pg.tap('#grab'); pg.wait_for_timeout(2400)         # back to half; let the map finish gliding
+        FIND="""(()=>{const bar=document.getElementById('bar').getBoundingClientRect().bottom,top=document.getElementById('panel').getBoundingClientRect().top;
+            for(const id of ['1','2']){const q=PAW.xy('cam',id);if(q&&q[0]>14&&q[0]<innerWidth-14&&q[1]>bar+14&&q[1]<top-14)return q}return null})()"""
+        pt=pg.evaluate(FIND)
+        if pt is None:      # the dot is outside the small strip of map above the sheet: drag the map to it, like a person would
+            pg.evaluate("""(()=>{const bar=document.getElementById('bar').getBoundingClientRect().bottom,top=document.getElementById('panel').getBoundingClientRect().top,q=PAW.xy('cam','1');
+                PAW.gl.panBy([q[0]-innerWidth/2,q[1]-(bar+top)/2],{duration:0})})()"""); pg.wait_for_timeout(700); pt=pg.evaluate(FIND)
+        if need(pt is not None,f"{tag}: no live road camera dot above the half sheet"):
+            pg.touchscreen.tap(pt[0],pt[1]); pg.wait_for_timeout(3000)
+            need(pg.evaluate("PAW.sel").startswith("cam:"),f"{tag}: tapping a camera dot did not open it ({pg.evaluate('PAW.sel')})")
+            d=box(pg,'#detail'); need(d and d['y']>=bar['b']-1 and d['b']<=ih+1 and d['x']>=0 and d['r']<=vw,f"{tag}: camera details run off the screen {d}")
+            md=box(pg,'#dmedia'); need(md and md['w']>=vw*0.8 and md['y']>=d['y'],f"{tag}: camera picture box wrong {md}")
+            need(len(pg.inner_text('#dtitle'))>3 and pg.evaluate("document.querySelectorAll('#dact a').length")==3,f"{tag}: camera details are missing the title or the buttons")
+            need('Riverhead' in pg.inner_text('#dsub'),f"{tag}: camera details did not find the town: {pg.inner_text('#dsub')}")
+            mk=box(pg,'.selmk'); need(mk and mk['y']>bar['b'] and mk['b']<d['y'],f"{tag}: the camera's spot on the map is hidden behind the details {mk}")
+            overflow(pg,tag+" camera details")
+            pg.screenshot(path=str(HERE/f"shot_{shot}_camera.png"))
+            pg.tap('#dclose'); pg.wait_for_timeout(500)
+            need(pg.evaluate("PAW.sel")=="" and not pg.evaluate("document.getElementById('detail').classList.contains('open')"),f"{tag}: the close button did not close the camera details")
+            pg.evaluate("PAW.open('lpr',3)"); pg.wait_for_timeout(2600)
+            need(pg.inner_text('#dkick').lower()=="plate reader" and pg.evaluate("document.querySelectorAll('#dfacts > div').length")>=5,f"{tag}: plate-reader details incomplete")
+            overflow(pg,tag+" plate-reader details")
+            pg.tap('#dclose'); pg.wait_for_timeout(400)
+        # the wall of every live camera
+        pg.evaluate("document.getElementById('wallbtn3').click()"); pg.wait_for_timeout(500)
+        need(pg.evaluate("document.getElementById('wall').classList.contains('open')") and pg.evaluate("document.querySelectorAll('#wallgrid .tile').length")>=1,f"{tag}: the camera wall did not open")
+        overflow(pg,tag+" camera wall")
+        pg.tap('#wallclose'); pg.wait_for_timeout(300)
         # search: the sheet goes full so the town list fits above the keyboard, then back to half
         pg.tap('#grab'); pg.wait_for_timeout(350)
         if pg.evaluate("PAW.sheet")!="half": pg.tap('#grab'); pg.wait_for_timeout(350)
@@ -94,7 +106,7 @@ def wide(vw,vh,shot,touch):
         overflow(pg,tag)
         need(box(pg,'#grab') is None or box(pg,'#grab')['h']==0,f"{tag}: phone handle shows on a wide screen")
         pn=box(pg,'#panel'); ih=pg.evaluate("innerHeight"); need(pn['b']<=ih and pn['x']>=0,f"{tag}: panel runs off the screen {pn}")
-        for c in ('.leaflet-control-zoom','.leaflet-control-layers'):
+        for c in ('.maplibregl-ctrl-zoom-in','#basebtn'):
             z=box(pg,c); need(z and z['h']>0 and z['b']<=ih and z['r']<=vw,f"{tag}: map button missing {c} {z}")
             top=pg.evaluate("(s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return e.contains(h)})",c)
             need(top,f"{tag}: map button {c} is covered by something")
@@ -117,8 +129,33 @@ def wake():
         need(pg.evaluate("PAW.recent")==1,"wake: no call plays after the new link")
         b.close()
 
+def flat():
+    """a device with no 3D graphics: the flat map must take over with the same dots and the same taps"""
+    with sync_playwright() as p:
+        b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=["--autoplay-policy=no-user-gesture-required"])
+        pg=b.new_page(viewport={'width':1280,'height':860})
+        pg.on('pageerror',lambda e:bad.append('flat PAGEERROR '+str(e)))
+        pg.add_init_script("const g=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t){return /webgl/i.test(t)?null:g.apply(this,arguments)};"+T.MOCK)
+        def route(r):
+            u=r.request.url
+            if 'maplibre-gl' in u and u.endswith('.js'): return r.fulfill(path=str(T.MAPL/'maplibre-gl.js'),content_type='application/javascript')
+            if 'maplibre-gl' in u and u.endswith('.css'): return r.fulfill(path=str(T.MAPL/'maplibre-gl.css'),content_type='text/css')
+            if 'leaflet.min.js' in u: return r.fulfill(path=str(HERE/'node_modules'/'leaflet'/'dist'/'leaflet.js'),content_type='application/javascript')
+            if 'leaflet.min.css' in u: return r.fulfill(path=str(HERE/'node_modules'/'leaflet'/'dist'/'leaflet.css'),content_type='text/css')
+            if 'arcgisonline' in u or 'tile.openstreetmap' in u or 'fonts.g' in u: return r.abort()
+            return r.continue_()
+        pg.route('**/*',route); pg.goto(T.PAGE.as_uri()); pg.wait_for_timeout(3000)
+        need(pg.evaluate("PAW.engine")=="flat" and pg.evaluate("PAW.mapok"),"flat: the flat map did not take over: "+str(pg.evaluate("PAW.engine")))
+        pt=pg.evaluate("PAW.xy('cam','1')")
+        if need(pt is not None,"flat: no camera dot"):
+            pg.mouse.click(pt[0],pt[1]); pg.wait_for_timeout(1800)
+            need(pg.evaluate("PAW.sel")=="cam:1","flat: clicking a camera dot did not open it: "+pg.evaluate("PAW.sel"))
+            pg.click('#dclose'); pg.wait_for_timeout(300)
+        need(box(pg,'#basebtn') is not None and box(pg,'.leaflet-control-zoom') is not None,"flat: map buttons missing")
+        pg.screenshot(path=str(HERE/"shot_flat.png")); b.close()
+
 if __name__=='__main__':
     for vw,vh,s in [(320,568,'p320'),(360,740,'p360'),(375,667,'p375'),(390,844,'p390'),(430,932,'p430')]: phone(vw,vh,s)
     wide(844,390,'sideways',True); wide(768,1024,'tablet',True); wide(1280,860,'desk',False)
-    wake()
+    wake(); flat()
     print('PHONE ERRORS:',bad+T.errs)

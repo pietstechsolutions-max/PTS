@@ -29,8 +29,8 @@ def open_page(p,vw,vh,phone=False):
         return r.continue_()
     pg.route('**/*',route)
     pg.goto(PAGE.as_uri()); pg.wait_for_timeout(1200)
-    try: pg.wait_for_function("window.PAW&&PAW.mapok",timeout=8000)     # the 3D map has drawn its first frame
-    except Exception: errs.append('the map did not start')
+    try: pg.wait_for_function("window.PAW&&PAW.mapok",timeout=25000)    # the 3D map has drawn its first frame (software 3D is slow)
+    except Exception: errs.append(f'the map did not start ({vw}x{vh})')
     pg.wait_for_timeout(400)
     return b,pg
 def run(vw,vh,shot,extra=None):

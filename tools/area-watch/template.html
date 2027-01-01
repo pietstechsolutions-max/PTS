@@ -182,7 +182,7 @@ body.detail-open #map .maplibregl-ctrl-top-right{right:434px}
 @media (max-width:999px){#strip{display:none}#strip2card{display:block}}
 @media (max-width:1099px) and (min-width:701px){body.detail-open #map .maplibregl-ctrl-top-right{right:2px;opacity:0;pointer-events:none}}
 @media (max-width:700px){#bar .tag0,.onair{display:none}#bar{gap:8px;top:8px;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;height:48px;padding:0 5px 0 16px}#bar .ph{margin-left:auto;padding:10px 13px}
- #panel{top:auto;bottom:0;left:0;right:0;width:100%;max-width:100%;max-height:62vh;max-height:62dvh;border-radius:24px 24px 0 0;border-bottom:0;transition:max-height .26s cubic-bezier(.2,.8,.2,1)}
+ #panel{top:auto;bottom:0;left:0;right:0;width:100%;max-width:100%;max-height:62vh;max-height:62dvh;border-radius:24px 24px 0 0;border-bottom:0;transition:max-height .26s cubic-bezier(.2,.8,.2,1),opacity .22s}
  #panel.s-full{max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px - env(safe-area-inset-top))}
  #panel.s-peek{max-height:220px}
  #scroll{padding:2px 14px 14px;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
@@ -202,9 +202,11 @@ body.detail-open #map .maplibregl-ctrl-top-right{right:434px}
  #host,#port,#allfilter{font-size:16px}
  #tagnote{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;cursor:pointer}
  #tagnote.open{display:block}
- #detail{top:auto;left:0;right:0;bottom:0;width:100%;max-width:100%;max-height:72vh;max-height:72dvh;border-radius:24px 24px 0 0;border-bottom:0;transform:translateY(40px)}
+ #detail{top:auto;left:0;right:0;bottom:0;width:100%;max-width:100%;max-height:72vh;max-height:min(72dvh,calc(100dvh - 210px));border-radius:24px 24px 0 0;border-bottom:0;transform:translateY(40px)}
  #dscroll{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
- #map .maplibregl-ctrl-top-right{top:58px;top:calc(58px + env(safe-area-inset-top))}body.detail-open #map .maplibregl-ctrl-top-right{right:2px}
+ body.detail-open #panel{opacity:0;pointer-events:none}
+ #map .maplibregl-ctrl-top-right{top:58px;top:calc(58px + env(safe-area-inset-top));display:flex;flex-direction:row-reverse;align-items:flex-start}body.detail-open #map .maplibregl-ctrl-top-right{right:2px}
+ #map .maplibregl-ctrl-top-right .maplibregl-ctrl{float:none;margin:8px 8px 0 0}#map .leaflet-top.leaflet-right{display:flex;flex-direction:row-reverse}
  #map .maplibregl-ctrl-zoom-in,#map .maplibregl-ctrl-zoom-out{display:none!important}#map .maplibregl-ctrl-group .maplibregl-ctrl-compass{border-top:0}
  #map .maplibregl-ctrl-bottom-right{bottom:auto;right:auto;left:0;top:58px;top:calc(58px + env(safe-area-inset-top))}
  #map .leaflet-top{top:58px;top:calc(58px + env(safe-area-inset-top))}body.detail-open #map .leaflet-top.leaflet-right{right:0}#map .leaflet-control-zoom{display:none}
@@ -511,7 +513,7 @@ const barB=()=>Math.round($("bar").getBoundingClientRect().bottom);
 function vis(){const W=innerWidth,Hh=innerHeight,top=barB()+16;let p;
  if(PH())p={top,left:24,right:24,bottom:Math.round(($("detail").classList.contains("open")?$("detail"):$("panel")).getBoundingClientRect().height)+20};
  else{const st=$("strip"),sb=st.hidden||st.classList.contains("min")||getComputedStyle(st).display==="none"?28:Math.round(st.getBoundingClientRect().height)+28;p={top,left:Math.round($("panel").getBoundingClientRect().right)+24,right:sel?448:72,bottom:sb}}
- if(p.left+p.right>W-80){p.left=24;p.right=24}if(p.top+p.bottom>Hh-80){p.bottom=24}return p}
+ if(p.left+p.right>W-80){p.left=24;p.right=24}if(p.top+p.bottom>Hh-70)p.bottom=Math.max(24,Hh-p.top-70);return p}
 function fit(){if(sel||(!map&&!flat))return;const pts=[].concat(...tags.map(ptsOf));
  if(flat){const p=vis();if(!pts.length)return flat.setView(HOME,10);return flat.flyToBounds(pts.length===1?[pts[0],pts[0]]:pts,{maxZoom:13,duration:.8,paddingTopLeft:[p.left,p.top],paddingBottomRight:[p.right,p.bottom]})}
  const o={padding:vis(),duration:calm?0:1800};
@@ -551,14 +553,14 @@ function showRadio(pl,tok){if(tok!==selTok||!pl||!isDefault()||!/suffolk/i.test(
 function openCam(id){const c=RC.byId[id];if(!c||(sel&&sel.k==="cam"&&sel.id===c.id))return;stopVid();sel={k:"cam",id:c.id};const tok=++selTok,still=isStill(c),poster=c.p||(still?c.u:"");showDetail();
  $("dkick").textContent="Live road camera";$("dlive").hidden=false;$("dlivetxt").textContent=still?"LIVE PICTURE":"LIVE";$("dtitle").textContent=c.n;$("dsub").textContent="Finding the town\u2026";
  const box=$("dmedia");box.className="dmedia";box.replaceChildren();
- const toStill=()=>{stopVid();box.replaceChildren();if(!poster)return;const im=el("img");im.alt=c.n;im.src=stamp(poster);box.append(im);vidT=setInterval(()=>{im.src=poster+(poster.includes("?")?"&":"?")+"t="+Date.now()},20000)};
+ const toStill=()=>{stopVid();box.replaceChildren();if(!poster)return;const im=el("img");im.alt="";im.onerror=()=>{im.style.visibility="hidden";if(tok===selTok)$("dnote").textContent="This camera is not sending a picture right now. Try another one."};im.onload=()=>{im.style.visibility=""};im.src=stamp(poster);box.append(im);vidT=setInterval(()=>{im.src=poster+(poster.includes("?")?"&":"?")+"t="+Date.now()},20000)};
  if(still){toStill();$("dnote").textContent="This camera sends a fresh picture every few seconds, not video."}
  else{const v=el("video");v.muted=true;v.autoplay=true;v.controls=true;v.playsInline=true;v.setAttribute("playsinline","");if(poster)v.poster=stamp(poster);box.append(v);vid=v;
-  const fail=()=>{if(tok!==selTok)return;toStill();$("dlivetxt").textContent="LIVE PICTURE";$("dnote").textContent=poster?"The live video is not answering right now, so this is the newest still picture. It refreshes by itself.":"This camera is not sending right now. Try another one."};
+  const fail=()=>{if(tok!==selTok)return;toStill();$("dlivetxt").textContent="LIVE PICTURE";const sv=$("dfacts").querySelector("[data-see] dd");if(sv)sv.textContent="A live picture";$("dnote").textContent=poster?"The live video is not answering right now, so this is the newest still picture. It refreshes by itself.":"This camera is not sending right now. Try another one."};
   const go=()=>{const p=v.play();if(p)p.catch(()=>{})};
   if(v.canPlayType("application/vnd.apple.mpegurl")){v.onerror=fail;v.src=c.u;go()}
   else needHls(()=>{if(vid!==v)return;if(window.Hls&&Hls.isSupported()){hlsObj=new Hls();hlsObj.on(Hls.Events.ERROR,(e,d)=>{if(d&&d.fatal)fail()});hlsObj.loadSource(c.u);hlsObj.attachMedia(v);go()}else fail()},fail)}
- const f=$("dfacts");f.replaceChildren(fact("Road",c.rt||c.n.split(/ at | @ /i)[0]),fact("Run by",OWN[c.o]||c.o||"State DOT"),fact("You are seeing",still?"A live picture":"Live video"),fact("Source","New York State 511"));
+ const f=$("dfacts");f.replaceChildren(fact("Road",c.rt||c.n.split(/ at | @ /i)[0]),fact("Run by",OWN[c.o]||c.o||"State DOT"),fact("You are seeing",still||!vid?"A live picture":"Live video"),fact("Source","New York State 511"));f.children[2].setAttribute("data-see","");
  $("dact").replaceChildren(link("Street View",gmap(c.lat,c.lon),1),link("Directions",gdir(c.lat,c.lon)),link("NY 511","https://511ny.org/"));
  showNear(c.lat,c.lon,c.id,"More live cameras close by");mark(c.lat,c.lon);
  placeOf(c.lat,c.lon).then(pl=>{if(tok!==selTok)return;$("dsub").textContent=pl?[pl.place,pl.town&&pl.town.toLowerCase()!==pl.place.toLowerCase()?pl.town:"",pl.county].filter(Boolean).join(" \u00B7 "):c.lat.toFixed(4)+", "+c.lon.toFixed(4);
@@ -791,7 +793,7 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden){hidAt=Date
 ].forEach(([t,s,u])=>{const a=el("a",null,t);a.href=u;a.target="_blank";a.rel="noopener";a.append(el("small",null,s));$("livelinks").append(a)});
 
 window.PAW={au,get sheet(){return sheetS},get recent(){return recent.length},get queue(){return q.length},get running(){return run},get channels(){return Object.keys(ACT).length},get cfg(){return cfg?cfg.systems.length:0},get hold(){return hold},get hist(){return hist.length},get road(){return RC.list.length},get cams(){return allCams.length},get liveAt(){return liveAt},get names(){return NAMES.length},get mapok(){return mapOk},get sel(){return sel?sel.k+":"+sel.id:""},get strip(){return document.querySelectorAll("#striprow .tile").length},
- get engine(){return map?"3d":flat?"flat":""},xy(k,id){if(!mapOk)return null;const c=k==="cam"?RC.byId[id]:allCams[id];if(!c)return null;const q=map?map.project([c.lon,c.lat]):flat.latLngToContainerPoint([c.lat,c.lon]);return[q.x,q.y]},open(k,id){return k==="cam"?openCam(String(id)):openLpr(Number(id))}};
+ get engine(){return map?"3d":flat?"flat":""},get gl(){return map},xy(k,id){if(!mapOk)return null;const c=k==="cam"?RC.byId[id]:allCams[id];if(!c)return null;const q=map?map.project([c.lon,c.lat]):flat.latLngToContainerPoint([c.lat,c.lon]);return[q.x,q.y]},open(k,id){return k==="cam"?openCam(String(id)):openLpr(Number(id))}};
 /* ---------- start ---------- */
 [["F","Flock"],["A","Axis"],["G","Genetec"],["M","Motorola"],["X","Other"]].forEach(([k,nm])=>{const b=chip(nm,true,null,()=>{const p=b.getAttribute("aria-pressed")==="true";b.setAttribute("aria-pressed",String(!p));(k==="X"?["X","U"]:[k]).forEach(kk=>{camOn[kk]=!p});lprFilter()});$("vendorchips").append(b)});
 {const b1=chip("Live road cameras",true,"#FFB066",()=>{RC.on=!RC.on;b1.setAttribute("aria-pressed",String(RC.on));camsDraw();stripDraw();if(!RC.on&&sel&&sel.k==="cam")closeDetail()});
