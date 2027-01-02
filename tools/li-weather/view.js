@@ -116,7 +116,7 @@ function searchBox(inp){const wrap=inp.parentNode,list=wrap.querySelector(".tlis
 /* ---------- where the words sit: just below the ocean shore, wherever the island lands on this screen ---------- */
 function onStage(W,H){const hero=$(".hero");if(!hero)return;const shore=(a,b)=>{const L=SHORE.filter(p=>p[0]>=a&&p[0]<=b).map(p=>scr(p[0],p[1])[1]);return L.length?Math.max(...L):0},col=s=>{const e=$(s);if(!e)return 0;const r=e.getBoundingClientRect(),o=$("#stage").getBoundingClientRect();return shore(lonAt(r.left-o.left),lonAt(r.right-o.left))};
  hero.style.setProperty("--isle",Math.round(Math.max(120,shore(-74.1,-71.8)+14))+"px");
- if(W>=1180){hero.style.setProperty("--l-top",Math.round(Math.max(150,col(".facts")+26))+"px");hero.style.setProperty("--c-top",Math.round(Math.max(150,col(".center")+18))+"px");hero.style.setProperty("--r-top",Math.round(Math.max(92,col(".watch")+22))+"px")}}
+ if(W>=1180){hero.style.setProperty("--l-top",Math.round(Math.max(150,col(".facts")+26))+"px");hero.style.setProperty("--c-top",Math.round(Math.max(150,col(".toprow")+16))+"px");hero.style.setProperty("--r-top",Math.round(Math.max(92,col(".watch")+22))+"px")}}
 
 /* ---------- start ---------- */
 function roads(n){return loadRoad().then(()=>{if(RC.list.length){drawDots();return findCams()}if(n<3)setTimeout(()=>roads(n+1),[2000,6000,15000][n]);else findCams()})}
