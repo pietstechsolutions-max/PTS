@@ -46,7 +46,7 @@ with sync_playwright() as p:
         g.on("console",lambda m,n=name:E.append((n,"console",m.text[:160])) if m.type=="error" and "ERR_FAILED" not in m.text and "net::" not in m.text else None)
         g.goto(base+pg_+".html");g.wait_for_timeout(5200);g.screenshot(path=str(OUT/f"{name}.png"))
         t=g.inner_text("body")
-        for w in ["Riverhead","Rain and snow","Small Craft Advisory","NY 25 at Exit","Piets Technology Solutions","Next 12 hours","7 days","Feels like","Listen live"]:
+        for w in ["Riverhead","Rain and snow","Small Craft Advisory","NY 25 at Exit","Piets Technology Solutions","Hour by hour","7 days","Built by Piets","Feels like","Listen live"]:
             if w.lower() not in t.lower():E.append((name,"missing",w))
         if g.evaluate(OUTSIDE):E.append((name,"outside",g.evaluate(OUTSIDE)))
         if g.evaluate(OVER):E.append((name,"overlap",g.evaluate(OVER)))

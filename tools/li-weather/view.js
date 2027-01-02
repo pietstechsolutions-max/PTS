@@ -31,7 +31,7 @@ function outlook(){const H=(S.hourly&&S.hourly.properties.periods)||[],now=Date.
  let gap=0,i1=i0;for(let i=i0;i<h.length&&gap<3;i++){if(wet(h[i])){i1=i;gap=0}else gap++}
  const run=h.slice(i0,i1+1),t=run.map(x=>x.x).join(" "),hasS=/snow|flurr/.test(t),hasR=/rain|shower|drizzle/.test(t),name=/freezing|sleet|ice/.test(t)?"Ice and mix":hasS&&hasR?"Rain and snow":hasS?"Snow":/thunder/.test(t)?"Storms":"Rain",pk=run.reduce((a,b)=>b.pop>a.pop?b:a,run[0]),end=i1+1<h.length?h[i1+1].t:null,d0=h[i0].t,k0=dayKey(d0);
  const head=i0===0?name+" right now":k0===key?name+" by "+hr12(d0):k0===tom?name+" tomorrow":name+" "+dowL(d0);
- return{wet:true,head,text:(i0===0?"Falling now. ":"Starts "+when(d0)+". ")+"Peak chance "+pk.pop+"%"+(end?", over "+when(end):", and it lasts past the next two days")+".",h}}
+ return{wet:true,head,text:(i0===0?"Falling now. ":"Starts "+when(d0)+". ")+"Peak chance "+pk.pop+"%"+(end?", ends "+when(end):", and it lasts past the next two days")+".",h}}
 
 /* ---------- official alerts: this town first, then the rest of the Island and the water ---------- */
 const AREA_Z="NYZ078,NYZ079,NYZ080,NYZ081,NYZ176,NYZ177,NYZ178,NYZ179,ANZ332,ANZ335,ANZ338,ANZ340,ANZ345,ANZ350,ANZ353,ANZ355";let AL=[];
@@ -50,29 +50,32 @@ function paint(){const f=nowFacts(),o=outlook(),set=(k,v)=>$$('[data-f="'+k+'"]'
  set("seen",f.at?"Measured "+hm12(f.at)+" at "+String(f.station||"the nearest station").replace(/,.*$/,""):"");set("head",o?o.head:S.err?"Weather is loading":"Live Long Island weather");set("headtext",o?o.text:"");$$("[data-g]").forEach(n=>{n.innerHTML=glyph(S.kind,S.day)});
  paintHours(f);paintDays();paintAlerts();document.body.classList.add("lit")}
 function paintHours(f){const H=((S.hourly&&S.hourly.properties.periods)||[]).filter(p=>new Date(p.endTime)>Date.now());
- $$("[data-hours]").forEach(b=>{const L=H.slice(0,+b.dataset.hours);b.replaceChildren();if(!L.length){b.append(el("p","soft","The hourly forecast is not answering. Trying again."));return}
-  const T=L.map((p,i)=>!i&&f.temp!=null?f.temp:p.temperature),lo=Math.min(...T),sp=Math.max(1,Math.max(...T)-lo),row=el("div","hrow");row.style.setProperty("--n",L.length);
+ $$("[data-hours]").forEach(b=>{const L=H.slice(HOFF,HOFF+ +b.dataset.hours);b.replaceChildren();if(!L.length){b.append(el("p","soft","The hourly forecast is not answering. Trying again."));return}
+  const T=L.map((p,i)=>!i&&!HOFF&&f.temp!=null?f.temp:p.temperature),lo=Math.min(...T),sp=Math.max(1,Math.max(...T)-lo),row=el("div","hrow");row.style.setProperty("--n",L.length);
   const NS="http://www.w3.org/2000/svg",sv=document.createElementNS(NS,"svg"),ar=document.createElementNS(NS,"path"),pa=document.createElementNS(NS,"path"),pts=T.map((t,i)=>[(i+.5)*100,86-(t-lo)/sp*50]);
   let d="M"+pts[0][0]+" "+pts[0][1].toFixed(1);for(let i=1;i<pts.length;i++){const a=pts[i-1],c=pts[i],mid=(a[0]+c[0])/2;d+=" C"+mid+" "+a[1].toFixed(1)+" "+mid+" "+c[1].toFixed(1)+" "+c[0]+" "+c[1].toFixed(1)}
   sv.setAttribute("viewBox","0 0 "+L.length*100+" 100");sv.setAttribute("preserveAspectRatio","none");sv.setAttribute("aria-hidden","true");sv.setAttribute("class","curve");ar.setAttribute("class","area");ar.setAttribute("d",d+" L"+pts[pts.length-1][0]+" 100 L"+pts[0][0]+" 100 Z");pa.setAttribute("d",d);sv.append(ar,pa);row.append(sv);
-  L.forEach((p,i)=>{const c=el("div","hour"),g=el("span","g"),pop=pp(p);g.innerHTML=glyph(kindOf(p.shortForecast),p.isDaytime);c.title=p.shortForecast;c.style.setProperty("--y",((T[i]-lo)/sp).toFixed(3));c.append(el("small",null,i?hr12(new Date(p.startTime)):"Now"),g,el("b",null,T[i]+"\u00B0"),el("em",null,pop>=10?pop+"%":""));row.append(c)});b.append(row)})}
+  L.forEach((p,i)=>{const c=el("div","hour"),g=el("span","g"),pop=pp(p),ws=parseInt(p.windSpeed,10);g.innerHTML=glyph(dryIf(kindOf(p.shortForecast),pop,45),p.isDaytime);c.title=p.shortForecast;c.style.setProperty("--y",((T[i]-lo)/sp).toFixed(3));c.append(el("small",null,i||HOFF?hr12(new Date(p.startTime)):"Now"),g,el("b",null,T[i]+"\u00B0"),el("em",null,pop>=10?pop+"%":""),el("i",null,isFinite(ws)?(ws?(p.windDirection||"")+" "+ws:"calm"):""));row.append(c)});b.append(row)})}
+let HOFF=0;const dryIf=(k,pop,min)=>(k==="rain"||k==="snow"||k==="storm")&&pop<min?"cloudy":k;
+const WORD={clear:["Clear","Sunny"],partly:["Partly cloudy","Partly sunny"],cloudy:["Cloudy","Cloudy"],rain:["Rain","Rain"],snow:["Snow","Snow"],storm:["Storms","Storms"],fog:["Fog","Fog"],wind:["Windy","Windy"]};
 function paintDays(){$$("[data-days]").forEach(b=>{b.replaceChildren();const P=(S.daily&&S.daily.properties.periods)||[],R=[];
   for(let i=0;i<P.length;i++){const p=P[i];if(p.isDaytime){const n=P[i+1];R.push({n:i?dow(new Date(p.startTime)):"Today",x:p.shortForecast,hi:p.temperature,lo:n?n.temperature:null,pop:Math.max(pp(p),n?pp(n):0),d:true});i++}else R.push({n:"Tonight",x:p.shortForecast,hi:null,lo:p.temperature,pop:pp(p),d:false})}
   if(!R.length){b.append(el("p","soft","The 7-day forecast is not answering. Trying again."));return}
   const L=R.slice(0,+b.dataset.days||7),V=L.flatMap(r=>[r.hi,r.lo]).filter(v=>v!=null),a=Math.min(...V),z=Math.max(1,Math.max(...V)-a);
-  L.forEach(r=>{const c=el("div","day"),g=el("span","g"),bar=el("span","tbar"),i=el("i"),lo=r.lo==null?r.hi:r.lo,hi=r.hi==null?r.lo:r.hi;g.innerHTML=glyph(kindOf(r.x),r.d);c.style.setProperty("--a",((lo-a)/z).toFixed(3));c.style.setProperty("--b",((hi-a)/z).toFixed(3));i.style.background="linear-gradient(var(--dir),"+tcol(lo)+","+tcol(hi)+")";bar.append(i);
-   c.append(el("b",null,r.n),g,el("em",null,r.pop>=15?r.pop+"%":""),el("span","hi",r.hi==null?"":r.hi+"\u00B0"),bar,el("span","lo",r.lo==null?"":r.lo+"\u00B0"));c.title=r.x;b.append(c)})})}
+  L.forEach(r=>{const c=el("div","day"),g=el("span","g"),bar=el("span","tbar"),i=el("i"),lo=r.lo==null?r.hi:r.lo,hi=r.hi==null?r.lo:r.hi,x=String(r.x||"").toLowerCase(),kd=dryIf(kindOf(r.x),r.pop,35),wd=kd==="rain"&&/snow/.test(x)||kd==="snow"&&/rain/.test(x)?"Rain, snow":(WORD[kd]||WORD.partly)[r.d?1:0];g.innerHTML=glyph(kd,r.d);c.style.setProperty("--a",((lo-a)/z).toFixed(3));c.style.setProperty("--b",((hi-a)/z).toFixed(3));i.style.background="linear-gradient(var(--dir),"+tcol(lo)+","+tcol(hi)+")";bar.append(i);
+   c.append(el("b",null,r.n),g,el("small",null,wd),el("em",null,r.pop>=15?r.pop+"%":""),el("span","hi",r.hi==null?"":r.hi+"\u00B0"),bar,el("span","lo",r.lo==null?"":r.lo+"\u00B0"));c.title=r.x;b.append(c)})})}
 
 /* ---------- live cameras: only ones that really send a picture; the best one plays by itself ---------- */
 /* 0 = not usable (black, or the lower part is one line smeared down), 1 = very dark, 2 = good */
 function picGrade(im){try{const c=mkCanvas(40),g=c.getContext("2d",{willReadFrequently:true});g.drawImage(im,0,0,40,40);const d=g.getImageData(0,0,40,40).data,L=(x,y)=>{const i=(y*40+x)*4;return(d[i]+d[i+1]+d[i+2])/3};let sum=0,k=0,smear=0;
  for(let y=5;y<40;y++)for(let x=0;x<40;x++){const v=L(x,y);sum+=v;if(v<24)k++}for(let y=27;y<37;y++){let df=0;for(let x=0;x<40;x++)df+=Math.abs(L(x,y)-L(x,y+1));if(df/40<1.1)smear++}
- const mean=sum/1400;if(k>1400*.9||(smear>=5&&mean>12))return 0;return mean<42?1:2}catch(e){return 2}}
-function camImg(c){return new Promise(ok=>{const src=c.p||(isStill(c)?c.u:"");if(!src)return ok(null);const go=cors=>{const im=new Image();if(cors)im.crossOrigin="anonymous";im.decoding="async";im.alt="";im.onload=()=>{const q=cors?picGrade(im):2;im.grade=q;ok(q?im:null)};im.onerror=()=>cors?go(false):ok(null);im.src=stamp(src)};go(true);setTimeout(()=>ok(null),30000)})}
+ let sh=0;for(let y=5;y<40;y++)for(let x=0;x<39;x++)sh+=Math.abs(L(x,y)-L(x+1,y));picGrade.sh=sh/1365;
+ const mean=sum/1400;if(k>1400*.9||(smear>=5&&mean>12))return 0;return mean<42?1:2}catch(e){picGrade.sh=0;return 2}}
+function camImg(c){return new Promise(ok=>{const src=c.p||(isStill(c)?c.u:"");if(!src)return ok(null);const go=cors=>{const im=new Image();if(cors)im.crossOrigin="anonymous";im.decoding="async";im.alt="";im.onload=()=>{picGrade.sh=0;const q=cors?picGrade(im):2;im.grade=q;im.sharp=picGrade.sh||0;ok(q?im:null)};im.onerror=()=>cors?go(false):ok(null);im.src=stamp(src)};go(true);setTimeout(()=>ok(null),30000)})}
 const WC={list:[],i:0,tok:0,v:null,h:null,t:0,st:0};
 function findCams(){const my=++WC.tok,box=$("[data-shot]");if(!RC.list.length){if(RC.bad&&performance.now()>26000)$$("[data-cam-n]").forEach(n=>{n.textContent="The state's road cameras are not answering. Trying again shortly."});return}
  const near=nearCams(16,40),found=[];let left=near.length,shown=false;ST.near=near.slice(0,8);drawDots();drawMarks();
- const sort=()=>found.slice().sort((a,b)=>b.im.grade-a.im.grade||a.x.d-b.x.d).slice(0,6),show=()=>{if(my!==WC.tok||shown||!found.length)return;shown=true;WC.list=sort();WC.i=0;showCam()};
+ const score=o=>o.im.sharp-o.x.d*.14,sort=()=>found.slice().sort((a,b)=>b.im.grade-a.im.grade||score(b)-score(a)).slice(0,6),show=()=>{if(my!==WC.tok||shown||!found.length)return;shown=true;WC.list=sort();WC.i=0;showCam()};
  if(!left){$$("[data-cam-n]").forEach(n=>{n.textContent="No state road camera within 40 miles of "+S.town+"."});return}
  near.forEach(x=>camImg(x.c).then(im=>{left--;if(my!==WC.tok)return;if(im){found.push({x,im});if(shown)WC.list=sort();else if(im.grade>1)show()}if(!left){if(!shown)show();if(!found.length&&box){$$("[data-cam-n]").forEach(n=>{n.textContent="No road camera near "+S.town+" is sending a picture right now."})}}}));setTimeout(show,3500)}
 function stopTile(){clearTimeout(WC.t);clearInterval(WC.st);try{if(WC.h){WC.h.destroy();WC.h=null}if(WC.v){WC.v.pause();WC.v.removeAttribute("src");WC.v.load();WC.v.remove()}}catch(e){}WC.v=null;$$("[data-shot]").forEach(b=>b.classList.remove("playing"))}
@@ -126,6 +129,7 @@ function go(){const sv=store.get("towns",null);if(Array.isArray(sv)){const g=sv.
  paintTowns();clock();setInterval(clock,15000);Radio.on(radioUI);Radio.setPlaces(S.towns.map(t=>t.n));if(!CLIENT.radio)$$(".radio").forEach(r=>r.remove());$$(".search input").forEach(searchBox);
  $$("[data-listen]").forEach(b=>{b.onclick=listen});$$("[data-layer]").forEach(b=>{b.onclick=()=>{const k=b.dataset.layer;ST.on[k]=!ST.on[k];applyLayers()}});$$(".pp").forEach(b=>{b.onclick=()=>play(!ST.playing)});
  $$(".shot .pic").forEach(b=>{b.onclick=()=>{const o=WC.list[WC.i];if(o)openCam(o.x.c.id)}});$$(".shot .next").forEach(b=>{b.onclick=()=>{if(WC.list.length){WC.i=(WC.i+1)%WC.list.length;showCam()}}});$$(".shot .prev").forEach(b=>{b.onclick=()=>{if(WC.list.length){WC.i=(WC.i+WC.list.length-1)%WC.list.length;showCam()}}});$$(".shot .again").forEach(b=>{b.onclick=()=>showCam()});
+ $$("[data-hoff]").forEach(b=>{b.onclick=()=>{HOFF=+b.dataset.hoff;$$("[data-hoff]").forEach(x=>x.setAttribute("aria-pressed",x===b));paintHours(nowFacts())}});
  $$("[data-town-focus]").forEach(b=>{b.onclick=()=>{const i=$$(".search input").find(x=>x.offsetParent);if(i){i.scrollIntoView({block:"center",behavior:"smooth"});setTimeout(()=>i.focus({preventScroll:true}),350)}}});
  $$("[data-nav]").forEach(a=>{a.addEventListener("click",()=>{const k=a.dataset.nav;if(k==="radar"){ST.on.radar=true;applyLayers();play(true)}if(k==="cams"&&!ST.on.cams){ST.on.cams=true;applyLayers()}if(k==="scanner"){if(!ST.on.areas){ST.on.areas=true;applyLayers()}const l=$("[data-listen]");if(l)setTimeout(()=>l.focus({preventScroll:true}),500)}const sh=$("#sheet");if(sh)sh.hidden=true})});
  $$("[data-soon]").forEach(b=>{b.onclick=()=>toast(b.dataset.soon+" gets built after this screen is approved.")});
