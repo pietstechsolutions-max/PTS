@@ -277,8 +277,9 @@ function article(st, clientName) {
     '<h1>' + esc(st.title) + '</h1>' +
     '<p class="when"><time datetime="' + esc(st.time) + '">' + esc(when(st.time)) + '</time>' + (nws ? ' &middot; Official bulletin for Long Island. Not written by ' + esc(clientName) + '.' : '') + '</p>' +
     '<div class="abody">' + html(st.blocks) + '</div>' +
-    (nws ? '<p class="src">Every word above is the National Weather Service&#39;s own. Only the parts for Nassau and Suffolk are shown. <a href="' + esc(st.official) + '" target="_blank" rel="noopener">See the newest one on weather.gov</a></p>' : '') +
-    '<div class="sharerow"><a class="btn go" data-fbshare target="_blank" rel="noopener" href="#">Share on Facebook</a><button class="btn ghost" type="button" data-copylink>Copy the link</button></div>' +
+    (!nws ? '' : st.url ? '<p class="src">Every word above is the National Weather Service&#39;s own. Only the parts for Nassau and Suffolk are shown. <a href="' + esc(st.official) + '" target="_blank" rel="noopener">See the newest one on weather.gov</a></p>'
+      : '<p class="src">Every word above is the National Weather Service&#39;s own. <a href="' + esc(st.official) + '" target="_blank" rel="noopener">See every warning on weather.gov</a></p>') +
+    (st.url ? '<div class="sharerow"><a class="btn go" data-fbshare target="_blank" rel="noopener" href="#">Share on Facebook</a><button class="btn ghost" type="button" data-copylink>Copy the link</button></div>' : '') +
     '</article>';
 }
 /* the short form of a story that a list needs (and the share picture) */

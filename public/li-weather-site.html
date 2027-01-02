@@ -101,10 +101,13 @@
   <div class="stage" id="radar">
     <div class="layers glass pill" role="group" aria-label="Map layers">
       <button type="button" data-layer="radar" aria-pressed="true">Radar</button>
+      <button type="button" data-layer="alerts" aria-pressed="true" style="--lc:#ff7a7c"><span class="l">Warnings</span><span class="s">Alerts</span></button>
       <button type="button" data-layer="temps" aria-pressed="true" style="--lc:#9fd8ff">Temps</button>
       <button type="button" data-layer="cams" aria-pressed="true" style="--lc:#ffffff"><span class="l">Cameras</span><span class="s">Cams</span></button>
+      <button type="button" data-layer="sat" aria-pressed="false" style="--lc:#e8f1f6"><span class="l">Satellite</span><span class="s">Sat</span></button>
       <button type="button" data-layer="areas" aria-pressed="false" style="--lc:#7fd4ff"><span class="l">Radio areas</span><span class="s">Radio</span></button>
       <button type="button" data-layer="readers" aria-pressed="false" style="--lc:#ffd95a"><span class="l">Plate readers</span><span class="s">Plates</span></button>
+      <button type="button" data-layer="reports" aria-pressed="false" style="--lc:#ffb36b"><span class="l">Storm reports</span><span class="s">Reports</span></button>
     </div>
     <div class="zoom glass" role="group" aria-label="Zoom">
       <button type="button" id="zin" aria-label="Zoom in"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg></button>
@@ -191,5 +194,6 @@
 <script src="/li-weather/lw.js" defer></script>
 <script src="/li-weather/newsfmt.js" defer></script>
 <script src="/li-weather/news.js" defer></script>
+<script src="/li-weather/layers.js" defer></script>
 </body>
 </html>

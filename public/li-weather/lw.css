@@ -519,7 +519,8 @@ body.reading .nlist .nh h2{font-size:22px}
 /* the client's own stories sit on top of the list; until the first one is posted the heading is not shown (no empty box) */
 .nsec.mine.none{display:none}
 /* the layer buttons use their short names whenever the map box is narrow, so the pill never runs over the glass beside it */
-@container (max-width:540px){.stage .layers .l{display:none}.stage .layers .s{display:inline}}
+@container (max-width:860px){.stage .layers .l{display:none}.stage .layers .s{display:inline}}
+@container (max-width:700px){.stage .layers{left:0;right:auto;max-width:100%;overflow-x:auto;scrollbar-width:none}.stage .layers::-webkit-scrollbar{display:none}}
 /* beside the News glass the map box is narrower: the radar bar sits above the Piets line instead of next to it */
 @container (max-width:640px){body.news .stage .piets .bb{display:none}body.news .stage .radar{bottom:34px;height:38px}body.news .stage .credit{max-width:100%}body.news .stage .piets{white-space:nowrap}}
 
@@ -551,3 +552,67 @@ body.reading .nlist .nh h2{font-size:22px}
   .tbl table{font-size:13px}
   .tbl th,.tbl td{padding:9px 8px}
 }
+
+
+/* ---------- the map's new live layers (warnings, storm reports, satellite): what a tap shows, and the key ---------- */
+.lkey i.sq{border-radius:3px}
+.lkey.mine>span:not([data-lk]),.lkey.mine>small{display:none}
+.lkey span.plain{color:var(--ink2);font-weight:500}
+.tipc{display:flex;flex-direction:column;gap:4px;min-width:190px;text-align:left}
+.tipc .k{font:700 10.5px/1 var(--f);letter-spacing:.11em;text-transform:uppercase;color:var(--ink2)}
+.tipc>b{font:700 15.5px/1.2 var(--f);color:#fff}
+.tipc small{font:500 12px/1.3 var(--f);color:var(--ink2)}
+.tipc p{margin:4px 0 0;font:500 13px/1.42 var(--f);color:var(--ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.tipc .tgo{align-self:flex-start;margin-top:9px;display:inline-flex;align-items:center;height:36px;padding:0 15px;border-radius:999px;font:700 13.5px/1 var(--f);color:var(--go-ink);background:linear-gradient(180deg,#a6f6cb,var(--go) 46%,#27c877);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.75),inset 0 -2px 0 rgba(0,0,0,.14)}
+.tipc .al{display:flex;align-items:center;gap:11px;width:100%;padding:8px 6px;border-radius:12px;text-align:left;color:#fff}
+.tipc .al+.al{margin-top:2px;box-shadow:0 -1px 0 var(--hair)}
+.tipc .al:hover{background:rgba(255,255,255,.09)}
+.tipc .al i{width:13px;height:13px;flex:none;border-radius:3px;background:var(--c);box-shadow:0 0 0 1.5px rgba(255,255,255,.3)}
+.tipc .al b{display:block;font:700 14px/1.2 var(--f)}
+.tipc .al small{display:block;margin-top:2px}
+.maplibregl-popup.lwcard{z-index:4}
+.maplibregl-popup.lwcard .maplibregl-popup-content{padding:12px 13px 13px;border-radius:16px;font-weight:500;pointer-events:auto}
+
+/* ---------- the app: Radar screen. The live map IS the screen; you can move it. The controls float on it. ---------- */
+.rview{position:absolute;z-index:12;inset:0;display:none;pointer-events:none}
+body.radarview .rview{display:block}
+body.radarview .scroll{display:none}
+body.radarview .phone{pointer-events:none}                 /* touches fall through to the live map */
+body.radarview .tabs,body.radarview .modal,.rview>.layers,.rview>.zoom,.rfoot>*>*,.rfoot>.rinfo{pointer-events:auto}
+body.radarview #toast{bottom:166px}
+body.radarview #map{cursor:grab}
+.layers.rlayers{--glass:rgba(4,34,42,.62);left:10px;right:10px;top:150px;max-width:none;overflow:visible;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:5px;border-radius:22px}
+.layers.rlayers button{height:34px;min-width:0;padding:0 4px;gap:6px;justify-content:center;font-size:12.5px;border-radius:17px}
+.zoom.rside{display:grid;right:10px;top:240px;border-radius:15px;--glass:rgba(4,34,42,.62)}
+.zoom.rside button{width:40px;height:38px}
+.zoom.rside svg{width:15px;height:15px}
+.rfoot{position:absolute;left:10px;right:10px;bottom:106px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.rrow{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;pointer-events:none}
+.rfoot:has(.rinfo:not([hidden])) .rrow{display:none}
+.lkey.rkey{position:relative;left:auto;right:auto;top:auto;min-width:0;max-width:min(282px,100%);padding:9px 12px 10px;gap:7px;font-size:12px;border-radius:16px}
+.rkey span{white-space:normal;line-height:1.2}
+.rkey .kt{display:flex;align-items:center;gap:6px;font:700 10px/1 var(--f);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2)}
+.rkey .kt svg{transition:transform .25s var(--ease)}
+.rkey.shut{padding:9px 12px}.rkey.shut span{display:none}.rkey.shut .kt svg{transform:rotate(180deg)}
+.onair{flex:none;margin-left:auto;display:flex;align-items:center;gap:8px;height:40px;padding:0 14px 0 5px;--glass:rgba(4,34,42,.62);font:700 13px/1 var(--f);color:#fff}
+.onair[hidden]{display:none}
+.onair .eq{display:grid;grid-template-columns:repeat(4,3px);gap:2.5px;align-items:center;justify-content:center;width:30px;height:30px;flex:none;border-radius:50%;background:#f4f9fb}
+.onair .eq i{display:block;height:5px;border-radius:2px;background:#082633}
+.onair .eq i:nth-child(2){height:12px}.onair .eq i:nth-child(3){height:9px}
+.onair.on{--glass:rgba(120,18,24,.62);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 1px rgba(255,75,78,.6)}
+.onair.on .eq{background:var(--live)}
+.onair.on .eq i{background:#fff;animation:eq 1s ease-in-out infinite}
+.onair.on .eq i:nth-child(2){animation-delay:.15s}.onair.on .eq i:nth-child(3){animation-delay:.3s}.onair.on .eq i:nth-child(4){animation-delay:.45s}
+.rinfo{--glass:rgba(4,36,44,.8);padding:13px 46px 13px 15px;border-radius:22px}
+.rinfo[hidden]{display:none}
+.rinfo .close{right:8px;top:8px;width:32px;height:32px}
+.rbar{pointer-events:none}
+.rbar .radar{position:relative;left:auto;right:auto;bottom:auto;width:100%;height:42px;padding:0 14px 0 5px;gap:10px;--glass:rgba(4,34,42,.62);pointer-events:auto}
+.rbar .radar b{display:none}
+.rbar .radar time{min-width:58px}
+.rbar .radar .ticks{flex:1;justify-content:center}
+.rbar .radar .key{margin-left:0}
+.rbar .radar .key u{width:40px}
+.mapwin .radar .ticks{display:none}
+@media (max-width:520px){.zoom.rside #zin,.zoom.rside #zout{display:none}}
+@media (max-width:359px){.layers.rlayers button{font-size:11.5px;gap:4px}.rbar .radar .key i{display:none}}

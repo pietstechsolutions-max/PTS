@@ -62,14 +62,15 @@ function copy(text, done) {
 }
 const fbUrl = u => "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(u);
 function wireArticle(root, st) {
+  $$("[data-allnews]", root).forEach(a => a.addEventListener("click", e => { if (PAGE !== "site") return; e.preventDefault(); showList(true); }));
+  if (!st.url) return;                     /* a warning opened from the map has no page of its own: nothing to share */
   const url = abs(st.url);
   $$("[data-fbshare]", root).forEach(a => { a.href = fbUrl(url); });
   $$("[data-copylink]", root).forEach(b => { b.onclick = () => copy(url, "Link copied."); });
-  $$("[data-allnews]", root).forEach(a => a.addEventListener("click", e => { if (PAGE !== "site") return; e.preventDefault(); showList(true); }));
 }
 function tools(st) {
   const box = $("#nTools"); if (!box) return;
-  if (!st || !C.ownerTools) { box.hidden = true; return; }      /* the page owner's tool: see ownerTools in client.js */
+  if (!st || !st.url || !C.ownerTools) { box.hidden = true; return; }      /* the page owner's tool: see ownerTools in client.js */
   const url = abs(st.url), post = $("#post"), ta = $("#postT"), n = $("#postN"), img = $("#postImg"), hint = $("#postHint"), mk = $("#mkPost");
   box.hidden = false; post.hidden = true; mk.hidden = false;
   const count = () => { n.textContent = ta.value.length + " characters"; ta.style.height = "auto"; ta.style.height = Math.min(520, ta.scrollHeight + 4) + "px"; };
@@ -113,6 +114,12 @@ function openStory(st, push) {
   if (PAGE === "app") return reader(st);
   showStory(st); if (push) history.pushState({ liw: st.id }, "", st.url); scrollTo({ top: 0, behavior: "smooth" });
 }
+/* opened from the map: a storm report's story (it has its own page) or a warning (it has none, so the address stays) */
+function peek(st, hasPage) {
+  if (PAGE === "app") return reader(st);
+  if (hasPage && st.url) return openStory(st, true);
+  showStory(st); scrollTo({ top: 0, behavior: "smooth" });
+}
 function close() {
   if (PAGE !== "site" || !B.classList.contains("news")) return;
   B.classList.remove("news", "reading"); delete B.dataset.story; document.title = BASE_TITLE; tools(null);
@@ -134,8 +141,10 @@ function reader(st) {
   box.innerHTML = N.article(st, C.name);
   $$("[data-allnews]", box).forEach(a => a.remove());
   const url = abs(st.url), row = $(".sharerow", box);
-  row.innerHTML = '<button class="btn go" type="button" id="rShare">Share this story</button><a class="btn ghost" href="' + esc(st.url) + '" target="_blank" rel="noopener">Open on the website</a>';
-  $("#rShare").onclick = () => { if (navigator.share) navigator.share({ title: st.title, url }).catch(() => {}); else copy(url, "Link copied."); };
+  if (row && st.url) {
+    row.innerHTML = '<button class="btn go" type="button" id="rShare">Share this story</button><a class="btn ghost" href="' + esc(st.url) + '" target="_blank" rel="noopener">Open on the website</a>';
+    $("#rShare").onclick = () => { if (navigator.share) navigator.share({ title: st.title, url }).catch(() => {}); else copy(url, "Link copied."); };
+  }
   m.hidden = false; $(".rsheet", m).scrollTop = 0;
 }
 
@@ -164,5 +173,5 @@ if (PAGE === "site") {
   addEventListener("keydown", e => { if (e.key === "Escape") closeReader(); });
   setInterval(() => { const v = $("#vnews"); if (!document.hidden && v && !v.hidden) draw(); }, 5 * 6e4);
 }
-window.LWNews = { open, close, tab, load };
+window.LWNews = { open, close, tab, load, peek };
 })();

@@ -340,6 +340,8 @@ const styleSpec = () => ({ version: 8, glyphs: "https://tiles.openfreemap.org/fo
   ] });
 function pads() {
   const vw = innerWidth, vh = innerHeight, box = $("#map").getBoundingClientRect(); let p;
+  if (appRadar()) { const f = $(".phone").getBoundingClientRect(), a = $(".rlayers"), b = $(".rfoot"), ar = a && a.getBoundingClientRect(), br = b && b.getBoundingClientRect();
+    return { top: Math.max(40, Math.round(ar && ar.height ? ar.bottom : f.top + 240) + 14), left: Math.max(8, Math.round(f.left) + 12), right: Math.max(8, Math.round(vw - f.right) + 12), bottom: Math.max(40, Math.round(vh - (br && br.height ? br.top : f.bottom - 160)) + 18) }; }
   if (PAGE === "app") { const f = $(".phone").getBoundingClientRect(), tb = $(".top").getBoundingClientRect(), w = $(".mapwin"), wh = w ? w.offsetHeight : 322; return { top: Math.max(40, Math.round(tb.bottom) - 4), left: Math.round(f.left) + 18, right: Math.round(vw - f.right) + 18, bottom: Math.max(40, Math.round(vh - (f.top + wh)) + 48) }; }
   else if (document.body.classList.contains("explore")) p = { top: 130, left: 44, right: 44, bottom: 110 };
   else if (vw < 900) p = { top: 124, left: 12, right: 12, bottom: Math.round(vh * (document.body.classList.contains("reading") ? 0.7 : 0.56)) };
@@ -347,16 +349,19 @@ function pads() {
   else { const c = $(".col").getBoundingClientRect(), d = $(".deck").getBoundingClientRect(); p = { top: 112, left: Math.max(20, Math.round(c.right) - 34), right: 26, bottom: Math.max(40, Math.round(vh - d.top) + 26) }; }
   if (p.left + p.right > box.width - 140) { p.left = 20; p.right = 20; } if (p.top + p.bottom > box.height - 110) { p.top = 70; p.bottom = 40; } return p;
 }
-const view = () => { if (PAGE !== "app") return LI; const t = cur(); return [[t.lon - 0.6, t.lat - 0.2], [t.lon + 0.6, t.lat + 0.2]]; };
+const view = () => { if (PAGE !== "app" || appRadar()) return LI; const t = cur(); return [[t.lon - 0.6, t.lat - 0.2], [t.lon + 0.6, t.lat + 0.2]]; };
 function fit(ms) { if (!map) return; try { map.fitBounds(view(), { padding: pads(), duration: ms || 0, maxZoom: 10.8 }); } catch (e) {} }
+const HANDS = ["scrollZoom", "boxZoom", "dragPan", "keyboard", "doubleClickZoom", "touchZoomRotate"];
+function hands(on) { if (!map) return; HANDS.forEach(h => { try { map[h][on ? "enable" : "disable"](); } catch (e) {} }); if (on) { try { map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation(); } catch (e) {} } }
 function initMap() {
   const box = $("#map"); if (!box || !window.maplibregl) return;
-  try { map = new maplibregl.Map({ container: box, style: styleSpec(), interactive: PAGE !== "app", bounds: view(), fitBoundsOptions: { padding: pads(), maxZoom: 10.8 }, minZoom: 6.6, maxZoom: 16.4, maxBounds: [[-78.5, 37.8], [-67.5, 44.4]], attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, cooperativeGestures: PAGE === "site", fadeDuration: 180 }); }
+  try { map = new maplibregl.Map({ container: box, style: styleSpec(), interactive: true, bounds: view(), fitBoundsOptions: { padding: pads(), maxZoom: 10.8 }, minZoom: 6.6, maxZoom: 16.4, maxBounds: [[-78.5, 37.8], [-67.5, 44.4]], attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, cooperativeGestures: PAGE === "site", fadeDuration: 180 }); }
   catch (e) { map = null; return; }
-  if (PAGE !== "app") { map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation(); }
+  map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
+  if (PAGE === "app" && !appRadar()) hands(false);        /* the app's home screen map is a picture; its Radar screen map can be moved */
   const show = () => { if (mapOK) return; mapOK = true; box.classList.add("on"); };
   map.once("idle", show); setTimeout(show, 6500);
-  map.on("load", () => { if (PAGE === "app") map.setLayoutProperty("place", "visibility", "none"); addLiveLayers(); loadRadar(); loadTemps(); mapCams(); drawPins(); });
+  map.on("load", () => { if (PAGE === "app" && !appRadar()) map.setLayoutProperty("place", "visibility", "none"); addLiveLayers(); loadRadar(); loadTemps(); mapCams(); drawPins(); });
   map.on("dragstart", () => { userMoved = true; }); map.on("zoomstart", e => { if (e.originalEvent) userMoved = true; });
   map.on("move", () => { cancelAnimationFrame(declutter.raf); declutter.raf = requestAnimationFrame(declutter); });
   let rz = 0; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (!userMoved) fit(0); declutter(); }, 200); });
@@ -366,7 +371,11 @@ const fc = f => ({ type: "FeatureCollection", features: f });
 const ringPoly = (lat, lon, km) => { const a = 1 / 110.574, b = 1 / (111.32 * Math.cos(lat * Math.PI / 180)), o = []; for (let i = 0; i <= 48; i++) { const t = i / 48 * 2 * Math.PI; o.push([lon + Math.cos(t) * km * b, lat + Math.sin(t) * km * a]); } return o; };
 const ZONE = { riverhead: "#ffd95a", pct7: "#7fd4ff", shamp: "#ff9ec4" };
 /* the app's home screen has no layer buttons: its small map always shows radar and temperatures only, whatever was picked on the website */
-const LAY = PAGE === "app" ? { radar: true, temps: true, cams: false, areas: false, readers: false } : (store.get("lay3", null) || { radar: true, temps: true, cams: true, areas: false, readers: false });
+const LAY_HOME = { radar: true, temps: true, cams: false, areas: false, readers: false, sat: false, alerts: false, reports: false };
+const LAY = PAGE === "app" ? Object.assign({}, LAY_HOME) : (store.get("lay3", null) || { radar: true, temps: true, cams: true, areas: false, readers: false });
+/* added with the Radar piece (Jan 2 2027): the live satellite picture, warning areas and storm reports. Warning areas start on. */
+if (PAGE !== "app") { if (LAY.alerts === undefined) LAY.alerts = true; if (LAY.sat === undefined) LAY.sat = false; if (LAY.reports === undefined) LAY.reports = false; }
+const appRadar = () => PAGE === "app" && document.body.classList.contains("radarview");
 function addLiveLayers() {
   map.addSource("areas", { type: "geojson", data: fc(typeof Radio === "undefined" ? [] : Object.entries(Radio.towns).map(([k, v]) => ({ type: "Feature", geometry: { type: "Polygon", coordinates: [ringPoly(v[0], v[1], 1.8)] }, properties: { n: title(k), c: ZONE[v[2][0]] || "#fff", z: (Radio.zoneOf[v[2][0]] || {}).n || "" } }))) });
   map.addLayer({ id: "areas", type: "fill", source: "areas", layout: { visibility: "none" }, paint: { "fill-color": ["get", "c"], "fill-opacity": 0.26 } });
@@ -397,7 +406,7 @@ function addLiveLayers() {
   map.on("mouseleave", "readers", () => tip.remove());
   ["camsc", "readersc"].forEach(id => { map.on("click", id, e => { const f = e.features && e.features[0]; if (!f) return; userMoved = true; map.easeTo({ center: f.geometry.coordinates, zoom: Math.min(13, map.getZoom() + 1.6), duration: 700 }); });
     map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; }); map.on("mouseleave", id, () => { map.getCanvas().style.cursor = ""; }); });
-  $$("[data-layer]").forEach(b => { const k = b.dataset.layer; b.setAttribute("aria-pressed", LAY[k] ? "true" : "false"); b.onclick = () => { LAY[k] = !LAY[k]; store.set("lay3", LAY); b.setAttribute("aria-pressed", LAY[k] ? "true" : "false"); applyLayers(k); }; });
+  $$("[data-layer]").forEach(b => { const k = b.dataset.layer; b.setAttribute("aria-pressed", LAY[k] ? "true" : "false"); b.onclick = () => { LAY[k] = !LAY[k]; store.set(PAGE === "app" ? "layApp" : "lay3", LAY); b.setAttribute("aria-pressed", LAY[k] ? "true" : "false"); applyLayers(k); }; });
   applyLayers();
 }
 let readersLoaded = false;
@@ -409,6 +418,7 @@ function applyLayers(changed) {
   if (!map || !map.getLayer("cams")) return; const vis = on => on && !COVER ? "visible" : "none";
   ["cams", "camsc", "camsn", "camnear"].forEach(i => map.setLayoutProperty(i, "visibility", vis(LAY.cams))); ["areas", "areasl", "areasn"].forEach(i => map.setLayoutProperty(i, "visibility", vis(LAY.areas))); ["readers", "readersc", "readersn"].forEach(i => map.setLayoutProperty(i, "visibility", vis(LAY.readers))); drawKey();
   $$(".tchip").forEach(e => e.classList.toggle("gone", !LAY.temps)); declutter(); showFrame(R.i);
+  if (window.LWLayers) window.LWLayers.apply(COVER, changed);
   if (LAY.readers && !readersLoaded) { readersLoaded = true; J("/li-weather/readers.json", 864e5, 1).then(a => { map.getSource("readers").setData(fc(a.map(p => ({ type: "Feature", geometry: { type: "Point", coordinates: [p[1], p[0]] }, properties: {} })))); toast(a.length + " plate readers from the public map. Spots only: they have no public live video."); }).catch(() => { readersLoaded = false; toast("The plate reader list did not load. Try again."); }); }
   if (changed === "areas" && LAY.areas) { toast("Each color is one radio area. Click a circle to hear only that area.");
     /* bring the radio areas up close so each one is big enough to click */
@@ -441,7 +451,7 @@ async function loadTemps() {
   if (chips.length < 6 && (loadTemps.tries = (loadTemps.tries || 0) + 1) <= 3) setTimeout(loadTemps, 15000); else if (chips.length >= 6) loadTemps.tries = 0;
 }
 function declutter() {
-  if (!map || !map.getSource) return; const ui = $$(".nav,.now,.deck,.newsp,.layers,.zoom,.radar,.credit,.lkey,.top,.appnow,.card,[data-page=app] .alert,[data-page=site] .live").filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()), mb = $("#map").getBoundingClientRect(), taken = [];
+  if (!map || !map.getSource) return; const ui = $$(".nav,.now,.deck,.newsp,.layers,.zoom,.radar,.credit,.lkey,.top,.appnow,.card,.onair,.rinfo,.tabs,[data-page=app] .alert,[data-page=site] .live").filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()), mb = $("#map").getBoundingClientRect(), taken = [];
   const hit = (a, b, g) => a.left < b.right + g && a.right > b.left - g && a.top < b.bottom + g && a.bottom > b.top - g;
   const tp = towns.map(t => { const p = map.project([t.lon, t.lat]); return { left: mb.left + p.x - 46, right: mb.left + p.x + 46, top: mb.top + p.y - 34, bottom: mb.top + p.y + 12 }; });
   chips.forEach(c => { const p = map.project(c.o.c), w = Math.max(54, c.e.offsetWidth), h = Math.max(38, c.e.offsetHeight), r = { left: mb.left + p.x - w / 2, right: mb.left + p.x + w / 2, top: mb.top + p.y - h - 4, bottom: mb.top + p.y - 4 };
@@ -483,7 +493,8 @@ function showFrame(i) {
 function townsChanged(moveMap) {
   drawChips(); drawCams(); drawPins(); if (initRadio.idle && haveRadio && !Radio.running) initRadio.idle(); if (haveRadio && Radio.running) Radio.setPlaces(radioPlaces());
   setT("town", cur().name); $$("[data-town]").forEach(e => e.textContent = cur().name); loadWeather();
-  if (map && PAGE === "app") fit(1000);
+  if (map && appRadar()) { const t = cur(); userMoved = true; map.easeTo({ center: [t.lon, t.lat], zoom: Math.max(map.getZoom(), 10.4), duration: 1100 }); }
+  else if (map && PAGE === "app") fit(1000);
   else if (map && moveMap) { const t = cur(), b = map.getBounds(); if (!b.contains([t.lon, t.lat])) map.easeTo({ center: [t.lon, t.lat], duration: 1100 }); }
   declutter();
 }
@@ -515,20 +526,39 @@ function initChrome() {
   const sc = $(".scroll"); if (sc) sc.addEventListener("scroll", () => { cover(sc.scrollTop > 36); cancelAnimationFrame(declutter.raf); declutter.raf = requestAnimationFrame(declutter); }, { passive: true });
   if (PAGE === "site") addEventListener("scroll", () => { const st = $(".stage"); cover(innerWidth < 900 && !!st && scrollY > st.offsetHeight * 0.8); }, { passive: true });
   const cx = $("#camX"), cm = $("#cam"); if (cx) cx.onclick = closeCam; if (cm) cm.addEventListener("click", e => { if (e.target === cm) closeCam(); });
-  $$("[data-tab]").forEach(b => b.onclick = () => { const k = b.dataset.tab, nw = window.LWNews;
-    if (k === "weather" || (k === "news" && nw)) {
+  $$("[data-tab]").forEach(b => b.onclick = () => { const k = b.dataset.tab, nw = window.LWNews, was = appRadar();
+    if (k === "weather" || (k === "radar" && $("#vradar")) || (k === "news" && nw)) {
       $$("[data-tab]").forEach(x => { x.classList.toggle("on", x === b); if (x === b) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current"); });
+      if (was && k !== "radar") window.LW.radarScreen(false);
       if (nw) nw.tab(k === "news");
+      if (k === "radar" && !was) window.LW.radarScreen(true);
       if (k === "weather") { const sc = $(".scroll"); if (sc) sc.scrollTo({ top: 0, behavior: "smooth" }); }
+      try { history.replaceState(null, "", k === "weather" ? location.pathname : "#" + k); } catch (e) {}
     } else toast(b.dataset.say || "That screen is the next piece."); });
 }
 
 /* what the News file (news.js) may use from this one */
-window.LW = { toast, explore, cover, refit() { userMoved = false; fit(700); declutter(); } };
+window.LW = { toast, explore, cover, refit() { userMoved = false; fit(700); declutter(); }, LAY, PAGE, J, el, esc, tHM, tDow, store, ALERTC, openCam, applyLayers,
+  get map() { return map; }, get town() { return cur(); },
+  moved() { userMoved = true; },
+  /* the app's Radar screen: the whole island, a map you can move, and every live layer */
+  whole() { userMoved = false; fit(800); setTimeout(declutter, 860); },
+  toTown() { if (!map) return; const t = cur(); userMoved = true; map.easeTo({ center: [t.lon, t.lat], zoom: 10.8, duration: 900 }); },
+  radarScreen(on) {
+    if (PAGE !== "app") return; document.body.classList.toggle("radarview", on);
+    Object.assign(LAY, on ? Object.assign({ radar: true, sat: false, temps: true, cams: true, areas: false, readers: false, alerts: true, reports: true }, store.get("layApp", null) || {}) : LAY_HOME);
+    $$("[data-layer]").forEach(b => b.setAttribute("aria-pressed", LAY[b.dataset.layer] ? "true" : "false"));
+    /* one radar bar: it sits in the small map window on the Weather screen and above the tabs on the Radar screen */
+    const bar = $("#radarBar"), slot = $(on ? "#rbarSlot" : ".mapwin"); if (bar && slot) slot.append(bar);
+    hands(on); if (map && map.getLayer("place")) map.setLayoutProperty("place", "visibility", on ? "visible" : "none");
+    if (on) cover(false);
+    applyLayers(); userMoved = false; fit(700); setTimeout(declutter, 760);
+  } };
 
 /* ---------- go ---------- */
 initChrome(); initFind(); initRadio(); drawChips(); setT("town", cur().name); $$("[data-town]").forEach(e => e.textContent = cur().name);
 initMap(); loadWeather(); loadCams();
+if (PAGE === "app") document.addEventListener("DOMContentLoaded", () => { const t = $('[data-tab="' + location.hash.slice(1).replace(/[^a-z]/g, "") + '"]'); if (t && t.dataset.tab !== "weather") t.click(); });
 setTimeout(() => document.body.classList.add("ready"), 2600);
 setInterval(() => { if (!document.hidden) loadWeather(); }, 5 * 6e4);
 setInterval(() => { if (!document.hidden) { loadRadar(); } }, 4 * 6e4);
