@@ -512,6 +512,8 @@ body.reading .nlist .nh h2{font-size:22px}
 body.reading .nsec.mine.none{display:none}
 /* the layer buttons use their short names whenever the map box is narrow, so the pill never runs over the glass beside it */
 @container (max-width:540px){.stage .layers .l{display:none}.stage .layers .s{display:inline}}
+/* beside the News glass the map box is narrower: the radar bar sits above the Piets line instead of next to it */
+@container (max-width:640px){body.news .stage .piets .bb{display:none}body.news .stage .radar{bottom:34px;height:38px}body.news .stage .credit{max-width:100%}body.news .stage .piets{white-space:nowrap}}
 
 /* the app: News tab */
 .vnews{padding-top:172px}
