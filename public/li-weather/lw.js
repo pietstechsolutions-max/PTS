@@ -325,7 +325,7 @@ const styleSpec = () => ({ version: 8, glyphs: "https://tiles.openfreemap.org/fo
   ] });
 function pads() {
   const vw = innerWidth, vh = innerHeight, box = $("#map").getBoundingClientRect(); let p;
-  if (PAGE === "app") p = { top: 122, left: 16, right: 16, bottom: Math.max(60, Math.round(box.height - 262)) };
+  if (PAGE === "app") p = { top: 128, left: 16, right: 16, bottom: Math.max(60, Math.round(box.height - 268)) };
   else if (document.body.classList.contains("explore")) p = { top: 130, left: 44, right: 44, bottom: 110 };
   else if (vw < 900) p = { top: 124, left: 12, right: 12, bottom: Math.round(vh * 0.56) };
   else { const c = $(".col").getBoundingClientRect(), d = $(".deck").getBoundingClientRect(); p = { top: 112, left: Math.max(20, Math.round(c.right) - 34), right: 26, bottom: Math.max(40, Math.round(vh - d.top) + 26) }; }
@@ -450,7 +450,7 @@ async function marineNow() {
 }
 function initChrome() {
   const nav = $("#nav"); let last = scrollY;
-  if (nav) { nav.classList.add("glassy"); addEventListener("scroll", () => { const y = scrollY; nav.classList.toggle("away", y > last && y > 140); last = y; }, { passive: true }); }
+  if (nav) { nav.classList.add("glassy"); addEventListener("scroll", () => { const y = scrollY; nav.classList.toggle("away", y > last && y > 140); last = y; cancelAnimationFrame(declutter.raf); declutter.raf = requestAnimationFrame(declutter); }, { passive: true }); }
   const ms = $("#msheet"), mb = $("#menuBtn"), shut = () => { if (ms) { ms.hidden = true; mb && mb.setAttribute("aria-expanded", "false"); } };
   if (mb && ms) mb.onclick = () => { ms.hidden = !ms.hidden; mb.setAttribute("aria-expanded", ms.hidden ? "false" : "true"); };
   addEventListener("keydown", e => { if (e.key === "Escape") { closeCam(); shut(); if (document.body.classList.contains("explore")) explore(false); } });

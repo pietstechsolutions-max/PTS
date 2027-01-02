@@ -213,8 +213,9 @@ body.explore .deck{transform:translateY(calc(100% + 40px));opacity:0}
 
 /* forecast deck: next hours over the week, like the board on TV */
 .dk{display:flex;align-items:center;justify-content:space-between;padding:8px 12px 4px}
-.dk h2{font:700 11.5px/1 var(--f);letter-spacing:.11em;text-transform:uppercase;color:var(--ink2)}
-.dk span{font:500 11.5px/1 var(--f);color:var(--ink3)}
+.dk{gap:14px}
+.dk h2{flex:none;white-space:nowrap;font:700 11.5px/1 var(--f);letter-spacing:.11em;text-transform:uppercase;color:var(--ink2)}
+.dk>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:500 11.5px/1.2 var(--f);color:var(--ink3)}
 .hours{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(52px,1fr);overflow-x:auto;scrollbar-width:none;padding:2px 4px 8px}
 .hours::-webkit-scrollbar,.week::-webkit-scrollbar{display:none}
 .hr{display:flex;flex-direction:column;align-items:center;gap:5px;padding:4px 0}
@@ -303,7 +304,7 @@ body.explore .deck{transform:translateY(calc(100% + 40px));opacity:0}
   .layers button{height:30px;padding:0 10px 0 8px;font-size:12.5px}
   .zoom{display:none}
   .credit .attr{display:none}
-  .now{order:1}.deck{order:2}.live{order:3}
+  [data-page=site] .now{order:1}[data-page=site] .deck{order:2}[data-page=site] .live{order:3}
   .big{font-size:96px}
   .foot{grid-template-columns:1fr;margin:0 9px 9px;padding:22px 18px 16px;gap:22px}
   .sheet{grid-template-columns:1fr;padding:10px}
@@ -322,20 +323,19 @@ body.explore .deck{transform:translateY(calc(100% + 40px));opacity:0}
 [data-page=app] #map,[data-page=app] .grade{position:absolute}
 [data-page=app] .modal,[data-page=app] #toast{position:absolute}
 [data-page=app] #toast{bottom:104px}
-.top{position:absolute;z-index:20;left:0;right:0;top:0;display:flex;flex-direction:column;gap:9px;padding:16px 12px 22px;pointer-events:none;
-  background:linear-gradient(180deg,rgba(5,30,44,.82),rgba(5,30,44,.5) 58%,rgba(5,30,44,0))}
+.top{position:absolute;z-index:20;left:0;right:0;top:0;display:flex;flex-direction:column;gap:9px;padding:16px 12px 30px;pointer-events:none;
+  background:linear-gradient(180deg,rgba(5,30,44,.9),rgba(5,30,44,.72));-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);
+  -webkit-mask-image:linear-gradient(180deg,#000 76%,transparent);mask-image:linear-gradient(180deg,#000 76%,transparent)}
 .top>*{pointer-events:auto}
-.top .find{height:44px;border-radius:999px;background:rgba(9,25,35,.5);-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%);
+.top .find{height:44px;border-radius:999px;background:rgba(255,255,255,.1);
   box-shadow:inset 0 1.5px 0 rgba(255,255,255,.45),inset 0 0 0 1px rgba(255,255,255,.08),0 14px 28px -16px rgba(1,12,19,.85)}
 .top .chips{margin:0;padding:0 2px}
-.top .chip{background:rgba(9,25,35,.5);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .top .chip.on{background:#f4f9fb}
-.top .chip.add{background:rgba(9,25,35,.28)}
-.scroll{position:absolute;z-index:10;inset:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column;gap:10px;padding:0 10px 118px;
-  -webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 104px),transparent calc(100% - 30px));mask-image:linear-gradient(180deg,#000 calc(100% - 104px),transparent calc(100% - 30px))}
+.scroll{position:absolute;z-index:10;inset:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column;gap:10px;padding:0 10px 118px}
+.phone::after{content:"";position:absolute;z-index:25;left:0;right:0;bottom:0;height:132px;pointer-events:none;background:linear-gradient(180deg,rgba(5,30,44,0),rgba(5,30,44,.9) 58%,rgba(5,30,44,.97))}
 .scroll::-webkit-scrollbar{display:none}
 .scroll>*{flex:none}
-.apptemp{position:relative;height:430px;display:flex;flex-direction:column;justify-content:flex-end;padding:0 6px 4px;pointer-events:none}
+.apptemp{position:relative;height:438px;display:flex;flex-direction:column;justify-content:flex-end;padding:0 6px 4px;pointer-events:none}
 .apptemp .head{flex-direction:column;align-items:flex-start;gap:6px}
 .apptemp .head h1{font-size:30px;text-shadow:0 2px 18px rgba(1,12,19,.7)}
 .apptemp .stamp,.apptemp .sky span{color:#f4f9fb;text-shadow:0 1px 10px rgba(1,12,19,.85)}
