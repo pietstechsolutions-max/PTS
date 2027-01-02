@@ -46,6 +46,8 @@ function person() {
   return { jar, get: (p) => call('GET', p), post: (p, b = {}, h) => call('POST', p, b, h), signIn, acceptInvite };
 }
 const daysAgo = (n) => H.day(new Date(Date.now() - n * 86400000)); // the business's own calendar day
+// Jan 2 2027: demos shut at the pause. Earlier tests leave the example clients late or paused on purpose, so a demo test first puts its client in good standing.
+const goodStanding = (email) => db.run("UPDATE users SET status = 'active', paused_at = NULL, locked_at = NULL, pause_reason = '', hold_until = '2099-12-31' WHERE email = ?", [email]);
 
 test('health and public facts; the hub starts in practice mode with example people', async () => {
   const r = await (await fetch(base + '/api/hub/health')).json();
@@ -501,6 +503,7 @@ test('the live hub refuses to run half set up, and the daily check needs its sec
 test('demo review: 24 hours, point-and-note, send, the owner decides, block shuts it at once, before and after', async () => {
   const owner = person(); await owner.signIn('office@example.com');
   const tech = person(); await tech.signIn('tech@example.com');
+  await goodStanding('sam@example.com');
   const late = person(); await late.signIn('631-555-0103'); // another client, with no demo
   const nina = (await db.get("SELECT id FROM users WHERE email = 'sam@example.com'")).id;
   const page = '<!doctype html><html><head><title>t</title></head><body><h1 id="t">Old Headline</h1><a href="other.html">x</a></body></html>';
@@ -594,6 +597,7 @@ test('demo review: 24 hours, point-and-note, send, the owner decides, block shut
 
 test('jobs 3 and 5: one step to add and share a demo; the link opens that demo with one code and nothing else; Edit It Myself waits for the owner', async () => {
   const owner = person(); await owner.signIn('office@example.com');
+  await goodStanding('demo@example.com');
   const pat = (await db.get("SELECT id FROM users WHERE email = 'demo@example.com'")).id; // a client in good standing
   const page = '<!doctype html><html><head><title>Shop</title></head><body><h1 id="h">Corner Market</h1><img id="logo" src="data:image/png;base64,iVBORw0KGgo=" alt="logo"><p>Open daily</p></body></html>';
   const made = await owner.post(`/office/clients/${pat}/demos`, { title: 'Market Site', html: page, hours: 24 });
@@ -851,6 +855,7 @@ test('demo sites (Dec 7): a whole site, every page, one link and a 6-digit code 
   const R = await import('../review.js');
   const site = R.listSites()[0]; assert.ok(site, 'a demo site is installed'); assert.ok(site.pages.length >= 2);
   const owner = person(); await owner.signIn('office@example.com');
+  await goodStanding('sam@example.com');
   const sam = (await db.get("SELECT id FROM users WHERE email = 'sam@example.com'")).id;
   assert.ok((await owner.get('/office/sites')).j.sites.some((x) => x.key === site.key), 'the office can pick it from a list');
   assert.equal((await owner.post(`/office/clients/${sam}/demos`, { site: 'no-such-site-here' })).status, 400);
@@ -892,6 +897,7 @@ test('demo sites (Dec 7): a whole site, every page, one link and a 6-digit code 
 test('upload any demo site (Dec 7): owner only, pages only through the pass, files by piece, videos play in pieces, bad names refused', async () => {
   const owner = person(); await owner.signIn('office@example.com');
   const sam = (await db.get("SELECT id FROM users WHERE email = 'sam@example.com'")).id;
+  await goodStanding('sam@example.com');
   const client = person(); await client.signIn('sam@example.com');
   assert.ok([403, 404].includes((await client.post('/office/site-uploads', { title: 'Nope' })).status), 'a client cannot upload'); assert.equal((await db.get("SELECT COUNT(*) n FROM hub_sites WHERE title = 'Nope'")).n, 0);
   assert.equal((await owner.post('/office/site-uploads', { title: '' })).status, 400, 'it needs a name');
@@ -922,4 +928,159 @@ test('upload any demo site (Dec 7): owner only, pages only through the pass, fil
   const home = await (await fetch(gate + 'index.html')).text(); assert.ok(home.includes(`<base href="/hub-files/${key}/">`) && home.includes('Fresh Bread') && home.includes('piets-rv'));
   assert.equal((await fetch(gate + 'menu.html')).status, 200); assert.equal((await fetch(gate + 'nope.html')).status, 404);
   assert.equal((await owner.post(`/office/site-uploads/${key}/file`, { path: 'late.png', data: 'AA==' })).status, 404, 'a finished site takes no more files');
+});
+
+test('Jan 2 2027: demos shut at the pause (day 14), not at the full lock (day 30): list, page, notes, passes already held, link and code; Billing and Support stay open; paying opens them again', async () => {
+  const R = await import('../review.js');
+  const owner = person(); await owner.signIn('office@example.com');
+  const made = await owner.post('/office/clients', { first_name: 'Dana', last_name: 'Reed', company: 'Example Bakery', phone: '631-555-0411', email: 'dana@example.com' });
+  assert.equal(made.status, 200, JSON.stringify(made.j)); const id = made.j.id;
+  const dana = person(); await dana.acceptInvite(made.j.invite, 'Dana-Reed-Bakery-7');
+  const page = '<!doctype html><html><head><title>Bakery</title></head><body><h1 id="h">Fresh Every Morning</h1></body></html>';
+  const one = await owner.post(`/office/clients/${id}/demos`, { title: 'Bakery Page', html: page, hours: 24 }); assert.equal(one.status, 200, JSON.stringify(one.j));
+  const site = R.listSites().find((x) => !x.uploaded); assert.ok(site, 'the built-in demo site is there');
+  const whole = await owner.post(`/office/clients/${id}/demos`, { site: site.key, hours: 24 }); assert.equal(whole.status, 200, JSON.stringify(whole.j));
+  const t = one.j.link.split('/').pop();
+  const pageOf = (pass) => fetch(`${base}/api/hub/demo-page?t=${encodeURIComponent(pass)}`);
+  const gateOf = (url) => base + url.replace('/api/hub?__p=', '/api/hub/');
+
+  // in good standing: both demos open, by sign-in and by link and code
+  let v1 = (await dana.get('/demos/' + one.j.id)).j; assert.deepEqual([v1.closed, v1.paused, v1.demo.state], [false, false, 'open']); assert.ok(v1.page);
+  let v2 = (await dana.get('/demos/' + whole.j.id)).j; assert.ok(v2.site_url);
+  const pass = v1.page; const gate = gateOf(v2.site_url);
+  assert.equal((await pageOf(pass)).status, 200); assert.equal((await fetch(gate + 'index.html')).status, 200);
+  const visitor = person(); assert.equal((await visitor.post('/auth/review/code', { t, code: one.j.code })).status, 200);
+  assert.equal((await visitor.get('/demos/' + one.j.id)).j.closed, false);
+  assert.equal((await dana.post(`/demos/${one.j.id}/notes`, { kind: 'missing', body: 'Please add our hours' })).status, 200);
+
+  // a bill goes unpaid. Day 13: late, still open. Day 14: paused, and every demo shuts the same second
+  const inv = await owner.post(`/office/clients/${id}/invoices`, { title: 'Website deposit', items: [{ what: 'Website deposit', amount: 300 }], send: true });
+  const age = async (n) => { await db.run('UPDATE invoices SET due_date = ? WHERE id = ?', [daysAgo(n), inv.j.id]); return (await (await fetch(base + '/api/hub/cron/billing')).json()); };
+  await age(13);
+  assert.deepEqual((await dana.get('/home')).j.demos.map((d) => d.state), ['open', 'open'], 'late but not paused: demos stay open');
+  assert.equal((await pageOf(pass)).status, 200);
+  assert.equal((await age(14)).paused, 1);
+  const acct = (await dana.get('/me')).j.account; assert.deepEqual([acct.paused, acct.locked, acct.days_to_lock], [true, false, 16], 'paused on day 14, the full lock is still 16 days away');
+
+  const home = (await dana.get('/home')).j;
+  assert.deepEqual(home.demos.map((d) => [d.state, d.state_name]), [['paused', 'Paused'], ['paused', 'Paused']], 'Home shows the demos as Paused, with no way in');
+  assert.deepEqual((await dana.get('/demos')).j.demos.map((d) => d.state), ['paused', 'paused']);
+  v1 = (await dana.get('/demos/' + one.j.id)).j;
+  assert.deepEqual([v1.ok, v1.closed, v1.paused, v1.demo.state, v1.page, v1.notes.length], [true, true, true, 'paused', '', 0], 'the demo screen is closed: no page pass, no notes');
+  v2 = (await dana.get('/demos/' + whole.j.id)).j; assert.deepEqual([v2.closed, v2.paused, v2.site_url], [true, true, undefined], 'a whole demo site is closed too');
+  for (const [p, b] of [['notes', { kind: 'add', body: 'Let me back in' }], ['send', {}], ['suggest', { html: page }]]) {
+    const r = await dana.post(`/demos/${one.j.id}/${p}`, b); assert.equal(r.status, 403, p); assert.match(r.j.error, /paused/);
+  }
+  assert.equal((await pageOf(pass)).status, 404, 'the page pass handed out before the pause stops working');
+  assert.equal((await fetch(gate + 'index.html')).status, 404, 'so does the 6-hour pass of a whole demo site');
+  // the link and code: the sign-in made before the pause sees the closed screen; the link and code do nothing until the bill is paid
+  const seen = (await visitor.get('/demos/' + one.j.id)).j; assert.deepEqual([seen.closed, seen.paused], [true, true]);
+  assert.equal((await visitor.post(`/demos/${one.j.id}/notes`, { kind: 'add', body: 'Still here' })).status, 403);
+  const info = (await person().get('/auth/review?t=' + t)).j; assert.deepEqual([info.open, info.paused], [false, true]);
+  const shut = await person().post('/auth/review/code', { t, code: one.j.code }); assert.equal(shut.status, 403); assert.match(shut.j.error, /paused until the bill/);
+  assert.equal((await db.get('SELECT code_tries FROM demo_links WHERE demo_id = ? AND revoked = 0', [one.j.id])).code_tries, 0, 'a refused try while paused is not counted as a wrong code');
+  // Billing and Support always stay open
+  assert.equal((await dana.get('/invoices')).status, 200); assert.equal((await dana.get('/invoices/' + inv.j.id)).status, 200);
+  assert.equal((await dana.post('/tickets', { about: 'Billing', subject: 'Paying Monday', body: 'Can you hold the demo?' })).status, 200); assert.equal((await dana.get('/tickets')).status, 200);
+  // the office still sees the demo as it is, and is told why the client cannot get in
+  const off = (await owner.get('/office/demos/' + one.j.id)).j; assert.deepEqual([off.demo.state, off.client_paused], ['open', true]);
+  assert.equal((await pageOf(off.page)).status, 200, 'the office pass still opens the page');
+  assert.equal((await owner.get(`/office/clients/${id}/demos`)).j.account_paused, true);
+  // no "closes soon" message for a demo the client cannot open
+  const c = H.config(process.env);
+  await db.run('UPDATE demos SET open_until = ?, reminded_at = NULL WHERE id = ?', [new Date(Date.now() + 2 * 3600000).toISOString(), one.j.id]);
+  await R.remindDemos(db, c); assert.equal((await db.get('SELECT reminded_at FROM demos WHERE id = ?', [one.j.id])).reminded_at, null);
+
+  // paying turns the demos back on at once, where time is left
+  await owner.post(`/office/invoices/${inv.j.id}/payment`, { amount: 300, method: 'Check', reference: '2201' });
+  assert.equal((await dana.get('/me')).j.account.paused, false);
+  v1 = (await dana.get('/demos/' + one.j.id)).j; assert.deepEqual([v1.closed, v1.paused, v1.demo.state], [false, false, 'open']); assert.equal((await pageOf(v1.page)).status, 200);
+  assert.equal((await pageOf(pass)).status, 200, 'the earlier pass works again while its own 30 minutes last');
+  assert.equal((await person().post('/auth/review/code', { t, code: one.j.code })).status, 200, 'the link and code open the demo again');
+  await R.remindDemos(db, c); assert.ok((await db.get('SELECT reminded_at FROM demos WHERE id = ?', [one.j.id])).reminded_at, 'the reminder goes out once they are back on');
+  // a pause by the office (any reason) shuts demos the same way
+  await owner.post(`/office/clients/${id}/pause`, { reason: 'contract ended' });
+  assert.deepEqual([(await dana.get('/demos/' + one.j.id)).j.closed, (await pageOf(v1.page)).status], [true, 404]);
+  await owner.post(`/office/clients/${id}/unpause`); assert.equal((await dana.get('/demos/' + one.j.id)).j.closed, false);
+});
+
+test('Jan 2 2027 security: demo site files never open as live pages on the website address: /hub-files/ and /hub-sites/ carry the one header; demo pages keep their own box', async () => {
+  const fs = await import('node:fs'); const R = await import('../review.js');
+  const owner = person(); await owner.signIn('office@example.com');
+  const st = await owner.post('/office/site-uploads', { title: 'Header Check' }); assert.equal(st.status, 200); const key = st.j.key;
+  const put = (path, text, seq = 0) => owner.post(`/office/site-uploads/${key}/file`, { path, seq, data: Buffer.from(text).toString('base64') });
+  assert.equal((await put('index.html', '<html><head><title>Header Check</title></head><body><img src="img/logo.svg"></body></html>')).status, 200);
+  assert.equal((await put('img/logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>fetch("/api/hub/office/clients")</script></svg>')).status, 200);
+  assert.equal((await put('data/feed.xml', '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><script>1</script></html>')).status, 200);
+  assert.equal((await put('css/site.css', 'body{margin:0}')).status, 200);
+  const clip = Buffer.alloc(900000, 3); for (let i = 0; i < 2; i++) assert.equal((await owner.post(`/office/site-uploads/${key}/file`, { path: 'film/clip.mp4', seq: i, data: clip.subarray(i * 450000, (i + 1) * 450000).toString('base64') })).status, 200);
+  assert.equal((await owner.post(`/office/site-uploads/${key}/done`)).status, 200);
+  // every file of an uploaded demo site, by the hub's own address and by the public /hub-files/ address, whole or in pieces
+  for (const f of ['img/logo.svg', 'data/feed.xml', 'css/site.css', 'film/clip.mp4']) {
+    for (const url of [`/api/hub/sitefile/${key}/${f}`, `/hub-files/${key}/${f}`]) {
+      const r = await fetch(base + url); assert.equal(r.status, 200, url);
+      assert.equal(r.headers.get('content-security-policy'), 'sandbox', url + ' is boxed in');
+      assert.equal(r.headers.get('x-content-type-options'), 'nosniff', url);
+    }
+  }
+  assert.match((await fetch(base + `/hub-files/${key}/img/logo.svg`)).headers.get('content-type'), /svg/, 'a picture is still a picture for the pages that use it');
+  const part = await fetch(base + `/hub-files/${key}/film/clip.mp4`, { headers: { range: 'bytes=100-199' } }); assert.equal(part.status, 206); assert.equal(part.headers.get('content-security-policy'), 'sandbox');
+  const past = await fetch(base + `/hub-files/${key}/film/clip.mp4`, { headers: { range: 'bytes=5000000-' } }); assert.equal(past.status, 416); assert.equal(past.headers.get('content-security-policy'), 'sandbox');
+  assert.equal((await fetch(base + `/hub-files/${key}/index.html`)).status, 404, 'a page still never comes as a plain file');
+  // the built-in demo sites: the website host serves them, by the rule in vercel.json (this computer's server follows the same rule)
+  const site = R.listSites().find((x) => !x.uploaded);
+  const logo = await fetch(base + `/hub-sites/${site.key}/img/piets-logo.svg`); assert.equal(logo.status, 200);
+  assert.equal(logo.headers.get('content-security-policy'), 'sandbox'); assert.match(logo.headers.get('content-type'), /svg/); assert.equal(logo.headers.get('access-control-allow-origin'), '*');
+  const rules = JSON.parse(fs.readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8')).headers;
+  for (const source of ['/hub-sites/(.*)', '/hub-files/(.*)']) {
+    const rule = rules.find((x) => x.source === source); assert.ok(rule, source + ' has a header rule on the website host');
+    assert.deepEqual(rule.headers.filter((h) => h.key.toLowerCase() === 'content-security-policy').map((h) => h.value), ['sandbox'], source);
+  }
+  assert.deepEqual(R.FILE_BOX, { 'content-security-policy': 'sandbox' });
+  // the pages themselves keep their own, stronger box (scripts run, but in an empty origin that cannot reach the hub)
+  await goodStanding('demo@example.com');
+  const made = await owner.post(`/office/clients/${(await db.get("SELECT id FROM users WHERE email = 'demo@example.com'")).id}/demos`, { site: key, hours: 24 });
+  const v = person(); await v.post('/auth/review/code', { t: made.j.link.split('/').pop(), code: made.j.code });
+  const view = (await v.get('/demos/' + made.j.id)).j; const pg = await fetch(base + view.site_url.replace('/api/hub?__p=', '/api/hub/') + 'index.html');
+  assert.equal(pg.status, 200); assert.match(pg.headers.get('content-security-policy'), /^sandbox allow-scripts; default-src 'none'/);
+});
+
+test('Jan 2 2027: the health page says if Square is connected: which settings are missing, whether Square itself accepts them, never a key or an ID', async () => {
+  // practice mode (this test run, and every preview): Square is not used
+  const r = await (await fetch(base + '/api/hub/health')).json();
+  assert.deepEqual([r.ok, r.square.connected, r.square.taking_payments, r.square.missing], [true, false, false, []]); assert.match(r.square.state, /practice mode/);
+  // live mode, against a stand-in Square on this computer (no real account is touched)
+  const http = await import('node:http'); let calls = 0; let answer = 200;
+  const fake = http.createServer((req, res) => {
+    calls++; const send = (code, j) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(j)); };
+    if (req.headers.authorization !== 'Bearer sq-secret-token') return send(401, { errors: [{ category: 'AUTHENTICATION_ERROR', code: 'UNAUTHORIZED' }] });
+    if (req.url !== '/v2/locations/LOC-SECRET-1' || answer === 404) return send(404, { errors: [{ code: 'NOT_FOUND' }] });
+    if (answer === 500) return send(500, {});
+    send(200, { location: { id: 'LOC-SECRET-1', name: 'Piets', status: 'ACTIVE', capabilities: ['CREDIT_CARD_PROCESSING', 'AUTOMATIC_TRANSFERS'], merchant_id: 'MERCHANT-SECRET' } });
+  });
+  await new Promise((ok) => fake.listen(0, '127.0.0.1', ok));
+  const env = { SQUARE_ACCESS_TOKEN: 'sq-secret-token', SQUARE_APP_ID: 'sq0idp-secret-app', SQUARE_LOCATION_ID: 'LOC-SECRET-1', SQUARE_WEBHOOK_SIGNATURE_KEY: 'hook-secret' };
+  const live = (over = {}) => ({ ...H.config(process.env), practice: false, square: { token: 'sq-secret-token', base: `http://127.0.0.1:${fake.address().port}`, location: 'LOC-SECRET-1', app: 'sq0idp-secret-app', sdk: 'x', hook: 'hook-secret', hookUrl: 'x', ...over } });
+  try {
+    await H.saveSettings(db, { square_pay: '0' }); H.squareHealthForget();
+    // nothing set, then half set: it names the settings that are missing and never asks Square
+    let s = await H.squareHealth(db, { ...H.config(process.env), practice: false, square: null }, {});
+    assert.deepEqual([s.connected, s.missing, s.mode], [false, ['SQUARE_ACCESS_TOKEN', 'SQUARE_APP_ID', 'SQUARE_LOCATION_ID'], 'live']); assert.match(s.state, /^not set up/);
+    s = await H.squareHealth(db, live({ app: '', location: '' }), { SQUARE_ACCESS_TOKEN: 'sq-secret-token' });
+    assert.deepEqual([s.connected, s.missing], [false, ['SQUARE_APP_ID', 'SQUARE_LOCATION_ID']]); assert.match(s.state, /^not finished: SQUARE_APP_ID, SQUARE_LOCATION_ID missing/); assert.equal(calls, 0);
+    // all three set and Square says yes: connected; payments are taken only once the owner's switch is on
+    s = await H.squareHealth(db, live(), env);
+    assert.deepEqual([s.connected, s.cards, s.location_active, s.bank_notices, s.pay_switch, s.taking_payments, s.missing], [true, true, true, true, false, false, []]); assert.match(s.state, /^connected/); assert.equal(calls, 1);
+    await H.saveSettings(db, { square_pay: '1' });
+    s = await H.squareHealth(db, live(), env); assert.deepEqual([s.connected, s.pay_switch, s.taking_payments], [true, true, true]);
+    assert.equal(calls, 1, 'Square is asked once, then the answer is kept for 10 minutes: the public page cannot be used to hammer Square');
+    const shown = JSON.stringify(s); for (const secret of ['sq-secret-token', 'sq0idp-secret-app', 'LOC-SECRET-1', 'hook-secret', 'MERCHANT-SECRET']) assert.equal(shown.includes(secret), false, 'the health page never shows ' + secret);
+    assert.equal('retry' in s, false);
+    // a wrong access token, a wrong location, Square down: not connected, in plain words
+    H.squareHealthForget(); s = await H.squareHealth(db, live({ token: 'sq-old-token' }), env); assert.deepEqual([s.connected, s.taking_payments], [false, false]); assert.match(s.state, /said no to the access token/);
+    H.squareHealthForget(); s = await H.squareHealth(db, live({ location: 'LOC-OTHER' }), env); assert.equal(s.connected, false); assert.match(s.state, /does not know this location/);
+    H.squareHealthForget(); answer = 500; s = await H.squareHealth(db, live(), env); assert.equal(s.connected, false); assert.match(s.state, /try again in a minute/);
+    H.squareHealthForget(); s = await H.squareHealth(db, live({ base: 'http://127.0.0.1:9' }), env); assert.equal(s.connected, false); assert.match(s.state, /did not answer in time/);
+    assert.equal((await H.squareHealth(db, live(), { ...env, SQUARE_ENV: 'sandbox' })).mode, 'sandbox (test)');
+  } finally { fake.close(); H.squareHealthForget(); await H.saveSettings(db, { square_pay: '0' }); }
 });

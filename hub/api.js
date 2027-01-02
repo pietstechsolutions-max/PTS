@@ -33,7 +33,7 @@ export async function handle(req, env = process.env) {
   const path = req.path.replace(/\/+$/, '') || '/';
   if (path === '/health') {
     if (live.length) return json(503, { ok: false, problems: live });
-    try { const db = await boot(env); const n = await db.get('SELECT COUNT(*) AS n FROM users'); return json(200, { ok: true, practice: c.practice, database: db.kind, people: n.n, cards: !!c.stripe, texts: !!c.twilio, email: !!c.smtp }); }
+    try { const db = await boot(env); const n = await db.get('SELECT COUNT(*) AS n FROM users'); return json(200, { ok: true, practice: c.practice, database: db.kind, people: n.n, cards: !!c.stripe, square: await H.squareHealth(db, c, env), texts: !!c.twilio, email: !!c.smtp }); }
     catch (e) { return json(503, { ok: false, problems: ['database: ' + e.message] }); }
   }
   if (live.length) return bad('Client sign-in is not open yet. Call or text 631-871-5957 and we will help you right now.', 503);
@@ -78,7 +78,7 @@ export async function handle(req, env = process.env) {
   if ((x = is('GET', /^\/sitefile\/([a-z0-9-]{8,80})\/(.+)$/))) {
     const f = await R.siteFile(db, x[1], x[2], req.headers.range);
     if (!f) return { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }, body: 'Not found.' };
-    const h = { 'content-type': f.mime, 'accept-ranges': 'bytes', 'access-control-allow-origin': '*', 'x-robots-tag': 'noindex', 'x-content-type-options': 'nosniff' };
+    const h = { 'content-type': f.mime, 'accept-ranges': 'bytes', 'access-control-allow-origin': '*', 'x-robots-tag': 'noindex', 'x-content-type-options': 'nosniff', ...R.FILE_BOX };
     if (f.status === 416) return { status: 416, headers: { ...h, 'content-range': `bytes */${f.total}`, 'cache-control': 'no-store' }, body: '' };
     if (f.status === 206) return { status: 206, headers: { ...h, 'content-range': `bytes ${f.start}-${f.end}/${f.total}`, 'cache-control': 'private, max-age=86400' }, body: f.body };
     return { status: 200, headers: { ...h, 'cache-control': 'public, max-age=31536000, s-maxage=31536000, immutable' }, body: f.body };
@@ -215,7 +215,7 @@ export async function handle(req, env = process.env) {
     if (is('GET', /^\/home$/)) {
       const invoices = (await H.listInvoices(db, acc.id)).filter((i) => i.state === 'open' || i.state === 'late'); const tickets = await H.listTickets(db, { userId: acc.id, openOnly: true });
       if (acct.locked) return json(200, { ok: true, account: acct, devices: [], websites: [], invoices, tickets, demos: [] });
-      return json(200, { ok: true, account: acct, devices: await H.listDevices(db, acc.id, { paused: acct.paused }), websites: await H.listWebsites(db, acc.id, { paused: acct.paused }), invoices, tickets, demos: await R.listDemos(db, acc.id, true) });
+      return json(200, { ok: true, account: acct, devices: await H.listDevices(db, acc.id, { paused: acct.paused }), websites: await H.listWebsites(db, acc.id, { paused: acct.paused }), invoices, tickets, demos: await R.listDemos(db, acc.id, true, acct.paused) });
     }
     if (is('GET', /^\/devices$/)) return acct.locked ? lockedOut() : json(200, { ok: true, locked: acct.paused, devices: await H.listDevices(db, acc.id, { paused: acct.paused }) });
     if ((x = is('POST', /^\/devices\/(\d+)\/reveal$/))) {
@@ -324,11 +324,13 @@ export async function handle(req, env = process.env) {
     if (is('POST', /^\/asks$/)) { if (!(await H.allow(db, 'asks:' + me.id, 10, 60))) return bad(`That is a lot of asks in one hour. Please call 631-871-5957.`, 429); const r = await G.ask(db, c, me, acc, body); return json(r.ok ? 200 : 400, r); }
     if (is('GET', /^\/refer$/)) return json(200, { ok: true, ...(await G.referral(db, c, acc)) });
     // demo review: look at the demo, point at things, leave notes, send them to the office
-    if (is('GET', /^\/demos$/)) return json(200, { ok: true, demos: acct.locked ? [] : await R.listDemos(db, acc.id, true) });
+    // The owner's rule (Jan 2 2027): demos shut at the pause (day 14), not at the full lock (day 30). Billing and Support stay open.
+    if (is('GET', /^\/demos$/)) return json(200, { ok: true, demos: acct.locked ? [] : await R.listDemos(db, acc.id, true, acct.paused) });
     if ((x = /^\/demos\/(\d+)(\/notes(?:\/(\d+)\/remove)?|\/send|\/suggest)?$/.exec(path))) {
       const d = await R.getDemo(db, x[1]); if (!d || d.user_id !== acc.id) return bad('Not found.', 404);
       if (acct.locked) return bad(`Your account is locked. Pay what is due and this opens again. ${A.STUCK}`, 403);
-      if (m === 'GET' && !x[2]) return json(200, await R.clientView(db, c, d));
+      if (m === 'GET' && !x[2]) return json(200, await R.clientView(db, c, d, acct.paused));
+      if (m === 'POST' && x[2] && acct.paused) return bad(`Your account is paused. Pay what is due and your demo opens again. ${A.STUCK}`, 403);
       if (m === 'POST' && x[2]) { const r = x[2] === '/send' ? await R.sendNotes(db, c, me, d) : x[2] === '/suggest' ? await R.suggest(db, c, me, d, body) : x[3] ? await R.removeNote(db, d, x[3]) : await R.addNote(db, me, d, body); return json(r.status || (r.ok ? 200 : 400), r); }
     }
     return bad('Not found.', 404);
@@ -345,7 +347,7 @@ export async function handle(req, env = process.env) {
   // demo review, office side. A tech can look; only the owner opens, blocks and decides.
   if ((x = /^\/office\/clients\/(\d+)\/demos$/.exec(path))) {
     const u = await client(x[1]); if (!u) return bad('Not found.', 404);
-    if (m === 'GET') return json(200, { ok: true, demos: await R.listDemos(db, u.id), demos_off: !!u.demos_off });
+    if (m === 'GET') return json(200, { ok: true, demos: await R.listDemos(db, u.id), demos_off: !!u.demos_off, account_paused: u.status === 'paused' });
     if (m === 'POST') {
       const no = ownerOnly(); if (no) return no; const r = await R.addDemo(db, me, u.id, body); if (!r.ok) return json(400, r);
       if (body.share === false) return json(200, r); // one step: add it and share it (the client gets one link; a reminder goes before the time runs out)

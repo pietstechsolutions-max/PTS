@@ -16,7 +16,7 @@ plus an office side for the owner and techs. Built new. It does not use the old 
 | `hub/seed.js` | Example people for practice mode only. Never runs on the live hub. |
 | `api/hub.js`, `api/hub-daily.js` | The two website functions: the hub itself, and the daily check. |
 | `hub/preview/` | Builds the click-through preview (recorded example answers, no server). |
-| `hub/test/` | 12 tests. `npm run test:hub` |
+| `hub/test/` | 24 tests. `npm run test:hub` |
 
 ## Try it on a computer
 
@@ -53,7 +53,7 @@ Under the hood:
 
 ## Late payments (the owner can change the numbers in Settings)
 
-Reminders on day 3, 7 and 12 after the due date. On day 14 the account pauses: camera and website pages lock,
+Reminders on day 3, 7 and 12 after the due date. On day 14 the account pauses: camera, website and demo pages lock,
 billing and help stay open. The moment the bill is paid (card, or a check the owner records) everything turns back on by itself.
 "Give more time" holds the pause back. Monthly plans make their own invoice once a month.
 
@@ -90,6 +90,24 @@ and sees the demo with a notes panel beside it.
 - Phone / Computer switch above the demo, client and office.
 - The client sees each note's status: Not Sent Yet, New, Doing (approved), Done, Not Doing (declined).
 - Send: an email to `HUB_NOTIFY_EMAIL` (default pietstechsolutions@gmail.com) with every note listed. A text goes too only when a texting service is set up (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`). Both are kept in Office > Settings > Sent Messages.
+
+## Demos shut at the pause (owner's rule, Jan 2 2027)
+
+- A paused account (day 14 late, or paused by the office for any reason) shuts every demo of theirs the same second. Before this, demos stayed open until the full lock on day 30.
+- What the client sees: Home lists the demo as Paused with no way in; the demo screen says "Your Demo Is Paused" with Pay Now and Support; notes, Send and Edit It Myself are refused.
+- A page pass handed out before the pause stops working at once (single pages and whole demo sites). A demo link and its 6-digit code do nothing while paused, and a refused try is not counted as a wrong code.
+- Billing and Support always stay open. Paying (card, or a check the owner records) opens the demos again where time is left.
+- The office still sees the demo as it is, with a line that says the client cannot open it while the account is paused. No "closes soon" reminder goes to a paused account.
+
+## Demo site files are never pages (Jan 2 2027)
+
+- Pictures, fonts, styles and scripts of a demo site are parts of its pages. Every one of them is sent with `Content-Security-Policy: sandbox`, so a file opened by its own address runs nothing and gets an empty origin. Files loaded by a page are not affected.
+- Uploaded sites (`/hub-files/<key>/...`): the hub sets the header (`FILE_BOX` in `review.js`). Built-in sites (`/hub-sites/<key>/...`): the website host sets it, by the rule in `vercel.json`. A test checks both, and that the demo pages keep their own box.
+
+## Is Square connected? (Jan 2 2027)
+
+- `/api/hub?__p=health` now has a `square` part: `connected` (true only when the three settings are there AND Square itself accepts the access token for that location), `state` in plain words, `missing` (the names of settings not there yet), `mode` (live or sandbox), `bank_notices` (the webhook signature key is set), `pay_switch` (the owner's "Paying in the Hub" switch) and `taking_payments` (all of it together).
+- It never shows a key, a token or an ID. Square is asked one read-only question, at most once every 10 minutes per server, with a 5 second limit.
 
 ## Wi-Fi and device logins (job 4, Dec 7 2026)
 
@@ -160,6 +178,7 @@ Without the card settings, clients still see their bills and the owner records c
 - Wi-Fi changes have never run against a real Omada or UniFi controller. `net.js` is written to the published API formats only, and practice mode touches nothing. Try one change on the owner's own site before switching it on.
 - The printed Wi-Fi sign was checked in a headless browser's print view only, not on a real printer.
 - Square payments have never run against a real or sandbox Square account. The calls are written to the shapes Square's own API lists (read through the Square connector, Dec 7 2026) and tested against a stand-in Square on this computer. The notice check is written the way Square's own SDK does it (HMAC-SHA256 of the notice address plus the body, base64); NOT CONFIRMED on a real notice.
+- The Square line on the health page was tested against a stand-in Square only. On the live site it answers for real once the Square settings are typed into the website host.
 - Whether Square allows dual pricing (card price posted, cash price as a discount): NOT CONFIRMED. Ask Square support in writing before the first real card bill.
 - The extra page rules (CSP) for Plaid (bank sign-in) and Cardinal (bank card checks) are not in Square's list; added so the box does not break. Check them in a sandbox run.
 - The backup download and the restore script were tested here only. Never run against the hosted database. Turso's own backups (by plan): NOT CONFIRMED.

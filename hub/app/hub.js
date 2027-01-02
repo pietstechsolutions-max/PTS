@@ -55,7 +55,7 @@ const head = (kicker, title, sub = '', action = '') => `<div class="head reveal"
 
 /** The late-bill steps, worded once and shown on both the Billing page and the Terms page (job 9 review: they must match). */
 export const lateSteps = (pauseDay, lockDay, reminders = []) => `<ol class="how"><li>We send friendly reminders${reminders.length ? ` on day ${reminders.join(', ')}` : ''}.</li>
-  <li>On day ${pauseDay} late, your camera and website pages in the hub pause.</li><li>On day ${lockDay} late, every hub page except Billing and Support locks, and websites or services Piets hosts for you may be switched off until the bill is paid.</li>
+  <li>On day ${pauseDay} late, your camera, website and demo pages in the hub pause.</li><li>On day ${lockDay} late, every hub page except Billing and Support locks, and websites or services Piets hosts for you may be switched off until the bill is paid.</li>
   <li>Piets never touches, switches off or removes equipment you own.</li><li>Paying turns everything back on: a card right away, a bank transfer when your bank confirms it.</li></ol>`;
 const nbPhone = (h) => h.replaceAll('631-871-5957', '<span class="nb">631-871-5957</span>').replace(/(<a [^>]*>)<span class="nb">631-871-5957<\/span>/g, '$1631-871-5957');
 // ---------- job 9: Terms and Privacy, in plain words. The numbers come from Settings, so the page always matches the rules the hub runs. ----------
@@ -64,7 +64,7 @@ function legalPage(which) { return nbPhone(legalBody(which)); }
 function legalBody(which) {
   const t = S.pub?.terms || { pause_day: 14, lock_day: 30, card_pct: 4, ach_pct: 2, ach_open: false, consent: '' };
   const sec = (h, body) => `<section class="panel reveal legal-body"><h2>${h}</h2>${body}</section>`;
-  const updated = '<p class="fine center reveal">Updated December 7, 2026. Questions? Call or text <a href="tel:' + TEL + '">631-871-5957</a>.</p>';
+  const updated = '<p class="fine center reveal">Updated ' + (which === 'privacy' ? 'December 7, 2026' : 'January 2, 2027') + '. Questions? Call or text <a href="tel:' + TEL + '">631-871-5957</a>.</p>';
   if (which === 'privacy') return head('Privacy', 'How We Keep Your Information', 'Piets Technology Solutions Inc runs this client hub. This page says what we keep, why, and who helps us run it.')
     + sec('What We Keep', `<ul class="how dots"><li>Your name, business name, town, mobile number and email.</li><li>The systems we installed or run for you: cameras, Wi-Fi, door access, websites, and their status.</li>
       <li>Device logins and Wi-Fi passwords, only if you say yes on your Account page. They are scrambled, they show only after a quick code, and every look is logged.</li>
@@ -122,10 +122,10 @@ function signInScreen(error = '') {
       ? `<form data-do="review-code" class="panel reveal"><h2>Hi ${esc(s.welcome)}. Your Demo Is Ready.</h2><p class="center">${esc(s.title)}</p>
           <label class="f"><span>Your 6-Digit Code</span><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" required placeholder="123456" autofocus></label>
           ${errBox(error)}<button class="btn wide">Open My Demo</button><p class="hint center">Piets sent the code with this link. No password needed.</p></form>`
-      : `<div class="panel reveal"><h2>Hi ${esc(s.welcome)}.</h2><p>${esc(s.title)} is not open right now. Call or text us and we open it for you.</p>${errBox(error)}<div class="actions"><a class="btn" href="tel:+16318715957">Call 631-871-5957</a></div></div>`;
+      : `<div class="panel reveal"><h2>Hi ${esc(s.welcome)}.</h2><p>${esc(s.title)} ${s.paused ? 'is paused until the bill on this account is paid. Sign in to your Client Hub to pay, and it opens again.' : 'is not open right now. Call or text us and we open it for you.'}</p>${errBox(error)}<div class="actions">${s.paused ? `<button type="button" class="btn" data-act="to-signin">Sign In to Pay</button>` : ''}<a class="btn ${s.paused ? 'ghost' : ''}" href="tel:+16318715957">Call 631-871-5957</a></div></div>`;
   } else if (s.step === 'review') {
     form = !s.sent_to
-      ? `<div class="panel reveal"><h2>Hi ${esc(s.welcome)}. Your Demo Is Ready.</h2><p>${esc(s.title)}. ${s.open ? 'We send one code to open it. No password needed.' : 'It is not open right now. Call or text us and we open it for you.'}</p>${s.open ? waysButtons(s.ways || [], 'review-send') : ''}${errBox(error)}</div>`
+      ? `<div class="panel reveal"><h2>Hi ${esc(s.welcome)}. Your Demo Is Ready.</h2><p>${esc(s.title)}. ${s.open ? 'We send one code to open it. No password needed.' : s.paused ? 'It is paused until the bill on this account is paid. Sign in to your Client Hub to pay, and it opens again.' : 'It is not open right now. Call or text us and we open it for you.'}</p>${s.open ? waysButtons(s.ways || [], 'review-send') : s.paused ? `<div class="actions"><button type="button" class="btn" data-act="to-signin">Sign In to Pay</button><a class="btn ghost" href="tel:+16318715957">Call 631-871-5957</a></div>` : ''}${errBox(error)}</div>`
       : `<form data-do="review" class="panel reveal"><h2>Enter Your Code</h2><p class="center">We sent it to <strong>${esc(s.sent_to)}</strong>.</p>${codeBox(s)}${errBox(error)}<button class="btn wide">Open My Demo</button>
           <p class="hint center">No code? <a href="#" data-act="review-again">Send it another way</a>.</p></form>`;
   } else if (s.step === 'welcome') {
@@ -516,7 +516,7 @@ async function route() {
   if (p.startsWith('/practice-pay/')) return mount(await practicePayScreen(p.split('/')[2]));
   if ((m = /^\/review\/([\w-]{20,40})$/.exec(p))) { // a demo shared by link: one code, then that demo
     if (S.me && S.me.review_demo) return go('/demo/' + S.me.review_demo, true);
-    if (S.signin.review !== m[1]) { const r = await api('/auth/review?t=' + m[1]); S.signin = r.ok ? { id: '', step: 'review', review: m[1], welcome: r.first_name, title: r.title, open: r.open, ways: r.ways, code: !!r.code } : { id: '', step: 'login' }; if (!r.ok) return mount(signInScreen(r.error)); }
+    if (S.signin.review !== m[1]) { const r = await api('/auth/review?t=' + m[1]); S.signin = r.ok ? { id: '', step: 'review', review: m[1], welcome: r.first_name, title: r.title, open: r.open, paused: !!r.paused, ways: r.ways, code: !!r.code } : { id: '', step: 'login' }; if (!r.ok) return mount(signInScreen(r.error)); }
     return mount(signInScreen());
   }
   if (S.me && S.me.review_demo) { const want = '/demo/' + S.me.review_demo; if (p !== want) return go(want, true); }
@@ -587,6 +587,7 @@ const ACT = {
   async 'demo-as'(el) { hush(); const r = await demoSignIn(el.dataset.as); if (!r.ok) return toast(r.error); go(el.dataset.as === 'office' ? '/office' : '/', true); },
   restart() { S.signin = { id: S.signin.id, step: 'login' }; go('/', true); },
   forgot() { Object.assign(S.signin, { step: 'reset', practice_code: '' }); mount(signInScreen()); },
+  'to-signin'() { S.signin = { id: '', step: 'login' }; go('/', true); }, // from a demo link that is paused: the normal sign-in, so they can pay
   'other-way'() { Object.assign(S.signin, { sent_to: '', practice_code: '' }); mount(signInScreen()); },
   async 'send-code'(el) { el.disabled = true; const r = await api('/auth/code/send', { channel: el.dataset.channel }); el.disabled = false; if (!r.ok) return mount(signInScreen(r.error)); Object.assign(S.signin, { sent_to: r.sent_to, practice_code: r.practice_code || '' }); mount(signInScreen()); },
   async 'welcome-send'(el) { el.disabled = true; const r = await api('/auth/invite', { t: S.signin.invite, channel: el.dataset.channel }); el.disabled = false; if (!r.ok) return mount(signInScreen(r.error)); Object.assign(S.signin, { step: 'newpw', sent_to: r.sent_to, practice_code: r.practice_code || '' }); mount(signInScreen()); },

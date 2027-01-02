@@ -586,6 +586,35 @@ export async function stripeEvent(db, c, rawBody, signature) {
   return event.type;
 }
 
+// ---------- the health page: is Square really connected? (Jan 2 2027) ----------
+// Never a key, a token or an ID: only which settings are there, and whether Square itself says yes to them. Square is asked one
+// read-only question (does this access token know this location?), at most once every 10 minutes per server, with a 5 second limit,
+// so the public health page can neither hang nor be used to hammer Square.
+export const SQUARE_NEEDS = ['SQUARE_ACCESS_TOKEN', 'SQUARE_APP_ID', 'SQUARE_LOCATION_ID'];
+let squareAsked = { key: '', until: 0, answer: null };
+async function askSquare(c) {
+  try {
+    const r = await fetch(`${c.square.base}/v2/locations/${encodeURIComponent(c.square.location)}`, { headers: { authorization: 'Bearer ' + c.square.token, accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.location) return { connected: true, state: 'connected: Square accepts the access token and knows the location', cards: (j.location.capabilities || []).includes('CREDIT_CARD_PROCESSING'), location_active: j.location.status === 'ACTIVE' };
+    if (r.status === 401) return { connected: false, state: 'Square said no to the access token (wrong, replaced, or a test token on the live setting)' };
+    if (r.status === 403 || r.status === 404 || r.status === 400) return { connected: false, state: 'Square does not know this location for this access token (check SQUARE_LOCATION_ID)' };
+    return { connected: false, state: 'Square answered ' + r.status + ', try again in a minute', retry: true };
+  } catch { return { connected: false, state: 'Square did not answer in time, try again in a minute', retry: true }; }
+}
+export async function squareHealth(db, c, env = process.env) {
+  const s = await settings(db); const missing = SQUARE_NEEDS.filter((k) => !env[k]);
+  const out = { connected: false, state: '', missing, mode: env.SQUARE_ENV === 'sandbox' ? 'sandbox (test)' : 'live', bank_notices: !!env.SQUARE_WEBHOOK_SIGNATURE_KEY, pay_switch: s.square_pay === '1', taking_payments: false };
+  if (c.practice) return { ...out, missing: [], state: 'practice mode: example data, Square is not used and nothing is charged' };
+  if (missing.length === SQUARE_NEEDS.length) return { ...out, state: 'not set up: no Square settings on the website host' };
+  if (missing.length || !c.square) return { ...out, state: 'not finished: ' + (missing.join(', ') || 'SQUARE_ACCESS_TOKEN') + ' missing' };
+  const key = sha([c.square.base, c.square.token, c.square.location].join('|')); // a fingerprint only, to notice a changed setting
+  if (squareAsked.key !== key || squareAsked.until < Date.now()) { const answer = await askSquare(c); squareAsked = { key, until: Date.now() + (answer.retry ? 60000 : 600000), answer }; }
+  const { retry, ...answer } = squareAsked.answer;
+  return { ...out, ...answer, taking_payments: answer.connected && payWay(c, s) === 'square' };
+}
+export function squareHealthForget() { squareAsked = { key: '', until: 0, answer: null }; } // tests only
+
 // ---------- late payments: remind, pause, switch back on ----------
 export async function rules(db) {
   const s = await settings(db); const pauseDay = Math.max(1, parseInt(s.pause_day, 10) || 14);

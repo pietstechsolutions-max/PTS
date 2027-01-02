@@ -12,7 +12,7 @@ import { now, log, tell, tellOffice, notifyOwner } from './core.js';
 export const NOTE_KINDS = { spot: 'Page Note', add: 'Add', change: 'Change', missing: 'Missing' };
 export const WHATS = ['Text', 'Picture', 'Color or Background', 'Layout', 'Something Else'];
 export const NOTE_STATES = { new: 'New', approved: 'Approved', declined: 'Declined', done: 'Done' };
-export const STATE_NAME = { open: 'Open', closed: 'Not Open Yet', ended: 'Time Is Up', blocked: 'Blocked' };
+export const STATE_NAME = { open: 'Open', closed: 'Not Open Yet', ended: 'Time Is Up', blocked: 'Blocked', paused: 'Paused' };
 export const MAX_HTML = 3000000;
 const MAX_NOTES = 200;
 const clip = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -23,6 +23,11 @@ export function demoState(d, at = Date.now()) {
   if (!d.open_until) return 'closed';
   return new Date(d.open_until).getTime() > at ? 'open' : 'ended';
 }
+/** The owner's rule (Jan 2 2027): a paused account shuts every demo of theirs the same second it pauses (day 14 late, or paused by the office),
+ *  like a block. Billing and Support stay open, and paying opens the demos again where time is left. The office always sees the demo's own state. */
+export async function accountPaused(db, userId) { const u = await db.get('SELECT status, archived FROM users WHERE id = ?', [Number(userId)]); return !u || !!u.archived || u.status === 'paused'; }
+/** What the CLIENT sees of a demo's state: an open demo of a paused account reads Paused. */
+const pausedFace = (m, paused) => (paused && m.state === 'open' ? { ...m, state: 'paused', state_name: STATE_NAME.paused } : m);
 const meta = (d, more = {}) => ({ id: d.id, user_id: d.user_id, title: d.title, version: d.version, state: demoState(d), state_name: STATE_NAME[demoState(d)],
   open_until: d.open_until, blocked: !!d.blocked, sent_at: d.sent_at, has_next: !!d.next_html, next_note: d.next_note, next_at: d.next_at, site: d.site || '', seen_at: d.seen_at || null, created_at: d.created_at, ...more });
 const forClient = (m) => { const { has_next, next_note, next_at, user_id, seen_at, ...rest } = m; return rest; }; // the client never learns that a new version is waiting
@@ -33,12 +38,12 @@ export const clientStatus = (n, sentAt) => n.state === 'done' ? 'Done' : n.state
 
 export const getDemo = (db, id) => db.get('SELECT * FROM demos WHERE id = ? AND archived = 0', [Number(id)]);
 export async function demoNotes(db, demoId) { return (await db.all("SELECT * FROM demo_notes WHERE demo_id = ? AND state != 'removed' ORDER BY id", [demoId])).map(noteOut); }
-export async function listDemos(db, userId, client = false) {
+export async function listDemos(db, userId, client = false, paused = false) {
   const out = [];
   for (const d of await db.all('SELECT * FROM demos WHERE user_id = ? AND archived = 0 ORDER BY id DESC', [userId])) {
     const n = await db.get("SELECT COUNT(*) AS n, SUM(CASE WHEN state = 'new' AND created_at <= ? THEN 1 ELSE 0 END) AS fresh FROM demo_notes WHERE demo_id = ? AND state != 'removed'", [d.sent_at || '', d.id]); // new = sent and not decided yet
     const m = meta(d, { notes: n.n || 0, notes_new: n.fresh || 0 });
-    out.push(client ? forClient(m) : m);
+    out.push(client ? pausedFace(forClient(m), paused) : m);
   }
   return out;
 }
@@ -88,6 +93,11 @@ export function framed(html) {
   const at = h.toLowerCase().lastIndexOf('</body>'); const tail = mark(AGENT + EDITOR);
   return at >= 0 ? h.slice(0, at) + tail + h.slice(at) : h + tail;
 }
+/** Demo site files (pictures, fonts, styles, scripts) are parts of a demo's pages, never pages of their own. This one header boxes in a file
+ *  that is opened by its own address (a .svg or .xml file can carry script): it runs nothing and gets an empty origin, so it can never act
+ *  as the person signed in to the hub. Files loaded BY a page (img, style, font, script) are not touched by it. Sent on /hub-files/ here and
+ *  set for /hub-sites/ and /hub-files/ in vercel.json (Jan 2 2027). */
+export const FILE_BOX = { 'content-security-policy': 'sandbox' };
 export const PAGE_HEADERS = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex',
   // boxed in: its own empty origin (it can never read the hub's sign-in), no network except pictures and fonts, no forms, no pop-ups
   'content-security-policy': "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https:; font-src data: https:; media-src data: https:" };
@@ -103,7 +113,7 @@ export async function pageFor(db, c, pass) {
   const want = sign(c, `${m[1]}.${m[2]}.${m[3]}.${m[4]}`);
   if (!crypto.timingSafeEqual(Buffer.from(want), Buffer.from(m[5]))) return null;
   const d = await getDemo(db, m[1]); if (!d) return null;
-  if (m[2] === 'c' && (m[3] !== 'now' || demoState(d) !== 'open')) return null; // a block or the end of the time shuts the page at once
+  if (m[2] === 'c' && (m[3] !== 'now' || demoState(d) !== 'open' || await accountPaused(db, d.user_id))) return null; // a block, the end of the time or a paused account shuts the page at once
   const sug = m[3][0] === 's' ? await db.get('SELECT html FROM demo_suggestions WHERE id = ? AND demo_id = ?', [Number(m[3].slice(1)), d.id]) : null;
   if (m[3][0] === 's' && m[2] !== 'o') return null;
   const html = m[3] === 'next' ? d.next_html : sug ? sug.html : m[3] === 'now' ? d.html : '';
@@ -243,7 +253,7 @@ export async function sitePage(db, c, pass, file, origin) {
   const want = sign(c, `${m[1]}.${m[2]}.site.${m[3]}`);
   if (!crypto.timingSafeEqual(Buffer.from(want), Buffer.from(m[4]))) return null;
   const d = await getDemo(db, m[1]); if (!d || !d.site) return null;
-  if (m[2] === 'c' && demoState(d) !== 'open') return null; // a block or the end of the time shuts every page at once
+  if (m[2] === 'c' && (demoState(d) !== 'open' || await accountPaused(db, d.user_id))) return null; // a block, the end of the time or a paused account shuts every page at once
   const site = siteOf(d.site); if (!site) return null;
   const f = String(file || site.start || 'index.html');
   if (!siteFiles(site).includes(f)) return null; // only the site's own pages, by name
@@ -349,17 +359,17 @@ export async function officeView(db, c, d) {
   const u = await db.get('SELECT id, first_name, last_name, company, phone, email FROM users WHERE id = ?', [d.user_id]);
   const sugs = (await db.all('SELECT s.id, s.state, s.note, s.created_at, u.first_name, u.last_name FROM demo_suggestions s LEFT JOIN users u ON u.id = s.by_id WHERE s.demo_id = ? ORDER BY s.id DESC LIMIT 10', [d.id]))
     .map((x) => ({ id: x.id, state: x.state, note: x.note, created_at: x.created_at, by: `${x.first_name || ''} ${x.last_name || ''}`.trim(), page: pagePass(c, d, 'o', 's' + x.id) }));
-  return { ok: true, demo: meta(d), client: u, suggestions: sugs, notes: (await demoNotes(db, d.id)).map((n) => ({ ...n, sent: !!(d.sent_at && n.created_at <= d.sent_at) })), page: d.site ? '' : pagePass(c, d, 'o', 'now'), next_page: d.next_html ? pagePass(c, d, 'o', 'next') : '', ...(d.site ? siteInfo(c, d, 'o') : {}), has_code: !!(await db.get('SELECT id FROM demo_links WHERE demo_id = ? AND revoked = 0 AND code_hash != ?', [d.id, ''])), kinds: NOTE_KINDS, whats: WHATS };
+  return { ok: true, demo: meta(d), client: u, client_paused: await accountPaused(db, d.user_id), suggestions: sugs, notes: (await demoNotes(db, d.id)).map((n) => ({ ...n, sent: !!(d.sent_at && n.created_at <= d.sent_at) })), page: d.site ? '' : pagePass(c, d, 'o', 'now'), next_page: d.next_html ? pagePass(c, d, 'o', 'next') : '', ...(d.site ? siteInfo(c, d, 'o') : {}), has_code: !!(await db.get('SELECT id FROM demo_links WHERE demo_id = ? AND revoked = 0 AND code_hash != ?', [d.id, ''])), kinds: NOTE_KINDS, whats: WHATS };
 }
 
 // ---------- the client ----------
 const CLOSED = 'This review is closed. Call or text 631-871-5957.';
-export async function clientView(db, c, d) {
-  const open = demoState(d) === 'open';
+export async function clientView(db, c, d, paused = false) {
+  const open = demoState(d) === 'open' && !paused; // a paused account: closed, no page pass, no notes, until the bill is paid
   if (open) await db.run('UPDATE demos SET seen_at = ? WHERE id = ?', [now(), d.id]); // the office sees when the client last looked
   const notes = open ? (await demoNotes(db, d.id)).map((n) => ({ id: n.id, kind: n.kind, kind_name: n.kind_name, what: n.what, spot: n.spot, excerpt: n.excerpt, body: n.body, created_at: n.created_at, status: clientStatus(n, d.sent_at), mine: n.state === 'new' && !(d.sent_at && n.created_at <= d.sent_at) })) : [];
   const mine = (await db.get("SELECT COUNT(*) AS n FROM demo_suggestions WHERE demo_id = ? AND state = 'new'", [d.id])).n;
-  return { ok: true, demo: forClient(meta(d)), closed: !open, notes, page: open && !d.site ? pagePass(c, d, 'c', 'now') : '', ...(open && d.site ? siteInfo(c, d, 'c') : {}), kinds: NOTE_KINDS, whats: WHATS, my_versions: mine };
+  return { ok: true, demo: pausedFace(forClient(meta(d)), paused), closed: !open, paused: !!paused, notes, page: open && !d.site ? pagePass(c, d, 'c', 'now') : '', ...(open && d.site ? siteInfo(c, d, 'c') : {}), kinds: NOTE_KINDS, whats: WHATS, my_versions: mine };
 }
 export async function addNote(db, user, d, b) {
   if (demoState(d) !== 'open') return { ok: false, status: 403, error: CLOSED };
@@ -422,8 +432,9 @@ export async function remindDemos(db, c) {
   const soon = new Date(Date.now() + 3 * 3600000).toISOString(); const t = now();
   let n = 0;
   for (const d of await db.all('SELECT * FROM demos WHERE archived = 0 AND blocked = 0 AND reminded_at IS NULL AND open_until > ? AND open_until <= ?', [t, soon])) {
-    await db.run('UPDATE demos SET reminded_at = ? WHERE id = ?', [t, d.id]);
     const u = await db.get('SELECT * FROM users WHERE id = ?', [d.user_id]);
+    if (u && u.status === 'paused') continue; // a paused account cannot open its demos: no "closes soon" message (it goes out if they pay while time is left)
+    await db.run('UPDATE demos SET reminded_at = ? WHERE id = ?', [t, d.id]);
     const left = Math.max(1, Math.round((new Date(d.open_until).getTime() - Date.now()) / 3600000));
     if (u) { await tell(db, c, u, 'Your demo closes soon', `${c.name}: your demo "${d.title}" closes in about ${left} hour${left === 1 ? '' : 's'}. Any notes or changes? Add them now: ${c.base}/hub/demo/${d.id}`, 'demo'); n++; }
   }

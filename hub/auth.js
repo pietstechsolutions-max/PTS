@@ -290,12 +290,16 @@ export async function inviteSend(db, c, t, channel) {
 
 // ---------- a demo shared by link: one code, then that demo and nothing else. No password. ----------
 const REVIEW_GONE = `This demo link is closed or used up. ${STUCK}`;
+// A paused account shuts its demos the same second it pauses (the owner's rule, Jan 2 2027). The link and code do nothing until the bill is paid.
+const REVIEW_PAUSED = `This demo is paused until the bill on this account is paid. Sign in to your Client Hub to pay. ${STUCK}`;
+const linkPaused = (L) => L.u.status === 'paused';
 export async function reviewInfo(db, c, t) {
   const L = await linkDemo(db, c, t); if (!L) return no(REVIEW_GONE, 404);
-  return { ok: true, title: L.d.title, first_name: L.u.first_name, open: demoState(L.d) === 'open', code: !!L.row.code_hash, ways: waysFor(c, L.u) };
+  return { ok: true, title: L.d.title, first_name: L.u.first_name, open: demoState(L.d) === 'open' && !linkPaused(L), paused: linkPaused(L), code: !!L.row.code_hash, ways: waysFor(c, L.u) };
 }
 export async function reviewSend(db, c, t, channel) {
   const L = await linkDemo(db, c, t); if (!L) return no(REVIEW_GONE, 404);
+  if (linkPaused(L)) return no(REVIEW_PAUSED, 403);
   if (demoState(L.d) !== 'open') return no(`This demo is not open right now. ${STUCK}`, 403);
   const pending = await makePending(db, c, L.u.id, 'review', String(L.d.id));
   return { ...(await sendCode(db, c, L.u, channel, 'review')), pending };
@@ -303,6 +307,7 @@ export async function reviewSend(db, c, t, channel) {
 /** Dec 7 2026: the owner sends the link and a 6-digit code himself. Five wrong tries and that link stops working (the office makes a new one). */
 export async function reviewCode(db, c, { t, code, ua }) {
   const L = await linkDemo(db, c, t); if (!L || !L.row.code_hash) return no(REVIEW_GONE, 404);
+  if (linkPaused(L)) return no(REVIEW_PAUSED, 403);
   if (demoState(L.d) !== 'open') return no(`This demo is not open right now. ${STUCK}`, 403);
   if (L.row.code_tries >= 5) return no(`Too many wrong codes. Ask Piets for a new link and code. ${STUCK}`, 429);
   const typed = String(code || '').replace(/\D/g, '');

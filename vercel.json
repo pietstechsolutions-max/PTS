@@ -98,6 +98,10 @@
       "source": "/hub-sites/(.*)",
       "headers": [
         {
+          "key": "Content-Security-Policy",
+          "value": "sandbox"
+        },
+        {
           "key": "Access-Control-Allow-Origin",
           "value": "*"
         },
@@ -108,6 +112,15 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=86400"
+        }
+      ]
+    },
+    {
+      "source": "/hub-files/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "sandbox"
         }
       ]
     }
