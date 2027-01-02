@@ -65,7 +65,7 @@ function alertStory(a) {
   const read = t => (N ? N.blocksOf(String(t).split("\n")) : [{ t: "p", x: String(t) }]), blocks = read(a.desc);
   if (a.todo) { blocks.push({ t: "s", x: "What to do" }); read(a.todo).forEach(b => blocks.push(b)); }
   if (a.area) blocks.unshift({ t: "p", x: "For " + a.area.replace(/;\s*/g, ", ") + "." });
-  return { id: "alert", src: "nws", kind: "ALERT", label: a.ev, by: "National Weather Service", time: a.sent, title: a.head || a.ev, teaser: "", blocks, url: "", official: "https://www.weather.gov/okx/" };
+  return { id: "alert", src: "nws", kind: "ALERT", label: a.ev, by: "National Weather Service", time: a.sent, title: a.ev + (a.end && N ? " until " + N.when(a.end) : ""), teaser: "", blocks, url: "", official: "https://www.weather.gov/okx/" };
 }
 
 /* ---------- storm reports: the spots from the News list ---------- */
@@ -91,7 +91,7 @@ function build() {
   map.addSource("goes", { type: "raster", tiles: [GIBS + "default" + SET + "{z}/{y}/{x}.png"], tileSize: 256, minzoom: 3, maxzoom: 7, attribution: "NASA GIBS, NOAA GOES-East" });
   map.addLayer({ id: "goes", type: "raster", source: "goes", layout: { visibility: "none" }, paint: { "raster-opacity": 0.86, "raster-fade-duration": 300, "raster-resampling": "linear" } }, "roads");
   map.addSource("alerts", { type: "geojson", data: fc([]) });
-  map.addLayer({ id: "alerts", type: "fill", source: "alerts", layout: { visibility: "none" }, paint: { "fill-color": ["get", "c"], "fill-opacity": ["case", ["get", "sea"], 0.2, 0.3] } }, "roads");
+  map.addLayer({ id: "alerts", type: "fill", source: "alerts", layout: { visibility: "none" }, paint: { "fill-color": ["get", "c"], "fill-opacity": ["case", ["get", "sea"], 0.15, 0.3] } }, "roads");
   map.addLayer({ id: "alertsl", type: "line", source: "alerts", layout: { visibility: "none", "line-join": "round" }, paint: { "line-color": ["get", "c"], "line-width": 1.5, "line-opacity": 0.9 } }, "roads");
   map.addSource("reports", { type: "geojson", data: fc([]) });
   map.addLayer({ id: "reportsr", type: "circle", source: "reports", layout: { visibility: "none" }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 7, 8, 12, 13], "circle-color": "rgba(3,26,33,.5)", "circle-stroke-color": ["get", "c"], "circle-stroke-width": 1.6 } });
@@ -105,10 +105,12 @@ function build() {
     show(f.geometry.coordinates, box); });
   point("alerts", e => { if (busy(e, ["reportsr", "cams", "camnear", "camsc", "areas"])) return;
     const ids = [...new Set((e.features || []).map(f => f.properties.id))], list = ids.map(i => ALERTS.find(a => a.id === i)).filter(Boolean).sort((a, b) => b.rank - a.rank); if (!list.length) return;
-    const box = document.createElement("div"); box.className = "tipc";
-    list.slice(0, 4).forEach(a => { const b = document.createElement("button"); b.type = "button"; b.className = "al"; b.style.setProperty("--c", a.c);
-      b.innerHTML = "<i></i><span><b>" + esc(a.ev) + "</b><small>" + (a.end ? "Until " + esc(dayHour(new Date(a.end))) : "In effect now") + " \u00B7 read all of it</small></span>";
-      b.onclick = () => { hide(); if (window.LWNews) window.LWNews.peek(alertStory(a), false); }; box.append(b); });
+    const box = document.createElement("div"), read = a => () => { hide(); if (window.LWNews) window.LWNews.peek(alertStory(a), false); }; box.className = "tipc";
+    if (list.length === 1) { const a = list[0], what = (String(a.desc).match(/\*\s*WHAT\.\.\.([^*]+)/) || [])[1];
+      box.innerHTML = '<span class="k"><i class="sw"></i>' + (a.sea ? "On the water" : "In effect here") + "</span><b>" + esc(a.ev) + "</b><small>" + (a.end ? "Until " + esc(dayHour(new Date(a.end))) : "In effect now") + " \u00B7 National Weather Service</small>" + (what ? "<p>" + esc(what.replace(/\s+/g, " ").trim()) + "</p>" : "") + '<button type="button" class="tgo">Read all of it</button>';
+      box.querySelector(".sw").style.setProperty("--c", a.c); box.querySelector("button").onclick = read(a); }
+    else list.slice(0, 4).forEach(a => { const b = document.createElement("button"); b.type = "button"; b.className = "al"; b.style.setProperty("--c", a.c);
+      b.innerHTML = "<i></i><span><b>" + esc(a.ev) + "</b><small>" + (a.end ? "Until " + esc(dayHour(new Date(a.end))) : "In effect now") + " \u00B7 read all of it</small></span>"; b.onclick = read(a); box.append(b); });
     show(e.lngLat, box); });
   const x = $("#rinfoX"); if (x) x.onclick = hide;
   /* a tap on open map puts the card away (the map's own close-on-click would also close a card that was just opened) */
@@ -136,7 +138,7 @@ async function fillSpots() {
 /* ---------- the key: what the marks on the map mean, for the layers that are on ---------- */
 function key() {
   const lines = [];
-  if (LAY.alerts) { const seen = new Set(); ALERTS.slice().reverse().forEach(a => { if (!seen.has(a.ev)) { seen.add(a.ev); lines.push([a.c, a.ev + (a.end ? ", until " + dayHour(new Date(a.end)) : ""), "sq"]); } });
+  if (LAY.alerts) { const seen = new Set(); ALERTS.slice().reverse().forEach(a => { if (!seen.has(a.ev)) { seen.add(a.ev); lines.push([a.c, a.ev, "sq", a.end ? "until " + dayHour(new Date(a.end)) : ""]); } });
     if (!ALERTS.length && (app || alertsErr)) lines.push([null, alertsErr ? "The Weather Service did not answer about warnings" : alertsAt ? "No warnings for Long Island right now" : "Asking for warnings"]); }
   if (LAY.reports) lines.push(SPOTS.length ? ["#ffd95a", SPOTS.length + (SPOTS.length === 1 ? " storm report" : " storm reports") + ", last 7 days", "ring"] : [null, spotsAt ? "No storm reports in the last 7 days" : "Asking for storm reports"]);
   if (LAY.sat) lines.push([null, satErr ? "The satellite did not answer" : SAT ? "Satellite picture from " + hm(SAT) : "Asking the satellite"]);
@@ -144,7 +146,8 @@ function key() {
   const k = $(app ? "#rkey" : "#lkey"); if (!k) return;
   $$("[data-lk]", k).forEach(e => e.remove());
   const before = app ? null : $("small", k);
-  lines.forEach(([c, t, shape]) => { const r = document.createElement("span"); r.dataset.lk = "1"; if (c) { const i = document.createElement("i"); i.style.setProperty("--kc", c); if (shape) i.className = shape; r.append(i); } else r.className = "plain"; r.append(document.createTextNode(t)); k.insertBefore(r, before); });
+  lines.forEach(([c, t, shape, more]) => { const r = document.createElement("span"); r.dataset.lk = "1"; if (c) { const i = document.createElement("i"); i.style.setProperty("--kc", c); if (shape) i.className = shape; r.append(i); } else r.className = "plain";
+    const tx = document.createElement("div"); tx.className = "t"; tx.append(document.createTextNode(t)); if (more) { const em = document.createElement("em"); em.textContent = more; tx.append(document.createTextNode(" "), em); } r.append(tx); k.insertBefore(r, before); });
   if (app) k.hidden = !lines.length;
   else { const own = LAY.areas || LAY.readers; k.classList.toggle("mine", !own); if (lines.length) k.hidden = false; }   /* the website's key stays short: the camera lines join only when radio areas or plate readers are on */
 }

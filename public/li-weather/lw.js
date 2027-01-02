@@ -420,7 +420,7 @@ function applyLayers(changed) {
   $$(".tchip").forEach(e => e.classList.toggle("gone", !LAY.temps)); declutter(); showFrame(R.i);
   if (window.LWLayers) window.LWLayers.apply(COVER, changed);
   if (LAY.readers && !readersLoaded) { readersLoaded = true; J("/li-weather/readers.json", 864e5, 1).then(a => { map.getSource("readers").setData(fc(a.map(p => ({ type: "Feature", geometry: { type: "Point", coordinates: [p[1], p[0]] }, properties: {} })))); toast(a.length + " plate readers from the public map. Spots only: they have no public live video."); }).catch(() => { readersLoaded = false; toast("The plate reader list did not load. Try again."); }); }
-  if (changed === "areas" && LAY.areas) { toast("Each color is one radio area. Click a circle to hear only that area.");
+  if (changed === "areas" && LAY.areas) { toast("Each color is one radio area. " + (PAGE === "app" ? "Tap" : "Click") + " a circle to hear only that area.");
     /* bring the radio areas up close so each one is big enough to click */
     if (typeof Radio !== "undefined" && map.getZoom() < 10) { const v = Object.values(Radio.towns), lo = v.map(x => x[1]), la = v.map(x => x[0]); userMoved = true; try { map.fitBounds([[Math.min(...lo) - 0.05, Math.min(...la) - 0.04], [Math.max(...lo) + 0.05, Math.max(...la) + 0.04]], { padding: pads(), maxZoom: 11.4, duration: 900 }); } catch (e) {} } }
 }
@@ -454,11 +454,13 @@ function declutter() {
   if (!map || !map.getSource) return; const ui = $$(".nav,.now,.deck,.newsp,.layers,.zoom,.radar,.credit,.lkey,.top,.appnow,.card,.onair,.rinfo,.tabs,[data-page=app] .alert,[data-page=site] .live").filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()), mb = $("#map").getBoundingClientRect(), taken = [];
   const hit = (a, b, g) => a.left < b.right + g && a.right > b.left - g && a.top < b.bottom + g && a.bottom > b.top - g;
   const tp = towns.map(t => { const p = map.project([t.lon, t.lat]); return { left: mb.left + p.x - 46, right: mb.left + p.x + 46, top: mb.top + p.y - 34, bottom: mb.top + p.y + 12 }; });
+  let counts = []; try { if (LAY.cams && !COVER && map.getLayer("camsc")) counts = map.queryRenderedFeatures({ layers: ["camsc"] }).map(f => { const p = map.project(f.geometry.coordinates); return { left: mb.left + p.x - 13, right: mb.left + p.x + 13, top: mb.top + p.y - 13, bottom: mb.top + p.y + 13 }; }); } catch (e) {}
+  const frame = PAGE === "app" && innerWidth > 520 ? $(".phone").getBoundingClientRect() : null, cut = r => frame && ((r.left < frame.left + 8 && r.right > frame.left - 12) || (r.left < frame.right + 12 && r.right > frame.right - 8));
   chips.forEach(c => { const p = map.project(c.o.c), w = Math.max(54, c.e.offsetWidth), h = Math.max(38, c.e.offsetHeight), r = { left: mb.left + p.x - w / 2, right: mb.left + p.x + w / 2, top: mb.top + p.y - h - 4, bottom: mb.top + p.y - 4 };
     const fr = PAGE === "app" && innerWidth > 520 ? $(".phone").getBoundingClientRect() : null, edge = fr && ((r.left < fr.left + 10 && r.right > fr.left - 14) || (r.left < fr.right + 14 && r.right > fr.right - 10));
-    const bad = edge || !LAY.temps || r.left < mb.left + 6 || r.right > mb.right - 6 || r.top < mb.top + 6 || r.bottom > mb.bottom - 6 || ui.some(u => hit(r, u, 4)) || tp.some(u => hit(r, u, 0)) || taken.some(u => hit(r, u, 3)); c.e.classList.toggle("off", bad); if (!bad) taken.push(r); });
+    const bad = edge || !LAY.temps || r.left < mb.left + 6 || r.right > mb.right - 6 || r.top < mb.top + 6 || r.bottom > mb.bottom - 6 || ui.some(u => hit(r, u, 4)) || tp.some(u => hit(r, u, 0)) || counts.some(u => hit(r, u, 0)) || taken.some(u => hit(r, u, 3)); c.e.classList.toggle("off", bad); if (!bad) taken.push(r); });
   { const shown = [], dots = pins.map(p => { const c = p.getElement().getBoundingClientRect(); return { left: c.left - 3, right: c.right + 3, top: c.top - 3, bottom: c.bottom + 3 }; }); const order = pins.map((p, i) => i).sort((a, b) => (b === act) - (a === act));
-    order.forEach(i => { const b = pins[i] && pins[i].getElement().querySelector("b"); if (!b) return; b.style.visibility = ""; const r = b.getBoundingClientRect(), bad = i !== act && (shown.some(u => hit(r, u, 2)) || dots.some((u, j) => j !== i && hit(r, u, 0))); b.style.visibility = bad ? "hidden" : ""; if (!bad) shown.push(r); }); }
+    order.forEach(i => { const b = pins[i] && pins[i].getElement().querySelector("b"); if (!b) return; b.style.visibility = ""; const r = b.getBoundingClientRect(), bad = cut(r) || (i !== act && (shown.some(u => hit(r, u, 2)) || dots.some((u, j) => j !== i && hit(r, u, 0)))); b.style.visibility = bad ? "hidden" : ""; if (!bad) shown.push(r); }); }
   const key = chips.filter(c => !c.e.classList.contains("off")).map(c => c.o.id).join() + "|" + towns.map(t => t.name).join();
   if (key !== declutter.key && map.getSource("bxc")) { declutter.key = key; const P = (lon, lat) => ({ type: "Feature", geometry: { type: "Point", coordinates: [lon, lat] }, properties: {} });
     map.getSource("bxc").setData(fc(chips.filter(c => !c.e.classList.contains("off")).map(c => P(c.o.c[0], c.o.c[1])))); map.getSource("bxp").setData(fc(towns.map(t => P(t.lon, t.lat)))); }
@@ -546,7 +548,7 @@ window.LW = { toast, explore, cover, refit() { userMoved = false; fit(700); decl
   toTown() { if (!map) return; const t = cur(); userMoved = true; map.easeTo({ center: [t.lon, t.lat], zoom: 10.8, duration: 900 }); },
   radarScreen(on) {
     if (PAGE !== "app") return; document.body.classList.toggle("radarview", on);
-    Object.assign(LAY, on ? Object.assign({ radar: true, sat: false, temps: true, cams: true, areas: false, readers: false, alerts: true, reports: true }, store.get("layApp", null) || {}) : LAY_HOME);
+    Object.assign(LAY, on ? Object.assign({ radar: true, sat: false, temps: true, cams: true, areas: false, readers: false, alerts: true, reports: false }, store.get("layApp", null) || {}) : LAY_HOME);
     $$("[data-layer]").forEach(b => b.setAttribute("aria-pressed", LAY[b.dataset.layer] ? "true" : "false"));
     /* one radar bar: it sits in the small map window on the Weather screen and above the tabs on the Radar screen */
     const bar = $("#radarBar"), slot = $(on ? "#rbarSlot" : ".mapwin"); if (bar && slot) slot.append(bar);

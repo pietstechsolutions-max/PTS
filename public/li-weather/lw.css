@@ -558,8 +558,10 @@ body.reading .nlist .nh h2{font-size:22px}
 .lkey i.sq{border-radius:3px}
 .lkey.mine>span:not([data-lk]),.lkey.mine>small{display:none}
 .lkey span.plain{color:var(--ink2);font-weight:500}
+.lkey .t em{font-style:normal;font-weight:500;color:var(--ink2);white-space:nowrap}
 .tipc{display:flex;flex-direction:column;gap:4px;min-width:190px;text-align:left}
-.tipc .k{font:700 10.5px/1 var(--f);letter-spacing:.11em;text-transform:uppercase;color:var(--ink2)}
+.tipc .k{display:flex;align-items:center;gap:7px;font:700 10.5px/1 var(--f);letter-spacing:.11em;text-transform:uppercase;color:var(--ink2)}
+.tipc .k .sw{width:11px;height:11px;border-radius:3px;background:var(--c);box-shadow:0 0 0 1.5px rgba(255,255,255,.3)}
 .tipc>b{font:700 15.5px/1.2 var(--f);color:#fff}
 .tipc small{font:500 12px/1.3 var(--f);color:var(--ink2)}
 .tipc p{margin:4px 0 0;font:500 13px/1.42 var(--f);color:var(--ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
@@ -579,7 +581,8 @@ body.radarview .rview{display:block}
 body.radarview .scroll{display:none}
 body.radarview .phone{pointer-events:none}                 /* touches fall through to the live map */
 body.radarview .tabs,body.radarview .modal,.rview>.layers,.rview>.zoom,.rfoot>*>*,.rfoot>.rinfo{pointer-events:auto}
-body.radarview #toast{bottom:166px}
+body.radarview #toast{bottom:auto;top:248px;max-width:calc(100% - 124px);border-radius:20px;transform:translate(-50%,-16px)}
+body.radarview #toast.show{transform:translate(-50%,0)}
 body.radarview #map{cursor:grab}
 .layers.rlayers{--glass:rgba(4,34,42,.62);left:10px;right:10px;top:150px;max-width:none;overflow:visible;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:5px;border-radius:22px}
 .layers.rlayers button{height:34px;min-width:0;padding:0 4px;gap:6px;justify-content:center;font-size:12.5px;border-radius:17px}
@@ -590,7 +593,8 @@ body.radarview #map{cursor:grab}
 .rrow{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;pointer-events:none}
 .rfoot:has(.rinfo:not([hidden])) .rrow{display:none}
 .lkey.rkey{position:relative;left:auto;right:auto;top:auto;min-width:0;max-width:min(282px,100%);padding:9px 12px 10px;gap:7px;font-size:12px;border-radius:16px}
-.rkey span{white-space:normal;line-height:1.2}
+.rkey span{white-space:normal;line-height:1.22;align-items:flex-start}
+.rkey span i{margin-top:1.5px}
 .rkey .kt{display:flex;align-items:center;gap:6px;font:700 10px/1 var(--f);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2)}
 .rkey .kt svg{transition:transform .25s var(--ease)}
 .rkey.shut{padding:9px 12px}.rkey.shut span{display:none}.rkey.shut .kt svg{transform:rotate(180deg)}
