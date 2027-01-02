@@ -1166,7 +1166,13 @@ test('Jan 2 2027: the reseller level: a reseller adds and manages only their own
   assert.equal(add.status, 200); assert.deepEqual(Object.keys(add.j).sort(), ['id', 'ok'], 'no link comes back');
   const robin = await db.get('SELECT * FROM users WHERE id = ?', [add.j.id]); assert.deepEqual([robin.role, robin.reseller_id, robin.notes_private], ['client', rileyId, '']);
   assert.equal(await officeNotes(), o0 + 1); assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'office' AND user_id = ? ORDER BY id DESC LIMIT 1", [ownerId])).body, /Reseller Riley Stone \(Example Install Co\) added a client: Robin Park, Example Cafe/);
-  assert.equal((await riley.post('/reseller/clients', { first_name: 'Dup', phone: '631-555-0100' })).status, 409, 'a number already on an account cannot be used');
+  const o9 = await officeNotes(); const dup = await riley.post('/reseller/clients', { first_name: 'Dup', phone: '631-555-0100' });
+  assert.equal(dup.status, 409, 'a number already on an account cannot be used'); assert.match(dup.j.error, /already in the hub, so Piets has to add this one\. The office was told\. Stuck\? Call or text 631-871-5957\.$/);
+  assert.doesNotMatch(JSON.stringify(dup.j), /Demo Customer|Example Deli/, 'the reseller is never told whose number it is');
+  assert.equal(await officeNotes(), o9 + 1); assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'office' AND user_id = ? ORDER BY id DESC LIMIT 1", [ownerId])).body, /Reseller Riley Stone \(Example Install Co\) tried to add Dup with 631-555-0100\. It is already on the account of Demo Customer, so nothing was added\./);
+  for (let i = 0; i < 4; i++) assert.equal((await riley.post('/reseller/clients', { first_name: 'Dup', email: 'demo@example.com' })).status, 409);
+  assert.equal((await riley.post('/reseller/clients', { first_name: 'Dup', phone: '631-555-0103' })).status, 429, 'trying numbers to see who is in the hub stops after 5 in an hour');
+  await db.run('DELETE FROM limits WHERE k = ?', [(await import('node:crypto')).createHash('sha256').update('reseller-clash:' + rileyId).digest('hex').slice(0, 40)]); // the hour is over
   assert.equal((await riley.post('/reseller/clients', { first_name: 'No Way In' })).status, 400);
   // before the client first signs in, the reseller can fix a typo in the number; after, it is the client's own
   assert.equal((await riley.post('/reseller/clients/' + robin.id, { first_name: 'Robin', last_name: 'Park', company: 'Example Cafe', town: 'Cutchogue', phone: '631-555-0114', email: '' })).status, 200);
@@ -1208,6 +1214,8 @@ test('Jan 2 2027: the reseller level: a reseller adds and manages only their own
   assert.equal(made.status, 200); assert.equal(await rileyNotes(), r1 + 1); assert.equal(await officeNotes(), o1, 'the office gets no text for a reseller\'s ticket');
   const told = (await db.get("SELECT body FROM outbox WHERE kind = 'office' AND user_id = ? ORDER BY id DESC LIMIT 1", [rileyId])).body; assert.match(told, /URGENT Ticket TKT-\d+ from Robin Park-Lee/); assert.match(told, new RegExp(`/hub/reseller/tickets/${made.j.id}$`));
   assert.equal((await owner.get('/office/tickets')).j.tickets.find((t) => t.id === made.j.id).reseller, 'Riley Stone');
+  const bills = (await owner.get('/office/tickets')).j.tickets.filter((t) => t.about === 'Billing'); assert.ok(bills.some((t) => t.client === 'Jordan Lee'), 'there is a bill question from a reseller\'s client');
+  assert.equal(bills.every((t) => t.reseller === ''), true, 'a bill question is never shown as being with a reseller: it is the office\'s from the start');
   assert.equal((await cafe.get('/tickets')).j.tickets.some((t) => 'reseller' in t), false, 'a client is never told who the reseller is');
   // a bill question from the same client goes to the office, not the reseller
   const bill = await cafe.post('/tickets', { subject: 'My bill looks high', body: 'Why $500?', about: 'Billing' }); assert.equal(bill.status, 200);
@@ -1222,7 +1230,7 @@ test('Jan 2 2027: the reseller level: a reseller adds and manages only their own
   const ov = (await owner.get('/office/tickets/' + made.j.id)).j; assert.equal(ov.reseller, 'Riley Stone'); assert.equal(ov.ticket.messages[1].by, 'Riley Stone, reseller');
   assert.equal((await owner.post(`/office/tickets/${made.j.id}/reply`, { body: 'Riley missed the last visit.', private: true })).status, 200);
   assert.equal((await owner.post(`/office/tickets/${made.j.id}/reply`, { body: 'Piets here: a new camera is on its way to Riley.' })).status, 200);
-  const rv = (await riley.get('/reseller/tickets/' + made.j.id)).j; assert.deepEqual(rv.ticket.messages.map((m) => m.who), ['client', 'piets', 'office']); assert.doesNotMatch(JSON.stringify(rv), /missed the last visit/);
+  const rv = (await riley.get('/reseller/tickets/' + made.j.id)).j; assert.deepEqual(rv.ticket.messages.map((m) => [m.who, m.by || '']), [['client', ''], ['piets', ''], ['piets', 'Piets office']], 'the office\'s reply sits on the Piets side, named Piets office, never by a person\'s name'); assert.doesNotMatch(JSON.stringify(rv), /missed the last visit/);
   // a ticket the reseller opens for their client cannot point at someone else's device, and cannot be a bill question
   const forThem = await riley.post(`/reseller/clients/${robin.id}/tickets`, { subject: 'Yearly check', about: 'Billing', device_id: (await db.get('SELECT id FROM devices WHERE user_id = ?', [averyId])).id });
   assert.equal(forThem.status, 200); const ft = await db.get('SELECT * FROM tickets WHERE id = ?', [forThem.j.id]); assert.deepEqual([ft.user_id, ft.device_id, ft.about], [robin.id, null, 'Other']);
@@ -1263,12 +1271,14 @@ test('Jan 2 2027: the reseller level: a reseller adds and manages only their own
   assert.equal((await riley.get('/reseller/clients/' + robin.id)).status, 404, 'the reseller who had them loses them the same second');
   assert.equal((await riley.post('/reseller/devices/' + dev.j.id, { label: 'x' })).status, 404); assert.equal((await riley.get('/reseller/tickets/' + made.j.id)).status, 404);
   assert.equal((await morgan.get('/reseller/clients/' + robin.id)).status, 200); assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'office' AND user_id = ? ORDER BY id DESC LIMIT 1", [morganId])).body, /Robin Park-Lee \(Example Cafe\) is now one of your clients/);
+  const lost = (await db.get("SELECT body FROM outbox WHERE kind = 'office' AND user_id = ? ORDER BY id DESC LIMIT 1", [rileyId])).body; assert.match(lost, /Robin Park-Lee \(Example Cafe\) is no longer on your client list/); assert.doesNotMatch(lost, /Morgan|Example Security/, 'the one who loses a client is not told where they went');
   await stepExpire(ownerId); assert.equal((await owner.post(`/office/clients/${robin.id}/reseller`, { reseller_id: 0 })).status, 200);
   assert.equal((await morgan.get('/reseller/clients/' + robin.id)).status, 404); assert.equal((await db.get('SELECT reseller_id FROM users WHERE id = ?', [robin.id])).reseller_id, null);
   // a reseller who is shut off: their clients' tickets go to the office until they are back on
   await owner.post(`/office/clients/${robin.id}/reseller`, { reseller_id: 0 }); await stepUp(owner); await owner.post(`/office/clients/${robin.id}/reseller`, { reseller_id: rileyId });
   await owner.post(`/office/resellers/${rileyId}`, { on: false }); const o2 = await officeNotes(); const r2 = await rileyNotes();
   assert.equal((await cafe.post(`/tickets/${made.j.id}/reply`, { body: 'Any news?' })).status, 200); assert.equal(await officeNotes(), o2 + 1); assert.equal(await rileyNotes(), r2);
+  assert.equal((await owner.get('/office/tickets?all=1')).j.tickets.find((t) => t.id === made.j.id).reseller, '', 'while the reseller is off the ticket is the office\'s, and the list says so');
   await stepUp(owner); await owner.post(`/office/resellers/${rileyId}`, { on: true });
 
   // the owner adds a reseller: a setup link, their own password, and an empty list. No resellers under resellers, no pay number anywhere.

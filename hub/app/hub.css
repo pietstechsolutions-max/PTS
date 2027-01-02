@@ -199,6 +199,16 @@ input[type=search]{margin-bottom:6px}
 form.inline{display:flex;align-items:flex-end;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:8px}
 form.inline .f{flex:0 1 260px}
 #managed form.inline .f{flex:1 1 280px;max-width:400px}
+/* reseller level (Jan 2 2027): a second tap before something hard to take back; saved passwords big enough to read; a save lands back on its own panel, clear of the top bar */
+.btn.arm{box-shadow:inset 0 0 0 2px rgba(255,209,102,.9),0 10px 26px rgba(2,6,40,.4)}
+#resellers,#managed,#r-devices,#r-add{scroll-margin-top:104px}
+.r-quick{margin:2px 0 8px}.r-quick .actions{margin-top:0}
+.r-shown{margin-top:10px;text-align:center}.r-shown p{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;margin:6px 0}
+.r-shown p>span:first-child{font-weight:650;color:var(--muted);font-size:14px}.r-shown .mono.shown{font-size:18px;color:#8ff5c9;word-break:break-all}
+.r-shown small{display:block;color:var(--muted);font-size:12.5px;margin-top:4px}
+label.tick.r-urgent{align-self:end;margin:0 0 12px}
+.rs-chip{white-space:nowrap}
+@media (max-width:640px){#resellers .btn.small,#managed .btn,.rv-drow .btn.small,.r-quick .btn.small{min-height:44px}label.tick.r-urgent{justify-content:center;margin-top:10px}}
 
 /* fold-open rows (office) */
 .item{border-top:1px solid var(--line)}
@@ -578,7 +588,7 @@ main:not(.narrow)>.head::before,main:not(.narrow)>.status::before,main.narrow>.h
 .tabs .in{background:rgba(6,12,56,.84)}
 main:not(.narrow)>.head:has(+.rv),main:not(.narrow)>.head:has(+.rv-hint){min-height:0;padding-top:26px}
 main:not(.narrow)>.status{min-height:clamp(260px,40vh,440px)}
-.kicker,.rv-hint,.rv-under,main>.fine,main>p.center,main>a.back,.head a,.head .fine{color:#fff;text-shadow:0 1px 10px #020624,0 0 3px #020624,0 0 1px #020624}
+.kicker,.rv-hint,.rv-under,main>.fine,main>p.center,main>a.back,main>.back a,.head a,.head .fine{color:#fff;text-shadow:0 1px 10px #020624,0 0 3px #020624,0 0 1px #020624}
 .tile::before{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--sig);z-index:1}
 main.narrow .panel{background:linear-gradient(160deg,rgba(255,255,255,.24),rgba(170,190,255,.10) 55%,rgba(122,61,255,.14));-webkit-backdrop-filter:blur(28px) saturate(175%);backdrop-filter:blur(28px) saturate(175%);border:1px solid rgba(255,255,255,.46);box-shadow:0 30px 80px rgba(2,6,40,.45),inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(255,255,255,.12)}
 main.narrow .panel input,main.narrow .panel select{background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.55);color:#fff}

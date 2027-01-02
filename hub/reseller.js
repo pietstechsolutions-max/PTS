@@ -20,8 +20,16 @@ import * as R from './review.js';
 const text = (v, max) => String(v ?? '').trim().slice(0, max);
 const pick = (b, keys) => Object.fromEntries(keys.filter((k) => k in b).map((k) => [k, b[k]]));
 const no = (error, status = 400) => ({ ok: false, error, status });
-const CALL = 'Call or text Piets: 631-871-5957.';
-const TAKEN = `That mobile number or email is already on an account. Use another one. ${CALL}`;
+const CALL = A.STUCK; // every error ends the same way: "Stuck? Call or text 631-871-5957."
+const TAKEN = `That mobile number or email is already in the hub, so Piets has to add this one. The office was told. ${CALL}`;
+/** A reseller typed a number or email that somebody in the hub already has. They are not told whose it is. The office is told, every time,
+ *  so the owner can move that client or call the reseller, and so nobody can quietly try numbers to learn who is in the hub (5 an hour, then it stops). */
+async function clash(db, c, me, hit, what) {
+  if (!(await H.allow(db, 'reseller-clash:' + me.id, 5, 60))) return no(`That is a lot of tries in one hour. ${CALL}`, 429);
+  await H.log(db, me.id, hit.role === 'client' ? hit.id : null, 'reseller tried a taken sign-in', what);
+  await H.tellOffice(db, c, `Reseller ${H.fullName(me)}${me.company ? ' (' + me.company + ')' : ''} tried to add ${what}. It is already on ${hit.role === 'client' ? 'the account of ' + H.fullName(hit) : 'a Piets or reseller sign-in'}, so nothing was added.${hit.role === 'client' ? ` ${c.base}/hub/office/clients/${hit.account_of || hit.id}` : ''}`);
+  return no(TAKEN, 409);
+}
 
 /** Paid or Late: all a reseller ever learns about a client's bills. Never an amount, a bill, a date or a card. */
 export async function standing(db, u) {
@@ -63,7 +71,8 @@ async function addClient(db, c, me, b) {
   if (b.email && !H.isEmail(email)) return no('That email does not look right.');
   if (!phone && !H.isEmail(email)) return no('Type a mobile number or an email. That is how they sign in.');
   if (!(await H.allow(db, 'reseller-add:' + me.id, 30, 60))) return no(`That is a lot of new clients in one hour. ${CALL}`, 429);
-  if ((phone && await H.findUser(db, phone)) || (H.isEmail(email) && await H.findUser(db, email))) return no(TAKEN, 409);
+  const hit = (phone && await H.findUser(db, phone)) || (H.isEmail(email) && await H.findUser(db, email));
+  if (hit) return clash(db, c, me, hit, `${first}${b.last_name ? ' ' + text(b.last_name, 60) : ''} with ${[H.prettyPhone(phone), H.isEmail(email) ? email : ''].filter(Boolean).join(' and ')}`);
   const r = await db.run("INSERT INTO users (role, first_name, last_name, company, phone, email, town, reseller_id, created_at, updated_at) VALUES ('client', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     [first, text(b.last_name, 60), text(b.company, 120), phone, H.isEmail(email) ? email : '', text(b.town, 80), me.id, H.now(), H.now()]);
   const added = await db.get('SELECT * FROM users WHERE id = ?', [r.id]);
@@ -84,7 +93,7 @@ async function saveClient(db, c, me, u, b) {
   if (np !== u.phone || ne !== u.email) {
     if (u.pw_hash || u.last_signin) return no(`They already signed in, so only they can change their mobile number or email now, on their own Account page. ${CALL}`, 403);
     if (!np && !ne) return no('Keep a mobile number or an email. That is how they sign in.');
-    for (const v of [np !== u.phone ? np : '', ne !== u.email ? ne : '']) { const hit = v ? await H.findUser(db, v) : null; if (hit && hit.id !== u.id) return no(TAKEN, 409); }
+    for (const v of [np !== u.phone ? np : '', ne !== u.email ? ne : '']) { const hit = v ? await H.findUser(db, v) : null; if (hit && hit.id !== u.id) return clash(db, c, me, hit, `${v} as the sign-in of ${H.fullName(u)}`); }
   }
   await db.run('UPDATE users SET first_name = ?, last_name = ?, company = ?, town = ?, phone = ?, email = ?, updated_at = ? WHERE id = ?',
     [first, text(b.last_name ?? u.last_name, 60), text(b.company ?? u.company, 120), text(b.town ?? u.town, 80), np, ne, H.now(), u.id]);
@@ -120,7 +129,7 @@ async function saveDevice(db, c, me, u, row, b) {
 }
 
 /** A ticket as a reseller reads it: never a private note (getTicket leaves them out), and a reply from the Piets office reads as Piets, not as "You". */
-const ticketFace = (t, me) => ({ ...t, messages: t.messages.map(({ by_id, by_role, by_name, ...msg }) => ({ ...msg, who: msg.who === 'piets' && by_id !== me.id ? 'office' : msg.who })) });
+const ticketFace = (t, me) => ({ ...t, messages: t.messages.map(({ by_id, by_role, by_name, ...msg }) => (msg.who === 'piets' && by_id !== me.id ? { ...msg, by: 'Piets office', office: true } : msg)) });
 
 /** Every address a reseller has. Anything else: Not allowed. */
 export async function routes({ db, c, me, m, path, body, query, json, bad, needCode }) {
@@ -240,7 +249,7 @@ export async function ownerSave(db, c, me, id, b) {
   if ('email' in b && b.email && !H.isEmail(ne)) return no('That email does not look right.');
   if (!np && !ne) return no('Keep a mobile number or an email. That is how they sign in.');
   for (const v of [np !== r.phone ? np : '', ne !== r.email ? ne : '']) { const hit = v ? await H.findUser(db, v) : null; if (hit && hit.id !== r.id) return no('Someone with that number or email is already in the hub.', 409); }
-  await db.run('UPDATE users SET first_name = ?, last_name = ?, company = ?, phone = ?, email = ?, updated_at = ? WHERE id = ?', [text(b.first_name, 60) || r.first_name, text(b.last_name ?? r.last_name, 60), text(b.company ?? r.company, 120), np, ne, H.now(), r.id]);
+  await db.run('UPDATE users SET first_name = ?, last_name = ?, company = ?, town = ?, phone = ?, email = ?, updated_at = ? WHERE id = ?', [text(b.first_name, 60) || r.first_name, text(b.last_name ?? r.last_name, 60), text(b.company ?? r.company, 120), text(b.town ?? r.town, 80), np, ne, H.now(), r.id]);
   await H.log(db, me.id, r.id, 'reseller details changed');
   return { ok: true };
 }
@@ -254,8 +263,12 @@ export async function ownerMove(db, c, me, u, resellerId) {
   const rid = Number(resellerId) || 0; const to = rid ? await resellerRow(db, rid) : null;
   if (rid && !to) return no('Pick a reseller from the list.', 404);
   if ((u.reseller_id || 0) === (to ? to.id : 0)) return { ok: true, same: true };
+  const from = u.reseller_id ? await resellerRow(db, u.reseller_id) : null;
   await db.run('UPDATE users SET reseller_id = ?, updated_at = ? WHERE id = ?', [to ? to.id : null, H.now(), u.id]);
   await H.log(db, me.id, u.id, 'client moved', to ? `to reseller ${H.fullName(to)}` : 'to Piets');
-  if (to && to.status !== 'off') await H.tell(db, c, to, `${c.name} hub`, `${c.name}: ${H.fullName(u)}${u.company ? ' (' + u.company + ')' : ''} is now one of your clients in the hub. ${c.base}/hub/reseller/clients/${u.id}`, 'office', true);
-  return { ok: true };
+  const who = `${H.fullName(u)}${u.company ? ' (' + u.company + ')' : ''}`;
+  if (to && to.status !== 'off') await H.tell(db, c, to, `${c.name} hub`, `${c.name}: ${who} is now one of your clients in the hub. ${c.base}/hub/reseller/clients/${u.id}`, 'office', true);
+  // the reseller who had the client is told too, so the client does not just vanish from their list. Not where the client went: that is not theirs to know.
+  if (from && from.status !== 'off') await H.tell(db, c, from, `${c.name} hub`, `${c.name}: ${who} is no longer on your client list in the hub. Questions? Call or text 631-871-5957.`, 'office', true);
+  return { ok: true, to: to ? H.fullName(to) : '', told: !!(to && to.status !== 'off'), from: from && from.status !== 'off' ? H.fullName(from) : '' };
 }

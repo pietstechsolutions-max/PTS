@@ -73,7 +73,7 @@ function legalBody(which) {
       <li>Your tickets, messages and photos you send us.</li><li>Sign-in records: when and on which device you signed in, and the devices you asked us to remember.</li></ul>`)
     + sec('Why We Keep It', '<p>To run your systems, answer your tickets, send your bills and keep your account safe. We do not sell your information. We do not use it for ads.</p>')
     + sec('Who Can See Your Account', `<ul class="how dots"><li>You, and the one more person you add yourself.</li><li>The Piets office and our technicians, to run your systems and answer you.</li>
-      <li>If a Piets reseller set up your systems: that reseller, for your devices, saved device logins, Wi-Fi, demo websites and tickets. A reseller never sees your bills, your card or what you pay. They only see whether your account is paid or late.</li></ul>`)
+      <li>If an installer who works with Piets (a reseller) set up your systems, they see your devices, saved device logins, Wi-Fi, demo websites and tickets. Never your bills, your card or what you pay. Only whether your account is paid or late.</li></ul>`)
     + sec('Who Helps Us Run The Hub', `<ul class="how dots"><li><strong>Square</strong> takes card and bank payments and keeps saved cards.</li><li><strong>Twilio</strong> sends and checks sign-in codes by text and call.</li>
       <li><strong>Google (Gmail)</strong> sends emails from our business account.</li><li><strong>Turso</strong> hosts the hub's database. <strong>Vercel</strong> hosts the website and the hub.</li></ul><p class="fine">Each gets only what it needs to do its part.</p>`)
     + sec('How We Protect It', '<ul class="how dots"><li>Your password is stored scrambled. Nobody at Piets can see it.</li><li>A new phone or computer needs a 6-digit code. Risky steps ask for one more code.</li><li>Each client sees only their own account.</li><li>If your information is ever exposed, we tell you, the way New York law requires.</li></ul>')
@@ -138,11 +138,11 @@ function signInScreen(error = '') {
         <input id="identifier" name="identifier" type="text" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="631-555-0100 or you@example.com" value="${esc(s.id)}" required ${s.id ? '' : 'autofocus'}>
         ${pwBox('password', 'current-password', 'Password', s.id ? 'autofocus' : '')}
         ${errBox(error)}<button class="btn wide">Sign In</button>
-        <p class="hint center"><a href="#" data-act="forgot">First Time or Forgot Password</a></p></form>`;
+        <p class="hint center"><a href="#" data-act="forgot">First Time or Forgot Password</a></p>
+        <p class="hint center">Clients, resellers and the Piets team all sign in here.</p></form>`;
   }
   return signedOut(`<div class="hero reveal"><span class="pulse">${icon('lock')}</span><h1>Client Login</h1><p>Cameras, website, billing and support in one secure account.</p>${inside()}</div>${form}
     ${s.step === 'login' && S.pub?.signup_open ? `<p class="center reveal">New client? <a href="${BASE}/signup">Create an account</a>. It takes about a minute.</p>` : ''}
-    ${s.step === 'login' ? '<p class="fine center reveal">One sign-in for everyone: clients, resellers and the Piets team. Your account opens the right page.</p>' : ''}
     ${s.step === 'login' ? practiceHint() : ''}
     ${PREVIEW && s.step === 'login' ? '<p class="fine center reveal">Preview sign-ins to try: 631-555-0100 (a client), 631-555-0103 (late on a bill), 631-555-0104 (paused), office@example.com (the office). Or pick one under See it as, at the top.</p>' : ''}`);
 }
@@ -530,7 +530,9 @@ async function route() {
     S.signin = r.ok ? { id: '', step: 'welcome', invite: m[1], welcome: r.first_name, ways: r.ways } : { id: '', step: 'login' };
     return mount(signInScreen(r.ok ? '' : r.error));
   }
-  if (p === '/terms' || p === '/privacy') { const body = legalPage(p.slice(1)); return mount(S.me && !S.me.office && !S.me.reseller ? shell(body, '', CLIENT_TABS, 'CLIENT HUB', true) : signedOut(body, true)); }
+  if (p === '/terms' || p === '/privacy') { const body = legalPage(p.slice(1));
+    if (S.me && S.me.reseller) { const RS = await import('./reseller.js'); return mount(RS.frame(body, '')); } // a signed-in reseller keeps their own frame and tabs
+    return mount(S.me && !S.me.office ? shell(body, '', CLIENT_TABS, 'CLIENT HUB', true) : signedOut(body, true)); }
   if (!S.me) return mount(p === '/signup' && S.pub?.signup_open ? signUpScreen() : signInScreen());
   if (S.me.office) { const O = await import('./office.js'); return mount(await O.screen(p.startsWith('/office') ? p : '/office')); }
   if (S.me.reseller) { const RS = await import('./reseller.js'); return mount(await RS.screen(p.startsWith('/reseller') ? p : '/reseller')); } // the account decides what opens (Jan 2 2027)

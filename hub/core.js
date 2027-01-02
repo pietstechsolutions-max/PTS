@@ -771,9 +771,10 @@ const shapeTicket = (t) => ({ id: t.id, number: tktNo(t.id), user_id: t.user_id,
 /** resellerId: only the tickets of that reseller's own clients. withReseller: the office also sees which reseller a ticket is with (a client never does). */
 export async function listTickets(db, { userId = null, openOnly = false, resellerId = null, withReseller = false } = {}) {
   const rows = await db.all(`SELECT t.*, u.first_name, u.last_name, u.company, r.first_name AS r_first, r.last_name AS r_last, (SELECT COUNT(*) FROM ticket_msgs m WHERE m.ticket_id = t.id AND m.private = 0) AS msgs
-    FROM tickets t JOIN users u ON u.id = t.user_id LEFT JOIN users r ON r.id = u.reseller_id AND r.role = 'reseller'
+    FROM tickets t JOIN users u ON u.id = t.user_id LEFT JOIN users r ON r.id = u.reseller_id AND r.role = 'reseller' AND r.archived = 0 AND r.status != 'off'
     WHERE t.archived = 0 ${userId ? 'AND t.user_id = ?' : ''} ${resellerId ? "AND u.reseller_id = ? AND u.role = 'client' AND u.archived = 0" : ''} ${openOnly ? "AND t.status != 'solved'" : ''} ORDER BY CASE t.status WHEN 'solved' THEN 1 ELSE 0 END, t.urgent DESC, t.updated_at DESC`, [...(userId ? [userId] : []), ...(resellerId ? [Number(resellerId)] : [])]);
-  return rows.map((t) => ({ ...shapeTicket(t), msgs: t.msgs, client: fullName(t), company: t.company, ...(withReseller ? { reseller: t.r_first || t.r_last ? [t.r_first, t.r_last].filter(Boolean).join(' ') : '' } : {}) }));
+  return rows.map((t) => ({ ...shapeTicket(t), msgs: t.msgs, client: fullName(t), company: t.company, // a ticket is "with" a reseller only while that reseller is on, and never a bill question: those are the office's from the start
+    ...(withReseller ? { reseller: t.about !== BILL_TICKET && (t.r_first || t.r_last) ? [t.r_first, t.r_last].filter(Boolean).join(' ') : '' } : {}) }));
 }
 /** authors: who wrote each message (id, role, name), for the office and a reseller only. A client's copy never carries it: to a client every reply is from Piets. */
 export async function getTicket(db, id, { withPrivate = false, authors = false } = {}) {

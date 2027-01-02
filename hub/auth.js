@@ -185,7 +185,7 @@ export async function login(db, c, { identifier, password, device, ip = '', ua =
   }
   await db.run('UPDATE users SET fails = 0, locked_until = NULL WHERE id = ?', [u.id]);
   // a reseller the owner shut off: the password is right, and the door stays shut (Jan 2 2027)
-  if (u.role === 'reseller' && u.status === 'off') return no(`This reseller sign-in is switched off. ${STUCK}`, 403);
+  if (u.role === 'reseller' && u.status === 'off') return no(`Your reseller sign-in is switched off. ${STUCK}`, 403);
   // ONE sign-in for everybody (Jan 2 2027): the account decides what opens. The office (the master key to every client) and a reseller (the key to
   // their own clients) give a code every time; a client only on a device they have not told us to remember
   if (!isStaff(u) && u.verified_at && await trustedRow(db, c, u, device)) return { ok: true, ...(await startSession(db, c, u, { device, ua })), user: u };

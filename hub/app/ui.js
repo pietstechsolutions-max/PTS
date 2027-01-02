@@ -51,6 +51,7 @@ let toastTimer; let toastPlace = () => {};
 export function toast(text, kind = 'ok') {
   let t = document.querySelector('.toast');
   if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  t.setAttribute('role', kind === 'bad' ? 'alert' : 'status'); // a red notice is read out at once
   t.textContent = text; t.dataset.kind = kind; t.classList.add('on');
   // the notice lies exactly over the top bar (wherever the bar is right now), so it never sits on a button or half over two things
   const place = () => { const bar = document.querySelector('.top'); if (!bar) return; const r = bar.getBoundingClientRect(); t.style.top = Math.max(0, r.top) + 'px'; t.style.minHeight = r.height + 'px'; };
@@ -105,6 +106,13 @@ export function askCode(ways) {
   });
 }
 /** Calls the hub; if it asks for one more code, asks for it, then tries once more. */
+/** A button that is hard to take back asks for a second tap: the first tap changes its words for a few seconds (data-arm holds them). */
+export function armed(el) {
+  if (el.dataset.armed === '1') { el.dataset.armed = ''; return true; }
+  const was = el.innerHTML; el.dataset.armed = '1'; el.textContent = el.dataset.arm || 'Tap Again to Confirm'; el.classList.add('arm');
+  setTimeout(() => { if (el.isConnected && el.dataset.armed === '1') { el.dataset.armed = ''; el.innerHTML = was; el.classList.remove('arm'); } }, 6000);
+  return false;
+}
 export async function guarded(path, body = {}) {
   let r = await api(path, body);
   if (r.status === 428 && r.need_code) { if (!(await askCode(r.ways || []))) return { ok: false, cancelled: true }; r = await api(path, body); }
