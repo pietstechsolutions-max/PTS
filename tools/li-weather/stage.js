@@ -24,7 +24,7 @@ function layoutStage(){const st=$("#stage");if(!st)return;const W=st.clientWidth
 function placeLand(){const T=ST.T;if(!T)return;const a=px(T.lonOf(T.x0),T.latOf(T.y0)),b=px(T.lonOf(T.x1+1),T.latOf(T.y1+1));["#land","#shoal"].forEach(s=>{const c=$(s);if(c){c.style.left=a[0]+"px";c.style.top=a[1]+"px";c.style.width=b[0]-a[0]+"px";c.style.height=b[1]-a[1]+"px"}})}
 
 /* NASA's picture shows deep water as black. Black becomes see-through, so the sea below shows; the land is lifted a little, like a clear noon. */
-function loadLand(){const cv=$("#land");if(!cv)return;const dpr=Math.min(2,devicePixelRatio||1),need=ST.k*MERC*2/256*dpr,z=Math.max(8,Math.min(11,Math.ceil(Math.log2(need)-.35))),n=2**z;
+function loadLand(){const cv=$("#land");if(!cv)return;const dpr=Math.min(2,devicePixelRatio||1),need=ST.k*MERC*2/256*dpr,z=Math.max(8,Math.min(11,Math.ceil(Math.log2(need)+.15))),n=2**z;
  const X=lon=>Math.floor((lon+180)/360*n),Y=lat=>{const r=lat*Math.PI/180;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n)},lonOf=x=>x/n*360-180,latOf=y=>180/Math.PI*Math.atan(Math.sinh(Math.PI*(1-2*y/n)));
  const T=ST.T={z,x0:X(BOX.w),x1:X(BOX.e),y0:Y(BOX.n),y1:Y(BOX.s),lonOf,latOf};cv.width=(T.x1-T.x0+1)*256;cv.height=(T.y1-T.y0+1)*256;
  const G=cv.getContext("2d"),sc=mkCanvas(256),g=sc.getContext("2d",{willReadFrequently:true}),lut=new Uint8ClampedArray(256);for(let i=0;i<256;i++)lut[i]=255*Math.pow(i/255,.78)*1.04;
@@ -45,14 +45,14 @@ function mark(cls,lon,lat,tag){const e=el(tag||"div","mk "+cls);e.dataset.lon=lo
 function drawMarks(){const box=$("#marks");if(!box)return;const out=[];
  if(ST.on.areas&&CLIENT.radio)Object.keys(Radio.towns).forEach(n=>{const t=Radio.towns[n],zid=t[2][0],z=Radio.zoneOf[zid],nm=TITLE(n),e=mark("zone",t[1],t[0],"button");e.type="button";e.style.setProperty("--c",ZC[zid]||"#fff");e.title=nm+": "+(z?z.n:"scanner");e.setAttribute("aria-label","Hear "+nm+" on the scanner");e.onclick=()=>pickTowns([townByName(nm)||{n:nm,lat:t[0],lon:t[1]}],{listen:true});out.push(e)});
  ST.temps.forEach(o=>{const e=mark("flag up",o.c[0],o.c[1]);e.append(el("b",null,o.t+"\u00B0"));e.title="Airport weather station "+o.id+", measured "+hm12(o.at);out.push(e)});
- if(ST.on.cams)ST.near.forEach(x=>{const e=mark("camdot up",x.c.lon,x.c.lat,"button");e.type="button";e.innerHTML=CAMI;e.setAttribute("aria-label","Watch live: "+x.c.n);e.title=x.c.n;e.onclick=()=>openCam(x.c.id);out.push(e)});
+ if(ST.on.cams&&ST.W>=700)ST.near.slice(0,6).forEach(x=>{const e=mark("camdot up",x.c.lon,x.c.lat,"button");e.type="button";e.innerHTML=CAMI;e.setAttribute("aria-label","Watch live: "+x.c.n);e.title=x.c.n;e.onclick=()=>openCam(x.c.id);out.push(e)});
  (S.towns||[]).slice(0,6).forEach((t,i)=>{const e=mark("pin up"+(i?"":" main"),t.lon,t.lat);e.append(el("span",null,t.n));out.push(e)});
  box.replaceChildren(...out);placeMarks()}
 function placeMarks(){const r=3.1*1609.34/Math.cos(40.9*Math.PI/180)*ST.k;$$("#marks .mk").forEach(e=>{const p=px(+e.dataset.lon,+e.dataset.lat);e.style.left=p[0]+"px";e.style.top=p[1]+"px";if(e.classList.contains("zone"))e.style.width=e.style.height=2*r+"px"})}
 /* every state road camera on the island as a small dot, and the plate reader spots, on one flat sheet */
 function drawDots(){const c=$("#dots"),pl=$("#plane");if(!c||!pl)return;const pw=parseFloat(pl.style.width)||0,phh=parseFloat(pl.style.height)||0;if(!pw)return;const q=Math.min(2,devicePixelRatio||1,3000/pw);c.width=Math.round(pw*q);c.height=Math.round(phh*q);const g=c.getContext("2d");g.scale(q,q);
  if(ST.on.readers&&typeof READERS!=="undefined"){g.fillStyle="rgba(255,255,255,.96)";g.strokeStyle="rgba(6,40,58,.85)";g.lineWidth=1;READERS.forEach(r=>{const p=px(r[1],r[0]);g.beginPath();g.moveTo(p[0],p[1]-3.6);g.lineTo(p[0]+3.6,p[1]);g.lineTo(p[0],p[1]+3.6);g.lineTo(p[0]-3.6,p[1]);g.closePath();g.fill();g.stroke()})}
- if(ST.on.cams&&RC.list.length){g.fillStyle="rgba(255,216,74,.95)";g.strokeStyle="rgba(6,40,58,.6)";g.lineWidth=.8;RC.list.forEach(k=>{const p=px(k.lon,k.lat);g.beginPath();g.arc(p[0],p[1],1.8,0,7);g.fill();g.stroke()})}}
+ if(ST.on.cams&&RC.list.length){g.fillStyle="rgba(255,216,74,.95)";g.strokeStyle="rgba(6,40,58,.6)";g.lineWidth=.8;const rr=Math.max(.85,Math.min(1.9,ST.k*540));g.lineWidth=rr>1.3?.8:.5;RC.list.forEach(k=>{const p=px(k.lon,k.lat);g.beginPath();g.arc(p[0],p[1],rr,0,7);g.fill();g.stroke()})}}
 function applyLayers(){const st=$("#stage");if(!st)return;Object.keys(ST.on).forEach(k=>{st.classList.toggle("l-"+k,!!ST.on[k])});$$("[data-layer]").forEach(b=>{b.setAttribute("aria-pressed",!!ST.on[b.dataset.layer])});drawDots();drawMarks()}
 
 /* ---------- live temperatures at the island's airports ---------- */
