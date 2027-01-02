@@ -448,10 +448,11 @@ function declutter() {
 }
 
 /* NOAA radar loop: the last hour, one picture per frame so it never builds in pieces */
+/* the picture is asked for small on purpose (400 px across the whole region): far from the radar its cells are wide, and the map's smoothing turns them into soft shapes instead of squares */
 const R = { frames: [], i: 0, play: true, timer: 0, ok: {}, n: 10, built: false };
 const merc = (lon, lat) => [lon * 20037508.34 / 180, Math.log(Math.tan((90 + lat) * Math.PI / 360)) * 20037508.34 / Math.PI];
 const RB = { w: -76.4, s: 39.0, e: -69.6, n: 43.0 };
-const radarUrl = t => { const a = merc(RB.w, RB.s), b = merc(RB.e, RB.n), wpx = 680, hpx = Math.round(wpx * (b[1] - a[1]) / (b[0] - a[0])); return "https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows?service=WMS&request=GetMap&version=1.1.1&layers=conus_bref_qcd&styles=&format=image/png&transparent=true&srs=EPSG:3857&width=" + wpx + "&height=" + hpx + "&time=" + encodeURIComponent(t) + "&bbox=" + [a[0], a[1], b[0], b[1]].map(v => v.toFixed(0)).join(","); };
+const radarUrl = t => { const a = merc(RB.w, RB.s), b = merc(RB.e, RB.n), wpx = 400, hpx = Math.round(wpx * (b[1] - a[1]) / (b[0] - a[0])); return "https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows?service=WMS&request=GetMap&version=1.1.1&layers=conus_bref_qcd&styles=&format=image/png&transparent=true&srs=EPSG:3857&width=" + wpx + "&height=" + hpx + "&time=" + encodeURIComponent(t) + "&bbox=" + [a[0], a[1], b[0], b[1]].map(v => v.toFixed(0)).join(","); };
 async function loadRadar() {
   if (!map) return;
   try { const r = await fetch("https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows?service=WMS&request=GetCapabilities&version=1.3.0"); if (!r.ok) throw 0; const m = (await r.text()).match(/<Dimension[^>]*time[^>]*>([^<]*)</i); if (!m) throw 0;
