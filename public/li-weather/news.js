@@ -46,7 +46,7 @@ function draw() {
     box.textContent = "";
     if (!items.length) box.innerHTML = '<p class="note">' + (f.items.length ? "That is the only bulletin for Long Island right now." : "The Weather Service has no bulletins for Long Island right now.") + "</p>";
     items.forEach((s, i) => box.appendChild(card(s, i === 0 && !reading)));
-    if (own) { own.textContent = ""; if (f.own.length) f.own.forEach((s, i) => own.appendChild(card(s, i === 0))); else own.innerHTML = '<p class="note">No stories posted yet.</p>'; const sec = own.closest(".nsec"); if (sec) sec.classList.toggle("none", !f.own.length); }
+    if (own) { own.textContent = ""; if (f.own.length) f.own.forEach((s, i) => own.appendChild(card(s, i === 0))); const sec = own.closest(".nsec"); if (sec) sec.classList.toggle("none", !f.own.length); }
     if (dot) dot.className = "dot ok";
     if (stamp) stamp.textContent = "Live from the National Weather Service, checked " + new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(new Date(f.got));
   }).catch(() => {
@@ -69,7 +69,7 @@ function wireArticle(root, st) {
 }
 function tools(st) {
   const box = $("#nTools"); if (!box) return;
-  if (!st) { box.hidden = true; return; }
+  if (!st || !C.ownerTools) { box.hidden = true; return; }      /* the page owner's tool: see ownerTools in client.js */
   const url = abs(st.url), post = $("#post"), ta = $("#postT"), n = $("#postN"), img = $("#postImg"), hint = $("#postHint"), mk = $("#mkPost");
   box.hidden = false; post.hidden = true; mk.hidden = false;
   const count = () => { n.textContent = ta.value.length + " characters"; ta.style.height = "auto"; ta.style.height = Math.min(520, ta.scrollHeight + 4) + "px"; };

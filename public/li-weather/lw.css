@@ -452,7 +452,7 @@ body.news .stage{grid-row:1/3;position:sticky;top:84px;height:calc(100svh - 100p
 .stories .note{padding:10px 0 12px}
 .sty{display:block;padding:14px 0 15px;border-top:1px solid var(--hair)}
 .sty:first-child{border-top:0}
-.sty .k{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font:700 10.5px/1.25 var(--f);letter-spacing:.09em;text-transform:uppercase;color:var(--go2)}
+.sty .k{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font:700 10.5px/1.25 var(--f);letter-spacing:.09em;text-transform:uppercase;color:var(--ink)}
 .sty .k time{flex:none;letter-spacing:.03em;color:var(--ink2);font-variant-numeric:tabular-nums}
 .sty b{display:block;margin-top:7px;font:700 19px/1.16 var(--f);font-stretch:90%;text-wrap:balance}
 .sty.lead b{font-size:26px;font-stretch:85%;line-height:1.08}
@@ -466,19 +466,19 @@ body.news .stage{grid-row:1/3;position:sticky;top:84px;height:calc(100svh - 100p
 .art{padding-bottom:4px}
 .allnews{display:inline-flex;align-items:center;gap:8px;height:36px;margin:12px 0 0 -4px;padding:0 12px 0 8px;border-radius:999px;font:700 13px/1 var(--f);color:var(--ink2);transition:background .2s,color .2s}
 .allnews:hover{background:rgba(255,255,255,.1);color:#fff}
-.kick{display:flex;flex-wrap:wrap;gap:3px 10px;margin-top:12px;font:700 11px/1.25 var(--f);letter-spacing:.1em;text-transform:uppercase;color:var(--go2)}
+.kick{display:flex;flex-wrap:wrap;gap:3px 10px;margin-top:12px;font:700 11px/1.25 var(--f);letter-spacing:.1em;text-transform:uppercase;color:var(--ink)}
 .kick span{color:var(--ink2)}
-.art h1{margin-top:10px;font:700 35px/1.05 var(--f);font-stretch:84%;letter-spacing:-.008em;text-wrap:balance}
+.art h1{margin-top:10px;font:700 clamp(28px,2.1vw + 10px,36px)/1.05 var(--f);font-stretch:84%;letter-spacing:-.008em;text-wrap:balance}
 .art .when{margin-top:11px;font:500 13px/1.45 var(--f);color:var(--ink2)}
 .abody{margin-top:16px;border-top:1px solid var(--hair);font:500 16px/1.6 var(--f);color:var(--ink)}
 .abody>*:first-child{margin-top:16px}
 .abody p{margin-top:13px}
-.abody h3{margin-top:26px;font:700 11.5px/1.25 var(--f);letter-spacing:.11em;text-transform:uppercase;color:var(--go2)}
+.abody h3{margin-top:26px;font:700 11.5px/1.25 var(--f);letter-spacing:.11em;text-transform:uppercase;color:var(--ink2)}
 .abody h3+*{margin-top:9px}
 .abody .hl{font:700 19px/1.25 var(--f);font-stretch:92%}
 .abody ul{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:9px}
 .abody li{position:relative;padding-left:19px}
-.abody li::before{content:"";position:absolute;left:2px;top:.66em;width:7px;height:7px;border-radius:50%;background:var(--go)}
+.abody li::before{content:"";position:absolute;left:2px;top:.66em;width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.62)}
 .abody pre{margin:12px 0 0;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);font:500 12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;overflow-x:auto}
 .tbl{margin-top:9px;overflow-x:auto;border-radius:14px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
 .tbl table{width:100%;border-collapse:collapse;font:500 14px/1.3 var(--f);font-variant-numeric:tabular-nums}
@@ -509,7 +509,8 @@ button.btn{cursor:pointer}
 .shot figcaption{margin-top:7px;font:500 12.5px/1.4 var(--f);color:var(--ink2)}
 body.reading .nlist{margin-top:14px}
 body.reading .nlist .nh h2{font-size:22px}
-body.reading .nsec.mine.none{display:none}
+/* the client's own stories sit on top of the list; until the first one is posted the heading is not shown (no empty box) */
+.nsec.mine.none{display:none}
 /* the layer buttons use their short names whenever the map box is narrow, so the pill never runs over the glass beside it */
 @container (max-width:540px){.stage .layers .l{display:none}.stage .layers .s{display:inline}}
 /* beside the News glass the map box is narrower: the radar bar sits above the Piets line instead of next to it */
@@ -521,7 +522,6 @@ body.reading .nsec.mine.none{display:none}
 .newsc .nh{padding:14px 0 11px}
 .newsc .nh h2{font-size:26px}
 .newsc .nsec{padding-bottom:6px}
-.newsc .nsec.first{border-top:0;padding-top:14px}
 [data-page=app] .sty b{font-size:17.5px}
 [data-page=app] .sty.lead b{font-size:22px}
 .modal .rsheet{display:block;width:100%;padding:6px 16px 14px}
@@ -538,6 +538,7 @@ body.reading .nsec.mine.none{display:none}
   body.news.reading .stage{height:calc(32svh - 76px)}
   .newsp{padding:2px 15px 16px;align-self:stretch}   /* the page is one column here: start would let a wide table stretch the whole page */
   .art h1{font-size:29px}
+  .allnews{height:44px}
   .sty.lead b{font-size:23px}
   .abody{font-size:16px}
   .tbl table{font-size:13px}

@@ -11,6 +11,11 @@ const CLIENT = {
   /* The scanner is shown to Matt only. It stays OFF in any public copy until the radio source is cleared. */
   radio: true,
   radioHost: "wss://suffolkscanner.com/",
+  /* News: "Make the Facebook post" is the page owner's tool. It shows to everyone on this private preview so Matt can try it.
+     Once the owner's sign-in is on, only the owner sees it. Set this to false in any public copy until then. */
+  ownerTools: true,
+  /* The public address of this copy, once it has one (https://..., no slash at the end). Empty = the address the page is opened on. */
+  site: "",
   builtBy: "Built by Piets Technology Solutions",
   builtPhone: "631-871-5957"
 };
