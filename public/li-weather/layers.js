@@ -101,8 +101,9 @@ function build() {
   map.addSource("goes", { type: "raster", tiles: [GIBS + "default" + SET + "{z}/{y}/{x}.png"], tileSize: 256, minzoom: 3, maxzoom: 7, attribution: "NASA GIBS, NOAA GOES-East" });
   map.addLayer({ id: "goes", type: "raster", source: "goes", layout: { visibility: "none" }, paint: { "raster-opacity": 0.86, "raster-fade-duration": 300, "raster-resampling": "linear" } }, "roads");
   map.addSource("alerts", { type: "geojson", data: fc([]) });
-  map.addLayer({ id: "alerts", type: "fill", source: "alerts", layout: { visibility: "none" }, paint: { "fill-color": ["get", "c"], "fill-opacity": ["case", ["get", "sea"], 0.15, 0.3] } }, "roads");
-  map.addLayer({ id: "alertsl", type: "line", source: "alerts", layout: { visibility: "none", "line-join": "round" }, paint: { "line-color": ["get", "c"], "line-width": 1.5, "line-opacity": 0.9 } }, "roads");
+  map.addLayer({ id: "alerts", type: "fill", source: "alerts", layout: { visibility: "none" }, paint: { "fill-color": ["get", "c"], "fill-opacity": ["case", ["get", "soon"], 0.07, ["get", "sea"], 0.15, 0.3] } }, "roads");
+  map.addLayer({ id: "alertsl", type: "line", source: "alerts", filter: ["!", ["get", "soon"]], layout: { visibility: "none", "line-join": "round" }, paint: { "line-color": ["get", "c"], "line-width": 1.5, "line-opacity": 0.9 } }, "roads");
+  map.addLayer({ id: "alertsd", type: "line", source: "alerts", filter: ["get", "soon"], layout: { visibility: "none", "line-join": "round" }, paint: { "line-color": ["get", "c"], "line-width": 1.4, "line-opacity": 0.9, "line-dasharray": [3, 2.4] } }, "roads");
   map.addSource("reports", { type: "geojson", data: fc([]) });
   map.addLayer({ id: "reportsr", type: "circle", source: "reports", layout: { visibility: "none" }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 7, 8, 12, 13], "circle-color": "rgba(3,26,33,.5)", "circle-stroke-color": ["get", "c"], "circle-stroke-width": 1.6 } });
   map.addLayer({ id: "reports", type: "circle", source: "reports", layout: { visibility: "none" }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 7, 4.2, 12, 7.5], "circle-color": ["get", "c"], "circle-stroke-color": "rgba(3,26,33,.92)", "circle-stroke-width": 1.6 } });
@@ -137,7 +138,7 @@ async function fillSat() {
 }
 async function fillAlerts() {
   const list = await loadAlerts(); if (!map || !map.getSource("alerts")) return;
-  const feats = []; list.forEach(a => a.shapes.forEach(g => feats.push({ type: "Feature", geometry: g, properties: { id: a.id, c: a.c, sea: a.sea } })));
+  const feats = []; list.forEach(a => a.shapes.forEach(g => feats.push({ type: "Feature", geometry: g, properties: { id: a.id, c: a.c, sea: a.sea, soon: later(a) } })));
   map.getSource("alerts").setData(fc(feats)); key();
 }
 async function fillSpots() {
@@ -148,12 +149,14 @@ async function fillSpots() {
 /* ---------- the key: what the marks on the map mean, for the layers that are on ---------- */
 function key() {
   const lines = [];
-  if (LAY.alerts) { const seen = new Set(); ALERTS.slice().reverse().forEach(a => { if (!seen.has(a.ev)) { seen.add(a.ev); lines.push([a.c, a.ev, "sq", a.end || later(a) ? span(a) : ""]); } });
+  if (LAY.alerts) { const by = new Map(); ALERTS.slice().reverse().forEach(a => { const g = by.get(a.ev); if (!g) by.set(a.ev, { ev: a.ev, c: a.c, on: a.on, end: a.end }); else { if (a.on && (!g.on || new Date(a.on) < new Date(g.on))) g.on = a.on; if (a.end && (!g.end || new Date(a.end) > new Date(g.end))) g.end = a.end; } });
+    by.forEach(g => lines.push([g.c, g.ev, "sq", g.end || later(g) ? span(g) : ""]));
+    if (ALERTS.some(later)) lines.push([null, "Dashed edge: not started yet"]);
     if (!ALERTS.length && (app || alertsErr)) lines.push([null, alertsErr ? "The Weather Service did not answer about warnings" : alertsAt ? "No warnings for Long Island right now" : "Asking for warnings"]); }
   if (LAY.reports) lines.push(SPOTS.length ? ["#ffb36b", SPOTS.length + (SPOTS.length === 1 ? " storm report" : " storm reports") + ", last 7 days", "tgt"] : [null, spotsAt ? "No storm reports in the last 7 days" : "Asking for storm reports"]);
   if (LAY.sat) lines.push([null, satErr ? "The satellite did not answer" : SAT ? "Satellite picture from " + hm(SAT) : "Asking the satellite"]);
   if (app) {
-    if (LAY.cams) { lines.push(["#ffffff", "Live road camera: tap to watch"]); lines.push(["#ff4b4e", "Camera near your town (shows when you zoom in)"]); }
+    if (LAY.cams) { lines.push(["#ffffff", "Live road camera: tap to watch"]); lines.push(["#ff4b4e", "Camera near your town (zoom in)"]); }
     if (LAY.areas && typeof Radio !== "undefined") { const seen = {}; Object.values(Radio.towns).forEach(v => { const z = v[2][0]; if (!seen[z] && LW.ZONE[z] && Radio.zoneOf[z]) { seen[z] = 1; lines.push([LW.ZONE[z], Radio.zoneOf[z].n, "area"]); } }); lines.push([null, "Tap a circle to hear only that area"]); }
     if (LAY.readers) lines.push(["#ffd95a", "Plate reader spot (no video exists)", "ring"]);
   }
@@ -171,9 +174,9 @@ function apply(covered, changed) {
   if (!build()) return; hidden = !!covered;
   const vis = on => (on && !covered ? "visible" : "none"), put = (l, under) => { try { if (map.getLayer(l) && map.getLayer(under)) map.moveLayer(l, under); } catch (e) {} };
   /* the order on the map, bottom to top: satellite picture, warning areas, radar, warning outlines, roads and names, dots */
-  if (map.getLayer("rad0")) { put("goes", "rad0"); put("alerts", "rad0"); } put("alertsl", "roads");
+  if (map.getLayer("rad0")) { put("goes", "rad0"); put("alerts", "rad0"); } put("alertsl", "roads"); put("alertsd", "roads");
   map.setLayoutProperty("goes", "visibility", vis(LAY.sat && !!satShown));
-  ["alerts", "alertsl"].forEach(l => map.setLayoutProperty(l, "visibility", vis(LAY.alerts)));
+  ["alerts", "alertsl", "alertsd"].forEach(l => map.setLayoutProperty(l, "visibility", vis(LAY.alerts)));
   ["reports", "reportsr"].forEach(l => map.setLayoutProperty(l, "visibility", vis(LAY.reports)));
   if (LAY.sat) fillSat(); if (LAY.alerts) fillAlerts(); if (LAY.reports) fillSpots();
   if (covered || (!LAY.alerts && !LAY.reports)) hide();
