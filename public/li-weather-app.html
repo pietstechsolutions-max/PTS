@@ -687,7 +687,8 @@ function paintDays(){$$("[data-days]").forEach(b=>{b.replaceChildren();const P=(
 /* 0 = not usable (black, or the lower part is one line smeared down), 1 = very dark, 2 = good */
 function picGrade(im){try{const c=mkCanvas(40),g=c.getContext("2d",{willReadFrequently:true});g.drawImage(im,0,0,40,40);const d=g.getImageData(0,0,40,40).data,L=(x,y)=>{const i=(y*40+x)*4;return(d[i]+d[i+1]+d[i+2])/3};let sum=0,k=0,smear=0;
  for(let y=5;y<40;y++)for(let x=0;x<40;x++){const v=L(x,y);sum+=v;if(v<24)k++}for(let y=27;y<37;y++){let df=0;for(let x=0;x<40;x++)df+=Math.abs(L(x,y)-L(x,y+1));if(df/40<1.1)smear++}
- let sh=0;for(let y=5;y<40;y++)for(let x=0;x<39;x++)sh+=Math.abs(L(x,y)-L(x+1,y));picGrade.sh=sh/1365;
+ /* how much real detail the picture holds: edges between normal tones count, blown-out glare counts against it */
+ let sh=0,n=0,gl=0;for(let y=5;y<40;y++)for(let x=0;x<39;x++){const a=L(x,y),b=L(x+1,y);if(a>=235)gl++;if(a<225&&b<225){sh+=Math.abs(a-b);n++}}picGrade.sh=(n?sh/n:0)-gl/1365*45;
  const mean=sum/1400;if(k>1400*.9||(smear>=5&&mean>12))return 0;return mean<42?1:2}catch(e){picGrade.sh=0;return 2}}
 function camImg(c){return new Promise(ok=>{const src=c.p||(isStill(c)?c.u:"");if(!src)return ok(null);const go=cors=>{const im=new Image();if(cors)im.crossOrigin="anonymous";im.decoding="async";im.alt="";im.onload=()=>{picGrade.sh=0;const q=cors?picGrade(im):2;im.grade=q;im.sharp=picGrade.sh||0;ok(q?im:null)};im.onerror=()=>cors?go(false):ok(null);im.src=stamp(src)};go(true);setTimeout(()=>ok(null),30000)})}
 const WC={list:[],i:0,tok:0,v:null,h:null,t:0,st:0};
