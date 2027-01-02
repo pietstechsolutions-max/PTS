@@ -157,13 +157,14 @@ and sees the demo with a notes panel beside it.
 - Photos are made smaller on the phone (1600 pixels at most), 3 at a time, real JPEG, PNG or WebP only. Office and client both see them.
 - The client gets a notice when the status changes, in plain words ("is now Waiting on you").
 
-## View My Cameras (job 8, Dec 7 2026)
+## View My Cameras (Jan 2 2027; replaces job 8 of Dec 7 2026)
 
-- The button opens the maker's own viewer in a new tab, with the client's QR code number and user name right beside it (with Copy buttons).
-- InVid Tech Paramont: paramontcms.invidtech.com (the client signs in with their Paramont CMS app account). The QR code page, autonat.com, is shown as the other way in.
-- ENS Titanium: autonat.com with the 12-digit code under the QR code (ENS's own help page). A web sign-in for ENS Ti Cloud was not found.
-- New tab on purpose: signing in and live video inside a frame on the hub are NOT CONFIRMED, and phones block sign-in inside frames.
-- A Piets-branded viewer from InVid or ENS: NOT CONFIRMED until the reps answer. Live video inside the hub needs a box at the site: parked.
+- The button opens the one Piets Cameras page in a new tab, for every maker: log in by email, phone or serial number. That page was built in the camera chat, on its own branch (`cameras-demo`) and its own address, apart from the hub, so nothing that runs there can reach the hub. This hub only links to it (`CAMERAS` in `app/hub.js`).
+- A recorder with a saved serial number opens with the serial and user name filled in. They ride after the `#` of the link, so they are never sent to a server. The password is typed there; the saved one shows in the hub after one more code, with Copy.
+- The address in `CAMERAS` is a Vercel preview address. Before go live the camera page needs its own public address (owner's OK first).
+- Terms and Privacy say it in plain words: the sign-in and the video behind that page are run by the camera maker's own server.
+- NOT CHECKED: live video, phone login, serial login from the hub, iPhone, Safari.
+- History (Dec 7 2026): the button used to open the maker's own viewer (paramontcms.invidtech.com, autonat.com). Those addresses stay in Settings, on file; a camera shows the button as long as its maker has one.
 
 ## Before any real client (job 9, Dec 7 2026)
 
