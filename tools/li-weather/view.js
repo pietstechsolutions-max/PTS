@@ -76,7 +76,7 @@ const WC={list:[],i:0,tok:0,v:null,h:null,t:0,st:0};
 function findCams(){const my=++WC.tok,box=$("[data-shot]");if(!RC.list.length){if(RC.bad&&performance.now()>26000)$$("[data-cam-n]").forEach(n=>{n.textContent="The state's road cameras are not answering. Trying again shortly."});return}
  const near=nearCams(16,40),found=[];let left=near.length,shown=false;ST.near=near.slice(0,8);drawDots();drawMarks();
  /* the clearest picture wins, but a camera much farther away has to be a lot clearer; once one is showing, the order never changes under it */
- const score=o=>o.im.sharp-o.x.d*.35,show=()=>{if(my!==WC.tok||shown||!found.length)return;shown=true;WC.list=found.slice().sort((a,b)=>b.im.grade-a.im.grade||score(b)-score(a)).slice(0,6);WC.i=0;showCam()};
+ const score=o=>o.im.sharp-o.x.d*.35,show=()=>{if(my!==WC.tok||shown||!found.length)return;shown=true;WC.list=found.slice().sort((a,b)=>(b.x.d<=8)-(a.x.d<=8)||b.im.grade-a.im.grade||score(b)-score(a)).slice(0,6);WC.i=0;showCam()};
  if(!left){$$("[data-cam-n]").forEach(n=>{n.textContent="No state road camera within 40 miles of "+S.town+"."});return}
  near.forEach(x=>camImg(x.c).then(im=>{left--;if(my!==WC.tok)return;if(im){const o={x,im};found.push(o);if(shown&&WC.list.length<6){WC.list.push(o);$$(".shot .nav").forEach(b=>{b.hidden=WC.list.length<2})}}if(!left){if(!shown)show();if(!found.length&&box){$$("[data-cam-n]").forEach(n=>{n.textContent="No road camera near "+S.town+" is sending a picture right now."})}}}));setTimeout(show,2600)}
 function stopTile(){clearTimeout(WC.t);clearInterval(WC.st);try{if(WC.h){WC.h.destroy();WC.h=null}if(WC.v){WC.v.pause();WC.v.removeAttribute("src");WC.v.load();WC.v.remove()}}catch(e){}WC.v=null;$$("[data-shot]").forEach(b=>b.classList.remove("playing"))}
