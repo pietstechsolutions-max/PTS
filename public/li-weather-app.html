@@ -98,11 +98,21 @@
     <p class="appfoot">Live from the National Weather Service, NOAA radar, New York State 511 cameras, USGS and OpenStreetMap. Satellite picture: <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless - https://s2maps.eu</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017). Parts of this app were made with AI. Spot a mistake? Tell us so we can fix it.</p>
   </div>
 
+  <div class="scroll vnews" id="vnews" hidden>
+    <section class="glass card newsc" aria-label="News">
+      <div class="nh"><h2>News</h2><p class="stamp"><i class="dot" id="nDot"></i><span id="nStamp">Asking the National Weather Service</span></p></div>
+      <div class="nsec mine none"><h3>From Long Island Weather &amp; Storm Center</h3><div class="stories" id="nOwn"><p class="note">No stories posted yet.</p></div></div>
+    </section>
+    <section class="glass card newsc" aria-label="Official bulletins">
+      <div class="nsec first"><h3>Official bulletins</h3><p class="nsub">Straight from the National Weather Service, for Nassau and Suffolk. Not written by us.</p><div class="stories" id="nNws"><p class="note">Loading the newest bulletins</p></div></div>
+    </section>
+  </div>
+
   <nav class="tabs glass" aria-label="App sections">
     <div class="row">
       <button type="button" class="on" data-tab="weather" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.8v1.4M2.4 8H1.2M4 4l-.9-.9M12 4l.9-.9"/><path d="M8.4 19.5a4 4 0 0 1-.3-7.98A5.8 5.8 0 0 1 19.2 12.6a3.5 3.5 0 0 1-.7 6.9z"/></svg>Weather</button>
       <button type="button" data-tab="radar" data-say="Radar is the next screen: the full live map with cameras, radio areas and plate readers."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.6"/><path d="M12 12V3"/><circle cx="15.8" cy="8.4" r="1" fill="currentColor"/></svg>Radar</button>
-      <button type="button" data-tab="news" data-say="News comes after Nick can post his own updates. It is a later screen."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7.5 9h5M7.5 12.5h9M7.5 16h9"/></svg>News</button>
+      <button type="button" data-tab="news"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7.5 9h5M7.5 12.5h9M7.5 16h9"/></svg>News</button>
       <button type="button" data-tab="marine" data-say="Marine is a later screen: tides, buoys, beaches and boating."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M2.5 9.5c2.4 0 2.4-2 4.8-2s2.4 2 4.7 2 2.4-2 4.8-2 2.3 2 4.7 2M2.5 15c2.4 0 2.4-2 4.8-2s2.4 2 4.7 2 2.4-2 4.8-2 2.3 2 4.7 2"/></svg>Marine</button>
       <button type="button" data-tab="more" data-say="More is a later screen: alerts settings, saved towns, advertise with us."><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg>More</button>
     </div>
@@ -121,6 +131,13 @@
       <p class="by">Built by Piets Technology Solutions &middot; 631-871-5957</p>
     </div>
   </div>
+  <div class="modal" id="story" hidden role="dialog" aria-modal="true" aria-label="The full story">
+    <div class="sheet glass rsheet">
+      <button class="close" id="storyX" type="button" aria-label="Close"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
+      <div id="storyB"></div>
+      <p class="by">Built by Piets Technology Solutions &middot; 631-871-5957</p>
+    </div>
+  </div>
   <div id="toast" role="status" aria-live="polite"></div>
 </main>
 
@@ -128,5 +145,7 @@
 <script src="/li-weather/client.js" defer></script>
 <script src="/li-weather/radio.js" defer></script>
 <script src="/li-weather/lw.js" defer></script>
+<script src="/li-weather/newsfmt.js" defer></script>
+<script src="/li-weather/news.js" defer></script>
 </body>
 </html>

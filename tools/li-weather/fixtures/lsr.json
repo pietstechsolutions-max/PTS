@@ -1,0 +1,7 @@
+{
+ "id": "e32efd6c-ba9d-4c54-a436-d30bd8528d6d",
+ "issuanceTime": "2026-12-30T11:50:00+00:00",
+ "productCode": "LSR",
+ "productName": "Local Storm Report",
+ "productText": "\n000\nNWUS51 KOKX 301150\nLSROKX\n\nPreliminary Local Storm Report\nNational Weather Service Upton NY\n649 AM EST Wed Dec 30 2026\n\n..TIME...   ...EVENT...      ...CITY LOCATION...     ...LAT.LON...\n..DATE...   ....MAG....      ..COUNTY LOCATION..ST.. ...SOURCE....\n            ..REMARKS..\n\n0635 AM     Snow             1 E North Caldwell      40.86N 74.24W\n12/30/2026  M3.3 inch        Essex              NJ   Public\n\n            Elevation 570 ft.\n\n&&\n\n$$\nDR\n\n\n"
+}

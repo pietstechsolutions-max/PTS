@@ -342,7 +342,8 @@ function pads() {
   const vw = innerWidth, vh = innerHeight, box = $("#map").getBoundingClientRect(); let p;
   if (PAGE === "app") { const f = $(".phone").getBoundingClientRect(), tb = $(".top").getBoundingClientRect(), w = $(".mapwin"), wh = w ? w.offsetHeight : 322; return { top: Math.max(40, Math.round(tb.bottom) - 4), left: Math.round(f.left) + 18, right: Math.round(vw - f.right) + 18, bottom: Math.max(40, Math.round(vh - (f.top + wh)) + 48) }; }
   else if (document.body.classList.contains("explore")) p = { top: 130, left: 44, right: 44, bottom: 110 };
-  else if (vw < 900) p = { top: 124, left: 12, right: 12, bottom: Math.round(vh * 0.56) };
+  else if (vw < 900) p = { top: 124, left: 12, right: 12, bottom: Math.round(vh * (document.body.classList.contains("reading") ? 0.7 : 0.56)) };
+  else if (document.body.classList.contains("news")) { const n = $(".newsp").getBoundingClientRect(); p = { top: 112, left: Math.max(20, Math.round(n.right) + 14), right: 26, bottom: 84 }; }   /* News: the island sits in the open map beside the stories */
   else { const c = $(".col").getBoundingClientRect(), d = $(".deck").getBoundingClientRect(); p = { top: 112, left: Math.max(20, Math.round(c.right) - 34), right: 26, bottom: Math.max(40, Math.round(vh - d.top) + 26) }; }
   if (p.left + p.right > box.width - 140) { p.left = 20; p.right = 20; } if (p.top + p.bottom > box.height - 110) { p.top = 70; p.bottom = 40; } return p;
 }
@@ -502,19 +503,28 @@ function initChrome() {
   const ms = $("#msheet"), mb = $("#menuBtn"), shut = () => { if (ms) { ms.hidden = true; mb && mb.setAttribute("aria-expanded", "false"); } };
   if (mb && ms) mb.onclick = () => { ms.hidden = !ms.hidden; mb.setAttribute("aria-expanded", ms.hidden ? "false" : "true"); };
   addEventListener("keydown", e => { if (e.key === "Escape") { closeCam(); shut(); if (document.body.classList.contains("explore")) explore(false); } });
-  $$("[data-act]").forEach(a => a.addEventListener("click", e => { const k = a.dataset.act; e.preventDefault(); shut();
+  $$("[data-act]").forEach(a => a.addEventListener("click", e => { const k = a.dataset.act, nw = window.LWNews; e.preventDefault(); shut();
+    if (k !== "news" && k !== "marine" && nw) nw.close();
     if (k === "weather") { explore(false); scrollTo({ top: 0, behavior: "smooth" }); }
     else if (k === "radar") { layerOn("radar"); explore(true); }
     else if (k === "cams") { layerOn("cams"); explore(true); toast("Every dot is a live road camera. Click one to watch it."); }
     else if (k === "marine") marineNow();
-    else if (k === "news") { window.open(CLIENT.facebook, "_blank", "noopener"); } }));
+    else if (k === "news") { if (nw) nw.open(); else window.open(CLIENT.facebook, "_blank", "noopener"); } }));
   const bk = $("#back"); if (bk) bk.onclick = () => explore(false);
   $$("[data-social]").forEach(a => { const u = CLIENT[a.dataset.social]; if (u) a.href = u; else a.closest("li") ? a.closest("li").remove() : a.remove(); });
   const sc = $(".scroll"); if (sc) sc.addEventListener("scroll", () => { cover(sc.scrollTop > 36); cancelAnimationFrame(declutter.raf); declutter.raf = requestAnimationFrame(declutter); }, { passive: true });
   if (PAGE === "site") addEventListener("scroll", () => { const st = $(".stage"); cover(innerWidth < 900 && !!st && scrollY > st.offsetHeight * 0.8); }, { passive: true });
   const cx = $("#camX"), cm = $("#cam"); if (cx) cx.onclick = closeCam; if (cm) cm.addEventListener("click", e => { if (e.target === cm) closeCam(); });
-  $$("[data-tab]").forEach(b => b.onclick = () => { const k = b.dataset.tab; if (k === "weather") { const sc = $(".scroll"); if (sc) sc.scrollTo({ top: 0, behavior: "smooth" }); } else toast(b.dataset.say || "That screen is the next piece."); });
+  $$("[data-tab]").forEach(b => b.onclick = () => { const k = b.dataset.tab, nw = window.LWNews;
+    if (k === "weather" || (k === "news" && nw)) {
+      $$("[data-tab]").forEach(x => { x.classList.toggle("on", x === b); if (x === b) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current"); });
+      if (nw) nw.tab(k === "news");
+      if (k === "weather") { const sc = $(".scroll"); if (sc) sc.scrollTo({ top: 0, behavior: "smooth" }); }
+    } else toast(b.dataset.say || "That screen is the next piece."); });
 }
+
+/* what the News file (news.js) may use from this one */
+window.LW = { toast, explore, cover, refit() { userMoved = false; fit(700); declutter(); } };
 
 /* ---------- go ---------- */
 initChrome(); initFind(); initRadio(); drawChips(); setT("town", cur().name); $$("[data-town]").forEach(e => e.textContent = cur().name);

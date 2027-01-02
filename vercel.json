@@ -23,6 +23,17 @@
     },
     "api/hub-daily.js": {
       "maxDuration": 60
+    },
+    "api/li-news.js": {
+      "maxDuration": 20
+    },
+    "api/li-story.js": {
+      "maxDuration": 20,
+      "includeFiles": "{public/li-weather-site.html,public/li-weather/client.js}"
+    },
+    "api/li-share.js": {
+      "maxDuration": 20,
+      "includeFiles": "{api/_liw/*.ttf,api/_liw/island.jpg,public/li-weather/client.js}"
     }
   },
   "headers": [
@@ -158,6 +169,14 @@
     {
       "source": "/hub/:path*",
       "destination": "/hub/index.html"
+    },
+    {
+      "source": "/li-weather-news/:id",
+      "destination": "/api/li-story?id=:id"
+    },
+    {
+      "source": "/li-weather-share/:id",
+      "destination": "/api/li-share?id=:id"
     },
     {
       "source": "/((?!api/).*)",

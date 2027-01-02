@@ -77,6 +77,27 @@
     </section>
   </div>
 
+  <section class="glass newsp" id="newsPanel" aria-label="News">
+    <div class="nread" id="nRead"></div>
+    <div class="ntools" id="nTools" hidden>
+      <div class="th"><h3>Make the Facebook post</h3><span class="own">For the page owner</span></div>
+      <p class="tnote">A short post for Facebook. The full story stays here on the website.</p>
+      <button class="btn go" id="mkPost" type="button">Make the Facebook post</button>
+      <div class="post" id="post" hidden>
+        <label class="vh" for="postT">The Facebook post</label>
+        <textarea id="postT" rows="8" spellcheck="true"></textarea>
+        <div class="prow"><span class="n num" id="postN">&nbsp;</span><button class="btn go" id="postCopy" type="button">Copy the post</button><a class="btn ghost" id="postFb" href="#" target="_blank" rel="noopener">Open Facebook</a></div>
+        <figure class="shot" hidden><img id="postImg" alt="The picture Facebook shows with the link" width="1200" height="630"><figcaption>The picture Facebook shows with the link.</figcaption></figure>
+        <p class="tnote" id="postHint"></p>
+      </div>
+    </div>
+    <div class="nlist" id="nList">
+      <div class="nh"><h2>News</h2><p class="stamp"><i class="dot" id="nDot"></i><span id="nStamp">Asking the National Weather Service</span></p></div>
+      <div class="nsec mine none"><h3>From Long Island Weather &amp; Storm Center</h3><div class="stories" id="nOwn"><p class="note">No stories posted yet.</p></div></div>
+      <div class="nsec"><h3>Official bulletins</h3><p class="nsub">Straight from the National Weather Service, for Nassau and Suffolk. Not written by us.</p><div class="stories" id="nNws"><p class="note">Loading the newest bulletins</p></div></div>
+    </div>
+  </section>
+
   <div class="stage" id="radar">
     <div class="layers glass pill" role="group" aria-label="Map layers">
       <button type="button" data-layer="radar" aria-pressed="true">Radar</button>
@@ -168,5 +189,7 @@
 <script src="/li-weather/client.js" defer></script>
 <script src="/li-weather/radio.js" defer></script>
 <script src="/li-weather/lw.js" defer></script>
+<script src="/li-weather/newsfmt.js" defer></script>
+<script src="/li-weather/news.js" defer></script>
 </body>
 </html>
