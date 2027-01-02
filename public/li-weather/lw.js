@@ -251,7 +251,7 @@ const minuteStamp = u => u + (u.includes("?") ? "&" : "?") + "t=" + Math.floor(D
 async function loadCams() {
   try { const j = await J("https://api-511x-nysdot.carsprogram.org/cameras/map-features", 6e5, 2);
     const list = (Array.isArray(j.features) ? j.features : []).map(f => { const g = f && f.geometry && f.geometry.coordinates, p = (f && f.properties) || {}, v = (Array.isArray(p.views) ? p.views : []).find(x => x && x.url && !x.broken);
-      if (!Array.isArray(g) || !v || p.public === false || !(g[1] > 40.45 && g[1] < 41.4 && g[0] > -74.1 && g[0] < -71.7)) return null; const u = safeUrl(v.url); if (!u) return null;
+      if (!Array.isArray(g) || !v || p.public === false || !(g[1] > 40.5 && g[1] < 41.3 && g[0] > -73.79 && g[0] < -71.8)) return null;   /* Nassau and Suffolk */ const u = safeUrl(v.url); if (!u) return null;
       return { id: String(p.id), lat: g[1], lon: g[0], n: String(p.name || "Road camera").slice(0, 140), o: String(p.cameraOwner || "").slice(0, 60), rt: String(p.route || "").slice(0, 40), u, still: /STILL|IMAGE/i.test(v.type || "") || /\.(jpe?g|png)(\?|$)/i.test(u), p: safeUrl(v.videoPreviewUrl || "") }; }).filter(Boolean);
     RC.list = list; RC.by = Object.create(null); list.forEach(c => { RC.by[c.id] = c; }); RC.at = Date.now(); RC.bad = !list.length;
   } catch (e) { RC.bad = true; }
@@ -311,31 +311,32 @@ function initRadio() {
 
 /* ---------- the map: real aerial land, clean water, live layers. No flying camera. It appears in one fade. ---------- */
 let map = null, mapOK = false, userMoved = false;
-const OCEAN = "#0e4a66", LI = [[-73.8, 40.54], [-71.83, 41.18]];
+const OCEAN = "#0e4a66", LI = [[-73.74, 40.56], [-71.86, 41.16]];
 const styleSpec = () => ({ version: 8, glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
   sources: { omt: { type: "vector", url: "https://tiles.openfreemap.org/planet" }, air: { type: "raster", tiles: ["https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}"], tileSize: 256, maxzoom: 16 } },
   layers: [
     { id: "land", type: "background", paint: { "background-color": "#31503f" } },
-    { id: "air", type: "raster", source: "air", paint: { "raster-saturation": 0.25, "raster-contrast": 0.12, "raster-brightness-min": 0.03, "raster-fade-duration": 260 } },
+    { id: "air", type: "raster", source: "air", paint: { "raster-saturation": 0.42, "raster-contrast": 0.2, "raster-brightness-min": 0.1, "raster-brightness-max": 1, "raster-fade-duration": 260 } },
     { id: "water", type: "fill", source: "omt", "source-layer": "water", paint: { "fill-color": OCEAN } },
-    { id: "roads", type: "line", source: "omt", "source-layer": "transportation", filter: ["match", ["get", "class"], ["motorway", "trunk", "primary"], true, false], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "rgba(255,255,255,.46)", "line-width": ["interpolate", ["linear"], ["zoom"], 7, 0.3, 10, 0.9, 13, 2.2, 16, 5] } },
+    { id: "roads", type: "line", source: "omt", "source-layer": "transportation", filter: ["any", ["match", ["get", "class"], ["motorway", "trunk"], true, false], ["all", [">=", ["zoom"], 10.6], ["==", ["get", "class"], "primary"]], ["all", [">=", ["zoom"], 12.5], ["match", ["get", "class"], ["secondary", "tertiary"], true, false]]], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "rgba(255,255,255,.34)", "line-width": ["interpolate", ["linear"], ["zoom"], 7, 0.25, 10, 0.8, 13, 2, 16, 5] } },
     { id: "wname", type: "symbol", source: "omt", "source-layer": "water_name", layout: { "text-field": ["coalesce", ["get", "name_en"], ["get", "name"]], "text-font": ["Noto Sans Italic"], "text-size": ["interpolate", ["linear"], ["zoom"], 7, 11, 12, 15], "text-letter-spacing": 0.14, "text-max-width": 7 }, paint: { "text-color": "rgba(198,234,247,.74)", "text-halo-color": "rgba(5,34,50,.55)", "text-halo-width": 1 } },
-    { id: "place", type: "symbol", source: "omt", "source-layer": "place", filter: ["match", ["get", "class"], ["city", "town", "village"], true, false], layout: { "text-field": ["coalesce", ["get", "name_en"], ["get", "name"]], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 7, 10.5, 11, 13.5, 14, 17], "text-transform": "uppercase", "text-letter-spacing": 0.07, "text-max-width": 8, "text-padding": 8, "symbol-sort-key": ["get", "rank"] }, paint: { "text-color": "rgba(255,255,255,.93)", "text-halo-color": "rgba(3,18,27,.8)", "text-halo-width": 1.4 } }
+    { id: "place", type: "symbol", source: "omt", "source-layer": "place", filter: ["any", ["==", ["get", "class"], "city"], ["all", [">=", ["zoom"], 8.8], ["==", ["get", "class"], "town"]], ["all", [">=", ["zoom"], 10.4], ["==", ["get", "class"], "village"]], ["all", [">=", ["zoom"], 12], ["match", ["get", "class"], ["hamlet", "suburb"], true, false]]], layout: { "text-field": ["coalesce", ["get", "name_en"], ["get", "name"]], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 7, 10.5, 11, 13.5, 14, 17], "text-transform": "uppercase", "text-letter-spacing": 0.07, "text-max-width": 8, "text-padding": 14, "symbol-sort-key": ["get", "rank"] }, paint: { "text-color": "rgba(255,255,255,.93)", "text-halo-color": "rgba(3,18,27,.8)", "text-halo-width": 1.4 } }
   ] });
 function pads() {
   const vw = innerWidth, vh = innerHeight, box = $("#map").getBoundingClientRect(); let p;
-  if (PAGE === "app") p = { top: 64, left: 18, right: 18, bottom: Math.round(box.height * 0.3) };
+  if (PAGE === "app") p = { top: 122, left: 16, right: 16, bottom: Math.max(60, Math.round(box.height - 262)) };
   else if (document.body.classList.contains("explore")) p = { top: 130, left: 44, right: 44, bottom: 110 };
   else if (vw < 900) p = { top: 124, left: 12, right: 12, bottom: Math.round(vh * 0.56) };
-  else { const c = $(".col").getBoundingClientRect(), d = $(".deck").getBoundingClientRect(); p = { top: 148, left: Math.round(c.right) + 24, right: 30, bottom: Math.max(40, Math.round(vh - d.top) + 58) }; }
+  else { const c = $(".col").getBoundingClientRect(), d = $(".deck").getBoundingClientRect(); p = { top: 112, left: Math.max(20, Math.round(c.right) - 34), right: 26, bottom: Math.max(40, Math.round(vh - d.top) + 26) }; }
   if (p.left + p.right > box.width - 140) { p.left = 20; p.right = 20; } if (p.top + p.bottom > box.height - 110) { p.top = 70; p.bottom = 40; } return p;
 }
-function fit(ms) { if (!map) return; try { map.fitBounds(LI, { padding: pads(), duration: ms || 0, maxZoom: 10.8 }); } catch (e) {} }
+const view = () => { if (PAGE !== "app") return LI; const t = cur(); return [[t.lon - 0.6, t.lat - 0.2], [t.lon + 0.6, t.lat + 0.2]]; };
+function fit(ms) { if (!map) return; try { map.fitBounds(view(), { padding: pads(), duration: ms || 0, maxZoom: 10.8 }); } catch (e) {} }
 function initMap() {
   const box = $("#map"); if (!box || !window.maplibregl) return;
-  try { map = new maplibregl.Map({ container: box, style: styleSpec(), bounds: LI, fitBoundsOptions: { padding: pads(), maxZoom: 10.8 }, minZoom: 6.6, maxZoom: 16.4, maxBounds: [[-78.5, 37.8], [-67.5, 44.4]], attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, cooperativeGestures: PAGE === "site", fadeDuration: 180 }); }
+  try { map = new maplibregl.Map({ container: box, style: styleSpec(), interactive: PAGE !== "app", bounds: view(), fitBoundsOptions: { padding: pads(), maxZoom: 10.8 }, minZoom: 6.6, maxZoom: 16.4, maxBounds: [[-78.5, 37.8], [-67.5, 44.4]], attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, cooperativeGestures: PAGE === "site", fadeDuration: 180 }); }
   catch (e) { map = null; return; }
-  map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
+  if (PAGE !== "app") { map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation(); }
   const show = () => { if (mapOK) return; mapOK = true; box.classList.add("on"); };
   map.once("idle", show); setTimeout(show, 6500);
   map.on("load", () => { addLiveLayers(); loadRadar(); loadTemps(); mapCams(); drawPins(); });
@@ -392,7 +393,7 @@ async function loadTemps() {
   declutter();
 }
 function declutter() {
-  if (!map || !chips.length) return; const ui = $$(".nav,.now,.live,.deck,.layers,.zoom,.radar,.credit,.top,.sheetwrap,.apptemp").filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()), mb = $("#map").getBoundingClientRect(), taken = [];
+  if (!map || !chips.length) return; const ui = $$(".nav,.now,.deck,.layers,.zoom,.radar,.credit,.top,.nowtx,[data-page=site] .live").filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()), mb = $("#map").getBoundingClientRect(), taken = [];
   const hit = (a, b, g) => a.left < b.right + g && a.right > b.left - g && a.top < b.bottom + g && a.bottom > b.top - g;
   const tp = towns.map(t => { const p = map.project([t.lon, t.lat]); return { left: mb.left + p.x - 46, right: mb.left + p.x + 46, top: mb.top + p.y - 34, bottom: mb.top + p.y + 12 }; });
   chips.forEach(c => { const p = map.project(c.o.c), w = Math.max(54, c.e.offsetWidth), h = Math.max(38, c.e.offsetHeight), r = { left: mb.left + p.x - w / 2, right: mb.left + p.x + w / 2, top: mb.top + p.y - h - 4, bottom: mb.top + p.y - 4 };
@@ -427,7 +428,8 @@ function showFrame(i) {
 function townsChanged(moveMap) {
   drawChips(); drawCams(); drawPins(); if (initRadio.idle && haveRadio && !Radio.running) initRadio.idle(); if (haveRadio && Radio.running) Radio.setPlaces(radioPlaces());
   setT("town", cur().name); $$("[data-town]").forEach(e => e.textContent = cur().name); loadWeather();
-  if (map && moveMap) { const t = cur(), b = map.getBounds(); if (!b.contains([t.lon, t.lat])) map.easeTo({ center: [t.lon, t.lat], duration: 1100 }); }
+  if (map && PAGE === "app") fit(1000);
+  else if (map && moveMap) { const t = cur(), b = map.getBounds(); if (!b.contains([t.lon, t.lat])) map.easeTo({ center: [t.lon, t.lat], duration: 1100 }); }
   declutter();
 }
 

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Long Island Weather &amp; Storm Center: the app</title>
+<meta name="description" content="The Long Island Weather and Storm Center app: your town's weather, radar, live road cameras and the local scanner.">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0e4a66">
+<!-- client page: the Piets form helper /assets/js/fieldhq-intake.js is not loaded here -->
+<link rel="icon" href="/li-weather/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/li-weather/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/li-weather/vendor/maplibre-gl.css">
+<link rel="stylesheet" href="/li-weather/lw.css">
+</head>
+<body data-page="app">
+<div class="desk">
+  <a class="brand" href="/li-weather-site" aria-label="Long Island Weather and Storm Center, the website">
+    <svg class="mk" viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="mkg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8bf0b9"/><stop offset="1" stop-color="#3ee08d" stop-opacity=".05"/></linearGradient></defs><circle cx="17" cy="17" r="15" fill="rgba(7,22,31,.45)" stroke="#fff" stroke-width="1.6"/><circle cx="17" cy="17" r="8.6" fill="none" stroke="#fff" stroke-opacity=".42" stroke-width="1.1"/><path d="M17 17 L17 2 A15 15 0 0 1 30 9.5 Z" fill="url(#mkg)"/><path d="M17 17 L17 2" stroke="#8bf0b9" stroke-width="1.6" stroke-linecap="round"/><circle cx="17" cy="17" r="2.6" fill="#3ee08d"/><circle cx="22.6" cy="11.6" r="1.7" fill="#fff"/></svg>
+    <span><b>Long Island Weather</b><i>&amp; Storm Center</i></span>
+  </a>
+  <a class="btn ghost" href="/li-weather-site">&larr; The website</a>
+  <p class="deskby"><a href="tel:+16318715957">Built by Piets Technology Solutions &middot; 631-871-5957</a></p>
+</div>
+
+<main class="phone" aria-label="The app, Weather home screen">
+  <div id="map" role="img" aria-label="Live map around your town with radar and temperatures"></div>
+  <div class="grade" aria-hidden="true"></div>
+
+  <div class="top">
+    <form class="find" id="find" role="search" autocomplete="off">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="9" r="6"/><path d="m14 14 4 4"/></svg>
+      <label class="vh" for="q">Type a town, or several</label>
+      <input id="q" type="text" inputmode="search" enterkeyhint="search" placeholder="Type a town, or several" spellcheck="false">
+      <div class="sugg" id="sugg" hidden></div>
+    </form>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <div class="scroll">
+    <section class="apptemp" aria-label="Weather right now">
+      <div class="nowtx">
+        <div class="head">
+          <h1 id="town">Riverhead</h1>
+          <p class="stamp"><i class="dot" id="dot"></i><span id="stamp">Asking the National Weather Service</span></p>
+        </div>
+        <div class="cur">
+          <div class="big num" id="temp" aria-live="polite">&nbsp;</div>
+          <div class="sky"><div class="ico" id="ico"></div><b id="cond">&nbsp;</b><span id="feels">&nbsp;</span><span id="hilo">&nbsp;</span></div>
+        </div>
+      </div>
+      <div class="radar glass pill" id="radarBar">
+        <button class="pp" type="button" id="rplay" aria-label="Pause the radar"><svg viewBox="0 0 12 12" fill="currentColor"><rect x="1.5" y="1" width="3.2" height="10" rx="1"/><rect x="7.3" y="1" width="3.2" height="10" rx="1"/></svg></button>
+        <b>Radar</b><time id="rtime">loading</time>
+      </div>
+    </section>
+
+    <div class="alerts in" id="alerts"></div>
+
+    <section class="glass card rain in" aria-label="When does it start">
+      <div class="k">When does it start?</div>
+      <b id="rainH">&nbsp;</b><span id="rainS">&nbsp;</span>
+      <div class="bars" id="bars" aria-hidden="true"></div>
+      <div class="axis" id="axis" aria-hidden="true"></div>
+    </section>
+
+    <section class="glass card in" aria-label="Next 24 hours">
+      <div class="dk"><h2>Next 24 hours</h2></div>
+      <div class="hours" id="hours"></div>
+    </section>
+
+    <section class="glass card live in d2" id="live" aria-label="Live cameras and scanner">
+      <div class="lh"><h2>Live near <span data-town>Riverhead</span></h2><span class="badge"><i></i>LIVE</span></div>
+      <div class="cams" id="cams" data-n="4"><p class="note">Loading the live road cameras</p></div>
+      <button class="listen" id="listen" type="button" aria-pressed="false">
+        <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span><b id="lsT">Listen live</b><small id="lsS">Police, fire and ambulance radio</small></span>
+      </button>
+    </section>
+
+    <section class="glass card in d3" aria-label="The week">
+      <div class="dk"><h2>The week</h2><span id="fcStamp">&nbsp;</span></div>
+      <div class="week" id="week"></div>
+    </section>
+
+    <section class="glass card in d3" aria-label="More numbers">
+      <div class="dk"><h2>Right now in <span data-town>Riverhead</span></h2></div>
+      <dl class="stats" id="stats">
+        <div><dt>Wind</dt><dd id="sWind">&nbsp;</dd></div>
+        <div><dt>Humidity</dt><dd id="sHum">&nbsp;</dd></div>
+        <div><dt>Dew point</dt><dd id="sDew">&nbsp;</dd></div>
+        <div><dt>Visibility</dt><dd id="sVis">&nbsp;</dd></div>
+        <div><dt>Pressure</dt><dd id="sBar">&nbsp;</dd></div>
+        <div><dt id="sSunK">Sunrise</dt><dd id="sSun">&nbsp;</dd></div>
+      </dl>
+    </section>
+
+    <p class="appfoot">Live from the National Weather Service, NOAA radar, New York State 511 cameras, USGS and OpenStreetMap. Parts of this app were made with AI. Spot a mistake? Tell us so we can fix it.</p>
+  </div>
+
+  <nav class="tabs glass" aria-label="App sections">
+    <div class="row">
+      <button type="button" class="on" data-tab="weather" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.8v1.4M2.4 8H1.2M4 4l-.9-.9M12 4l.9-.9"/><path d="M8.4 19.5a4 4 0 0 1-.3-7.98A5.8 5.8 0 0 1 19.2 12.6a3.5 3.5 0 0 1-.7 6.9z"/></svg>Weather</button>
+      <button type="button" data-tab="radar" data-say="Radar is the next screen: the full live map with cameras, radio areas and plate readers."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.6"/><path d="M12 12V3"/><circle cx="15.8" cy="8.4" r="1" fill="currentColor"/></svg>Radar</button>
+      <button type="button" data-tab="news" data-say="News comes after Nick can post his own updates. It is a later screen."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7.5 9h5M7.5 12.5h9M7.5 16h9"/></svg>News</button>
+      <button type="button" data-tab="marine" data-say="Marine is a later screen: tides, buoys, beaches and boating."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M2.5 9.5c2.4 0 2.4-2 4.8-2s2.4 2 4.7 2 2.4-2 4.8-2 2.3 2 4.7 2M2.5 15c2.4 0 2.4-2 4.8-2s2.4 2 4.7 2 2.4-2 4.8-2 2.3 2 4.7 2"/></svg>Marine</button>
+      <button type="button" data-tab="more" data-say="More is a later screen: alerts settings, saved towns, advertise with us."><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg>More</button>
+    </div>
+    <div class="by">Built by Piets Technology Solutions &middot; 631-871-5957</div>
+  </nav>
+
+  <div class="modal" id="cam" hidden role="dialog" aria-modal="true" aria-labelledby="camT">
+    <div class="sheet glass">
+      <button class="close" id="camX" type="button" aria-label="Close">&times;</button>
+      <div class="view" id="camV"></div>
+      <div class="ctx">
+        <h2 id="camT">&nbsp;</h2>
+        <div class="where" id="camW"></div>
+        <dl id="camD"></dl>
+      </div>
+    </div>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+</main>
+
+<script src="/li-weather/vendor/maplibre-gl.js" defer></script>
+<script src="/li-weather/client.js" defer></script>
+<script src="/li-weather/radio.js" defer></script>
+<script src="/li-weather/lw.js" defer></script>
+</body>
+</html>

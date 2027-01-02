@@ -1,0 +1,81 @@
+# Long Island Weather & Storm Center: the one look ("Weather Wall")
+
+Client: Long Island Weather & Storm Center (Nick). Built by Piets Technology Solutions, 631-871-5957.
+(Much of this was AI-generated. Matt does his best to keep it right. Spot a mistake? Tell Matt so he can fix it.)
+
+This file is the look for BOTH the website and the app. Read it before changing anything. Written Jan 1 2027 by the chat
+"40 Apps - LI Weather v2" (Fable 5.2). It replaces the first take (dark flying satellite map, orange buttons), which Matt rejected.
+
+## Matt's words this look answers (Jan 1 2027)
+- "i gave you a comparison which is island wide weather and asked you to do better"
+- "you know the design i like with the glossy menu and background"
+- "MAKE SURE THIS A REALISTIC BACKGROUND", "NO FAKE BS"
+- "do not use my color schemes", "1 of 1", "to their niche"
+- "the map is seen at once", "type in the town name or multiple and it shows everything"
+- "super glitchy": never again. No flying camera. Nothing builds in pieces.
+
+## The idea in one line
+A TV weather wall you can touch: the real island fills the screen, live weather sits on it in wet glass, and every color that is not glass comes from live data.
+
+## Layout
+- Website first screen: three glass masses frame the open map. Left: town box, right now, the six numbers, "When does it start?".
+  Under it: "Live near [town]" (2 live cameras + Listen live). Bottom right: the forecast deck (next 24 hours over the week).
+  Top right stays open map: live temperatures, radar loop, cameras. Map buttons top right, radar clock bottom left.
+- The whole first screen fits without scrolling at 929 x 917 (Matt's Chrome window) and at 1440 x 900.
+- "Radar" and "Cameras" in the menu open map mode: the glass slides away and the full live map is left. "Back to the weather" returns.
+- Phone: the map is the top 46% of the screen, then the same blocks in one column.
+- App: the same blocks inside the phone frame, five tabs (Weather, Radar, News, Marine, More). Nick's tab names.
+
+## Background (always real, never drawn)
+- Land: USGS aerial pictures (public domain, no key).
+- Water: one clean deep Atlantic color (#0e4a66) from the OpenStreetMap coastline (OpenFreeMap tiles, no key). USGS water is striped, so it is covered.
+- Roads and town names: OpenStreetMap through OpenFreeMap.
+- The map is hidden until every first tile is in, then it fades in once (1.1 s). No camera moves on its own.
+- A soft light from the top right and a dark edge top and bottom sit over the map (class `grade`).
+
+## Glass ("wet glass")
+- Fill rgba(9,25,35,.52) + blur 26px + saturate 178%.
+- One bright top edge: inset 0 1.5px 0 rgba(255,255,255,.5). This is what makes it read as glass.
+- A soft shine from the top left corner (`.glass::before`).
+- Corner 26px for panels, full pill for bars and buttons. Hairlines rgba(255,255,255,.13).
+
+## Color
+- Glass and type are neutral: ink #f4f9fb, 76% and 54% for quieter text.
+- One action color, Doppler green #3ee08d (light #8bf0b9, ink on it #04261a): the Get the app button, the live dot, the active menu line, rain bars.
+- Everything else is DATA: temperature colors (the `RAMP` table in lw.js), NOAA's own radar colors, the Weather Service's own alert colors (`ALERTC`), red #ff4b4e for LIVE and On Air.
+- NEVER: Piets navy, cyan or purple; Area Watch amber or brown glass; the first take's slate and orange; Islandwide's navy and yellow; a lighthouse; a mascot.
+
+## Type
+- Instrument Sans, one variable file (weight 400 to 700, width 75 to 100), self-hosted in public/li-weather/fonts.
+- Numbers and headlines use the narrow widths (76 to 92). Labels are small caps-style: 10.5 to 12px, 700, letter-spacing .09 to .11em.
+- Tabular numbers everywhere a number can change.
+
+## Weather pictures
+- Drawn in code in lw.js (`icon()`), one family, light from the top left. No emoji, no stock icon set, no NWS photo icons.
+
+## Motion
+- The radar loop (real frames, about the last hour). The live dot. The scanner bars when it is on the air.
+- Panels rise once when the first data lands. Menu bar: clear at the top, glass after 18px of scroll, hides going down, returns going up.
+- `prefers-reduced-motion` turns all of it off.
+
+## Names and marks
+- Everything is under the client's name. Nick's logo file never came: the radar-sweep mark and his page name in type stand in until it does.
+- Piets mark on every screen: the chip on the map ("Built by Piets Technology Solutions · 631-871-5957") and the last line of the footer.
+  Never "sponsor", never "ad", never "licensed".
+
+## Live data rules
+- No sample data, not even labeled. If a source does not answer, the page says so in plain words.
+- Sources: api.weather.gov (forecast, hourly, alerts, airport readings), opengeo.ncep.noaa.gov (radar), NY 511 (road cameras),
+  basemap.nationalmap.gov (USGS), tiles.openfreemap.org (OpenStreetMap), photon.komoot.io (finding a typed town), NOAA tides.
+- NOT CONFIRMED for a public client launch: NY 511's terms inside a client app; the radio owner's OK (suffolkscanner.com); Photon fair-use limits.
+
+## Files
+- public/li-weather-site.html, public/li-weather-app.html: the two pages (plain HTML, no build step).
+- public/li-weather/lw.css, lw.js: the look and the live logic, shared by both pages. client.js: every client setting (one master, many copies).
+- public/li-weather/radio.js: the scanner engine, copied from Area Watch. Never edit Area Watch itself.
+- tools/li-weather/check_build.mjs: proves the site build leaves the pages alone. Run it before every push.
+- Never end a web address with "/" before a quote inside the .html files (the site build cuts it).
+
+## Anti "vibe coded" checks used (researched Jan 1 2027)
+- Every choice above has a reason that is about THIS client. No Inter, no purple gradient, no three matching cards, no glow badges, no gradient words.
+- The real product is on screen (live map, live numbers), not a picture of one.

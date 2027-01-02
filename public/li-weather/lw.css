@@ -303,3 +303,66 @@ body.explore .deck{transform:translateY(calc(100% + 40px));opacity:0}
   .week{grid-auto-columns:minmax(70px,1fr)}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}.in{opacity:1;transform:none}}
+
+/* ---------- the app: Weather home screen (a web page at phone size; the store build comes later) ---------- */
+[data-page=app]{display:grid;place-items:center;min-height:100svh;padding:18px;overflow:hidden}
+.desk{position:fixed;inset:0;z-index:0;display:flex;align-items:flex-start;justify-content:space-between;padding:22px 26px;pointer-events:none}
+.desk>*{pointer-events:auto}
+.btn.ghost{color:var(--ink);background:rgba(255,255,255,.1);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.3),inset 0 0 0 1px rgba(255,255,255,.1)}
+.deskby{position:absolute;left:0;right:0;bottom:16px;text-align:center;font:600 12px/1 var(--f);color:var(--ink3)}
+.phone{position:relative;z-index:2;width:390px;height:min(844px,calc(100svh - 36px));border-radius:54px;overflow:hidden;isolation:isolate;background:var(--ocean);
+  box-shadow:0 0 0 1.5px rgba(255,255,255,.2),0 0 0 11px #061219,0 0 0 12.5px rgba(255,255,255,.16),0 60px 120px -34px rgba(0,7,12,.95)}
+[data-page=app] #map,[data-page=app] .grade{position:absolute}
+[data-page=app] .modal,[data-page=app] #toast{position:absolute}
+[data-page=app] #toast{bottom:104px}
+.top{position:absolute;z-index:20;left:0;right:0;top:0;display:flex;flex-direction:column;gap:9px;padding:16px 12px 22px;pointer-events:none;
+  background:linear-gradient(180deg,rgba(5,30,44,.82),rgba(5,30,44,.5) 58%,rgba(5,30,44,0))}
+.top>*{pointer-events:auto}
+.top .find{height:44px;border-radius:999px;background:rgba(9,25,35,.5);-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.45),inset 0 0 0 1px rgba(255,255,255,.08),0 14px 28px -16px rgba(1,12,19,.85)}
+.top .chips{margin:0;padding:0 2px}
+.top .chip{background:rgba(9,25,35,.5);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.top .chip.on{background:#f4f9fb}
+.top .chip.add{background:rgba(9,25,35,.28)}
+.scroll{position:absolute;z-index:10;inset:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column;gap:10px;padding:0 10px 112px}
+.scroll::-webkit-scrollbar{display:none}
+.scroll>*{flex:none}
+.apptemp{position:relative;height:430px;display:flex;flex-direction:column;justify-content:flex-end;padding:0 6px 4px;pointer-events:none}
+.apptemp .head{flex-direction:column;align-items:flex-start;gap:6px}
+.apptemp .head h1{font-size:30px;text-shadow:0 2px 18px rgba(1,12,19,.7)}
+.apptemp .stamp,.apptemp .sky span{color:#f4f9fb;text-shadow:0 1px 10px rgba(1,12,19,.85)}
+.apptemp .sky b{text-shadow:0 1px 12px rgba(1,12,19,.8)}
+.apptemp .big{font-size:118px;text-shadow:0 4px 34px rgba(1,12,19,.55)}
+.apptemp .cur{margin-top:8px}
+.apptemp .radar{pointer-events:auto;left:auto;right:4px;bottom:10px;height:40px;padding:0 13px 0 5px}
+.apptemp .radar .pp{width:30px;height:30px}
+.apptemp .radar time{min-width:0}
+.card{padding:14px 14px 15px}
+.card .dk{padding:0 0 9px}
+.card .hours{padding:0 0 2px;margin:0 -6px;grid-auto-columns:minmax(54px,1fr)}
+.card.rain{border-top:0;padding-top:14px}
+.card.live{padding:14px}
+[data-page=app] .alerts{gap:8px}
+[data-page=app] .alert{background:rgba(9,25,35,.55);-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.35),inset 0 0 0 1px rgba(255,255,255,.07);padding:11px 13px;border-radius:16px}
+[data-page=app] .alert.quiet{display:none}
+[data-page=app] .week{display:block;border-top:0;margin:0;padding:0}
+[data-page=app] .day{display:grid;grid-template-columns:58px 34px minmax(0,1fr) auto;grid-template-areas:"dn ico sf hl" "pp ico rg hl";align-items:center;gap:3px 11px;padding:9px 0;border-left:0;border-top:1px solid var(--hair);text-align:left}
+[data-page=app] .day:first-child{border-top:0;padding-top:2px}
+[data-page=app] .day .dn{grid-area:dn;font-size:12.5px}
+[data-page=app] .day .pp{grid-area:pp}
+[data-page=app] .day .ico{grid-area:ico;width:32px;height:32px;margin:0}
+[data-page=app] .day .sf{grid-area:sf;min-height:0;-webkit-line-clamp:1;padding:0;font-size:12.5px}
+[data-page=app] .day .rg{grid-area:rg;width:100%}
+[data-page=app] .day .hl{grid-area:hl;justify-content:flex-end;min-width:74px}
+.appfoot{margin:4px 8px 0;font:500 11.5px/1.5 var(--f);color:var(--ink3);text-align:center}
+.tabs{position:absolute;z-index:30;left:10px;right:10px;bottom:10px;border-radius:30px;padding:7px 7px 8px;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.03) 40%,rgba(255,255,255,0)),rgba(8,24,33,.68)}
+.tabs .row{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
+.tabs button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px 0 6px;border-radius:20px;font:600 10.5px/1 var(--f);letter-spacing:.01em;color:var(--ink3);transition:color .2s,background .2s}
+.tabs button svg{width:22px;height:22px}
+.tabs button.on{color:#fff;background:rgba(255,255,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+.tabs button.on svg{color:var(--go2)}
+.tabs .by{margin-top:6px;padding-top:6px;border-top:1px solid var(--hair);text-align:center;font:600 9.5px/1 var(--f);letter-spacing:.05em;color:var(--ink3)}
+[data-page=app] .sheet{grid-template-columns:1fr;padding:10px;max-height:calc(100% - 24px)}
+[data-page=app] .modal{padding:12px}
+@media (max-width:520px){[data-page=app]{display:block;padding:0}.desk{display:none}.phone{width:100%;height:100svh;border-radius:0;box-shadow:none}}
+@media (max-height:700px) and (min-width:521px){.apptemp{height:380px}.apptemp .big{font-size:100px}}
