@@ -30,7 +30,9 @@ serial:'<label>Serial Number<input name="sn" required autocomplete="off" autocap
 let way;
 function pick(w){way=w;document.getElementById("boxes").innerHTML=BOX[w];document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.w===w))}
 document.querySelector(".tabs").onclick=e=>{const w=e.target.dataset.w;if(w){document.getElementById("err").textContent="";pick(w)}};
-pick(c?"serial":"email");
+const from=new URLSearchParams(location.hash.slice(1)); // from the Client Hub: serial and user name already filled in
+pick(c||from.get("serial")?"serial":"email");
+if(from.get("serial")){const F=document.getElementById("f");F.sn.value=from.get("serial");F.user.value=from.get("user")||"";history.replaceState(null,"","/");(F.user.value?F.pass:F.user).focus()}
 // Email or phone: the camera app's own hand-off from one login page to another (the part after # stays in this browser)
 function account(d,p){const isEmail=way==="email",t=Date.now(),key=(String(t)+location.host).padEnd(32,"0").slice(0,32),C=CryptoJS,U=C.enc.Utf8;
 const info={localeType:"en-US",userName:isEmail?d.get("email").trim():"",mobile:isEmail?"":d.get("cc").replace(/\D/g,"")+"+"+d.get("phone").replace(/\D/g,""),password:p,isEmail};

@@ -7,6 +7,7 @@ module.exports = async (req, res) => {
   const j = await r.json(); const logo = `https://${req.headers.host}/piets-logo.svg`;
   const swap = (o) => { for (const k of Object.keys(o || {})) {
     if (o[k] && typeof o[k] === 'object') swap(o[k]);
+    else if (typeof o[k] === 'string' && /paramont/i.test(o[k]) && !/[\/:]/.test(o[k])) o[k] = 'Piets Cameras';
     else if (typeof o[k] === 'string' && /bg(img)?/i.test(k) && /\/nfs\//.test(o[k])) o[k] = '';
     else if (typeof o[k] === 'string' && (/\/nfs\//.test(o[k]) || /\.(png|jpe?g|svg|ico|gif)(\?|$)/i.test(o[k]))) o[k] = logo;
   } };
