@@ -117,7 +117,7 @@ const saveTowns = () => { store.set("towns", towns); store.set("act", act); };
 function drawChips() {
   const box = $("#chips"); if (!box) return; box.replaceChildren();
   towns.forEach((t, i) => { const b = el("button", "chip" + (i === act ? " on" : "")); b.type = "button"; b.append(document.createTextNode(t.name)); b.setAttribute("aria-pressed", i === act);
-    if (towns.length > 1) { const x = el("span", "x", "\u00D7"); x.setAttribute("role", "button"); x.setAttribute("aria-label", "Remove " + t.name); x.onclick = e => { e.stopPropagation(); dropTown(i); }; b.append(x); }
+    if (towns.length > 1) { const x = el("span", "x"); x.innerHTML = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg>'; x.setAttribute("role", "button"); x.setAttribute("aria-label", "Remove " + t.name); x.onclick = e => { e.stopPropagation(); dropTown(i); }; b.append(x); }
     b.onclick = () => { if (act !== i) { act = i; saveTowns(); townsChanged(false); } }; box.append(b); });
   KNOWN.filter(t => !towns.some(x => x.name === t.name)).slice(0, 4).forEach(t => { const b = el("button", "chip add", "+ " + t.name); b.type = "button"; b.onclick = () => addTown(t.name); box.append(b); });
 }

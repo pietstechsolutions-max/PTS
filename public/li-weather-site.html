@@ -61,8 +61,7 @@
         <div><dt id="sSunK">Sunrise</dt><dd id="sSun">&nbsp;</dd></div>
       </dl>
       <div class="rain">
-        <div class="k">When does it start?</div>
-        <b id="rainH">&nbsp;</b><span id="rainS">&nbsp;</span>
+                <b id="rainH">&nbsp;</b><span id="rainS">&nbsp;</span>
         <div class="bars" id="bars" aria-hidden="true"></div>
         <div class="axis" id="axis" aria-hidden="true"></div>
       </div>
@@ -87,8 +86,8 @@
       <button type="button" data-layer="readers" aria-pressed="false" style="--lc:#ffd95a">Plate readers</button>
     </div>
     <div class="zoom glass" role="group" aria-label="Zoom">
-      <button type="button" id="zin" aria-label="Zoom in">+</button>
-      <button type="button" id="zout" aria-label="Zoom out">&minus;</button>
+      <button type="button" id="zin" aria-label="Zoom in"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg></button>
+      <button type="button" id="zout" aria-label="Zoom out"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 7h10"/></svg></button>
     </div>
     <div class="radar glass pill" id="radarBar">
       <button class="pp" type="button" id="rplay" aria-label="Pause the radar"><svg viewBox="0 0 12 12" fill="currentColor"><rect x="1.5" y="1" width="3.2" height="10" rx="1"/><rect x="7.3" y="1" width="3.2" height="10" rx="1"/></svg></button>
@@ -137,7 +136,7 @@
   </div>
 </div>
 
-<button class="back glass pill" id="back" type="button">&larr; Back to the weather</button>
+<button class="back glass pill" id="back" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3L2.5 8 7 13M3 8h11"/></svg>Back to the weather</button>
 
 <div class="msheet" id="msheet" hidden>
   <a href="#weather" data-act="weather">Weather</a>
@@ -150,7 +149,7 @@
 
 <div class="modal" id="cam" hidden role="dialog" aria-modal="true" aria-labelledby="camT">
   <div class="sheet glass">
-    <button class="close" id="camX" type="button" aria-label="Close">&times;</button>
+    <button class="close" id="camX" type="button" aria-label="Close"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
     <div class="view" id="camV"></div>
     <div class="ctx">
       <h2 id="camT">&nbsp;</h2>
