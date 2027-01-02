@@ -71,6 +71,10 @@ A TV weather wall you can touch: the real island fills the screen, live weather 
 - Piets mark on every screen: the chip on the map ("Built by Piets Technology Solutions · 631-871-5957") and the last line of the footer.
   Never "sponsor", never "ad", never "licensed".
 
+## Credit lines that must stay (licenses)
+- Satellite picture: "Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)", with the links, near the map (the map's credit line) and in the footer. Only the 2016 layer (`s2cloudless_3857`) may be used: the newer years are non-commercial.
+- OpenStreetMap, USGS, NOAA and the National Weather Service are named in the footer.
+
 ## Live data rules
 - No sample data, not even labeled. If a source does not answer, the page says so in plain words.
 - Sources: api.weather.gov (forecast, hourly, alerts, airport readings), opengeo.ncep.noaa.gov (radar), NY 511 (road cameras),
