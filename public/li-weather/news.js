@@ -145,7 +145,13 @@ if (PAGE === "site") {
   if (B.dataset.story) {                       /* the server already wrote the story into the page */
     let st = null; try { st = JSON.parse($("#storyData").textContent); } catch (e) {}
     if (st && st.id) { enter(); wireArticle($("#nRead"), st); tools(st); const h = $("#nList .nh h2"); if (h) h.textContent = "More news"; draw(); }
-    else { enter(); $$("[data-allnews]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); showList(true); })); tools(null); const h = $("#nList .nh h2"); if (h) h.textContent = "The newest news"; draw(); }
+    else {
+      const gone = () => { const r = $("#nRead"); if (r && B.dataset.late) r.innerHTML = '<article class="art"><a class="allnews" href="' + HOME + '#news" data-allnews>All news</a><h1>This story is no longer posted</h1><p class="when">Bulletins from the National Weather Service stay up for about a week. The newest ones are below.</p></article>';
+        enter(); $$("[data-allnews]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); showList(true); })); tools(null); const h = $("#nList .nh h2"); if (h) h.textContent = "The newest news"; draw(); };
+      /* the server could not reach the Weather Service: this browser asks for the story itself */
+      if (B.dataset.late) { enter(); J(N.API + "/products/" + B.dataset.story.slice(4)).then(N.story).then(s => { if (s) showStory(s); else gone(); }).catch(gone); }
+      else gone();
+    }
   } else if (location.hash === "#news") showList(false);
   addEventListener("popstate", () => {
     const m = location.pathname.match(/^\/li-weather-news\/([^/?#]+)/), st = m && find(m[1]);

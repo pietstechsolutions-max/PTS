@@ -8,7 +8,7 @@ let shell;
 const page = () => (shell ||= asset('public', 'li-weather-site.html').toString('utf8'));
 const json = (o) => JSON.stringify(o).replace(/</g, '\\u003c').replace(/-->/g, '--\\u003e');
 
-function build(st, req, missing) {
+function build(st, req, missing, late) {
   const c = client(), at = origin(req), url = at + (st ? st.url : '/li-weather-site#news');
   const title = st ? st.title + ' | ' + c.name : 'This story is no longer posted | ' + c.name;
   const desc = st ? (st.teaser || st.label) : 'The newest Long Island weather news is on the News page.';
@@ -31,7 +31,7 @@ function build(st, req, missing) {
   h = h.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, () => `<meta name="description" content="${esc(desc)}">`)
     .replace('</head>', () => head + '\n</head>')
-    .replace('<body data-page="site">', () => `<body data-page="site" class="news reading" data-story="${st ? esc(st.id) : 'gone'}">`)
+    .replace('<body data-page="site">', () => `<body data-page="site" class="news reading" data-story="${st ? esc(st.id) : late ? esc(late) + '" data-late="1' : 'gone'}">`)
     .replace('<div class="nread" id="nRead"></div>', () => `<div class="nread" id="nRead">${body}</div>`);
   return h;
 }
@@ -52,7 +52,8 @@ export default async function handler(req, res) {
     res.end(build(st, req, 'This story is no longer posted'));
   } catch (e) {
     console.error('li-story', e && e.message);
-    res.statusCode = 502; res.setHeader('Cache-Control', 'no-store');
-    res.end(build(null, req, 'The National Weather Service did not answer. Try again in a minute'));
+    // The server could not reach the Weather Service. The page still opens: the reader's own browser asks for the story (news.js).
+    res.statusCode = id ? 200 : 502; res.setHeader('Cache-Control', 'no-store');
+    res.end(build(null, req, 'Getting the story from the National Weather Service', id));
   }
 }
