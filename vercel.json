@@ -4,12 +4,41 @@
   "installCommand": "echo none",
   "buildCommand": "echo static",
   "outputDirectory": "public",
-  "headers": [{ "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] }],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    }
+  ],
   "rewrites": [
-    { "source": "/v1.0/user/dc-info/no-token/query", "destination": "/api/region" },
-    { "source": "/cms", "destination": "https://paramontcms.invidtech.com/" },
-    { "source": "/devinfo", "destination": "https://www.autonat.com/devinfo" },
-    { "source": "/:root(infst|config|dev[0-9_.]*)/:path*", "destination": "https://www.autonat.com/:root/:path*" },
-    { "source": "/:path*", "destination": "https://paramontcms.invidtech.com/:path*" }
+    {
+      "source": "/v1.0/user/dc-info/no-token/query",
+      "destination": "/api/region"
+    },
+    {
+      "source": "/v1.0/user/customer-website/get",
+      "destination": "/api/brand"
+    },
+    {
+      "source": "/cms",
+      "destination": "https://paramontcms.invidtech.com/"
+    },
+    {
+      "source": "/devinfo",
+      "destination": "https://www.autonat.com/devinfo"
+    },
+    {
+      "source": "/:root(infst|config|dev[0-9_.]*)/:path*",
+      "destination": "https://www.autonat.com/:root/:path*"
+    },
+    {
+      "source": "/:path*",
+      "destination": "https://paramontcms.invidtech.com/:path*"
+    }
   ]
 }
