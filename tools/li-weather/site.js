@@ -1,5 +1,6 @@
-setShots(()=>{const w=innerWidth>960,H=innerHeight,P=(l,t,b)=>({left:l,right:0,top:t||0,bottom:b||0}),L=Math.min(innerWidth*.4,560);
- return w?[{center:[S.lon,S.lat-.02],zoom:10.3,pitch:50,bearing:-26,padding:P(L,40,60)},{center:[S.lon,S.lat],zoom:12.15,pitch:62,bearing:16,padding:P(0,0,0)},{center:[-72.75,40.85],zoom:9.5,pitch:46,bearing:-14,padding:P(0,0,0)},{center:[-71.95,41.05],zoom:11.2,pitch:60,bearing:-68,padding:P(0,0,H*.3)}]
-  :[{center:[S.lon,S.lat],zoom:9.35,pitch:44,bearing:-22,padding:P(0,0,H*.62)},{center:[S.lon,S.lat],zoom:11.9,pitch:58,bearing:14,padding:P(0)},{center:[-72.75,40.85],zoom:8.9,pitch:40,bearing:-14,padding:P(0)},{center:[-71.95,41.05],zoom:10.8,pitch:56,bearing:-68,padding:P(0,0,H*.3)}]});
-go();
-(()=>{const n=$("#nav");let last=scrollY,t=0;const f=()=>{const y=scrollY;n.classList.toggle("top",y<30);if(Math.abs(y-last)>4)n.classList.toggle("up",y>last&&y>160);last=y;clearTimeout(t);t=setTimeout(()=>n.classList.remove("up"),420)};addEventListener("scroll",f,{passive:true});f()})();
+/* ---------- website only: the menu bar slips away on the way down and pops back on the way up ---------- */
+(()=>{const bar=$("#bar"),sheet=$("#sheet"),menu=$(".menu");let last=0;
+ addEventListener("scroll",()=>{const y=scrollY;bar.classList.toggle("hide",y>last&&y>160&&sheet.hidden);last=y},{passive:true});
+ menu.onclick=()=>{sheet.hidden=!sheet.hidden;menu.setAttribute("aria-expanded",!sheet.hidden)};
+ addEventListener("keydown",e=>{if(e.key==="Escape"&&!sheet.hidden){sheet.hidden=true;menu.setAttribute("aria-expanded",false)}});
+ go()})();

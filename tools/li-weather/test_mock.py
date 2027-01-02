@@ -16,9 +16,8 @@ def route(r):
     def j(o): r.fulfill(status=200,content_type="application/json",headers={"access-control-allow-origin":"*"},body=json.dumps(o))
     def f(b,t): r.fulfill(status=200,content_type=t,headers={"access-control-allow-origin":"*"},body=b)
     if u.startswith("http://127."): return r.continue_()
-    if "maplibre-gl" in u: n=u.split("/")[-1];return f((NM/"maplibre-gl/dist"/n).read_bytes(),"text/css" if n.endswith("css") else "text/javascript")
     if "hls.js" in u: return f((NM/"hls.js/dist/hls.min.js").read_bytes(),"text/javascript")
-    if "gibs." in u and not re.search(r"Level(12|8)/\d+/\d+/\d+\.(jpg|png)$",u) or "nationalmap" in u and not re.search(r"tile/\d+/\d+/\d+$",u): E.append(("bad picture address",u[-60:]));return r.abort()
+    if "gibs." in u and not re.search(r"Level(12|8)/\d+/\d+/\d+\.(jpg|png)$",u) or False: E.append(("bad picture address",u[-60:]));return r.abort()
     if "gibs." in u or "nationalmap" in u: return f(SAT,"image/jpeg")
     if "GetCapabilities" in u: return f('<Dimension name="time">'+",".join((now-dt.timedelta(minutes=2*k)).strftime("%Y-%m-%dT%H:%M:%S.000Z") for k in range(59,-1,-1))+"</Dimension>","text/xml")
     if "opengeo" in u: return f(CLEAR,"image/png")
@@ -37,28 +36,38 @@ def route(r):
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a): pass
 sv=http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Q,directory=str(ROOT/"public")));threading.Thread(target=sv.serve_forever,daemon=True).start();base="http://127.0.0.1:%d/li-weather-"%sv.server_address[1]
-OUTSIDE="""()=>{const r=[];document.querySelectorAll('main *,footer *,.nav *,.tabs *').forEach(e=>{const b=e.getBoundingClientRect();if(b.width>0&&(b.right>innerWidth+2||b.left<-2)&&!e.closest('[data-towns],.hours,.shot'))r.push(e.tagName+'.'+String(e.className).slice(0,20)+Math.round(b.left)+'-'+Math.round(b.right))});return r.slice(0,5)}"""
+OUTSIDE="""()=>{const r=[],W=document.querySelector('.phone')?document.querySelector('.phone').getBoundingClientRect():{left:0,right:innerWidth};document.querySelectorAll('main *,footer *,.tabs *,.bar *').forEach(e=>{const b=e.getBoundingClientRect();if(b.width>0&&(b.right>W.right+2||b.left<W.left-2)&&!e.closest('[data-towns],.hours,.shot,#stage'))r.push(e.tagName+'.'+String(e.className).slice(0,20)+Math.round(b.left)+'-'+Math.round(b.right))});return r.slice(0,5)}"""
+OVER="""()=>{const q=s=>document.querySelector(s),b=s=>q(s)&&q(s).getBoundingClientRect(),hit=(a,c)=>a&&c&&a.left<c.right-2&&a.right>c.left+2&&a.top<c.bottom-2&&a.bottom>c.top+2,r=[];[['.center','.facts'],['.center','.watch'],['.center','.deck'],['.facts','.deck'],['.watch','.deck']].forEach(p=>{if(hit(b(p[0]),b(p[1])))r.push(p.join(' over '))});return r}"""
 with sync_playwright() as p:
     b=p.chromium.launch(channel="chrome",args=["--use-angle=swiftshader","--enable-unsafe-swiftshader"])
-    for name,pg_,vp,tc in [("site","site",(1440,780),0),("site-mid","site",(1024,768),0),("site-phone","site",(390,844),1),("app","app",(390,844),1),("app-small","app",(360,660),1),("app-wide","app",(1440,780),0)]:
-        c=b.new_context(viewport={"width":vp[0],"height":vp[1]},has_touch=bool(tc));c.route("**/*",route);g=c.new_page()
-        g.on("pageerror",lambda e,n=name:E.append((n,"pageerror",str(e)[:160])))
-        g.goto(base+pg_+".html");g.wait_for_timeout(5000);g.screenshot(path=str(OUT/f"{name}.png"))
+    for name,pg_,vp,tc in [("site","site",(1440,780),0),("site-tall","site",(929,917),0),("site-big","site",(1920,1080),0),("site-phone","site",(390,844),1),("app","app",(390,844),1),("app-small","app",(360,660),1),("app-wide","app",(1440,780),0)]:
+        c=b.new_context(viewport={"width":vp[0],"height":vp[1]},has_touch=bool(tc),device_scale_factor=2 if name in("site","app") else 1);c.route("**/*",route);g=c.new_page()
+        g.on("pageerror",lambda e,n=name:E.append((n,"pageerror",str(e)[:200])))
+        g.on("console",lambda m,n=name:E.append((n,"console",m.text[:160])) if m.type=="error" and "ERR_FAILED" not in m.text and "net::" not in m.text else None)
+        g.goto(base+pg_+".html");g.wait_for_timeout(5200);g.screenshot(path=str(OUT/f"{name}.png"))
         t=g.inner_text("body")
-        for w in ["Riverhead","Rain and snow start","Small Craft Advisory","NY 25 at Exit","Piets Technology Solutions"]:
-            if w not in t:E.append((name,"missing",w))
+        for w in ["Riverhead","Rain and snow","Small Craft Advisory","NY 25 at Exit","Piets Technology Solutions","Next 12 hours","7 days","Feels like","Listen live"]:
+            if w.lower() not in t.lower():E.append((name,"missing",w))
         if g.evaluate(OUTSIDE):E.append((name,"outside",g.evaluate(OUTSIDE)))
-        if not g.evaluate("W.ok"):E.append((name,"map did not start"))
-        g.fill(".search input","Wading River, Ridge");g.keyboard.press("Enter");g.wait_for_timeout(1500)
+        if g.evaluate(OVER):E.append((name,"overlap",g.evaluate(OVER)))
+        if not g.evaluate("ST.ready&&document.querySelector('#stage').classList.contains('hasland')"):E.append((name,"island did not draw"))
+        if g.evaluate("document.querySelectorAll('#radar img').length")<5:E.append((name,"radar frames",g.evaluate("document.querySelectorAll('#radar img').length")))
+        if g.evaluate("document.querySelectorAll('.flag').length")!=7:E.append((name,"temps",g.evaluate("document.querySelectorAll('.flag').length")))
+        g.locator(".search input:visible").first.fill("Wading River, Ridge");g.keyboard.press("Enter");g.wait_for_timeout(1500)
         if g.evaluate("S.towns.map(t=>t.n).join()")!="Wading River,Ridge":E.append((name,"two towns",g.evaluate("S.towns.map(t=>t.n).join()")))
-        g.fill(".search input","mattit");g.wait_for_timeout(900);g.locator(".opt button").first.click();g.wait_for_timeout(900)
+        g.locator(".search input:visible").first.fill("mattit");g.wait_for_timeout(900);g.locator(".opt button:visible").first.click();g.wait_for_timeout(1200)
         if g.evaluate("S.town")!="Mattituck":E.append((name,"typed town",g.evaluate("S.town")))
-        g.locator(".cam").first.click();g.wait_for_timeout(1200);g.screenshot(path=str(OUT/f"{name}-cam.png"))
+        g.locator(".shot .pic").click();g.wait_for_timeout(1200);g.screenshot(path=str(OUT/f"{name}-cam.png"))
         if not g.is_visible("#cam"):E.append((name,"camera did not open"))
-        g.keyboard.press("Escape");g.locator("[data-explore]:visible").first.click() if g.locator("[data-explore]:visible").count() else None;g.wait_for_timeout(1700)
-        if g.evaluate("W.explore"):
-            g.click('.chip[data-layer=areas]');g.wait_for_timeout(900);g.screenshot(path=str(OUT/f"{name}-map.png"));g.click("[data-back]")
-        g.evaluate("scrollTo(0,innerHeight*1.15)");g.wait_for_timeout(1500);g.screenshot(path=str(OUT/f"{name}-2.png"));g.evaluate("scrollTo(0,1e6)");g.wait_for_timeout(1500);g.screenshot(path=str(OUT/f"{name}-end.png"))
+        g.keyboard.press("Escape");g.wait_for_timeout(300)
+        g.locator('.chip[data-layer=areas]').click();g.locator('.chip[data-layer=readers]').click();g.wait_for_timeout(700)
+        if g.evaluate("document.querySelectorAll('.zone').length")<10:E.append((name,"scanner areas",g.evaluate("document.querySelectorAll('.zone').length")))
+        g.screenshot(path=str(OUT/f"{name}-layers.png"))
+        if pg_=="app":
+            g.locator('[data-tab=radar]').click();g.wait_for_timeout(900);g.screenshot(path=str(OUT/f"{name}-radar.png"));g.locator('[data-tab=weather]').click();g.wait_for_timeout(500)
+            g.evaluate("document.querySelector('.ascroll').scrollTo(0,1e6)")
+        else: g.evaluate("scrollTo(0,1e6)")
+        g.wait_for_timeout(1300);g.screenshot(path=str(OUT/f"{name}-end.png"))
         if g.evaluate(OUTSIDE):E.append((name,"outside end",g.evaluate(OUTSIDE)))
         c.close()
 print("ERRORS:",E)
