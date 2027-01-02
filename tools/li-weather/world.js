@@ -30,7 +30,8 @@ function ring(lat,lon,km){const a=1/110.574,b=1/(111.32*Math.cos(lat*Math.PI/180
 
 function startWorld(view){
  const box=$("#world");if(!window.maplibregl){box.classList.add("flat");return}
- maplibregl.addProtocol("isle",islandTile);maplibregl.addProtocol("aero",aerialTile);W.night=!isDayNow(S.lat,S.lon,new Date()).day;
+ maplibregl.addProtocol("isle",islandTile);maplibregl.addProtocol("aero",aerialTile);const want=/[?&]light=(day|night)/.exec(location.search);W.night=want?want[1]==="night":!isDayNow(S.lat,S.lon,new Date()).day;   // ?light=day shows the other look
+ 
  document.documentElement.dataset.light=W.night?"night":"day";const m=W.night?"night":"day";
  let map;try{map=new maplibregl.Map(Object.assign({container:box,attributionControl:false,maxPitch:70,minZoom:7.4,maxZoom:16.4,fadeDuration:0,pixelRatio:Math.min(devicePixelRatio||1,2),
   style:{version:8,glyphs:"https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
