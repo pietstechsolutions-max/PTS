@@ -85,7 +85,7 @@ function stopVid(){clearInterval(vidT);try{if(hlsObj){hlsObj.destroy();hlsObj=nu
 function closeCam(){const m=$("#cam");if(!m)return;stopVid();m.hidden=true;document.body.classList.remove("modal")}
 function openCam(id){const c=RC.byId[id],m=$("#cam");if(!c||!m)return;stopVid();m.hidden=false;document.body.classList.add("modal");
  $("#camTitle").textContent=c.n;const box=$("#camMedia");box.replaceChildren();const age=$("#camAge");age.textContent="";
- const d=miles(S.lat,S.lon,c.lat,c.lon);$("#camSub").textContent=fmtMi(d)+" from "+S.town+(c.rt?" \u00B7 "+c.rt:"");
+ const d=miles(S.lat,S.lon,c.lat,c.lon);$("#camSub").textContent=fmtMi(d)+" from "+S.town+(c.rt?", "+c.rt:"");
  const still=isStill(c),poster=c.p||(still?c.u:"");
  const toStill=()=>{stopVid();box.replaceChildren();if(!poster){age.textContent="This camera is not sending a picture right now.";return}const im=el("img");im.alt="";im.onerror=()=>{im.style.visibility="hidden";age.textContent="This camera is not sending a picture right now. Try another one."};im.onload=()=>{im.style.visibility="";age.textContent="Newest picture, "+hm12(new Date())+". Looks again every 20 seconds."};im.src=stamp(poster);box.append(im);vidT=setInterval(()=>{im.src=poster+(poster.includes("?")?"&":"?")+"t="+Date.now()},20000)};
  if(still)toStill();else{const v=el("video");v.muted=true;v.autoplay=true;v.controls=true;v.playsInline=true;v.setAttribute("playsinline","");if(poster)v.poster=stamp(poster);v.onplaying=()=>{age.textContent="Live video, playing now"};box.append(v);vid=v;age.textContent="Starting the live video\u2026";
