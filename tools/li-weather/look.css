@@ -37,6 +37,7 @@ h1,h2{font-weight:900;letter-spacing:-.015em;line-height:1.02;text-wrap:balance}
 #marks{position:absolute;inset:0;transform-style:preserve-3d}
 .mk{position:absolute;opacity:0;transition:opacity .6s ease .7s}
 #stage.ready .mk{opacity:1}
+#stage.ready.away .mk{opacity:0;pointer-events:none;transition:opacity .3s ease}
 .up{transform:translate(-50%,-100%) rotateX(calc(var(--tilt,24deg)*-1));transform-origin:50% 100%}
 .up.low{transform:translate(-50%,0) rotateX(calc(var(--tilt,24deg)*-1));transform-origin:50% 0}
 .flag{padding-bottom:9px}

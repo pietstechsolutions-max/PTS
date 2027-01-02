@@ -38,6 +38,7 @@ h1,h2{font-weight:900;letter-spacing:-.015em;line-height:1.02;text-wrap:balance}
 #marks{position:absolute;inset:0;transform-style:preserve-3d}
 .mk{position:absolute;opacity:0;transition:opacity .6s ease .7s}
 #stage.ready .mk{opacity:1}
+#stage.ready.away .mk{opacity:0;pointer-events:none;transition:opacity .3s ease}
 .up{transform:translate(-50%,-100%) rotateX(calc(var(--tilt,24deg)*-1));transform-origin:50% 100%}
 .up.low{transform:translate(-50%,0) rotateX(calc(var(--tilt,24deg)*-1));transform-origin:50% 0}
 .flag{padding-bottom:9px}
@@ -692,9 +693,10 @@ function camImg(c){return new Promise(ok=>{const src=c.p||(isStill(c)?c.u:"");if
 const WC={list:[],i:0,tok:0,v:null,h:null,t:0,st:0};
 function findCams(){const my=++WC.tok,box=$("[data-shot]");if(!RC.list.length){if(RC.bad&&performance.now()>26000)$$("[data-cam-n]").forEach(n=>{n.textContent="The state's road cameras are not answering. Trying again shortly."});return}
  const near=nearCams(16,40),found=[];let left=near.length,shown=false;ST.near=near.slice(0,8);drawDots();drawMarks();
- const score=o=>o.im.sharp-o.x.d*.14,sort=()=>found.slice().sort((a,b)=>b.im.grade-a.im.grade||score(b)-score(a)).slice(0,6),show=()=>{if(my!==WC.tok||shown||!found.length)return;shown=true;WC.list=sort();WC.i=0;showCam()};
+ /* the clearest picture wins, but a camera much farther away has to be a lot clearer; once one is showing, the order never changes under it */
+ const score=o=>o.im.sharp-o.x.d*.35,show=()=>{if(my!==WC.tok||shown||!found.length)return;shown=true;WC.list=found.slice().sort((a,b)=>b.im.grade-a.im.grade||score(b)-score(a)).slice(0,6);WC.i=0;showCam()};
  if(!left){$$("[data-cam-n]").forEach(n=>{n.textContent="No state road camera within 40 miles of "+S.town+"."});return}
- near.forEach(x=>camImg(x.c).then(im=>{left--;if(my!==WC.tok)return;if(im){found.push({x,im});if(shown)WC.list=sort();else if(im.grade>1)show()}if(!left){if(!shown)show();if(!found.length&&box){$$("[data-cam-n]").forEach(n=>{n.textContent="No road camera near "+S.town+" is sending a picture right now."})}}}));setTimeout(show,3500)}
+ near.forEach(x=>camImg(x.c).then(im=>{left--;if(my!==WC.tok)return;if(im){const o={x,im};found.push(o);if(shown&&WC.list.length<6){WC.list.push(o);$$(".shot .nav").forEach(b=>{b.hidden=WC.list.length<2})}}if(!left){if(!shown)show();if(!found.length&&box){$$("[data-cam-n]").forEach(n=>{n.textContent="No road camera near "+S.town+" is sending a picture right now."})}}}));setTimeout(show,2600)}
 function stopTile(){clearTimeout(WC.t);clearInterval(WC.st);try{if(WC.h){WC.h.destroy();WC.h=null}if(WC.v){WC.v.pause();WC.v.removeAttribute("src");WC.v.load();WC.v.remove()}}catch(e){}WC.v=null;$$("[data-shot]").forEach(b=>b.classList.remove("playing"))}
 function showCam(again){const box=$("[data-shot]");if(!box)return;if(again!==true)WC.retry=0;stopTile();box.classList.remove("rest");const o=WC.list[WC.i];if(!o)return;const c=o.x.c,pic=box.querySelector(".pic"),im=o.im.cloneNode();im.alt="";pic.replaceChildren(im);box.classList.add("has");
  $$("[data-cam-n]").forEach(n=>{n.textContent=c.n});$$("[data-cam-d]").forEach(n=>{n.textContent=fmtMi(o.x.d)+" away"});$$(".shot .nav").forEach(b=>{b.hidden=WC.list.length<2});
@@ -754,6 +756,7 @@ function go(){const sv=store.get("towns",null);if(Array.isArray(sv)){const g=sv.
  layoutStage();applyLayers();loadLand();load();loadAlerts();roads(0);
  let rz=0;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(layoutStage,140)},{passive:true});if(document.fonts&&document.fonts.ready)document.fonts.ready.then(layoutStage);
  setInterval(()=>{if(!document.hidden){load();loadAlerts();if(ST.ready)loadTemps()}},300000);setInterval(()=>{if(!document.hidden&&ST.ready)loadRadar()},360000);setInterval(()=>{if(!document.hidden&&!RC.list.length)roads(3)},60000);
+ const sc=$(".ascroll"),away=()=>{const st=$("#stage");if(st)st.classList.toggle("away",(sc?sc.scrollTop:scrollY)>28)};(sc||window).addEventListener("scroll",away,{passive:true});
  document.addEventListener("visibilitychange",()=>{if(document.hidden)stopTile();else if(WC.list.length&&!WC.v)showCam()})}
 /* ---------- app only: the tab bar. Weather and Radar are live in this first piece; the others come next. ---------- */
 (()=>{const ph=$("#phone"),st=$("#stage"),sc=$(".ascroll");
