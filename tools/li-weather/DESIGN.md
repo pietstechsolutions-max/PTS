@@ -28,6 +28,18 @@ A TV weather wall you can touch: the real island fills the screen, live weather 
   then glass cards that slide over the map. Five tabs (Weather, Radar, News, Marine, More). Nick's tab names.
   On a computer the same map also fills the space around the phone frame. Never an empty colored field.
 
+## News (added Jan 1 2027, 11 PM, by the chat "40 Apps - LI Weather v2 finish")
+- Matt's decision (Jan 1, 10:26 PM): every full story lives on the website and in the app's News tab. Facebook gets a short post with "Read the full story" and the link (Facebook flagged Nick before).
+- Website: News is a MODE of the one page (`body.news`), like map mode. The stories sit in ONE sea-glass column on the left; the live map stays open beside it and the island is fitted into the open part (`pads()` in lw.js).
+  A story opens in the same glass (`body.reading`) at its own address, /li-weather-news/<id>. The server writes the story and its share tags into this same page (api/li-story.js), so a pasted link shows its own card and a person who taps it lands on the full story.
+- App: the News tab is its own scroll view (`#vnews`). A story opens in a sheet inside the phone.
+- Type in a story: labels and section names are quiet ink. Green stays the ONE action color ("Read the full story", the buttons).
+- The share picture (1200 x 630, api/li-share.js): the real island (one Sentinel-2 cloudless 2016 picture saved to api/_liw/island.jpg, its credit printed on the picture), their name and mark, the story's own headline, the time, "Read the full story", the Piets line.
+- Today's stories are the National Weather Service's own bulletins for Nassau and Suffolk (public/li-weather/newsfmt.js). Every word is theirs; parts for other places are left out. Label: "Official bulletins. Not written by us."
+  The client's own stories go on top ("From Long Island Weather & Storm Center") once their storage and sign-in are on. Until the first one is posted that heading is not shown: never an empty box.
+- "Make the Facebook post" is the page owner's tool (`ownerTools` in client.js). It shows to everyone only on the private preview.
+- Never make up a story, a quote or a number to fill the list.
+
 ## Background (always real, never drawn)
 - Land, whole-island view: one evenly toned satellite picture (Sentinel-2 cloudless 2016 by EOX, CC BY 4.0). No state seams.
   Paint: saturation 0.7, contrast -0.3 (lifts the dark picture). From zoom 9.5 to 10.2 the sharper USGS aerials fade in, so town zoom is razor sharp.
@@ -88,6 +100,9 @@ A TV weather wall you can touch: the real island fills the screen, live weather 
 - public/li-weather-site.html, public/li-weather-app.html: the two pages (plain HTML, no build step).
 - public/li-weather/lw.css, lw.js: the look and the live logic, shared by both pages. client.js: every client setting (one master, many copies).
 - public/li-weather/radio.js: the scanner engine, copied from Area Watch. Never edit Area Watch itself.
+- public/li-weather/newsfmt.js: turns a Weather Service bulletin into a story (shared by the pages and the server). news.js: the News list, the story reader and the Facebook post tool.
+- api/li-news.js (the list), api/li-story.js (one page per story), api/li-share.js (the share picture), api/_liw (what they share, the fonts, the island picture). vercel.json holds their two addresses.
+- tools/li-weather/test_news.mjs + fixtures: the reader checked against real bulletins saved on Jan 1 2027. Run it before every push.
 - tools/li-weather/check_build.mjs: proves the site build leaves the pages alone. Run it before every push.
 - Never end a web address with "/" before a quote inside the .html files (the site build cuts it).
 
@@ -101,6 +116,11 @@ A TV weather wall you can touch: the real island fills the screen, live weather 
 - Give every grid item an explicit column, or moving one item pushes another into a new column (map mode broke this way).
 - Map markers get an inline opacity from the map engine: hide them with visibility, not opacity.
 - Chrome's own video player fails on some state streams: the page falls back to hls.js, then to the newest still picture.
+- The share picture maker (@vercel/og) counts width and height WITHOUT the padding, and it needs .ttf fonts (not .woff2).
+- On a phone the page is one column: a glass block there must stretch. `align-self:start` let one wide table widen the whole page.
+- `[hidden]` must win over buttons that set their own display (one rule at the top of the News styles).
+- Never give a block the id that a menu link points at (`#news`): the browser jumps to it on its own.
+- The preview opens only for a signed-in Vercel user. Making a public copy of the pages to get around that is not allowed. Ask Matt to sign in, or mark the real link NOT CHECKED.
 
 ## Anti "vibe coded" checks used (researched Jan 1 2027)
 - Every choice above has a reason that is about THIS client. No Inter, no purple gradient, no three matching cards, no glow badges, no gradient words.
