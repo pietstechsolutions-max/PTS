@@ -127,6 +127,8 @@ export async function seedPractice(db, c = {}) {
   const bakeNet = (await device(jordan, 'Love Lane bakery', 'network', 'other', 'Bakery Wi-Fi', '', '', 0, 'ok', '', 3.1)).id;
   await db.run('UPDATE devices SET wifi_ssid = ?, wifi_secret = ?, wifi_security = ?, net_brand = ? WHERE id = ?', ['Example Bakery WiFi', seal(pv, 'Example-WiFi-Pass-2', 'wifi:' + bakeNet), 'WPA', 'unifi', bakeNet]);
   const t3 = (await db.run("INSERT INTO tickets (user_id, device_id, about, urgent, subject, status, created_at, updated_at) VALUES (?, ?, 'Wi-Fi and network', 0, 'Wi-Fi is slow in the back room', 'working', ?, ?)", [jordan, bakeNet, stamp(1, '14:40'), stamp(1, '15:25')])).id;
+  // both used the hub in this example (a ticket, a reply), so each has a last sign-in on file, a little before it
+  await db.run('UPDATE users SET last_signin = ? WHERE id = ?', [stamp(1, '14:35'), jordan]); await db.run('UPDATE users SET last_signin = ? WHERE id = ?', [stamp(1, '15:10'), riley]);
   await msgBy(t3, 'client', 'Jordan Lee', jordan, 'The Wi-Fi by the ovens keeps dropping since Tuesday. The front counter is fine.', 0, stamp(1, '14:40'));
   await msgBy(t3, 'piets', name, riley, 'Thanks, Jordan. That back wall is brick, so the signal has a hard time. I will come by Thursday morning and move the access point.', 0, stamp(1, '15:25'));
   await msgBy(t3, 'piets', name, owner, 'Example private note from the owner: check the cable run on the next visit.', 1, stamp(1, '15:40'));
@@ -148,6 +150,7 @@ export async function seedPractice(db, c = {}) {
   const shopCam = (await device(avery, 'Main Street shop', 'recorder', 'invid', 'Flower shop cameras', '4-channel recorder', 'EXAMPLE0000003301', 4, 'ok', '', 4.2)).id;
   await db.run('UPDATE devices SET login_user = ?, login_qr = ?, login_secret = ?, login_consent_at = ?, login_consent_note = ? WHERE id = ?', ['floristview', 'N00000003301', seal(pv, 'Example-Cam-Pass-3', 'device:' + shopCam), ago(14), 'Signed device login form (example)', shopCam]);
   const t5 = (await db.run("INSERT INTO tickets (user_id, device_id, about, urgent, subject, status, created_at, updated_at) VALUES (?, ?, 'Cameras', 1, 'The door camera is offline', 'open', ?, ?)", [avery, shopCam, ago(0.3), ago(0.3)])).id;
+  await db.run('UPDATE users SET last_signin = ? WHERE id = ?', [ago(0.31), avery]); // Avery opened that ticket in the hub
   await msgBy(t5, 'client', 'Avery Chen', avery, 'The camera over the front door went black this morning.', 0, ago(0.3));
 
   // the same story in the history and the outbox: a reseller hears about their own clients' tickets first; bills and bill questions go the usual way

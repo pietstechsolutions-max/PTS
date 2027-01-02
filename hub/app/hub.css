@@ -215,6 +215,9 @@ details#managed>p.fine{text-align:center;margin:0 8px 16px}
 #resellers .item>.actions{margin-top:16px}
 #resellers>p.fine+details.item,details#managed{margin-top:12px}
 #resellers summary small .part{display:inline-block;max-width:100%}
+/* blind review, round 2: on a phone the two demo buttons stay side by side on their own line, under the chip */
+.rv-acts{display:inline-flex;align-items:center;gap:8px}
+@media (max-width:640px){.rv-drow>.end>.rv-acts{flex:1 1 100%;justify-content:center}}
 @media (max-width:640px){#resellers .btn.small,#managed .btn,.rv-drow .btn.small,.r-quick .btn.small{min-height:44px}label.tick.r-urgent{justify-content:center;margin-top:10px}}
 
 /* fold-open rows (office) */

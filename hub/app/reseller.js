@@ -85,7 +85,7 @@ async function client(id) {
   const devices = r.devices.map((d) => `<details class="item" data-dev="${d.id}"><summary><span><strong>${esc(d.label || d.kind_name)}</strong><small>${esc([d.site || 'Main location', d.kind_name, d.cameras ? plural(d.cameras, 'camera') : '', d.bad_cams ? 'problem on camera ' + d.bad_cams : '', d.serial ? 'Serial ' + d.serial : ''].filter(Boolean).join(' · '))}</small></span>
       <span class="end">${d.has_login ? chip('Login saved', 'info') : ''}${d.has_wifi_pass ? chip('Wi-Fi saved', 'info') : ''}${chip(d.status_name, d.status === 'ok' ? 'good' : d.status === 'down' ? 'bad' : d.status === 'look' ? 'warn' : '')}</span></summary>${deviceForm(c.id, d, c.vault_consent_at)}</details>`).join('');
   const demos = r.demos.map((d) => `<div class="row rv-drow"><a href="${BASE}/reseller/demos/${d.id}"><strong>${esc(d.title)}</strong><small>${d.site ? 'Whole website' : `Version ${d.version}`}${d.notes ? ` &middot; ${plural(d.notes, 'note')}` : ''} &middot; ${d.seen_at ? `last looked ${dateTime(d.seen_at)}` : 'not opened yet'}</small></a>
-      <span class="end">${RV.stateChip(d)}${r.demos_off ? '' : `<button type="button" class="btn small" data-act="rv-open" data-id="${d.id}" data-stay="1">+24 Hours</button><button type="button" class="btn small ghost" data-act="rv-block" data-id="${d.id}" data-on="${d.blocked ? '0' : '1'}" data-stay="1">${d.blocked ? 'Turn On' : 'Turn Off'}</button>`}</span></div>`).join('');
+      <span class="end">${RV.stateChip(d)}${r.demos_off ? '' : `<span class="rv-acts"><button type="button" class="btn small" data-act="rv-open" data-id="${d.id}" data-stay="1">+24 Hours</button><button type="button" class="btn small ghost" data-act="rv-block" data-id="${d.id}" data-on="${d.blocked ? '0' : '1'}" data-stay="1">${d.blocked ? 'Turn On' : 'Turn Off'}</button></span>`}</span></div>`).join('');
   const about = (S.pub?.about || ['Other']).filter((x) => x !== 'Billing').map((x) => [x, x]);
   return frame(`<p class="back reveal"><a href="${BASE}/reseller">&larr; All Clients</a></p>
     ${head(c.company || 'Client', c.name, '', `<p>${payChip(s)}${r.tickets.filter((t) => t.status !== 'solved').length ? chip(plural(r.tickets.filter((t) => t.status !== 'solved').length, 'open ticket'), 'info') : ''}</p>
@@ -110,7 +110,7 @@ async function client(id) {
 async function tickets() {
   const all = query().get('all') === '1';
   const r = await api('/reseller/tickets' + (all ? '?all=1' : '')); if (!r.ok) return oops(r, '/reseller/tickets');
-  return frame(head('Reseller', all ? 'Every Ticket' : 'Open Tickets', 'From your clients. Urgent ones first.', `<div class="actions"><a class="btn small ghost" href="${BASE}/reseller/tickets${all ? '' : '?all=1'}">${all ? 'Only Open Ones' : 'Show Solved Ones Too'}</a></div>`)
+  return frame(head('Reseller', all ? 'Every Ticket.' : 'Open Tickets.', 'From your clients. Urgent ones first.', `<div class="actions"><a class="btn small ghost" href="${BASE}/reseller/tickets${all ? '' : '?all=1'}">${all ? 'Only Open Ones' : 'Show Solved Ones Too'}</a></div>`)
     + (r.tickets.length ? `<section class="panel reveal">${r.tickets.map((t) => trow(t)).join('')}</section>` : empty('check', 'No Open Tickets', 'When one of your clients opens one, you get a text or email and it lands here.')), '/reseller/tickets');
 }
 async function ticket(id) {
