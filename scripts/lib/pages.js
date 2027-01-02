@@ -1131,7 +1131,7 @@ ${nav('partners')}
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span>/</span><strong>Partners</strong></nav>
     <div class="page-head__eyebrow">VAR · partner · reseller program</div>
     <h1>Sell Piets. We install, support and bill. <em>You get paid.</em></h1>
-    <p>Resell the Piet Box, Piets websites, Field HQ and the Pietvue apps under your name or ours. Every lead, quote, install and payout shows up in your own partner portal — built on Field HQ, the same app Piets runs on.</p>
+    <p>Resell the Piet Box, Piets websites, Field HQ and the Pietvue apps under the Piets name. White label is only for big installers and resellers. Every lead, quote, install and payout shows up in your own partner portal — built on Field HQ, the same app Piets runs on.</p>
     <div class="btn-row"><a class="btn btn-primary btn-lg" href="#apply">Apply to partner ${icon('arrow', 18)}</a><a class="btn btn-ghost btn-lg" href="#tour">See the Partner Portal</a></div>
   </div>
 </div>
