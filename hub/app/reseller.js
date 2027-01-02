@@ -101,7 +101,7 @@ async function client(id) {
     <section class="panel reveal"><h2>Details</h2><form data-do="r-client-save" data-id="${c.id}"><div class="two">
       ${f('First name', inp('first_name', c.first_name, 'required'))}${f('Last name', inp('last_name', c.last_name))}${f('Business name', inp('company', c.company))}${f('Town', inp('town', c.town))}
       ${c.can_fix_contact ? f('Mobile number', inp('phone', c.phone, 'type="tel"')) + f('Email', inp('email', c.email, 'type="email"')) : ''}</div>
-      <p class="fine">${c.can_fix_contact ? 'You can fix their mobile number or email until they first sign in. After that it is theirs to change, on their own Account page.' : `Sign-in: ${esc([c.phone, c.email].filter(Boolean).join(' · '))}. They change it themselves on their own Account page, behind a code.`}</p>
+      <p class="fine">${c.can_fix_contact ? 'You can fix their mobile number or email until they first sign in. After that it is theirs to change, on their own Account page.' : `Sign-in: ${[c.phone ? `<span class="nb">${esc(c.phone)}</span>` : '', esc(c.email || '')].filter(Boolean).join(' &middot; ')}. They change it themselves on their own Account page, behind a code.`}</p>
       <div class="actions"><button class="btn">Save Details</button></div></form>
       <p class="fine">In the hub since ${date(c.created_at)}.</p></section>`, '/reseller');
 }

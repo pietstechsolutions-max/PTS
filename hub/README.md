@@ -64,6 +64,7 @@ Under the hood:
 - No resellers under resellers: a reseller cannot add a reseller or a tech.
 - To the client, a reseller's reply reads as Piets Technology Solutions.
 - The owner's side: Office, Settings, Resellers (add one, fix their details, See Their Clients, Shut Off or Turn Back On, send a setup link) and Managed By on a client's page (move the client to a reseller or back to Piets). Adding a reseller, changing a reseller's details, turning one back on and moving a client to a reseller ask the owner for a fresh code. Shut Off asks for no code, only a second tap, and signs them out everywhere at once; while they are off, their clients' tickets come to the owner. When a client is moved, the reseller who gains them is told, and the one who loses them is told too (not where the client went).
+- Who looked at a saved password: Recent Activity and a client's History name the person who looked ("Riley Stone (reseller) looked at a saved device password for Jordan Lee"). The client is named only when the client looked. Same for the office, a tech and a second person on the account.
 - A reseller can fix a client's mobile number or email only until that client has a password. After that it is the client's own to change.
 - A mobile number or email that somebody in the hub already has is refused, without saying whose it is. The office is told every time, and it stops after 5 tries in an hour, so nobody can try numbers to learn who is in the hub.
 - Preview: `?as=reseller` sits next to `?as=client` and `?as=office`, example data only.

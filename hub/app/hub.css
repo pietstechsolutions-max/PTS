@@ -208,6 +208,13 @@ form.inline .f{flex:0 1 260px}
 .r-shown small{display:block;color:var(--muted);font-size:12.5px;margin-top:4px}
 label.tick.r-urgent{align-self:end;margin:0 0 12px}
 .rs-chip{white-space:nowrap}
+/* blind review, round 1 (Jan 2 2027): chips that drop to a second line stay on the right, amount last, like every other row; Managed By is its own full-width card under Account and Sign-In Help; the lines and buttons inside the new folds get the same gap and centre line as Save Details */
+@media (min-width:641px){.row>.end:has(.rs-chip){margin-left:auto;justify-content:flex-end}}
+main:not(.narrow)>.panel#managed{flex-basis:100%}
+details#managed>p.fine{text-align:center;margin:0 8px 16px}
+#resellers .item>.actions{margin-top:16px}
+#resellers>p.fine+details.item,details#managed{margin-top:12px}
+#resellers summary small .part{display:inline-block;max-width:100%}
 @media (max-width:640px){#resellers .btn.small,#managed .btn,.rv-drow .btn.small,.r-quick .btn.small{min-height:44px}label.tick.r-urgent{justify-content:center;margin-top:10px}}
 
 /* fold-open rows (office) */

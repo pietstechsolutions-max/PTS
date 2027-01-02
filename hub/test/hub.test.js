@@ -184,6 +184,8 @@ test('the risky things need one more code; saved device logins are scrambled, lo
   assert.equal(seen.status, 200); assert.equal(seen.j.password, 'Example-Cam-Pass-1');
   const look = await db.get("SELECT actor_id, detail FROM log WHERE what = 'saw a device password' ORDER BY id DESC LIMIT 1");
   assert.equal(look.detail, 'Shop cameras'); assert.ok(look.actor_id);
+  // the office's activity list says who looked: the client, when it was the client
+  assert.ok((await H.activity(db, { limit: 40 })).some((x) => x.text === 'Demo Customer looked at a saved device password'), 'a client who looks at their own saved password is named');
   // in the database the password is scrambled, and tied to its own row
   const row = await db.get('SELECT * FROM devices WHERE id = ?', [cams.id]);
   assert.doesNotMatch(row.login_secret, /Example-Cam/); assert.match(row.login_secret, /^v1\./);
@@ -1196,6 +1198,9 @@ test('Jan 2 2027: the reseller level: a reseller adds and manages only their own
   await stepExpire(rileyId); const need = await riley.post(`/reseller/devices/${dev.j.id}/reveal`); assert.equal(need.status, 428);
   await stepUp(riley); const shown = await riley.post(`/reseller/devices/${dev.j.id}/reveal`); assert.equal(shown.j.password, 'Cafe-Cam-Pass-9');
   assert.ok(await db.get("SELECT id FROM log WHERE actor_id = ? AND user_id = ? AND what = 'saw a device password'", [rileyId, robin.id]));
+  // and the owner's activity list names the reseller who looked, never the client
+  { const lines = (await H.activity(db, { userId: robin.id, limit: 40 })).map((x) => x.text);
+    assert.ok(lines.includes('Riley Stone (reseller) looked at a saved device password for Robin Park-Lee'), lines.join(' | ')); assert.ok(!lines.includes('Robin Park-Lee looked at a saved device password'), 'the client did not look'); }
   // Wi-Fi: the owner linked a controller and allowed changes on a network of Riley's client; Riley saves a new Wi-Fi name and password and the link, its key and the OK stay exactly as they were
   const net = (await db.get("SELECT id FROM devices WHERE user_id = ? AND kind = 'network'", [jordanId])).id;
   assert.equal((await owner.post('/office/devices/' + net, { label: 'Bakery Wi-Fi', site: 'Love Lane bakery', kind: 'network', wifi_ssid: 'Example Bakery WiFi', net_brand: 'unifi', conn_base: 'https://controller.example', conn_siteId: 'SITE1', conn_apiKey: 'owner-api-key-1', net_allow: true, portal_url: 'https://unifi.ui.com', notes_private: 'owner device note' })).status, 200);
