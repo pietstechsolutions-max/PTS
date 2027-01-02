@@ -401,7 +401,9 @@ function addLiveLayers() {
 }
 let readersLoaded = false;
 let COVER = false;
-function cover(on) { if (on === COVER) return; COVER = on; document.body.classList.toggle("covered", on); applyLayers(); }
+function cover(on) { if (on === COVER) return; COVER = on; document.body.classList.toggle("covered", on); applyLayers();
+  /* the map's own words are put away too, so no half word shows between cards */
+  if (map) { if (map.getLayer("wname")) map.setLayoutProperty("wname", "visibility", on ? "none" : "visible"); if (PAGE === "site" && map.getLayer("place")) map.setLayoutProperty("place", "visibility", on ? "none" : "visible"); } }
 function applyLayers(changed) {
   if (!map || !map.getLayer("cams")) return; const vis = on => on && !COVER ? "visible" : "none";
   ["cams", "camsc", "camsn", "camnear"].forEach(i => map.setLayoutProperty(i, "visibility", vis(LAY.cams))); ["areas", "areasl", "areasn"].forEach(i => map.setLayoutProperty(i, "visibility", vis(LAY.areas))); ["readers", "readersc", "readersn"].forEach(i => map.setLayoutProperty(i, "visibility", vis(LAY.readers))); drawKey();
