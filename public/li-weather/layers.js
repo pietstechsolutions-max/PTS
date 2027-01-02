@@ -82,6 +82,13 @@ let map = null, built = false, tip = null, hidden = false;
 function show(lngLat, box) {
   const card = $("#rinfo");
   if (app && card) { $("#rinfoB").replaceChildren(box); card.hidden = false; return; }
+  /* the website: the box opens on the side of the spot where no panel covers it (the map only knows its own edges, not the panels over it) */
+  const pt = map.project(lngLat), mb = map.getContainer().getBoundingClientRect(), x = mb.left + pt.x, y = mb.top + pt.y, w = 300, h = 190, g = 14;
+  const ui = $$(".nav,.now,.deck,.newsp,.layers,.zoom,.radar,.credit,.lkey,[data-page=site] .live").filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect());
+  const spots = { bottom: [x - w / 2, y - h - g, x + w / 2, y - g], top: [x - w / 2, y + g, x + w / 2, y + h + g], left: [x + g, y - h / 2, x + w + g, y + h / 2], right: [x - w - g, y - h / 2, x - g, y + h / 2],
+    "bottom-left": [x, y - h - g, x + w, y - g], "bottom-right": [x - w, y - h - g, x, y - g], "top-left": [x, y + g, x + w, y + h + g], "top-right": [x - w, y + g, x, y + h + g] };
+  const free = r => r[0] > 6 && r[2] < innerWidth - 6 && r[1] > 6 && r[3] < innerHeight - 6 && !ui.some(u => r[0] < u.right && r[2] > u.left && r[1] < u.bottom && r[3] > u.top);
+  tip.options.anchor = Object.keys(spots).find(k => free(spots[k])) || undefined;
   tip.setLngLat(lngLat).setDOMContent(box).addTo(map);
 }
 function hide() { const card = $("#rinfo"); if (card) card.hidden = true; if (tip) tip.remove(); }
