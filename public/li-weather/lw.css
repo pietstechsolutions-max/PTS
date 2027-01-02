@@ -304,7 +304,7 @@ body.explore .deck{transform:translateY(calc(100% + 40px));opacity:0}
 /* the map's own controls slim down when the map box is narrow (kept after the base rules so they win) */
 @container (max-width:900px){.stage .radar .key{display:none}}
 @container (max-width:660px){.stage .credit .attr,.stage .radar .ticks{display:none}}
-@container (max-width:470px){.stage .piets .bb,.stage .radar>b{display:none}.stage .radar{bottom:34px}}
+@container (max-width:470px){.stage .piets .bb{display:none}.stage .radar{bottom:34px;height:38px}}
 
 /* ---------- narrower screens ---------- */
 @media (max-width:1120px){.links a{padding:10px 9px;font-size:14px}.brand i{letter-spacing:.14em}}
@@ -340,6 +340,7 @@ body.explore .deck{transform:translateY(calc(100% + 40px));opacity:0}
   [data-page=site] .day .sf{grid-area:sf;min-height:0;-webkit-line-clamp:2;padding:0;font-size:12.5px}
   [data-page=site] .day .rg{grid-area:rg;width:100%}[data-page=site] .day .hl{grid-area:hl;justify-content:flex-end;min-width:74px}
   .facts{grid-template-columns:1fr 1fr}
+  .hours{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
   .foot{grid-template-columns:1fr;margin:0 9px 9px;padding:22px 18px 16px;gap:22px}
   .sheet{grid-template-columns:1fr;padding:10px}
   .week{grid-auto-columns:minmax(70px,1fr)}
@@ -389,7 +390,7 @@ body.explore .deck{transform:translateY(calc(100% + 40px));opacity:0}
 .appnow .big{font-size:104px}
 .card{padding:14px 14px 15px}
 .card .dk{padding:0 0 9px}
-.card .hours{padding:0 0 2px;margin:0 -6px;grid-auto-columns:minmax(54px,1fr)}
+.card .hours{padding:0 0 2px;margin:0 -6px;grid-auto-columns:minmax(54px,1fr);-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
 .card.rain{border-top:0;padding-top:14px}
 .card.live{padding:14px}
 [data-page=app] .alerts{gap:8px}
