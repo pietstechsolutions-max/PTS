@@ -207,7 +207,9 @@ function drawWeather() {
   const rh = o && o.relativeHumidity && o.relativeHumidity.value != null ? o.relativeHumidity.value : h0 && h0.relativeHumidity ? h0.relativeHumidity.value : null;
   if (tf != null) { const wc = o && o.windChill && o.windChill.value != null ? c2f(o.windChill.value) : o && o.heatIndex && o.heatIndex.value != null ? c2f(o.heatIndex.value) : feelsLike(tf, mph || 0, rh); setT("feels", "Feels like " + Math.round(wc) + "\u00B0"); }
   if (D.length) setT("hilo", D[0].isDaytime ? `High ${D[0].temperature}\u00B0 \u00B7 Low ${D[1] ? D[1].temperature + "\u00B0" : ""}` : `Low ${D[0].temperature}\u00B0 tonight \u00B7 High ${D[1] ? D[1].temperature + "\u00B0 " + tDow(new Date(D[1].startTime)) : ""}`);
-  if (o) { const away = miles(t.lat, t.lon, W.obs.lat, W.obs.lon); setT("stamp", `Live ${tHM(new Date(o.timestamp))} \u00B7 read at ${W.obs.name}${away >= 1.5 ? ", " + Math.round(away) + " mi" : ""}`); if (dot) dot.className = "dot ok"; }
+  if (o) { const away = miles(t.lat, t.lon, W.obs.lat, W.obs.lon), when = new Date(o.timestamp), fresh = Date.now() - when < 25 * 6e4, at = W.obs.name + (away >= 1.5 ? ", " + Math.round(away) + " mi" : "");
+    /* the Weather Service publishes airport readings with a delay: only call it Live when it is under 25 minutes old */
+    setT("stamp", fresh ? `Live ${tHM(when)} \u00B7 read at ${at}` : `Newest reading ${tHM(when)} \u00B7 ${at}`); const st = $("#stamp"); if (st) st.title = "The newest reading the National Weather Service has published for this spot."; if (dot) dot.className = "dot ok"; }
   else { setT("stamp", "No airport reading right now. Showing the NWS forecast for this hour."); if (dot) dot.className = "dot bad"; }
   /* the six numbers */
   const dir = o && o.windDirection && o.windDirection.value != null ? compass(o.windDirection.value) : h0 ? h0.windDirection : "";
@@ -349,7 +351,8 @@ function initMap() {
 const fc = f => ({ type: "FeatureCollection", features: f });
 const ringPoly = (lat, lon, km) => { const a = 1 / 110.574, b = 1 / (111.32 * Math.cos(lat * Math.PI / 180)), o = []; for (let i = 0; i <= 48; i++) { const t = i / 48 * 2 * Math.PI; o.push([lon + Math.cos(t) * km * b, lat + Math.sin(t) * km * a]); } return o; };
 const ZONE = { riverhead: "#ffd95a", pct7: "#7fd4ff", shamp: "#ff9ec4" };
-const LAY = store.get("layers", null) || { radar: true, temps: true, cams: true, areas: false, readers: false };
+/* the app's home screen has no layer buttons: its small map always shows radar and temperatures only, whatever was picked on the website */
+const LAY = PAGE === "app" ? { radar: true, temps: true, cams: false, areas: false, readers: false } : (store.get("layers", null) || { radar: true, temps: true, cams: true, areas: false, readers: false });
 function addLiveLayers() {
   map.addSource("areas", { type: "geojson", data: fc(typeof Radio === "undefined" ? [] : Object.entries(Radio.towns).map(([k, v]) => ({ type: "Feature", geometry: { type: "Polygon", coordinates: [ringPoly(v[0], v[1], 2.5)] }, properties: { n: title(k), c: ZONE[v[2][0]] || "#fff", z: (Radio.zoneOf[v[2][0]] || {}).n || "" } }))) });
   map.addLayer({ id: "areas", type: "fill", source: "areas", layout: { visibility: "none" }, paint: { "fill-color": ["get", "c"], "fill-opacity": 0.26 } });
@@ -444,6 +447,8 @@ function townsChanged(moveMap) {
 }
 
 /* ---------- menu bar, map mode, small things ---------- */
+/* a menu link that names a layer switches that layer on for this visit (the saved choice is left alone) */
+function layerOn(k) { if (LAY[k]) return; LAY[k] = true; applyLayers(k); $$('[data-layer="' + k + '"]').forEach(b => b.setAttribute("aria-pressed", "true")); }
 function explore(on) { document.body.classList.toggle("explore", on); if (map) { try { on ? map.cooperativeGestures.disable() : map.cooperativeGestures.enable(); } catch (e) {} userMoved = false; setTimeout(() => { fit(900); declutter(); }, on ? 60 : 380); } if (on) scrollTo({ top: 0, behavior: "smooth" }); $$(".links a").forEach(a => a.classList.toggle("on", a.dataset.act === (on ? "radar" : "weather"))); }
 async function marineNow() {
   const sca = [...new Set(W.marine.map(f => f.properties.event))]; let wt = "";
@@ -458,8 +463,8 @@ function initChrome() {
   addEventListener("keydown", e => { if (e.key === "Escape") { closeCam(); shut(); if (document.body.classList.contains("explore")) explore(false); } });
   $$("[data-act]").forEach(a => a.addEventListener("click", e => { const k = a.dataset.act; e.preventDefault(); shut();
     if (k === "weather") { explore(false); scrollTo({ top: 0, behavior: "smooth" }); }
-    else if (k === "radar") explore(true);
-    else if (k === "cams") { if (!LAY.cams) { LAY.cams = true; applyLayers(); $$('[data-layer="cams"]').forEach(b => b.setAttribute("aria-pressed", "true")); } explore(true); toast("Every dot is a live road camera. Click one to watch it."); }
+    else if (k === "radar") { layerOn("radar"); explore(true); }
+    else if (k === "cams") { layerOn("cams"); explore(true); toast("Every dot is a live road camera. Click one to watch it."); }
     else if (k === "marine") marineNow();
     else if (k === "news") { window.open(CLIENT.facebook, "_blank", "noopener"); } }));
   const bk = $("#back"); if (bk) bk.onclick = () => explore(false);
