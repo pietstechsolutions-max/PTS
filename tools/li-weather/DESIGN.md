@@ -66,8 +66,8 @@ A TV weather wall you can touch: the real island fills the screen, live weather 
 ## Live data rules
 - No sample data, not even labeled. If a source does not answer, the page says so in plain words.
 - Sources: api.weather.gov (forecast, hourly, alerts, airport readings), opengeo.ncep.noaa.gov (radar), NY 511 (road cameras),
-  basemap.nationalmap.gov (USGS), tiles.openfreemap.org (OpenStreetMap), photon.komoot.io (finding a typed town), NOAA tides.
-- NOT CONFIRMED for a public client launch: NY 511's terms inside a client app; the radio owner's OK (suffolkscanner.com); Photon fair-use limits.
+  basemap.nationalmap.gov (USGS), tiles.openfreemap.org (OpenStreetMap), nominatim.openstreetmap.org (finding a typed town; photon.komoot.io refused this site), NOAA tides.
+- NOT CONFIRMED for a public client launch: NY 511's terms inside a client app; the radio owner's OK (suffolkscanner.com). OpenStreetMap's town search is for light use only: ship a built-in town list before launch.
 
 ## Files
 - public/li-weather-site.html, public/li-weather-app.html: the two pages (plain HTML, no build step).
@@ -75,6 +75,13 @@ A TV weather wall you can touch: the real island fills the screen, live weather 
 - public/li-weather/radio.js: the scanner engine, copied from Area Watch. Never edit Area Watch itself.
 - tools/li-weather/check_build.mjs: proves the site build leaves the pages alone. Run it before every push.
 - Never end a web address with "/" before a quote inside the .html files (the site build cuts it).
+
+## Traps (Jan 1 2027)
+- The site build swaps the Piets menu bar and footer into any page with both a header tag and a footer tag: the pages use div role=banner and div role=contentinfo.
+- A mask or filter on a parent switches off the backdrop blur of the glass inside it. Never mask a box that holds glass.
+- Give every grid item an explicit column, or moving one item pushes another into a new column (map mode broke this way).
+- Map markers get an inline opacity from the map engine: hide them with visibility, not opacity.
+- Chrome's own video player fails on some state streams: the page falls back to hls.js, then to the newest still picture.
 
 ## Anti "vibe coded" checks used (researched Jan 1 2027)
 - Every choice above has a reason that is about THIS client. No Inter, no purple gradient, no three matching cards, no glow badges, no gradient words.
