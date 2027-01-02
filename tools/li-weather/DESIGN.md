@@ -23,27 +23,34 @@ A TV weather wall you can touch: the real island fills the screen, live weather 
   Top right stays open map: live temperatures, radar loop, cameras. Map buttons top right, radar clock bottom left.
 - The whole first screen fits without scrolling at 929 x 917 (Matt's Chrome window) and at 1440 x 900.
 - "Radar" and "Cameras" in the menu open map mode: the glass slides away and the full live map is left. "Back to the weather" returns.
-- Phone: the map is the top 46% of the screen, then the same blocks in one column.
-- App: the same blocks inside the phone frame, five tabs (Weather, Radar, News, Marine, More). Nick's tab names.
+- Phone: the map is the top 46% of the screen, then the same blocks in one column. The week reads top to bottom.
+- App: the live map is the WHOLE screen. Their name and mark sit at the top, then the town box, a map window with the radar clock,
+  then glass cards that slide over the map. Five tabs (Weather, Radar, News, Marine, More). Nick's tab names.
+  On a computer the same map also fills the space around the phone frame. Never an empty colored field.
 
 ## Background (always real, never drawn)
-- Land: USGS aerial pictures (public domain, no key).
-- Water: one clean deep Atlantic color (#0e4a66) from the OpenStreetMap coastline (OpenFreeMap tiles, no key). USGS water is striped, so it is covered.
-- Roads and town names: OpenStreetMap through OpenFreeMap.
+- Land, whole-island view: one evenly toned satellite picture (Sentinel-2 cloudless 2016 by EOX, CC BY 4.0). No state seams.
+  Paint: saturation 0.7, contrast -0.3 (lifts the dark picture). Above zoom 11.2 the sharper USGS aerials fade in.
+- Sea: colored by its REAL depth. Open elevation tiles (Mapzen terrain on AWS, built from NOAA and USGS surveys) drawn with the
+  map engine's color-relief layer. Table `DEPTH` in lw.js: bays bright sea-green (#5cc0b8), 18 m #1f8a9c, 80 m #0f5670, deep #07303f.
+  Land (above 0) is left clear. Under it sits one base sea color (#2a8c9b) from the OpenStreetMap coastline.
+- Roads and town names: OpenStreetMap through OpenFreeMap. Town names only around the island, so no half word at the screen edge.
 - The map is hidden until every first tile is in, then it fades in once (1.1 s). No camera moves on its own.
-- A soft light from the top right and a dark edge top and bottom sit over the map (class `grade`).
+- Scrolling the page over the map never dims or blurs it. The "hold a key to zoom" hint is one small pill.
+- A soft light from the top right and a light shade at the very top sit over the map (class `grade`).
 
-## Glass ("wet glass")
-- Fill rgba(9,25,35,.52) + blur 26px + saturate 178%.
-- One bright top edge: inset 0 1.5px 0 rgba(255,255,255,.5). This is what makes it read as glass.
-- A soft shine from the top left corner (`.glass::before`).
-- Corner 26px for panels, full pill for bars and buttons. Hairlines rgba(255,255,255,.13).
+## Glass ("sea glass": light and glossy, the picture shows through)
+- Fill rgba(4,34,42,.46) + blur 22px + saturate 190% + brightness 1.04. Teal-black, never navy.
+- One bright top edge: inset 0 1.5px 0 rgba(255,255,255,.62). This is what makes it read as glass.
+- A soft shine from the top left corner (`.glass::before`) and a faint shine along the bottom.
+- Corner 26px for panels, full pill for bars and buttons. Hairlines rgba(255,255,255,.16).
+- Small dark chips on the map (temperature tags, the key, the credit) use rgba(3,30,37,.62 to .78).
 
 ## Color
-- Glass and type are neutral: ink #f4f9fb, 76% and 54% for quieter text.
+- Type is near white: ink #f6fbfb, 88% and 76% for quieter text. Small text must stay at 4.5 to 1 or better on the glass.
 - One action color, Doppler green #3ee08d (light #8bf0b9, ink on it #04261a): the Get the app button, the live dot, the active menu line, rain bars.
 - Everything else is DATA: temperature colors (the `RAMP` table in lw.js), NOAA's own radar colors, the Weather Service's own alert colors (`ALERTC`), red #ff4b4e for LIVE and On Air.
-- NEVER: Piets navy, cyan or purple; Area Watch amber or brown glass; the first take's slate and orange; Islandwide's navy and yellow; a lighthouse; a mascot.
+- NEVER: dark navy of any kind (the first review caught navy creeping in); Piets navy, cyan or purple; Area Watch amber or brown glass; the first take's slate and orange; Islandwide's navy and yellow; a lighthouse; a mascot.
 
 ## Type
 - Instrument Sans, one variable file (weight 400 to 700, width 75 to 100), self-hosted in public/li-weather/fonts.
@@ -68,6 +75,7 @@ A TV weather wall you can touch: the real island fills the screen, live weather 
 - Sources: api.weather.gov (forecast, hourly, alerts, airport readings), opengeo.ncep.noaa.gov (radar), NY 511 (road cameras),
   basemap.nationalmap.gov (USGS), tiles.openfreemap.org (OpenStreetMap), nominatim.openstreetmap.org (finding a typed town; photon.komoot.io refused this site), NOAA tides.
 - NOT CONFIRMED for a public client launch: NY 511's terms inside a client app; the radio owner's OK (suffolkscanner.com). OpenStreetMap's town search is for light use only: ship a built-in town list before launch.
+- NOT CONFIRMED for a public client launch, added Jan 1 9:50 PM: the satellite picture and the sea depth tiles are loaded straight from EOX's and Amazon's public servers. EOX's free server is "best effort"; the 2016 picture itself is CC BY 4.0 (free to copy with credit). Before launch: copy the Long Island tiles into Matt's own hosting, and read both terms pages (s2maps.eu and the AWS "Terrain Tiles" open data page).
 
 ## Files
 - public/li-weather-site.html, public/li-weather-app.html: the two pages (plain HTML, no build step).
