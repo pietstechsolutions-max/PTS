@@ -4,7 +4,7 @@ const MERC=20037508.342789244,mx=lon=>lon*MERC/180,my=lat=>Math.log(Math.tan(Mat
 const GIBS="https://gibs.earthdata.nasa.gov/wmts/epsg3857/best",CLEAR_DAY="2026-09-08";
 const BOX={w:-74.62,e:-71.28,s:39.86,n:41.52},ISLE={w:-74.04,e:-71.86,lon:-72.93,lat:40.87};
 /* the ocean side of the island, west to east: the words start just below it */
-const SHORE=[[-74.3,40.47],[-74.0,40.56],[-73.75,40.58],[-73.5,40.59],[-73.25,40.62],[-73.0,40.68],[-72.75,40.76],[-72.5,40.83],[-72.25,40.9],[-72.05,40.98],[-71.9,41.03]];
+const SHORE=[[-74.3,40.47],[-74.0,40.56],[-73.75,40.58],[-73.5,40.59],[-73.25,40.62],[-73.0,40.65],[-72.75,40.76],[-72.5,40.83],[-72.25,40.9],[-72.05,40.98],[-71.9,41.03]];
 const ST={on:{radar:true,cams:true,areas:false,readers:false},frames:[],fi:0,playing:true,ready:false,temps:[],near:[],k:1,tilt:24,P:1600,ox:0,oy:0,ax:0,ay:0};
 const mkCanvas=(w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h||w;return c};
 async function bmp(u){const r=await fetch(u);if(!r.ok)throw new Error("picture "+r.status);return createImageBitmap(await r.blob())}

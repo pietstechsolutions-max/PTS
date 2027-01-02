@@ -41,7 +41,7 @@ function paintAlerts(){const here=(S.alerts||[]).map(f=>f.properties).filter(Boo
  $$(".alerts").forEach(box=>{box.replaceChildren();if(!L.length){const d=el("p","calm");d.append(el("i"),document.createTextNode(AL===null?"Alerts are not loading. Check weather.gov.":"No weather alerts"));box.append(d);return}
   L.slice(0,2).forEach(({p,here,sea})=>{const d=el("details","alert"+(/Warning/.test(p.event)?" warn":"")),s=el("summary");s.append(el("b",null,p.event),el("span",null,(here?S.town:sea?"On the water":"Part of Long Island")+(p.ends||p.expires?", until "+fmtT(new Date(p.ends||p.expires),{weekday:"short",hour:"numeric"}):"")));
    const b=el("div");b.append(el("p",null,String(p.description||p.headline||"").replace(/\n(?!\n)/g," ").slice(0,600)),el("small",null,"Official alert, National Weather Service"));d.append(s,b);box.append(d)});
-  if(L.length>2)box.append(el("p","calm","+"+(L.length-2)+" more"));$$(".alert").forEach(d=>{d.addEventListener("toggle",()=>{if(d.open)$$(".alert").forEach(o=>{if(o!==d)o.open=false})})})})}
+  if(L.length>2)box.append(el("p","calm","+"+(L.length-2)+" more"));$$(".alert").forEach(d=>{d.addEventListener("toggle",()=>{if(d.open)$$(".alert").forEach(o=>{if(o!==d)o.open=false})})})});const n=$$(".alert").length;if(n!==paintAlerts.n&&ST.W){paintAlerts.n=n;requestAnimationFrame(layoutStage)}}
 
 /* ---------- paint everything that comes from the weather service ---------- */
 function paint(){const f=nowFacts(),o=outlook(),set=(k,v)=>$$('[data-f="'+k+'"]').forEach(n=>{n.textContent=v==null?"":v});
@@ -116,7 +116,7 @@ function searchBox(inp){const wrap=inp.parentNode,list=wrap.querySelector(".tlis
 /* ---------- where the words sit: just below the ocean shore, wherever the island lands on this screen ---------- */
 function onStage(W,H){const hero=$(".hero");if(!hero)return;const shore=(a,b)=>{const L=SHORE.filter(p=>p[0]>=a&&p[0]<=b).map(p=>scr(p[0],p[1])[1]);return L.length?Math.max(...L):0},col=s=>{const e=$(s);if(!e)return 0;const r=e.getBoundingClientRect(),o=$("#stage").getBoundingClientRect();return shore(lonAt(r.left-o.left),lonAt(r.right-o.left))};
  hero.style.setProperty("--isle",Math.round(Math.max(120,shore(-74.1,-71.8)+14))+"px");
- if(W>=1180){hero.style.setProperty("--l-top",Math.round(Math.max(150,col(".facts")+26))+"px");hero.style.setProperty("--c-top",Math.round(Math.max(150,col(".toprow")+16))+"px");hero.style.setProperty("--r-top",Math.round(Math.max(92,col(".watch")+22))+"px")}}
+ if(W>=1180){hero.style.setProperty("--l-top",Math.round(Math.max(150,col(".facts")+26))+"px");hero.style.setProperty("--c-top",Math.round(Math.max(150,col(".toprow")+24))+"px");hero.style.setProperty("--r-top",Math.round(Math.max(92,col(".watch")+22))+"px")}}
 
 /* ---------- start ---------- */
 function roads(n){return loadRoad().then(()=>{if(RC.list.length){drawDots();return findCams()}if(n<3)setTimeout(()=>roads(n+1),[2000,6000,15000][n]);else findCams()})}
