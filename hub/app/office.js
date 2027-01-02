@@ -23,7 +23,7 @@ const f = (label, control, hint = '') => `<label class="f"><span>${label}</span>
 const inp = (name, value = '', more = '') => `<input name="${name}" value="${esc(value)}" ${more}>`;
 const sel = (name, opts, cur) => `<select name="${name}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(cur ?? '') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
 const tchip = (t) => (t.urgent ? chip('Urgent', 'bad') : '') + chip(T_STATE[t.status][0], T_STATE[t.status][1]);
-const trow = (t, withClient = true) => `<a class="row" href="${BASE}/office/tickets/${t.id}"><span><strong>${esc(t.subject)}</strong><small>${t.number}${withClient ? ' &middot; ' + esc(t.client) : ''} &middot; ${esc(t.about)} &middot; updated ${date(t.updated_at)}${t.owner_name ? ' &middot; ' + esc(t.owner_name) + ' is on it' : ''}</small></span><span class="end">${tchip(t)}</span></a>`;
+const trow = (t, withClient = true) => `<a class="row" href="${BASE}/office/tickets/${t.id}"><span><strong>${esc(t.subject)}</strong><small>${t.number}${withClient ? ' &middot; ' + esc(t.client) : ''} &middot; ${esc(t.about)} &middot; updated ${date(t.updated_at)}${t.owner_name ? ' &middot; ' + esc(t.owner_name) + ' is on it' : ''}${t.reseller ? ' &middot; with reseller ' + esc(t.reseller) : ''}</small></span><span class="end">${tchip(t)}</span></a>`;
 const acctChips = (c, moneyOk) => [c.account.locked ? chip('Locked', 'bad') : c.account.paused ? chip('Paused', 'bad') : '', moneyOk && c.account.late_days > 0 && !c.account.paused ? chip(plural(c.account.late_days, 'day') + ' late', 'warn') : '',
   c.devices_bad ? chip(plural(c.devices_bad, 'device') + ' to check', 'warn') : '', c.tickets_open ? chip(plural(c.tickets_open, 'open ticket'), 'info') : ''].join('');
 
@@ -46,7 +46,7 @@ async function today(waiting = []) {
       ${r.money ? tile('/office/billing', 'card', money(r.owed_cents), 'Outstanding', `${r.late.length} late, ${r.paused.length} paused`) : tile('/office/clients', 'lock', String(r.paused.length), 'Paused Accounts', 'the owner handles billing')}
       ${tile('/office/clients', 'people', String(r.clients), r.clients === 1 ? 'Client' : 'Clients', 'active accounts')}
     </div>
-    ${S.me.owner ? `<div class="actions reveal"><a class="btn ghost" href="${BASE}/office/growth">${icon('people')} Asks, Referrals and Partners</a><a class="btn ghost" href="${BASE}/office/signin-help">${icon('lock')} Help a Client Sign In</a></div>` : ''}
+    ${S.me.owner ? `<div class="actions reveal"><a class="btn ghost" href="${BASE}/office/growth">${icon('people')} Asks, Referrals and Partners</a><a class="btn ghost" href="${BASE}/office/signin-help">${icon('lock')} Help a Client Sign In</a><a class="btn ghost" href="${BASE}/office/settings#resellers">${icon('user')} Resellers</a></div>` : ''}
     ${toolsPanel(true)}
     ${r.tickets.length ? `<section class="panel reveal"><h2>Tickets</h2>${r.tickets.slice(0, 6).map((t) => trow(t)).join('')}<div class="actions"><a class="btn small ghost" href="${BASE}/office/tickets">View All</a></div></section>` : ''}
     ${dev ? `<section class="panel reveal"><h2>Devices to Check</h2>${dev}</section>` : ''}
@@ -58,10 +58,11 @@ async function today(waiting = []) {
 // ---------- Clients ----------
 async function clients() {
   const r = await api('/office/clients'); if (!r.ok) return oops(r, '/office/clients');
-  const rows = r.clients.map((c) => `<a class="row" data-find="${esc([c.name, c.company, c.town, c.phone, c.email].join(' ').toLowerCase())}" href="${BASE}/office/clients/${c.id}"><span><strong>${esc(c.name)}</strong><small>${esc([c.company, c.town].filter(Boolean).join(' · '))}${(c.company || c.town) && (c.phone || c.email) ? ' · ' : ''}<span class="nb">${esc(c.phone || c.email || '')}</span></small></span>
+  const find = (query().get('find') || '').trim().toLowerCase(); const words = (c) => [c.name, c.company, c.town, c.phone, c.email, c.reseller ? 'reseller ' + c.reseller : ''].join(' ').toLowerCase();
+  const rows = r.clients.map((c) => `<a class="row" data-find="${esc(words(c))}" href="${BASE}/office/clients/${c.id}"${find && !words(c).includes(find) ? ' hidden' : ''}><span><strong>${esc(c.name)}</strong><small>${esc([c.company, c.town].filter(Boolean).join(' · '))}${(c.company || c.town) && (c.phone || c.email) ? ' · ' : ''}<span class="nb">${esc(c.phone || c.email || '')}</span>${c.reseller ? ' · reseller ' + esc(c.reseller) : ''}</small></span>
       <span class="end">${acctChips(c, r.money)}${r.money && c.account.owes_cents ? `<b>${money(c.account.owes_cents)}</b>` : ''}</span></a>`).join('');
   return frame(head('Office', 'Clients', plural(r.clients.length, 'client') + ' in the hub.') + `
-    <section class="panel reveal"><input type="search" data-filter placeholder="Find a client" aria-label="Find a client by name, business, town or number">${rows || '<p class="fine">No clients yet. Add the first one below.</p>'}<p class="fine" data-none hidden>No client matches that.</p></section>
+    <section class="panel reveal"><input type="search" data-filter placeholder="Find a client" aria-label="Find a client by name, business, town, number or reseller" value="${esc(find)}">${rows || '<p class="fine">No clients yet. Add the first one below.</p>'}<p class="fine" data-none ${find && !r.clients.some((c) => words(c).includes(find)) ? '' : 'hidden'}>No client matches that.</p></section>
     <details class="panel add reveal"><summary>${icon('plus')} Add A Client</summary>
       ${S.me.owner ? `<div class="sqpick"><label for="sq-q">Pick From Your Square Customers</label><input id="sq-q" type="search" data-sq placeholder="Name, business, number or email" autocomplete="off"><div data-sq-list></div><p class="fine">Reads your Square list only. Nothing in Square changes.</p></div>` : ''}
       <form data-do="o-client-new"><input type="hidden" name="square_id"><div class="two">
@@ -154,6 +155,8 @@ async function signinHelp() {
 async function client(id) {
   const r = await api('/office/clients/' + id); if (!r.ok) return oops(r, '/office/clients');
   const c = r.client; const a = r.account; const own = r.money;
+  // where the owner can move this client: everyone but whoever has them now, Piets first
+  const moveTo = [...(r.reseller ? [['0', 'Piets (no reseller)']] : []), ...(r.resellers || []).filter((x) => !r.reseller || x.id !== r.reseller.id).map((x) => [x.id, x.name + (x.company ? ', ' + x.company : '') + (x.on ? '' : ' (shut off)')])];
   const demoPanel = await RV.clientPanel(id);
   const state = a.locked ? `Locked${c.pause_reason ? ' for ' + esc(c.pause_reason) : ''}. Only Billing and Support are open.${own && a.owes_cents ? ' Owes ' + money(a.owes_cents) + '.' : ''}`
     : a.paused ? `Paused${c.pause_reason ? ' for ' + esc(c.pause_reason) : ''}.${own && a.owes_cents ? ' Owes ' + money(a.owes_cents) + '.' : ''}${a.days_to_lock !== null && !a.hold ? ' Locks fully in ' + plural(a.days_to_lock, 'day') + '.' : ''}`
@@ -176,6 +179,9 @@ async function client(id) {
       ${own ? `<div class="actions">${a.paused ? `<button class="btn" data-act="o-unpause" data-id="${c.id}">Restore Access</button>` : `<button class="btn ghost" data-act="o-pause" data-id="${c.id}">Pause Account</button>`}</div>
       <form data-do="o-hold" data-client="${c.id}" class="inline">${f('Give more time to pay', sel('days', [['3', '3 more days'], ['7', '1 more week'], ['14', '2 more weeks'], ['30', '30 more days'], ['0', 'Remove the extra time']], '7'))}<button class="btn ghost">Save</button></form>
       <p class="fine">Pausing locks their cameras and website pages. Billing and help stay open, so they can always pay or reach you. Paying turns everything back on by itself.</p>` : '<p class="fine">The owner handles billing and pausing.</p>'}</section>
+    ${r.reseller || (own && r.resellers && r.resellers.length) ? `<section class="panel reveal" id="managed"><h2>Managed By</h2><p class="note">${r.reseller ? `${esc(r.reseller.name)}${r.reseller.company ? ', ' + esc(r.reseller.company) : ''}, a reseller${r.reseller.on ? '' : ' who is shut off right now'}. This client's tickets go to ${r.reseller.on ? 'the reseller first' : 'you while the reseller is off'}. Bill questions always come to you.` : 'Piets. This is your own client.'}</p>
+      ${own && moveTo.length ? `<form data-do="o-move" data-id="${c.id}" class="inline">${f('Move this client to', sel('reseller_id', moveTo, moveTo[0][0]))}<button class="btn ghost">Move</button></form>
+        <p class="fine">A reseller sees this client's devices, saved logins, Wi-Fi, demos and tickets. Never bills, prices or your private notes. Moving a client to a reseller asks you for a quick code.</p>` : ''}</section>` : ''}
     ${own ? await signinPanel(c) : ''}
     ${own && r.people && r.people.length ? `<section class="panel reveal"><h2>One More Person On This Account</h2>${r.people.map((p) => `<div class="row flat"><span><strong>${esc(p.name)}</strong><small>${esc(p.phone || p.email)} &middot; ${p.has_password ? 'has a password' : 'no password yet'}</small></span><span class="end"><button class="btn small ghost" data-act="o-signin" data-do="invite" data-id="${p.id}">Send a Setup Link</button></span></div>`).join('')}<p class="fine">The client added them. They see what the client sees.</p></section>` : ''}
     <section class="panel reveal"><h2>Cameras and Devices</h2>${devices || '<p class="fine">No devices yet.</p>'}<details class="item add"><summary>${icon('plus')} Add A Device</summary>${deviceForm(c.id, {}, r.vault_consent_at)}</details></section>
@@ -208,7 +214,7 @@ async function ticket(id) {
   const r = await api('/office/tickets/' + id); if (!r.ok) return oops(r, '/office/tickets');
   const t = r.ticket; const c = r.client;
   return frame(`<p class="back reveal"><a href="${BASE}/office/tickets">&larr; All Tickets</a></p>
-    ${head(t.number + ' · ' + t.about, t.subject, '', `<p>${tchip(t)}</p><p class="fine">From <a href="${BASE}/office/clients/${c.id}">${esc(c.name)}</a>${c.company ? ', ' + esc(c.company) : ''}${c.phone ? ` &middot; <a href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}">${esc(c.phone)}</a>` : ''}${t.device ? ' &middot; about ' + esc(t.device.site + ': ' + t.device.label) : ''}${t.website ? ' &middot; about ' + esc(t.website.name) : ''}</p>`)}
+    ${head(t.number + ' · ' + t.about, t.subject, '', `<p>${tchip(t)}</p><p class="fine">From <a href="${BASE}/office/clients/${c.id}">${esc(c.name)}</a>${c.company ? ', ' + esc(c.company) : ''}${c.phone ? ` &middot; <a href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}">${esc(c.phone)}</a>` : ''}${t.device ? ' &middot; about ' + esc(t.device.site + ': ' + t.device.label) : ''}${t.website ? ' &middot; about ' + esc(t.website.name) : ''}${r.reseller ? ' &middot; with reseller ' + esc(r.reseller) + ', who was told first' : ''}</p>`)}
     <section class="panel reveal">${thread(t.messages, 'piets')}${photoStrip(t.photos)}
       <form data-do="o-reply" data-id="${t.id}">${f('Write to the client', '<textarea name="body" rows="3" placeholder="Type your message"></textarea>')}
         <label class="tick"><input type="checkbox" name="private"> Private note. The client does not see it and gets no message.</label>
@@ -233,6 +239,7 @@ async function billing() {
 // ---------- Settings (owner) ----------
 async function settings() {
   const r = await api('/office/settings'); if (!r.ok) return oops(r, '/office/settings');
+  const rs = await api('/office/resellers'); const resellers = rs.ok ? rs.resellers : [];
   const s = r.settings; const k = r.connected;
   const link = (on, name, yes, no) => `<div class="row flat"><span><strong>${name}</strong><small>${on ? yes : no}</small></span><span class="end">${chip(on ? 'Connected' : 'Not connected yet', on ? 'good' : 'warn')}</span></div>`;
   return frame(head('Office', 'Settings') + `
@@ -275,6 +282,14 @@ async function settings() {
     <section class="panel reveal"><h2>Team</h2>${r.team.map((t) => `<div class="row flat"><span><strong>${esc((t.first_name + ' ' + t.last_name).trim())}</strong><small>${esc(t.phone || t.email)}</small></span><span class="end">${chip(t.role === 'owner' ? 'Owner' : 'Tech', t.role === 'owner' ? 'good' : 'info')}</span></div>`).join('')}
       <details class="item add"><summary>${icon('plus')} Add A Tech</summary><form data-do="o-team"><div class="two">${f('First name', inp('first_name', '', 'required'))}${f('Last name', inp('last_name'))}${f('Mobile number', inp('phone', '', 'type="tel"'))}${f('Email', inp('email', '', 'type="email"'))}</div>
         <p class="fine">A tech sees clients, devices and tickets. Never money, billing or settings.</p><div class="actions"><button class="btn">Add Tech</button></div></form></details></section>
+    <section class="panel reveal" id="resellers"><h2>Resellers</h2><p>A reseller sees only the clients they bring on. Those tickets go to them first, and you still see everything. They never see money, prices or your private notes.</p>
+      ${resellers.map((x) => `<details class="item"><summary><span><strong>${esc(x.name)}</strong><small>${esc([x.company, x.phone || x.email].filter(Boolean).join(' · '))} &middot; ${x.last_signin ? 'last signed in ' + date(x.last_signin) : x.has_password ? 'has not signed in yet' : 'no password yet'}</small></span>
+          <span class="end">${chip(plural(x.clients, 'client'), 'info')}${chip(x.on ? 'On' : 'Shut Off', x.on ? 'good' : 'bad')}</span></summary>
+        <div class="actions"><a class="btn small" href="${BASE}/office/clients?find=${encodeURIComponent('reseller ' + x.name.toLowerCase())}">See Their Clients</a><button type="button" class="btn small ghost" data-act="o-reseller-onoff" data-id="${x.id}" data-on="${x.on ? '0' : '1'}">${x.on ? 'Shut Off' : 'Turn Back On'}</button>${x.has_password ? '' : `<button type="button" class="btn small ghost" data-act="o-reseller-invite" data-id="${x.id}">Send a Setup Link</button>`}</div>
+        <p class="fine center">${x.on ? 'Shut Off signs them out everywhere at once. Their clients stay in the hub, and those tickets come to you until you turn them back on.' : 'Shut off: they cannot sign in, and their clients\' tickets come to you.'}</p><p class="fine center">Reseller pay: not set. The hub keeps no pay number.</p>
+        <form data-do="o-reseller-save" data-id="${x.id}"><div class="two">${f('First name', inp('first_name', x.first_name, 'required'))}${f('Last name', inp('last_name', x.last_name))}${f('Business name', inp('company', x.company))}${f('Mobile number', inp('phone', x.phone, 'type="tel"'))}${f('Email', inp('email', x.email, 'type="email"'))}</div><div class="actions"><button class="btn ghost small">Save Details</button></div></form></details>`).join('') || '<p class="fine">No resellers yet.</p>'}
+      <details class="item add"><summary>${icon('plus')} Add A Reseller</summary><form data-do="o-reseller"><div class="two">${f('First name', inp('first_name', '', 'required'))}${f('Last name', inp('last_name'))}${f('Business name', inp('company'))}${f('Town', inp('town'))}${f('Mobile number', inp('phone', '', 'type="tel"'))}${f('Email', inp('email', '', 'type="email"'))}</div>
+        <p class="fine">They get one setup link, type the code we send and pick their own password. They sign in on the same page as everyone: the account decides what opens. Adding a reseller asks you for a quick code first.</p><div class="actions"><button class="btn">Add Reseller</button></div></form></details></section>
     <div class="actions reveal"><a class="btn ghost" href="${BASE}/office/outbox">Sent Messages</a><button class="btn ghost" data-act="signout">Sign Out</button></div>`, '/office/settings');
 }
 async function outbox() {
@@ -322,8 +337,14 @@ register({
   async 'o-settings'(form, d) { done(await api('/office/settings', d), 'Settings saved.'); },
   async 'o-partner'(form, d) { done(await api('/office/partners' + (form.dataset.id ? '/' + form.dataset.id : ''), d), form.dataset.id ? 'Partner saved.' : 'Partner added.'); },
   async 'o-reward'(form, d) { done(await api('/office/referrals/' + form.dataset.id, d), 'Marked as given.'); },
-  async 'o-team'(form, d) { done(await api('/office/team', d), 'Tech added. Their setup link is on its way.'); }
+  async 'o-team'(form, d) { done(await api('/office/team', d), 'Tech added. Their setup link is on its way.'); },
+  // resellers (Jan 2 2027): adding one, fixing their details and moving a client to one each ask for a quick code first
+  async 'o-reseller'(form, d) { const r = await guarded('/office/resellers', d); if (r.cancelled) return; done(r, 'Reseller added. Their setup link is on its way.'); },
+  async 'o-reseller-save'(form, d) { const r = await guarded('/office/resellers/' + form.dataset.id, d); if (r.cancelled) return; done(r, 'Saved.'); },
+  async 'o-move'(form, d) { const to = Number(d.reseller_id) || 0; const r = await guarded(`/office/clients/${form.dataset.id}/reseller`, { reseller_id: to }); if (r.cancelled) return; done(r, to ? 'Moved. The reseller was told.' : 'Moved back to Piets.'); }
 }, {
+  async 'o-reseller-onoff'(el) { const on = el.dataset.on === '1'; el.disabled = true; const r = await guarded('/office/resellers/' + el.dataset.id, { on }); el.disabled = false; if (r.cancelled) return; done(r, on ? 'Back on. They can sign in again.' : 'Shut off. They are signed out everywhere.'); },
+  async 'o-reseller-invite'(el) { el.disabled = true; const r = await api(`/office/resellers/${el.dataset.id}/invite`, {}); el.disabled = false; if (!r.ok) return nope(r); toast('Setup link sent.'); rerender(); },
   async 'o-backup'(el) { // one more code, then the file downloads on this computer
     el.disabled = true; const r = await guarded('/office/backup'); el.disabled = false; if (r.cancelled) return; if (!r.ok) return nope(r);
     const url = URL.createObjectURL(new Blob([JSON.stringify(r.backup)], { type: 'application/json' }));

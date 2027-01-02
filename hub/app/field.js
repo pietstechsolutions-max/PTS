@@ -11,7 +11,7 @@ const PHONE = mq('(hover: none) and (pointer: coarse)') || innerWidth < 760;
 const PIC = PREVIEW ? 'sc/' : '/assets/cine/sc/';
 // which picture goes with which screen (first match wins)
 const PICS = [[/^\/office\/demos\//, 'loc_cap'], [/^\/office\/clients/, 'apt'], [/^\/office\/tickets/, 'nf_cable'], [/^\/office\/billing/, 'fin_desk'], [/^\/office\/settings/, 'rack'],
-  [/^\/office/, 'office'], [/^\/cameras/, 'turret'], [/^\/website/, 'lbiz'], [/^\/billing/, 'fin_desk'], [/^\/help/, 'mountc'],
+  [/^\/office/, 'office'], [/^\/reseller\/demos\//, 'loc_cap'], [/^\/reseller\/clients/, 'apt'], [/^\/reseller\/tickets/, 'nf_cable'], [/^\/reseller\/me/, 'doorc'], [/^\/reseller/, 'office'], [/^\/cameras/, 'turret'], [/^\/website/, 'lbiz'], [/^\/billing/, 'fin_desk'], [/^\/help/, 'mountc'],
   [/^\/account/, 'doorc'], [/^\/demo\//, 'loc_cap'], [/^\/practice-pay/, 'fin_desk']];
 const pickPic = () => { if (/^\/(terms|privacy)$/.test(here())) return 'office'; if (!document.querySelector('.tabs')) return 'phone'; const p = here(); const hit = PICS.find(([re]) => re.test(p)); return hit ? hit[1] : 'aerialc'; };
 

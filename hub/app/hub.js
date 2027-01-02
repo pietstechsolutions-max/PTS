@@ -5,6 +5,7 @@ import { qrSvg, wifiText } from './qr.js';
 const app = document.getElementById('app');
 export const S = { pub: null, me: null, signin: { id: PREVIEW ? '631-555-0100' : '', step: 'login' } };
 
+const DEMO_HOME = { client: '/', office: '/office', reseller: '/reseller' }; // preview only: where each example sign-in lands
 export async function refresh() { const r = await api('/me'); S.me = r.ok ? r : null; return S.me; }
 export function mount(html) { app.innerHTML = html; window.scrollTo(0, 0); const f = app.querySelector('[autofocus]'); if (f) f.focus({ preventScroll: true }); const spot = !PREVIEW && location.hash.length > 1 ? document.getElementById(location.hash.slice(1)) : null; if (spot) spot.scrollIntoView({ block: 'start' }); }
 
@@ -24,10 +25,10 @@ export function shell(inner, active, tabs = CLIENT_TABS, tag = 'CLIENT HUB', qui
     ? `<div class="banner bad reveal" role="alert"><div><strong>Your account is paused.</strong> Pay what is due and everything turns back on as soon as your payment is in.${a.days_to_lock !== null && !a.hold ? ` It locks in ${plural(a.days_to_lock, 'day')} if it stays unpaid.` : ''}</div><a class="btn" href="${BASE}/billing">Pay Now</a></div>`
     : a.late_days > 0 ? `<div class="banner reveal" role="status"><div><strong>A payment is ${plural(a.late_days, 'day')} late.</strong> ${a.hold ? 'Thanks for staying in touch. Please pay when you can.' : `Your account pauses in ${plural(a.days_left, 'day')} if it stays unpaid.`}</div><a class="btn" href="${BASE}/billing">Pay Now</a></div>` : '';
   return `${strip()}<header class="top"><div class="in">
-      <a class="brand" href="${BASE}${me.office ? '/office' : '/'}" aria-label="Piets hub home"><img src="${LOGO}" alt=""><span>PIETS<small>${tag}</small></span></a>
+      <a class="brand" href="${BASE}${me.office ? '/office' : me.reseller ? '/reseller' : '/'}" aria-label="Piets hub home"><img src="${LOGO}" alt=""><span>PIETS<small>${tag}</small></span></a>
       <span class="grow"></span>
       <a class="tel" href="tel:${TEL}"><span>24/7 </span>631-871-5957</a>
-      ${me.review_demo ? `<button class="btn small ghost" data-act="signout">Done</button>` : `<a class="me" href="${BASE}${me.owner ? '/office/settings' : me.office ? '/office/me' : '/account'}" aria-label="${me.owner ? 'Settings' : 'My account'}">${esc(initials.toUpperCase() || 'ME')}</a>`}
+      ${me.review_demo ? `<button class="btn small ghost" data-act="signout">Done</button>` : `<a class="me" href="${BASE}${me.owner ? '/office/settings' : me.office ? '/office/me' : me.reseller ? '/reseller/me' : '/account'}" aria-label="${me.owner ? 'Settings' : 'My account'}">${esc(initials.toUpperCase() || 'ME')}</a>`}
     </div></header>
     ${links ? `<nav class="tabs" aria-label="Hub sections"><div class="in">${links}</div></nav>` : ''}
     <main id="view">${banner}${inner}</main>
@@ -64,13 +65,15 @@ function legalPage(which) { return nbPhone(legalBody(which)); }
 function legalBody(which) {
   const t = S.pub?.terms || { pause_day: 14, lock_day: 30, card_pct: 4, ach_pct: 2, ach_open: false, consent: '' };
   const sec = (h, body) => `<section class="panel reveal legal-body"><h2>${h}</h2>${body}</section>`;
-  const updated = '<p class="fine center reveal">Updated ' + (which === 'privacy' ? 'December 7, 2026' : 'January 2, 2027') + '. Questions? Call or text <a href="tel:' + TEL + '">631-871-5957</a>.</p>';
+  const updated = '<p class="fine center reveal">Updated January 2, 2027. Questions? Call or text <a href="tel:' + TEL + '">631-871-5957</a>.</p>';
   if (which === 'privacy') return head('Privacy', 'How We Keep Your Information', 'Piets Technology Solutions Inc runs this client hub. This page says what we keep, why, and who helps us run it.')
     + sec('What We Keep', `<ul class="how dots"><li>Your name, business name, town, mobile number and email.</li><li>The systems we installed or run for you: cameras, Wi-Fi, door access, websites, and their status.</li>
       <li>Device logins and Wi-Fi passwords, only if you say yes on your Account page. They are scrambled, they show only after a quick code, and every look is logged.</li>
       <li>Your bills and payments. A saved card is kept by Square, not by us. We keep only its brand, last 4 digits and expiry date, and your yes to save it.</li>
       <li>Your tickets, messages and photos you send us.</li><li>Sign-in records: when and on which device you signed in, and the devices you asked us to remember.</li></ul>`)
     + sec('Why We Keep It', '<p>To run your systems, answer your tickets, send your bills and keep your account safe. We do not sell your information. We do not use it for ads.</p>')
+    + sec('Who Can See Your Account', `<ul class="how dots"><li>You, and the one more person you add yourself.</li><li>The Piets office and our technicians, to run your systems and answer you.</li>
+      <li>If a Piets reseller set up your systems: that reseller, for your devices, saved device logins, Wi-Fi, demo websites and tickets. A reseller never sees your bills, your card or what you pay. They only see whether your account is paid or late.</li></ul>`)
     + sec('Who Helps Us Run The Hub', `<ul class="how dots"><li><strong>Square</strong> takes card and bank payments and keeps saved cards.</li><li><strong>Twilio</strong> sends and checks sign-in codes by text and call.</li>
       <li><strong>Google (Gmail)</strong> sends emails from our business account.</li><li><strong>Turso</strong> hosts the hub's database. <strong>Vercel</strong> hosts the website and the hub.</li></ul><p class="fine">Each gets only what it needs to do its part.</p>`)
     + sec('How We Protect It', '<ul class="how dots"><li>Your password is stored scrambled. Nobody at Piets can see it.</li><li>A new phone or computer needs a 6-digit code. Risky steps ask for one more code.</li><li>Each client sees only their own account.</li><li>If your information is ever exposed, we tell you, the way New York law requires.</li></ul>')
@@ -101,10 +104,10 @@ function signInScreen(error = '') {
   const s = S.signin; let form;
   if (s.step === 'code') {
     form = !s.sent_to
-      ? `<div class="panel reveal"><h2>Confirm It Is You</h2><p>${s.office ? 'The office sign-in asks for a code every time.' : 'First time on this phone or computer. We send one code to make sure it is you.'} Where should it go?</p>${waysButtons(s.ways || [])}${errBox(error)}
+      ? `<div class="panel reveal"><h2>Confirm It Is You</h2><p>${s.office ? 'The office sign-in asks for a code every time.' : s.every ? 'A reseller sign-in asks for a code every time.' : 'First time on this phone or computer. We send one code to make sure it is you.'} Where should it go?</p>${waysButtons(s.ways || [])}${errBox(error)}
           <p class="hint center"><a href="#" data-act="restart">Back</a></p></div>`
       : `<form data-do="code" class="panel reveal"><h2>Enter Your Code</h2><p class="center">We sent it to <strong>${esc(s.sent_to)}</strong>. It works for 10 minutes.</p>${codeBox(s)}
-          ${s.office ? '' : rememberBox()}${errBox(error)}<button class="btn wide">Sign In</button>
+          ${s.office || s.every ? '' : rememberBox()}${errBox(error)}<button class="btn wide">Sign In</button>
           <p class="hint center">No code? <a href="#" data-act="other-way">Send it another way</a>.</p></form>`;
   } else if (s.step === 'reset') {
     form = `<form data-do="reset" class="panel reveal" autocomplete="on"><h2>First Time or Forgot Password</h2><p class="center">Type the mobile number or email you gave Piets. We send a code, then you pick a password.</p>
@@ -139,6 +142,7 @@ function signInScreen(error = '') {
   }
   return signedOut(`<div class="hero reveal"><span class="pulse">${icon('lock')}</span><h1>Client Login</h1><p>Cameras, website, billing and support in one secure account.</p>${inside()}</div>${form}
     ${s.step === 'login' && S.pub?.signup_open ? `<p class="center reveal">New client? <a href="${BASE}/signup">Create an account</a>. It takes about a minute.</p>` : ''}
+    ${s.step === 'login' ? '<p class="fine center reveal">One sign-in for everyone: clients, resellers and the Piets team. Your account opens the right page.</p>' : ''}
     ${s.step === 'login' ? practiceHint() : ''}
     ${PREVIEW && s.step === 'login' ? '<p class="fine center reveal">Preview sign-ins to try: 631-555-0100 (a client), 631-555-0103 (late on a bill), 631-555-0104 (paused), office@example.com (the office). Or pick one under See it as, at the top.</p>' : ''}`);
 }
@@ -372,7 +376,7 @@ async function practicePayScreen(ref) {
   const body = !r.ok ? empty('card', 'Not Found', 'This practice payment link is not valid.') : `<div class="hero reveal"><span class="pulse">${icon('card')}</span><h1>Practice Checkout.</h1><p>No real card or bank. No real money. On the live hub this is the secure payment page.</p></div>
     <section class="panel reveal center"><p class="kicker">${esc(r.invoice.number)} &middot; ${esc(r.way.name)}</p><h2 class="bignum">${money(r.invoice.left_cents > 0 ? r.way.total_cents : 0)}</h2><p>${esc(r.invoice.title)}</p>
     ${r.invoice.left_cents > 0 ? `<p class="fine">${method === 'ach' ? 'Bank transfer price.' : 'Card price. Any debit or credit card.'}</p><button class="btn wide" data-act="practice-pay" data-ref="${esc(ref)}" data-method="${method}">Pay ${money(r.way.total_cents)} (Practice)</button>${method === 'ach' ? '<p class="fine">Practice marks it paid at once. On the live hub a bank transfer counts as paid when the bank confirms it, in a few business days.</p>' : ''}` : '<p class="note">Already paid.</p>'}</section>`;
-  return S.me && !S.me.office ? shell(body, '/billing', CLIENT_TABS, 'CLIENT HUB', true) : signedOut(body);
+  return S.me && !S.me.office && !S.me.reseller ? shell(body, '/billing', CLIENT_TABS, 'CLIENT HUB', true) : signedOut(body);
 }
 
 async function helpScreen() {
@@ -440,7 +444,7 @@ document.addEventListener('change', async (e) => {
   }
 });
 export const photoStrip = (list) => (list && list.length ? `<div class="photos">${list.map((p, i) => `<a href="${p.data}" target="_blank" rel="noopener" data-act="photo-open"><img src="${p.data}" alt="${p.who === 'client' ? 'Photo from the client' : 'Photo from Piets'} ${i + 1}" loading="lazy"></a>`).join('')}</div>` : '');
-export const thread = (msgs, mine) => `<div class="thread">${msgs.length ? msgs.map((m) => `<div class="msg ${m.private ? 'private' : m.who === mine ? 'mine' : 'theirs'}"><p>${esc(m.body)}</p><small>${m.private ? 'Private note' : m.who === mine ? 'You' : esc(m.name)} &middot; ${dateTime(m.created_at)}</small></div>`).join('') : '<p class="fine">No messages yet.</p>'}</div>`;
+export const thread = (msgs, mine) => `<div class="thread">${msgs.length ? msgs.map((m) => `<div class="msg ${m.private ? 'private' : m.who === mine ? 'mine' : 'theirs'}"><p>${esc(m.body)}</p><small>${m.private ? 'Private note' : m.by ? esc(m.by) : m.who === mine ? 'You' : esc(m.name)} &middot; ${dateTime(m.created_at)}</small></div>`).join('') : '<p class="fine">No messages yet.</p>'}</div>`;
 async function ticketScreen(id) {
   const r = await api('/tickets/' + id); if (!r.ok) return fail(r);
   const t = r.ticket;
@@ -526,9 +530,10 @@ async function route() {
     S.signin = r.ok ? { id: '', step: 'welcome', invite: m[1], welcome: r.first_name, ways: r.ways } : { id: '', step: 'login' };
     return mount(signInScreen(r.ok ? '' : r.error));
   }
-  if (p === '/terms' || p === '/privacy') { const body = legalPage(p.slice(1)); return mount(S.me && !S.me.office ? shell(body, '', CLIENT_TABS, 'CLIENT HUB', true) : signedOut(body, true)); }
+  if (p === '/terms' || p === '/privacy') { const body = legalPage(p.slice(1)); return mount(S.me && !S.me.office && !S.me.reseller ? shell(body, '', CLIENT_TABS, 'CLIENT HUB', true) : signedOut(body, true)); }
   if (!S.me) return mount(p === '/signup' && S.pub?.signup_open ? signUpScreen() : signInScreen());
   if (S.me.office) { const O = await import('./office.js'); return mount(await O.screen(p.startsWith('/office') ? p : '/office')); }
+  if (S.me.reseller) { const RS = await import('./reseller.js'); return mount(await RS.screen(p.startsWith('/reseller') ? p : '/reseller')); } // the account decides what opens (Jan 2 2027)
   if (p === '/') return mount(await homeScreen());
   if (p === '/cameras') return mount(await camerasScreen());
   if (p === '/website') return mount(await websiteScreen());
@@ -546,14 +551,14 @@ async function route() {
 
 async function signedInNow() {
   S.signin = { id: PREVIEW ? '631-555-0100' : '', step: 'login' }; await refresh();
-  const p = here(); go(S.me?.office ? '/office' : p === '/signup' || p.startsWith('/welcome') ? '/' : p, true);
+  const p = here(); go(S.me?.office ? '/office' : S.me?.reseller ? '/reseller' : p === '/signup' || p.startsWith('/welcome') ? '/' : p, true);
 }
 // ---------- doing things ----------
 const DO = {
   async login(f, d) {
     S.signin.id = d.identifier.trim(); const r = await api('/auth/login', { identifier: S.signin.id, password: d.password });
     if (!r.ok) return mount(signInScreen(r.error));
-    if (r.need_code) { Object.assign(S.signin, { step: 'code', ways: r.ways, office: r.office, sent_to: '', practice_code: '' }); return mount(signInScreen()); }
+    if (r.need_code) { Object.assign(S.signin, { step: 'code', ways: r.ways, office: r.office, every: !!r.every, sent_to: '', practice_code: '' }); return mount(signInScreen()); }
     return signedInNow();
   },
   async code(f, d) { const r = await api('/auth/code/check', { code: d.code, remember: d.remember }); if (!r.ok) return mount(signInScreen(r.error)); return signedInNow(); },
@@ -567,7 +572,7 @@ const DO = {
   async newpw(f, d) { const r = await api('/auth/reset/finish', { code: d.code, password: d.password, remember: d.remember }); if (!r.ok) return mount(signInScreen(r.error)); toast('Password saved. You are signed in.'); return signedInNow(); },
   async signup(f, d) {
     const r = await api('/auth/signup', d); if (!r.ok) return mount(signUpScreen(r.error, d));
-    Object.assign(S.signin, { id: d.phone || d.email, step: 'code', ways: r.ways || [], office: false, sent_to: r.sent_to, practice_code: r.practice_code || '' }); go('/', true);
+    Object.assign(S.signin, { id: d.phone || d.email, step: 'code', ways: r.ways || [], office: false, every: false, sent_to: r.sent_to, practice_code: r.practice_code || '' }); go('/', true);
   },
   async ticket(f, d) {
     const pick = d.pick || ''; if (!pick || pick === 'other') return;
@@ -583,8 +588,8 @@ const DO = {
   async password(f, d) { const r = await guarded('/account/password', { password: d.password }); if (r.cancelled) return; if (!r.ok) return nope(r); toast('Password changed. Your other devices are signed out.'); route(); }
 };
 const ACT = {
-  async 'demo-login'(el) { el.disabled = true; const r = await demoSignIn(el.dataset.as); if (!r.ok) { el.disabled = false; return toast(r.error); } go(el.dataset.as === 'office' ? '/office' : '/', true); document.documentElement.classList.add('ready'); },
-  async 'demo-as'(el) { hush(); const r = await demoSignIn(el.dataset.as); if (!r.ok) return toast(r.error); go(el.dataset.as === 'office' ? '/office' : '/', true); },
+  async 'demo-login'(el) { el.disabled = true; const r = await demoSignIn(el.dataset.as); if (!r.ok) { el.disabled = false; return toast(r.error); } go(DEMO_HOME[el.dataset.as] || '/', true); document.documentElement.classList.add('ready'); },
+  async 'demo-as'(el) { hush(); const r = await demoSignIn(el.dataset.as); if (!r.ok) return toast(r.error); go(DEMO_HOME[el.dataset.as] || '/', true); },
   restart() { S.signin = { id: S.signin.id, step: 'login' }; go('/', true); },
   forgot() { Object.assign(S.signin, { step: 'reset', practice_code: '' }); mount(signInScreen()); },
   'to-signin'() { S.signin = { id: '', step: 'login' }; go('/', true); }, // from a demo link that is paused: the normal sign-in, so they can pay
@@ -744,17 +749,19 @@ document.addEventListener('change', async (e) => {
   }
   await refresh();
   if (S.pub.demo) { // preview only: straight in, no email, code or password (the server refuses this anywhere else)
-    const asked = new URLSearchParams(location.search).get('as');
-    const want = asked === 'office' || asked === 'client' ? asked : (S.me ? (S.me.office ? 'office' : 'client') : (sessionStorage.getItem('hub_demo_as') || 'client'));
-    if (!S.me || !!S.me.office !== (want === 'office')) { // Matt, Dec 11 5:25 PM: ONE Log In button, click it and you are inside
+    const asked = new URLSearchParams(location.search).get('as'); // one-tap preview links: ?as=client, ?as=office, ?as=reseller
+    const now = S.me ? (S.me.office ? 'office' : S.me.reseller ? 'reseller' : 'client') : '';
+    let kept = ''; try { kept = sessionStorage.getItem('hub_demo_as') || ''; } catch { /* no storage: the client demo */ }
+    const want = DEMO_HOME[asked] ? asked : now || (DEMO_HOME[kept] ? kept : 'client');
+    if (now !== want) { // Matt, Dec 11 5:25 PM: ONE Log In button, click it and you are inside
       document.documentElement.classList.add('ready');
-      return mount(signedOut(`<div class="hero reveal"><span class="pulse">${icon('lock')}</span><h1>${want === 'office' ? 'Office Login' : 'Client Login'}</h1><p>Demo login, preview only. Example data.</p><div class="actions"><button class="btn wide" data-act="demo-login" data-as="${want}">Log In</button></div></div>`));
+      return mount(signedOut(`<div class="hero reveal"><span class="pulse">${icon('lock')}</span><h1>${want === 'office' ? 'Office Login' : want === 'reseller' ? 'Reseller Login' : 'Client Login'}</h1><p>Demo login, preview only. Example data.</p><div class="actions"><button class="btn wide" data-act="demo-login" data-as="${want}">Log In</button></div></div>`));
     } else if (asked) history.replaceState(null, '', location.pathname);
   }
   await route(); document.documentElement.classList.add('ready');
 })();
 
-/** Demo login (preview only): sign in as the example client or the example office. */
+/** Demo login (preview only): sign in as the example client, the example office or the example reseller. */
 async function demoSignIn(as) {
   try { sessionStorage.setItem('hub_demo_as', as); } catch {}
   const r = await api('/demo/enter', { as }); if (r.ok) await refresh(); return r;

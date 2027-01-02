@@ -12,11 +12,12 @@ plus an office side for the owner and techs. Built new. It does not use the old 
 | `hub/core.js` | The rules: late-payment steps, pause and restore, tickets, invoices, plans, the vault for saved device logins. |
 | `hub/auth.js` | Sign-in, the bank way: passwords, codes, remembered devices, invites, the extra code for risky things. |
 | `hub/review.js` | Demo review: a client looks at a demo page, points at things and leaves notes. The owner decides. |
+| `hub/reseller.js` | The reseller level: every address a reseller can use, and the owner's reseller tools. |
 | `hub/db.js` | The data. Practice and tests use Node's built-in SQLite. The live hub uses a hosted libSQL database over HTTPS. |
 | `hub/seed.js` | Example people for practice mode only. Never runs on the live hub. |
 | `api/hub.js`, `api/hub-daily.js` | The two website functions: the hub itself, and the daily check. |
 | `hub/preview/` | Builds the click-through preview (recorded example answers, no server). |
-| `hub/test/` | 24 tests. `npm run test:hub` |
+| `hub/test/` | 27 tests. `npm run test:hub` |
 
 ## Try it on a computer
 
@@ -26,7 +27,7 @@ npm run test:hub
 ```
 
 In practice mode the sign-in code is shown on the screen, so no phone is needed. Example sign-ins, all with the password `Practice-2026`:
-`631-555-0100` (client), `631-555-0103` (late), `631-555-0104` (paused), `office@example.com` (owner), `tech@example.com` (tech).
+`631-555-0100` (client), `631-555-0103` (late), `631-555-0104` (paused), `office@example.com` (owner), `tech@example.com` (tech), `reseller@example.com` and `reseller2@example.com` (two resellers).
 
 ## Sign-in, the bank way (owner's ask, Dec 7 2026)
 
@@ -37,7 +38,7 @@ What the client sees:
 - One more code only for the risky things: seeing a saved device password, changing their mobile number, email or password (Wi-Fi changes and the saved card use the same check when they are built). A code just typed counts for 5 minutes.
 - 5 wrong passwords lock sign-in for 15 minutes. First Time or Forgot Password still works during the lock.
 - A notice when someone signs in on a new device, and when the password or contact details change (sent to the old address).
-- The office (owner and techs) gives a code every time. The owner's session lasts 12 hours.
+- The office (owner and techs) and a reseller give a code every time. The owner's session lasts 12 hours.
 - Lost everything: the owner opens Help a Client Sign In (Office > Clients), fixes their number or email if needed, and sends a setup link. The client picks their own password. Nobody else ever knows it.
 - Every error says what to do next and ends with "Stuck? Call or text 631-871-5957."
 
@@ -50,6 +51,27 @@ Under the hood:
 - The live hub refuses to start half set up. `/api/hub?__p=health` lists what is missing.
 - No default office login exists. The owner is whoever holds `HUB_OWNER_EMAIL` or `HUB_OWNER_PHONE`, and makes their own password the first time with First Time or Forgot Password.
 - Face ID or fingerprint (passkeys): NOT BUILT YET. Planned as an option in Account, off by default.
+
+## One sign-in for everybody, and the reseller level (owner's ask, Jan 2 2027)
+
+- One page, `/hub`: email or mobile number plus password. No second page and no "I am a" picker. The account decides what opens: the client's hub, a reseller's pages (`/hub/reseller`), or the office (`/hub/office`) for a tech and the owner.
+- Four levels: owner (sees and controls everything), tech (clients, devices and tickets; never money or settings), reseller (new), client.
+- A reseller adds and manages only the clients they bring on: devices, saved device logins, Wi-Fi, demo websites and tickets. A client they add gets the usual setup link and picks their own password, and the office is told so their billing gets set up.
+- Their clients' tickets go to the reseller first. The owner sees every one, marked "with reseller", and can answer, add a private note, move the client or shut the reseller off. A ticket about Billing skips the reseller: it goes straight to the office and never shows on the reseller's pages.
+- A reseller never gets: bills, amounts, prices, plans, the saved card, the owner's private notes (on a client, a device or a ticket), live view addresses, controller links, other resellers' clients, Piets' own clients, or any office page. For money they see one word, Paid or Late, plus Paused when the account is paused.
+- Demos: a reseller can share one, add time, close it and read the client's notes. Piets builds the demo, decides on every note and publishes the changes.
+- Reseller pay is not set. The hub keeps no pay number and has no box for one.
+- No resellers under resellers: a reseller cannot add a reseller or a tech.
+- To the client, a reseller's reply reads as Piets Technology Solutions.
+- The owner's side: Office, Settings, Resellers (add one, fix their details, See Their Clients, Shut Off or Turn Back On, send a setup link) and Managed By on a client's page (move the client to a reseller or back to Piets). Adding a reseller, changing a reseller's details, turning one back on and moving a client to a reseller ask the owner for a fresh code. Shut Off asks for none and signs them out everywhere at once; while they are off, their clients' tickets come to the owner.
+- A reseller can fix a client's mobile number or email only until that client has a password. After that it is the client's own to change.
+- Preview: `?as=reseller` sits next to `?as=client` and `?as=office`, example data only.
+
+How it is kept tight:
+- Every reseller address lives under `/reseller/` in `hub/reseller.js`. A signed-in reseller is handed to that file before any office or client address is looked at, so those answer "Not allowed."
+- Every reseller address starts from one question: is this client mine? Somebody else's thing and a thing that does not exist give the same "Not found.", so guessing numbers tells nothing.
+- What goes out is built from short allow-lists (no money, no private notes). What comes in is cut to short allow-lists: a reseller cannot set a live view address, a controller link, a private note, a price, or who manages a client.
+- The proof test reads every address pattern out of `api.js` and `reseller.js` and fails when a new one is not on its list. Then reseller A tries every client, office and reseller address with every id in the hub, reading and writing, and every table has to be the same before and after. With the gate broken on purpose the test fails (tried two ways, Jan 2 2027).
 
 ## Late payments (the owner can change the numbers in Settings)
 
@@ -182,4 +204,5 @@ Without the card settings, clients still see their bills and the owner records c
 - Whether Square allows dual pricing (card price posted, cash price as a discount): NOT CONFIRMED. Ask Square support in writing before the first real card bill.
 - The extra page rules (CSP) for Plaid (bank sign-in) and Cardinal (bank card checks) are not in Square's list; added so the box does not break. Check them in a sandbox run.
 - The backup download and the restore script were tested here only. Never run against the hosted database. Turso's own backups (by plan): NOT CONFIRMED.
+- The one sign-in and the reseller level were run in the tests and in a headless Chrome against the practice hub on one computer only. Never on the website host, never by a real reseller, and not on a real iPhone, Safari or Firefox.
 - ENS has no confirmed web sign-in page, so ENS clients get app steps. Live view inside the hub needs a Piet Box streamer at the site. That part is not built.

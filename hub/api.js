@@ -7,6 +7,7 @@ import * as R from './review.js';
 import * as A from './auth.js';
 import * as G from './grow.js';
 import * as NET from './net.js';
+import * as RS from './reseller.js';
 import { demoAllowed, hostOf } from './demo.js';
 
 const json = (status, body, headers = {}) => ({ status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers }, body: JSON.stringify(body) });
@@ -102,17 +103,17 @@ export async function handle(req, env = process.env) {
   const setCookie = (value, age) => ({ 'set-cookie': cookie('hub_s', value, age) });
   const rememberAge = async () => Math.max(1, parseInt((await H.settings(db)).remember_days, 10) || 90) * 86400;
   /** A finished sign-in: the session cookie, the half-done cookie cleared, and the remembered-device cookie when they ticked the box. */
-  const signedIn = async (r) => json(200, { ok: true, office: A.isOffice(r.user) }, { 'set-cookie': [cookie('hub_s', r.token, r.user.role === 'owner' ? 12 * 3600 : 30 * 86400), cookie('hub_p', '', 0, 'Strict'), ...(r.device ? [cookie('hub_d', r.device, await rememberAge())] : [])] });
+  const signedIn = async (r) => json(200, { ok: true, office: A.isOffice(r.user), reseller: r.user.role === 'reseller' }, { 'set-cookie': [cookie('hub_s', r.token, r.user.role === 'owner' ? 12 * 3600 : 30 * 86400), cookie('hub_p', '', 0, 'Strict'), ...(r.device ? [cookie('hub_d', r.device, await rememberAge())] : [])] });
   const halfway = (r, extra = {}) => json(r.status || (r.ok ? 200 : 400), { ...r, pending: undefined, user: undefined, ...extra }, r.pending ? { 'set-cookie': cookie('hub_p', r.pending, 15 * 60, 'Strict') } : {});
 
   // ---- demo login (preview only): straight in as the example client or the example office, no email, code or password ----
   const demo = env.HUB_DEMO === '1' && c.practice && demoAllowed(env, hostOf(req.headers));
   if (is('POST', /^\/demo\/enter$/)) {
     if (!demo) return bad('Not found.', 404);
-    const u = await db.get("SELECT * FROM users WHERE email = ? AND archived = 0", [body.as === 'office' ? 'office@example.com' : 'demo@example.com']);
+    const u = await db.get("SELECT * FROM users WHERE email = ? AND archived = 0", [body.as === 'office' ? 'office@example.com' : body.as === 'reseller' ? 'reseller@example.com' : 'demo@example.com']);
     if (!u) return bad('The demo is not ready. Reload the page.', 503);
     const r = await A.startSession(db, c, u, { ua, notice: false });
-    return json(200, { ok: true, office: A.isOffice(u) }, { 'set-cookie': [cookie('hub_s', r.token, 12 * 3600), cookie('hub_p', '', 0, 'Strict')] });
+    return json(200, { ok: true, office: A.isOffice(u), reseller: u.role === 'reseller' }, { 'set-cookie': [cookie('hub_s', r.token, 12 * 3600), cookie('hub_p', '', 0, 'Strict')] });
   }
   if (is('GET', /^\/public$/)) { const s = await H.settings(db); return json(200, { ok: true, practice: c.practice, demo, signup_open: s.signup_open === '1' && (c.practice || s.pilot_on !== '1'), remember_days: Number(s.remember_days) || 90,
     // the numbers the Terms page quotes (job 9): always the ones in Settings
@@ -175,6 +176,7 @@ export async function handle(req, env = process.env) {
   // ---- signed-in people only ----
   const me = await H.sessionUser(db, c, token);
   if (!me) return bad('Please sign in.', 401);
+  if (me.role === 'reseller' && me.status === 'off') return bad('Please sign in.', 401); // a reseller the owner shut off: every session of theirs is dead at once
   // a review pass (opened with one code from a demo link) reaches that one demo and nothing else
   const scope = me.session.scope || '';
   if (scope.startsWith('demo:')) {
@@ -201,13 +203,14 @@ export async function handle(req, env = process.env) {
   const acc = me.role === 'client' && me.account_of ? await db.get("SELECT * FROM users WHERE id = ? AND role = 'client' AND archived = 0", [me.account_of]) : me;
   if (!acc) return bad(`This account is closed. ${A.STUCK}`, 403);
   const acct = me.role === 'client' ? await H.accountState(db, acc) : null;
-  const isOffice = OFFICE.includes(me.role); const isOwner = me.role === 'owner';
+  const isOffice = OFFICE.includes(me.role); const isOwner = me.role === 'owner'; const isReseller = me.role === 'reseller';
 
   if (is('GET', /^\/me$/)) {
     if (!c.practice) await R.remindDemos(db, c).catch((e) => console.error('hub demo reminders', e)); // one look for demos closing within 3 hours, on any visit
     if (!c.practice) await H.dailyOnce(db, c).catch((e) => console.error('hub daily check', e)); // backup for the daily timer
-    const open = me.role === 'client' ? (await db.get("SELECT COUNT(*) AS n FROM tickets WHERE user_id = ? AND archived = 0 AND status != 'solved'", [acc.id])).n : (await db.get("SELECT COUNT(*) AS n FROM tickets WHERE archived = 0 AND status != 'solved'")).n;
-    return json(200, { ok: true, user: H.publicUser(me), account: acct, tickets_open: open, office: isOffice, owner: isOwner, practice: c.practice, holder: acc.id !== me.id ? H.fullName(acc) : '', has: me.role === 'client' ? await G.owned(db, acc.id) : null });
+    const open = me.role === 'client' ? (await db.get("SELECT COUNT(*) AS n FROM tickets WHERE user_id = ? AND archived = 0 AND status != 'solved'", [acc.id])).n
+      : isReseller ? await RS.openCount(db, me) : (await db.get("SELECT COUNT(*) AS n FROM tickets WHERE archived = 0 AND status != 'solved'")).n;
+    return json(200, { ok: true, user: H.publicUser(me), account: acct, tickets_open: open, office: isOffice, owner: isOwner, reseller: isReseller, practice: c.practice, holder: acc.id !== me.id ? H.fullName(acc) : '', has: me.role === 'client' ? await G.owned(db, acc.id) : null });
   }
 
   if (me.role === 'client') {
@@ -336,6 +339,9 @@ export async function handle(req, env = process.env) {
     return bad('Not found.', 404);
   }
 
+  // ---- a reseller (Jan 2 2027): only the clients they brought on. Every address of theirs is in hub/reseller.js; none of the office's is. ----
+  if (isReseller) return RS.routes({ db, c, me, m, path, body, query: req.query, json, bad, needCode });
+
   // ---- the office (owner and techs) ----
   if (!isOffice) return bad('Not allowed.', 403);
   const ownerOnly = () => (isOwner ? null : bad('Only the owner can do that.', 403));
@@ -387,6 +393,20 @@ export async function handle(req, env = process.env) {
     return json(200, await R.clientDemosOnOff(db, me, u.id, !!body.on));
   }
   if (is('GET', /^\/office\/demos-waiting$/)) return json(200, { ok: true, demos: await R.demosWaiting(db) });
+  // Resellers (Jan 2 2027). The owner adds them, sees them all, moves a client and shuts one off. A tech does none of it.
+  // A new reseller, a reseller turned back on and a client moved to a reseller each hand a key to someone: one more code first.
+  if (is('GET', /^\/office\/resellers$/)) { const no = ownerOnly(); if (no) return no; return json(200, { ok: true, resellers: await RS.ownerList(db) }); }
+  if (is('POST', /^\/office\/resellers$/)) { const no = ownerOnly(); if (no) return no; const nc = await needCode(); if (nc) return nc; const r = await RS.ownerAdd(db, c, me, body); return json(r.status || (r.ok ? 200 : 400), r); }
+  if ((x = is('POST', /^\/office\/resellers\/(\d+)(\/invite)?$/))) {
+    const no = ownerOnly(); if (no) return no;
+    if (!x[2] && (!('on' in body) || body.on)) { const nc = await needCode(); if (nc) return nc; } // shutting one off needs no code; everything else does
+    const r = x[2] ? await RS.ownerInvite(db, c, me, x[1]) : await RS.ownerSave(db, c, me, x[1], body); return json(r.status || (r.ok ? 200 : 400), r);
+  }
+  if ((x = is('POST', /^\/office\/clients\/(\d+)\/reseller$/))) {
+    const no = ownerOnly(); if (no) return no; const u = await client(x[1]); if (!u) return bad('Not found.', 404);
+    if (Number(body.reseller_id)) { const nc = await needCode(); if (nc) return nc; } // back to Piets needs no code
+    const r = await RS.ownerMove(db, c, me, u, body.reseller_id); return json(r.status || (r.ok ? 200 : 400), r);
+  }
   if (is('GET', /^\/office\/clients$/)) return json(200, { ok: true, clients: (await H.officeClients(db)).map(noMoney), money: isOwner });
   // Asks, referrals and partners (the owner's money side)
   if (is('GET', /^\/office\/growth$/)) { const no = ownerOnly(); if (no) return no; return json(200, { ok: true, asks: await G.asks(db, { open: req.query.all !== '1' }), referrals: await G.officeReferrals(db), partners: await G.partners(db, { forClient: false }) }); }
@@ -450,7 +470,9 @@ export async function handle(req, env = process.env) {
       return json(200, { ok: true, client: { ...H.publicUser(u), notes_private: u.notes_private, need: u.need, created_at: u.created_at, pause_reason: u.pause_reason }, account: noMoney({ account: await H.accountState(db, u) }).account,
         devices: await Promise.all((await H.listDevices(db, u.id, { forClient: false })).map(async (d) => (d.kind !== 'network' ? d : { ...d, conn: Object.fromEntries(Object.entries(H.connOf(c, await db.get('SELECT * FROM devices WHERE id = ?', [d.id]))).filter(([k]) => !['clientSecret', 'apiKey'].includes(k))) }))), vault_consent_at: u.vault_consent_at, saved_card: H.savedCard(u), card_consent_at: u.card_consent_at, card_consent_words: u.card_consent_words, websites: await H.listWebsites(db, u.id, { forClient: false }), invoices: isOwner ? await H.listInvoices(db, u.id, { drafts: true }) : [],
         plans: isOwner ? await db.all('SELECT id, name, amount_cents, bill_day, active FROM plans WHERE user_id = ? ORDER BY id', [u.id]) : [], tickets: await H.listTickets(db, { userId: u.id }), activity: await H.activity(db, { userId: u.id, limit: 15 }), money: isOwner,
-        people: (await db.all('SELECT * FROM users WHERE account_of = ? AND archived = 0 ORDER BY id', [u.id])).map((p) => ({ id: p.id, name: H.fullName(p), phone: H.prettyPhone(p.phone), email: p.email, has_password: !!p.pw_hash })), square_id: u.square_id });
+        people: (await db.all('SELECT * FROM users WHERE account_of = ? AND archived = 0 ORDER BY id', [u.id])).map((p) => ({ id: p.id, name: H.fullName(p), phone: H.prettyPhone(p.phone), email: p.email, has_password: !!p.pw_hash })), square_id: u.square_id,
+        // who manages this client: a reseller, or Piets (Jan 2 2027). Only the owner gets the list to move them.
+        reseller: (await RS.ownerPick(db)).find((r) => r.id === u.reseller_id) || null, resellers: isOwner ? await RS.ownerPick(db) : [] });
     }
     if (m !== 'POST') return bad('Not found.', 404);
     if (!part) {
@@ -510,11 +532,16 @@ export async function handle(req, env = process.env) {
     await db.run('UPDATE plans SET active = ?, updated_at = ? WHERE id = ?', [body.active ? 1 : 0, H.now(), Number(x[1])]);
     return json(200, { ok: true });
   }
-  if (is('GET', /^\/office\/tickets$/)) return json(200, { ok: true, tickets: await H.listTickets(db, { openOnly: req.query.all !== '1' }) });
+  if (is('GET', /^\/office\/tickets$/)) return json(200, { ok: true, tickets: await H.listTickets(db, { openOnly: req.query.all !== '1', withReseller: true }) });
   if ((x = /^\/office\/tickets\/(\d+)(\/reply|\/archive)?$/.exec(path))) {
-    const t = await H.getTicket(db, Number(x[1]), { withPrivate: true });
+    const t = await H.getTicket(db, Number(x[1]), { withPrivate: true, authors: true });
     if (!t) return bad('Not found.', 404);
-    if (m === 'GET' && !x[2]) { const u = await db.get('SELECT * FROM users WHERE id = ?', [t.user_id]); return json(200, { ok: true, ticket: t, client: H.publicUser(u) }); }
+    if (m === 'GET' && !x[2]) {
+      const u = await db.get('SELECT * FROM users WHERE id = ?', [t.user_id]); const rs = await H.activeReseller(db, u && u.reseller_id);
+      // a reply a reseller wrote carries their name, so the owner can tell it from his own
+      const messages = t.messages.map(({ by_id, by_role, by_name, ...msg }) => (by_role === 'reseller' ? { ...msg, by: `${by_name || 'A reseller'}, reseller` } : msg));
+      return json(200, { ok: true, ticket: { ...t, messages }, client: H.publicUser(u), reseller: rs && t.about !== RS.BILLING ? H.fullName(rs) : '' });
+    }
     if (m === 'POST' && x[2] === '/reply') { const r = await H.replyTicket(db, c, me, t.id, body); return json(r.status || 200, r); }
     if (m === 'POST' && x[2] === '/archive') { await db.run('UPDATE tickets SET archived = 1, updated_at = ? WHERE id = ?', [H.now(), t.id]); await H.log(db, me.id, t.user_id, 'ticket put away', t.number); return json(200, { ok: true }); }
   }

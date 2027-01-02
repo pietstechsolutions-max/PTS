@@ -110,6 +110,59 @@ export async function seedPractice(db, c = {}) {
   await db.run('INSERT INTO log (actor_id, user_id, what, detail, created_at) VALUES (?, ?, ?, ?, ?)', [demo, demo, 'demo notes sent', 'Example Deli Website (Demo): 5', ago(0.1)]);
   // a partner trade the owner sends clients to (example only)
   await db.run('INSERT INTO partners (name, trade, line, url, phone, deal, active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)', ['Example Electric', 'Electrician', 'Panels, generators and EV chargers (example)', 'https://example.com/electric', '631-555-0400', 'Example deal: 10% of the job', ago(20), ago(20)]);
+
+  // ---- Resellers (Jan 2 2027): two example resellers, each with the clients they brought on. Everyone above is Piets' own client. ----
+  // Added last on purpose, so every example person above keeps the number they always had.
+  const riley = await user('reseller', 'Riley', 'Stone', 'Example Install Co', '+16315550110', 'reseller@example.com', 'Mattituck', { age: 30 });
+  const morgan = await user('reseller', 'Morgan', 'Vale', 'Example Security Pros', '+16315550120', 'reseller2@example.com', 'Sayville', { age: 20 });
+  const theirs = (id, rid) => db.run('UPDATE users SET reseller_id = ? WHERE id = ?', [rid, id]);
+  const msgBy = (tid, who, by, byId, body, priv, d) => db.run('INSERT INTO ticket_msgs (ticket_id, who, name, body, private, by_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [tid, who, by, body, priv, byId, d]);
+
+  // Riley's first client: paid up, cameras with a saved login, Wi-Fi, a ticket Riley answered, a demo website to look at
+  const jordan = await user('client', 'Jordan', 'Lee', 'Example Bakery', '+16315550111', 'jordan@example.com', 'Mattituck', { age: 25 }); await theirs(jordan, riley);
+  await db.run('UPDATE users SET notes_private = ? WHERE id = ?', ['Example private note from the owner: year one is at the opening rate.', jordan]);
+  const bakeCams = (await device(jordan, 'Love Lane bakery', 'recorder', 'invid', 'Bakery cameras', '8-channel recorder', 'EXAMPLE0000002210', 6, 'ok', '', 3.1)).id;
+  await db.run('UPDATE devices SET login_user = ?, login_qr = ?, login_secret = ?, login_consent_at = ?, login_consent_note = ?, notes_private = ? WHERE id = ?',
+    ['bakeryview', 'N00000002210', seal(pv, 'Example-Cam-Pass-2', 'device:' + bakeCams), ago(24), 'Signed device login form (example)', 'Example private note from the owner: spare recorder is in the van.', bakeCams]);
+  const bakeNet = (await device(jordan, 'Love Lane bakery', 'network', 'other', 'Bakery Wi-Fi', '', '', 0, 'ok', '', 3.1)).id;
+  await db.run('UPDATE devices SET wifi_ssid = ?, wifi_secret = ?, wifi_security = ?, net_brand = ? WHERE id = ?', ['Example Bakery WiFi', seal(pv, 'Example-WiFi-Pass-2', 'wifi:' + bakeNet), 'WPA', 'unifi', bakeNet]);
+  const t3 = (await db.run("INSERT INTO tickets (user_id, device_id, about, urgent, subject, status, created_at, updated_at) VALUES (?, ?, 'Wi-Fi and network', 0, 'Wi-Fi is slow in the back room', 'working', ?, ?)", [jordan, bakeNet, stamp(1, '14:40'), stamp(1, '15:25')])).id;
+  await msgBy(t3, 'client', 'Jordan Lee', jordan, 'The Wi-Fi by the ovens keeps dropping since Tuesday. The front counter is fine.', 0, stamp(1, '14:40'));
+  await msgBy(t3, 'piets', name, riley, 'Thanks, Jordan. That back wall is brick, so the signal has a hard time. I will come by Thursday morning and move the access point.', 0, stamp(1, '15:25'));
+  await msgBy(t3, 'piets', name, owner, 'Example private note from the owner: check the cable run on the next visit.', 1, stamp(1, '15:40'));
+  // a bill question is the office's alone: it never shows to the reseller
+  const t4 = (await db.run("INSERT INTO tickets (user_id, about, urgent, subject, status, created_at, updated_at) VALUES (?, 'Billing', 0, 'Question about a bill', 'open', ?, ?)", [jordan, ago(0.4), ago(0.4)])).id;
+  await msgBy(t4, 'client', 'Jordan Lee', jordan, 'Is the $123.45 on my last bill for the whole year? (example)', 0, ago(0.4));
+  const d2 = (await db.run('INSERT INTO demos (user_id, title, html, open_until, sent_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [jordan, 'Example Bakery Website (Demo)', examplePage(false).replaceAll('Example Deli', 'Example Bakery').replaceAll('made-up deli', 'made-up bakery'), hoursAhead(30), ago(0.2), ago(2), now()])).id;
+  await db.run('INSERT INTO demo_notes (demo_id, version, kind, what, spot, excerpt, body, state, created_at) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?)', [d2, 'spot', 'Text', JSON.stringify({ sel: '#hero-title', x: 300, y: 120, tag: 'h1' }), 'Fresh Food, Made Daily', 'Please say Fresh Bread, Baked Every Morning.', 'new', ago(0.25)]);
+  await db.run('INSERT INTO demo_notes (demo_id, version, kind, what, spot, excerpt, body, state, created_at) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?)', [d2, 'missing', '', '', '', 'Our cake order form is missing.', 'new', ago(0.24)]);
+
+  // Riley's second client: 5 days late on a bill. Riley sees "Late", never the amount.
+  const casey = await user('client', 'Casey', 'Diaz', 'Example Hardware', '+16315550112', 'casey@example.com', 'Southold', { status: 'past_due', reminder_day: 3, age: 45 }); await theirs(casey, riley);
+  await device(casey, 'Main Road store', 'recorder', 'ens', 'Store cameras', '8-channel recorder', 'EXAMPLE0000002377', 4, 'look', 'Camera 2 is blurry. Cleaning booked.', 2.0, '2');
+  const inv5 = await invoice(casey, 'Example: camera service plan, one month', [{ what: 'Example monthly camera service plan', cents: 9900 }], 5, '14:20');
+
+  // Morgan's client: nobody but Morgan and the office ever sees them
+  const avery = await user('client', 'Avery', 'Chen', 'Example Florist', '+16315550121', 'avery@example.com', 'Sayville', { age: 15 }); await theirs(avery, morgan);
+  const shopCam = (await device(avery, 'Main Street shop', 'recorder', 'invid', 'Flower shop cameras', '4-channel recorder', 'EXAMPLE0000003301', 4, 'ok', '', 4.2)).id;
+  await db.run('UPDATE devices SET login_user = ?, login_qr = ?, login_secret = ?, login_consent_at = ?, login_consent_note = ? WHERE id = ?', ['floristview', 'N00000003301', seal(pv, 'Example-Cam-Pass-3', 'device:' + shopCam), ago(14), 'Signed device login form (example)', shopCam]);
+  const t5 = (await db.run("INSERT INTO tickets (user_id, device_id, about, urgent, subject, status, created_at, updated_at) VALUES (?, ?, 'Cameras', 1, 'The door camera is offline', 'open', ?, ?)", [avery, shopCam, ago(0.3), ago(0.3)])).id;
+  await msgBy(t5, 'client', 'Avery Chen', avery, 'The camera over the front door went black this morning.', 0, ago(0.3));
+
+  // the same story in the history and the outbox: a reseller hears about their own clients' tickets first; bills and bill questions go the usual way
+  const more = [
+    [inv5.sentAt, casey, 'invoice sent', `INV-${1000 + inv5.id}`, ['+16315550112', `Invoice INV-${1000 + inv5.id}`, bill(inv5.id, inv5.total), 'invoice']],
+    [stamp(2, '13:03'), casey, 'payment reminder', 'day 3', ['+16315550112', 'Payment reminder', remind(inv5.total, 3, 11), 'reminder']],
+    [stamp(1, '14:40'), jordan, 'ticket opened', `TKT-${1000 + t3}`, ['+16315550110', `${name} hub`, `Ticket TKT-${1000 + t3} from Jordan Lee (631-555-0111): Wi-Fi and network - Wi-Fi is slow in the back room. ${base}/hub/reseller/tickets/${t3}`, 'office', riley]],
+    [stamp(1, '15:25'), jordan, null, '', ['+16315550111', `Ticket TKT-${1000 + t3}`, `${name}: ticket TKT-${1000 + t3} is now "Being worked on". There is a new reply too. ${base}/hub/help/${t3}`, 'ticket']],
+    [ago(0.4), jordan, 'ticket opened', `TKT-${1000 + t4}`, ['+16315550001', `${name} hub`, `Ticket TKT-${1000 + t4} from Jordan Lee (631-555-0111): Billing - Question about a bill. ${base}/hub/office/tickets/${t4}`, 'office', owner]],
+    [ago(0.3), avery, 'ticket opened', `TKT-${1000 + t5}`, ['+16315550120', `${name} hub`, `URGENT Ticket TKT-${1000 + t5} from Avery Chen (631-555-0121): Cameras - The door camera is offline. ${base}/hub/reseller/tickets/${t5}`, 'office', morgan]]
+  ];
+  for (const [d, uid, what, detail, out] of more) {
+    if (what) await db.run('INSERT INTO log (actor_id, user_id, what, detail, created_at) VALUES (?, ?, ?, ?, ?)', [uid, uid, what, detail, d]);
+    if (out) await sent(out[4] || uid, out[0], out[1], out[2], out[3], d);
+  }
   return true;
 }
 

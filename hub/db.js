@@ -137,7 +137,10 @@ export const UPGRADES = [
   ['users', 'card_exp', "TEXT NOT NULL DEFAULT ''"], ['users', 'card_consent_at', 'TEXT'], ['users', 'card_consent_words', "TEXT NOT NULL DEFAULT ''"],
   // Dec 8 2026 (Matt's demo asks): one switch for all of a client's demos, when the client last looked, a picture of the spot with each note, demo site versions
   ['users', 'demos_off', 'INTEGER NOT NULL DEFAULT 0'], ['demos', 'seen_at', 'TEXT'], ['demo_notes', 'shot', "TEXT NOT NULL DEFAULT ''"],
-  ['hub_sites', 'replaces', "TEXT NOT NULL DEFAULT ''"], ['hub_sites', 'version', 'INTEGER NOT NULL DEFAULT 1']
+  ['hub_sites', 'replaces', "TEXT NOT NULL DEFAULT ''"], ['hub_sites', 'version', 'INTEGER NOT NULL DEFAULT 1'],
+  // Jan 2 2027 (the reseller level): a client row names the reseller who brought them on and manages them (empty = Piets' own client);
+  // a ticket message keeps who wrote it, so the owner can tell a reseller's reply from his own
+  ['users', 'reseller_id', 'INTEGER'], ['ticket_msgs', 'by_id', 'INTEGER']
 ];
 
 const clean = (v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v);

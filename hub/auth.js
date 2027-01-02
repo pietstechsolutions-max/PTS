@@ -16,6 +16,8 @@ const text = (v, max) => String(v ?? '').trim().slice(0, max);
 export const STUCK = 'Stuck? Call or text 631-871-5957.';
 const no = (error, status = 400, more = {}) => ({ ok: false, error, status, ...more });
 export const isOffice = (u) => u.role === 'owner' || u.role === 'tech';
+/** Everyone who holds a key to other people's accounts: the office (every client) and a reseller (their own clients). They give a code at every sign-in. */
+export const isStaff = (u) => isOffice(u) || u.role === 'reseller';
 
 // ---------- passwords ----------
 const COST = { N: 2 ** 17, r: 8, p: 1, maxmem: 256 * 1024 * 1024 }; // OWASP's scrypt setting (N=2^17, r=8, p=1)
@@ -182,9 +184,12 @@ export async function login(db, c, { identifier, password, device, ip = '', ua =
     return no(WRONG, 401);
   }
   await db.run('UPDATE users SET fails = 0, locked_until = NULL WHERE id = ?', [u.id]);
-  // the office (the master key to every client) gives a code every time; a client only on a device they have not told us to remember
-  if (!isOffice(u) && u.verified_at && await trustedRow(db, c, u, device)) return { ok: true, ...(await startSession(db, c, u, { device, ua })), user: u };
-  return { ok: true, need_code: true, pending: await makePending(db, c, u.id, 'signin'), ways: waysFor(c, u), office: isOffice(u), user: null };
+  // a reseller the owner shut off: the password is right, and the door stays shut (Jan 2 2027)
+  if (u.role === 'reseller' && u.status === 'off') return no(`This reseller sign-in is switched off. ${STUCK}`, 403);
+  // ONE sign-in for everybody (Jan 2 2027): the account decides what opens. The office (the master key to every client) and a reseller (the key to
+  // their own clients) give a code every time; a client only on a device they have not told us to remember
+  if (!isStaff(u) && u.verified_at && await trustedRow(db, c, u, device)) return { ok: true, ...(await startSession(db, c, u, { device, ua })), user: u };
+  return { ok: true, need_code: true, pending: await makePending(db, c, u.id, 'signin'), ways: waysFor(c, u), office: isOffice(u), every: isStaff(u), user: null };
 }
 /** Send (or send again) the code for a sign-in or a password that is half done. */
 export async function codeSend(db, c, pendingToken, channel) {

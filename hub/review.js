@@ -361,6 +361,15 @@ export async function officeView(db, c, d) {
     .map((x) => ({ id: x.id, state: x.state, note: x.note, created_at: x.created_at, by: `${x.first_name || ''} ${x.last_name || ''}`.trim(), page: pagePass(c, d, 'o', 's' + x.id) }));
   return { ok: true, demo: meta(d), client: u, client_paused: await accountPaused(db, d.user_id), suggestions: sugs, notes: (await demoNotes(db, d.id)).map((n) => ({ ...n, sent: !!(d.sent_at && n.created_at <= d.sent_at) })), page: d.site ? '' : pagePass(c, d, 'o', 'now'), next_page: d.next_html ? pagePass(c, d, 'o', 'next') : '', ...(d.site ? siteInfo(c, d, 'o') : {}), has_code: !!(await db.get('SELECT id FROM demo_links WHERE demo_id = ? AND revoked = 0 AND code_hash != ?', [d.id, ''])), kinds: NOTE_KINDS, whats: WHATS };
 }
+/** What a reseller sees of a demo of one of their own clients (Jan 2 2027): the page the client sees and the client's notes, to read.
+ *  Never the new version that waits for the owner's call, never a client's own edited version, and nothing to decide: every note is still the owner's call. */
+export const forReseller = (m) => { const { has_next, next_note, next_at, ...rest } = m; return { ...rest, has_next: false }; };
+export async function resellerView(db, c, d) {
+  const u = await db.get('SELECT id, first_name, last_name, company, phone FROM users WHERE id = ?', [d.user_id]);
+  return { ok: true, demo: forReseller(meta(d)), client: u, client_paused: await accountPaused(db, d.user_id), suggestions: [],
+    notes: (await demoNotes(db, d.id)).map((n) => ({ ...n, sent: !!(d.sent_at && n.created_at <= d.sent_at) })), page: d.site ? '' : pagePass(c, d, 'o', 'now'), next_page: '', ...(d.site ? siteInfo(c, d, 'o') : {}),
+    has_code: !!(await db.get('SELECT id FROM demo_links WHERE demo_id = ? AND revoked = 0 AND code_hash != ?', [d.id, ''])), kinds: NOTE_KINDS, whats: WHATS };
+}
 
 // ---------- the client ----------
 const CLOSED = 'This review is closed. Call or text 631-871-5957.';

@@ -64,7 +64,7 @@ export const nope = (r) => toast(r.preview ? r.error : stuck(r.error || 'That di
 /** Every error says what to do next and ends with the phone number (owner's rule, Dec 7 2026). */
 export const STUCK = 'Stuck? Call or text 631-871-5957.';
 export const stuck = (msg) => (/631-871-5957/.test(msg || '') ? msg : `${msg || 'That did not work.'} ${STUCK}`);
-export const errBox = (msg) => (msg ? `<p class="error" role="alert">${esc(stuck(msg))}</p>` : '');
+export const errBox = (msg) => (msg ? `<p class="error" role="alert">${esc(stuck(msg)).replaceAll('631-871-5957', '<span class="nb">631-871-5957</span>')}</p>` : ''); // the phone number never breaks across two lines
 /** A password box with a show and hide eye. The phone or computer offers to save it, because the box says what it is. */
 export const pwBox = (id, kind = 'current-password', label = 'Password', more = '') => `<label for="${id}">${label}</label><div class="pw"><input id="${id}" name="${id === 'npw' ? 'password' : id}" type="password" autocomplete="${kind}" minlength="8" maxlength="128" required ${more}><button type="button" class="eye" data-eye aria-label="Show password" aria-pressed="false">${icon('eye')}</button></div>`;
 document.addEventListener('click', (e) => {

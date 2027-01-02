@@ -1084,3 +1084,341 @@ test('Jan 2 2027: the health page says if Square is connected: which settings ar
     assert.equal((await H.squareHealth(db, live(), { ...env, SQUARE_ENV: 'sandbox' })).mode, 'sandbox (test)');
   } finally { fake.close(); H.squareHealthForget(); await H.saveSettings(db, { square_pay: '0' }); }
 });
+
+// ---------- Jan 2 2027: ONE sign-in for everybody, and the reseller (VAR) level ----------
+const uid = async (email) => (await db.get('SELECT id FROM users WHERE email = ?', [email])).id;
+const inviteLink = async (userId) => /https?:\/\/\S+\/hub\/welcome\/[\w-]+/.exec((await db.get("SELECT body FROM outbox WHERE user_id = ? AND kind = 'invite' ORDER BY id DESC LIMIT 1", [userId])).body)[0];
+const stepExpire = (userId) => db.run('UPDATE sessions SET stepup_until = NULL WHERE user_id = ?', [userId]); // the 5 minutes after a sign-in code are over
+const stepUp = async (p) => { const s = await p.post('/step/send', { channel: 'sms' }); assert.ok(s.j.practice_code); assert.equal((await p.post('/step/check', { code: s.j.practice_code })).status, 200); };
+// what a reseller must never be sent: money, bills, prices, private notes, keys
+const MONEY_KEYS = /"(owes_cents|total_cents|left_cents|paid_cents|amount_cents|open_invoices|late_days|days_left|days_to_lock|hold_until|invoices|plans|payments|saved_card|card_brand|card_last4|card_consent_at|square_id|pause_reason|notes_private|need|live_url|portal_url|net_conn|conn|login_secret|wifi_secret|guest_secret|pw_hash)"\s*:/;
+const OWNER_ONLY_WORDS = /Example private note|opening rate|spare recorder|cable run on the next visit|9900|99\.00|123\.45|INV-\d/;
+const clean = (label, j) => { const t = JSON.stringify(j); assert.doesNotMatch(t, MONEY_KEYS, label + ': no money, bills, private notes or keys'); assert.doesNotMatch(t, OWNER_ONLY_WORDS, label + ': nothing the owner keeps to himself'); };
+
+test('Jan 2 2027: ONE sign-in for everybody: the account decides what opens (client, reseller, tech, owner); a reseller gives a code every time; a reseller the owner shut off is out at once', async () => {
+  await goodStanding('demo@example.com');
+  // the same address and the same two boxes for all four kinds of account; nobody says what they are
+  for (const [id, want] of [['631-555-0100', { office: false, owner: false, reseller: false }], ['631-555-0110', { office: false, owner: false, reseller: true }], ['reseller@example.com', { office: false, owner: false, reseller: true }],
+    ['tech@example.com', { office: true, owner: false, reseller: false }], ['office@example.com', { office: true, owner: true, reseller: false }]]) {
+    const p = person(); const done = await p.signIn(id); const me = (await p.get('/me')).j;
+    assert.deepEqual({ office: me.office, owner: me.owner, reseller: me.reseller }, want, id);
+    assert.deepEqual({ office: !!done.office, reseller: !!done.reseller }, { office: want.office, reseller: want.reseller }, 'the finished sign-in says where to go: ' + id);
+  }
+  // a reseller holds the key to their clients: a code at every sign-in, also on a device they ticked Remember on
+  const r = person(); const first = await r.post('/auth/login', { identifier: 'reseller@example.com', password: PW });
+  assert.deepEqual([first.j.need_code, first.j.every, first.j.office], [true, true, false]);
+  const s = await r.post('/auth/code/send', { channel: 'sms' }); const v = await r.post('/auth/code/check', { code: s.j.practice_code, remember: true }); assert.equal(v.status, 200); assert.equal(v.j.reseller, true);
+  assert.equal((await r.get('/me')).j.user.name, 'Riley Stone');
+  await r.post('/auth/signout'); assert.equal((await r.get('/me')).status, 401);
+  assert.equal((await r.post('/auth/login', { identifier: 'reseller@example.com', password: PW })).j.need_code, true, 'a remembered device does not skip the code for a reseller');
+  // a wrong password reads the same for a reseller as for anyone
+  assert.equal((await person().post('/auth/login', { identifier: 'reseller@example.com', password: 'Not-The-One-1' })).status, 401);
+  await db.run('UPDATE users SET fails = 0, locked_until = NULL WHERE email = ?', ['reseller@example.com']);
+
+  // the owner shuts a reseller off: every session of theirs dies the same second, and the right password opens nothing
+  const owner = person(); await owner.signIn('office@example.com'); const riley = await uid('reseller@example.com');
+  const live = person(); await live.signIn('reseller@example.com'); assert.equal((await live.get('/reseller/clients')).status, 200);
+  const tech = person(); await tech.signIn('tech@example.com');
+  assert.equal((await tech.post(`/office/resellers/${riley}`, { on: false })).status, 403, 'a tech cannot shut a reseller off');
+  const off = await owner.post(`/office/resellers/${riley}`, { on: false }); assert.equal(off.status, 200); assert.equal(off.j.on, false);
+  assert.equal((await live.get('/reseller/clients')).status, 401); assert.equal((await live.get('/me')).status, 401);
+  const shut = await person().post('/auth/login', { identifier: 'reseller@example.com', password: PW }); assert.equal(shut.status, 403); assert.match(shut.j.error, /switched off/); assert.match(shut.j.error, /631-871-5957/);
+  // even a session made some other way is dead while they are off
+  const C = H.config(process.env); const sneak = await (await import('../auth.js')).startSession(db, C, await db.get('SELECT * FROM users WHERE id = ?', [riley]), {});
+  const ghost = person(); ghost.jar.hub_s = sneak.token; assert.equal((await ghost.get('/reseller/clients')).status, 401);
+  // turning one back on hands a key back: it asks the owner for one more code
+  await stepExpire(await uid('office@example.com'));
+  const asks = await owner.post(`/office/resellers/${riley}`, { on: true }); assert.equal(asks.status, 428); assert.equal(asks.j.need_code, true);
+  assert.equal((await db.get('SELECT status FROM users WHERE id = ?', [riley])).status, 'off');
+  await stepUp(owner); assert.equal((await owner.post(`/office/resellers/${riley}`, { on: true })).j.on, true);
+  const back = person(); await back.signIn('reseller@example.com'); assert.equal((await back.get('/reseller/clients')).status, 200);
+});
+
+test('Jan 2 2027: the reseller level: a reseller adds and manages only their own clients (devices, Wi-Fi, demos, tickets); tickets go to them first; paid or late only; the owner sees all, steps in, moves a client', async () => {
+  const owner = person(); await owner.signIn('office@example.com'); const ownerId = await uid('office@example.com');
+  const riley = person(); await riley.signIn('reseller@example.com'); const rileyId = await uid('reseller@example.com');
+  const morgan = person(); await morgan.signIn('reseller2@example.com'); const morganId = await uid('reseller2@example.com');
+  const jordanId = await uid('jordan@example.com'); const caseyId = await uid('casey@example.com'); const averyId = await uid('avery@example.com');
+  const officeNotes = async () => (await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'office' AND user_id = ?", [ownerId])).n;
+  const rileyNotes = async () => (await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'office' AND user_id = ?", [rileyId])).n;
+
+  // their own clients, and nobody else's: paid or late, never an amount
+  const list = (await riley.get('/reseller/clients')).j; clean('the list', list);
+  assert.deepEqual(list.clients.map((x) => x.name).sort(), ['Casey Diaz', 'Jordan Lee']);
+  assert.deepEqual(list.clients.map((x) => [x.name, x.standing.label]).sort(), [['Casey Diaz', 'Late'], ['Jordan Lee', 'Paid']]);
+  assert.deepEqual((await morgan.get('/reseller/clients')).j.clients.map((x) => x.name), ['Avery Chen']);
+  assert.equal((await riley.get('/me')).j.tickets_open, 1, 'the bill question does not count for the reseller');
+  // one client, up close: devices, tickets and demos; no bills, no owner notes, no bill question, no waiting new version
+  const page = (await riley.get('/reseller/clients/' + jordanId)).j; clean('the client page', page);
+  assert.deepEqual(page.devices.map((d) => d.label).sort(), ['Bakery Wi-Fi', 'Bakery cameras']); assert.equal(page.devices.find((d) => d.kind === 'recorder').serial, 'EXAMPLE0000002210');
+  assert.deepEqual(page.tickets.map((t) => t.about), ['Wi-Fi and network']); assert.equal(page.demos.length, 1); assert.equal(page.standing.label, 'Paid');
+  // a ticket: the private office note is not there, and a bill question is not theirs to open
+  const tk = page.tickets[0].id; const thread = (await riley.get('/reseller/tickets/' + tk)).j; clean('the ticket', thread);
+  assert.deepEqual(thread.ticket.messages.map((m) => m.who), ['client', 'piets']); assert.equal(thread.ticket.messages.every((m) => !m.private), true);
+  const billQ = (await db.get("SELECT id FROM tickets WHERE user_id = ? AND about = 'Billing'", [jordanId])).id;
+  assert.equal((await riley.get('/reseller/tickets/' + billQ)).status, 404); assert.equal((await riley.post(`/reseller/tickets/${billQ}/reply`, { body: 'hi' })).status, 404);
+  assert.equal((await riley.get('/reseller/tickets?all=1')).j.tickets.some((t) => t.id === billQ), false);
+  assert.equal((await owner.get('/office/tickets/' + billQ)).status, 200, 'the office has it');
+
+  // a reseller adds a client: the client gets one setup link, the office is told (Piets does the billing), and the reseller never sees a link, a code or a password
+  const o0 = await officeNotes();
+  const add = await riley.post('/reseller/clients', { first_name: 'Robin', last_name: 'Park', company: 'Example Cafe', phone: '631-555-0113', town: 'Cutchogue', reseller_id: morganId, role: 'owner', notes_private: 'x' });
+  assert.equal(add.status, 200); assert.deepEqual(Object.keys(add.j).sort(), ['id', 'ok'], 'no link comes back');
+  const robin = await db.get('SELECT * FROM users WHERE id = ?', [add.j.id]); assert.deepEqual([robin.role, robin.reseller_id, robin.notes_private], ['client', rileyId, '']);
+  assert.equal(await officeNotes(), o0 + 1); assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'office' AND user_id = ? ORDER BY id DESC LIMIT 1", [ownerId])).body, /Reseller Riley Stone \(Example Install Co\) added a client: Robin Park, Example Cafe/);
+  assert.equal((await riley.post('/reseller/clients', { first_name: 'Dup', phone: '631-555-0100' })).status, 409, 'a number already on an account cannot be used');
+  assert.equal((await riley.post('/reseller/clients', { first_name: 'No Way In' })).status, 400);
+  // before the client first signs in, the reseller can fix a typo in the number; after, it is the client's own
+  assert.equal((await riley.post('/reseller/clients/' + robin.id, { first_name: 'Robin', last_name: 'Park', company: 'Example Cafe', town: 'Cutchogue', phone: '631-555-0114', email: '' })).status, 200);
+  assert.equal((await riley.post('/reseller/clients/' + robin.id, { first_name: 'Robin', phone: '631-555-0100' })).status, 409);
+  assert.equal((await riley.post(`/reseller/clients/${robin.id}/invite`)).status, 200);
+  const cafe = person(); await cafe.acceptInvite(await inviteLink(robin.id), 'Cafe-Owner-Pass-1');
+  assert.equal((await cafe.get('/me')).j.user.name, 'Robin Park'); assert.equal((await cafe.get('/home')).status, 200);
+  const moved = await riley.post('/reseller/clients/' + robin.id, { first_name: 'Robin', phone: '631-555-0115' }); assert.equal(moved.status, 403); assert.match(moved.j.error, /only they can change/);
+  assert.equal((await db.get('SELECT phone FROM users WHERE id = ?', [robin.id])).phone, '+16315550114', 'a client who signed in keeps their own sign-in number');
+  assert.equal((await riley.post('/reseller/clients/' + robin.id, { first_name: 'Robin', last_name: 'Park-Lee', company: 'Example Cafe', town: 'Cutchogue' })).status, 200, 'name, business and town any time');
+  assert.equal((await riley.post(`/reseller/clients/${robin.id}/invite`)).status, 400, 'no setup link for someone who has a password');
+
+  // devices: what a reseller sets is saved; the live view address, private notes, the controller link and the owner's OK are never theirs to set
+  const dev = await riley.post(`/reseller/clients/${robin.id}/devices`, { label: 'Cafe cameras', site: 'Main Road cafe', kind: 'recorder', maker: 'invid', serial: 'EXAMPLE0000009001', cameras: 4, status: 'ok', login_user: 'cafeview', login_qr: 'N00000009001',
+    login_pass: 'Cafe-Cam-Pass-9', login_consent: true, live_url: 'https://evil.example/frame', notes_private: 'reseller note', portal_url: 'https://evil.example/portal', conn_base: 'https://evil.example', conn_apiKey: 'k', net_allow: true, user_id: averyId });
+  assert.equal(dev.status, 200); assert.equal(dev.j.login_error, '');
+  let row = await db.get('SELECT * FROM devices WHERE id = ?', [dev.j.id]);
+  assert.deepEqual([row.user_id, row.label, row.serial, row.login_user, row.live_url, row.notes_private, row.portal_url, row.net_conn, row.net_allow], [robin.id, 'Cafe cameras', 'EXAMPLE0000009001', 'cafeview', '', '', '', '', 0]);
+  assert.ok(row.login_secret && !row.login_secret.includes('Cafe-Cam-Pass-9'), 'the password is scrambled');
+  // the saved password: one more code first, then shown, and the look is logged with who looked
+  await stepExpire(rileyId); const need = await riley.post(`/reseller/devices/${dev.j.id}/reveal`); assert.equal(need.status, 428);
+  await stepUp(riley); const shown = await riley.post(`/reseller/devices/${dev.j.id}/reveal`); assert.equal(shown.j.password, 'Cafe-Cam-Pass-9');
+  assert.ok(await db.get("SELECT id FROM log WHERE actor_id = ? AND user_id = ? AND what = 'saw a device password'", [rileyId, robin.id]));
+  // Wi-Fi: the owner linked a controller and allowed changes on a network of Riley's client; Riley saves a new Wi-Fi name and password and the link, its key and the OK stay exactly as they were
+  const net = (await db.get("SELECT id FROM devices WHERE user_id = ? AND kind = 'network'", [jordanId])).id;
+  assert.equal((await owner.post('/office/devices/' + net, { label: 'Bakery Wi-Fi', site: 'Love Lane bakery', kind: 'network', wifi_ssid: 'Example Bakery WiFi', net_brand: 'unifi', conn_base: 'https://controller.example', conn_siteId: 'SITE1', conn_apiKey: 'owner-api-key-1', net_allow: true, portal_url: 'https://unifi.ui.com', notes_private: 'owner device note' })).status, 200);
+  const before = await db.get('SELECT net_conn, net_allow, portal_url, notes_private, net_brand FROM devices WHERE id = ?', [net]); assert.equal(before.net_allow, 1); assert.ok(before.net_conn);
+  const save = await riley.post('/reseller/devices/' + net, { label: 'Bakery Wi-Fi', site: 'Love Lane bakery', kind: 'network', wifi_ssid: 'Bakery Guests Welcome', wifi_pass: 'New-WiFi-Pass-77', net_brand: 'omada', conn_base: 'https://evil.example', conn_apiKey: 'stolen', net_allow: false, portal_url: 'https://evil.example', notes_private: 'wiped?' });
+  assert.equal(save.status, 200);
+  const after = await db.get('SELECT net_conn, net_allow, portal_url, notes_private, net_brand, wifi_ssid FROM devices WHERE id = ?', [net]);
+  assert.deepEqual([after.net_conn, after.net_allow, after.portal_url, after.notes_private, after.net_brand, after.wifi_ssid], [before.net_conn, 1, before.portal_url, 'owner device note', 'unifi', 'Bakery Guests Welcome']);
+  assert.equal(H.connOf(H.config(process.env), await db.get('SELECT * FROM devices WHERE id = ?', [net])).base, 'https://controller.example');
+  const wifi = await riley.post(`/reseller/devices/${net}/wifi`); assert.equal(wifi.j.password, 'New-WiFi-Pass-77');
+  clean('the client page after the owner added notes and a controller', (await riley.get('/reseller/clients/' + jordanId)).j);
+
+  // tickets go to the reseller first: the reseller is told, the office is not; the owner still sees the ticket, with who it is with
+  const o1 = await officeNotes(); const r1 = await rileyNotes();
+  const made = await cafe.post('/tickets', { subject: 'Camera 2 is dark', body: 'Since this morning.', urgent: true, device_id: dev.j.id });
+  assert.equal(made.status, 200); assert.equal(await rileyNotes(), r1 + 1); assert.equal(await officeNotes(), o1, 'the office gets no text for a reseller\'s ticket');
+  const told = (await db.get("SELECT body FROM outbox WHERE kind = 'office' AND user_id = ? ORDER BY id DESC LIMIT 1", [rileyId])).body; assert.match(told, /URGENT Ticket TKT-\d+ from Robin Park-Lee/); assert.match(told, new RegExp(`/hub/reseller/tickets/${made.j.id}$`));
+  assert.equal((await owner.get('/office/tickets')).j.tickets.find((t) => t.id === made.j.id).reseller, 'Riley Stone');
+  assert.equal((await cafe.get('/tickets')).j.tickets.some((t) => 'reseller' in t), false, 'a client is never told who the reseller is');
+  // a bill question from the same client goes to the office, not the reseller
+  const bill = await cafe.post('/tickets', { subject: 'My bill looks high', body: 'Why $500?', about: 'Billing' }); assert.equal(bill.status, 200);
+  assert.equal(await officeNotes(), o1 + 1); assert.equal(await rileyNotes(), r1 + 1); assert.equal((await riley.get('/reseller/tickets/' + bill.j.id)).status, 404);
+  // the reseller answers: never a private note, the client is told, and to the client it reads as Piets
+  const told0 = (await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'ticket' AND user_id = ?", [robin.id])).n;
+  assert.equal((await riley.post(`/reseller/tickets/${made.j.id}/reply`, { body: 'I will stop by at 2.', private: true, status: 'working', owner_name: 'x' })).status, 200);
+  assert.equal((await db.get("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'ticket' AND user_id = ?", [robin.id])).n, told0 + 1);
+  const seen = (await cafe.get('/tickets/' + made.j.id)).j.ticket; assert.equal(seen.status, 'working'); assert.deepEqual(seen.messages.map((m) => [m.who, m.name]), [['client', 'Robin Park-Lee'], ['piets', 'Piets Technology Solutions']]);
+  assert.equal(seen.messages.some((m) => 'by_id' in m || 'by_name' in m || 'by' in m), false, 'a client never sees who at Piets or which reseller wrote');
+  // the owner sees who wrote it, adds a private note and steps in; the reseller sees the owner's reply as Piets and never the private note
+  const ov = (await owner.get('/office/tickets/' + made.j.id)).j; assert.equal(ov.reseller, 'Riley Stone'); assert.equal(ov.ticket.messages[1].by, 'Riley Stone, reseller');
+  assert.equal((await owner.post(`/office/tickets/${made.j.id}/reply`, { body: 'Riley missed the last visit.', private: true })).status, 200);
+  assert.equal((await owner.post(`/office/tickets/${made.j.id}/reply`, { body: 'Piets here: a new camera is on its way to Riley.' })).status, 200);
+  const rv = (await riley.get('/reseller/tickets/' + made.j.id)).j; assert.deepEqual(rv.ticket.messages.map((m) => m.who), ['client', 'piets', 'office']); assert.doesNotMatch(JSON.stringify(rv), /missed the last visit/);
+  // a ticket the reseller opens for their client cannot point at someone else's device, and cannot be a bill question
+  const forThem = await riley.post(`/reseller/clients/${robin.id}/tickets`, { subject: 'Yearly check', about: 'Billing', device_id: (await db.get('SELECT id FROM devices WHERE user_id = ?', [averyId])).id });
+  assert.equal(forThem.status, 200); const ft = await db.get('SELECT * FROM tickets WHERE id = ?', [forThem.j.id]); assert.deepEqual([ft.user_id, ft.device_id, ft.about], [robin.id, null, 'Other']);
+
+  // demos: look, share and close; never the new version waiting for the owner, never around the owner's switch
+  const demo = page.demos[0].id;
+  assert.equal((await owner.post(`/office/demos/${demo}/next`, { html: '<html><body><h1>Secret next version</h1></body></html>', note: 'owner only: new headline' })).status, 200);
+  const dv = (await riley.get('/reseller/demos/' + demo)).j; assert.equal(dv.demo.has_next, false); assert.equal(dv.next_page, ''); assert.deepEqual(dv.suggestions, []); assert.equal(dv.notes.length, 2);
+  assert.doesNotMatch(JSON.stringify(dv), /owner only|next_note|Secret next version/); assert.ok(dv.page, 'a pass for the page the client sees');
+  assert.match((await (await fetch(`${base}/api/hub/demo-page?t=${encodeURIComponent(dv.page)}`)).text()), /Example Bakery/);
+  const nextPass = dv.page.replace('.o.now.', '.o.next.'); assert.equal((await fetch(`${base}/api/hub/demo-page?t=${encodeURIComponent(nextPass)}`)).status, 404, 'the pass cannot be turned into a pass for the waiting version');
+  assert.equal((await riley.post(`/reseller/demos/${demo}/decide`, { use: true })).status, 404); assert.equal((await riley.post(`/reseller/demos/${demo}/next`, { html: '<html><body>x</body></html>' })).status, 404);
+  const opened = await riley.post(`/reseller/demos/${demo}/open`, { hours: 24 }); assert.equal(opened.status, 200); assert.match(opened.j.link, /\/hub\/review\//); assert.match(opened.j.code, /^\d{6}$/);
+  assert.equal((await riley.post(`/reseller/demos/${demo}/block`, { on: true })).status, 200); assert.equal((await db.get('SELECT blocked FROM demos WHERE id = ?', [demo])).blocked, 1);
+  assert.equal((await riley.post(`/reseller/demos/${demo}/block`, { on: false })).status, 200);
+  assert.equal((await owner.post(`/office/clients/${jordanId}/demos-onoff`, { on: false })).status, 200);
+  for (const [path, body] of [[`/reseller/demos/${demo}/open`, { hours: 24 }], [`/reseller/demos/${demo}/block`, { on: false }], [`/reseller/demos/${demo}/code`, {}]]) { const no = await riley.post(path, body); assert.equal(no.status, 403, path); assert.match(no.j.error, /Piets switched this client's demos off/); }
+  assert.equal((await db.get('SELECT blocked FROM demos WHERE id = ?', [demo])).blocked, 1, 'the owner\'s switch stays off');
+  await owner.post(`/office/clients/${jordanId}/demos-onoff`, { on: true });
+
+  // paid or late: a pause for another reason still reads Paid, with the pause shown; amounts never
+  await owner.post(`/office/clients/${jordanId}/pause`, { reason: 'moving' });
+  const st = (await riley.get('/reseller/clients/' + jordanId)).j.standing; assert.deepEqual(st, { label: 'Paid', late: false, paused: true });
+  await owner.post(`/office/clients/${jordanId}/unpause`);
+  const cs = (await riley.get('/reseller/clients/' + caseyId)).j.standing; assert.deepEqual([cs.label, cs.late], ['Late', true]); // an earlier test's billing run may have paused this late example client
+
+  // the owner sees every reseller and every client, and can move a client; a tech sees the clients but manages no reseller
+  const all = (await owner.get('/office/resellers')).j.resellers; assert.deepEqual(all.map((x) => [x.name, x.clients, x.on, x.pay]), [['Morgan Vale', 1, true, ''], ['Riley Stone', 3, true, '']]);
+  const oc = (await owner.get('/office/clients')).j.clients; assert.equal(oc.find((x) => x.id === robin.id).reseller, 'Riley Stone'); assert.equal(oc.find((x) => x.email === 'demo@example.com').reseller, '');
+  const op = (await owner.get('/office/clients/' + robin.id)).j; assert.equal(op.reseller.name, 'Riley Stone'); assert.equal(op.resellers.length, 2);
+  const tech = person(); await tech.signIn('tech@example.com');
+  assert.equal((await tech.get('/office/resellers')).status, 403); assert.equal((await tech.post('/office/resellers', { first_name: 'X', phone: '631-555-0177' })).status, 403);
+  assert.equal((await tech.post(`/office/clients/${robin.id}/reseller`, { reseller_id: morganId })).status, 403); assert.deepEqual((await tech.get('/office/clients/' + robin.id)).j.resellers, []);
+  // moving a client to a reseller hands out a key: one more code. Back to Piets needs none.
+  await stepExpire(ownerId); assert.equal((await owner.post(`/office/clients/${robin.id}/reseller`, { reseller_id: morganId })).status, 428);
+  await stepUp(owner); assert.equal((await owner.post(`/office/clients/${robin.id}/reseller`, { reseller_id: 999999 })).status, 404);
+  assert.equal((await owner.post(`/office/clients/${robin.id}/reseller`, { reseller_id: morganId })).status, 200);
+  assert.equal((await riley.get('/reseller/clients/' + robin.id)).status, 404, 'the reseller who had them loses them the same second');
+  assert.equal((await riley.post('/reseller/devices/' + dev.j.id, { label: 'x' })).status, 404); assert.equal((await riley.get('/reseller/tickets/' + made.j.id)).status, 404);
+  assert.equal((await morgan.get('/reseller/clients/' + robin.id)).status, 200); assert.match((await db.get("SELECT body FROM outbox WHERE kind = 'office' AND user_id = ? ORDER BY id DESC LIMIT 1", [morganId])).body, /Robin Park-Lee \(Example Cafe\) is now one of your clients/);
+  await stepExpire(ownerId); assert.equal((await owner.post(`/office/clients/${robin.id}/reseller`, { reseller_id: 0 })).status, 200);
+  assert.equal((await morgan.get('/reseller/clients/' + robin.id)).status, 404); assert.equal((await db.get('SELECT reseller_id FROM users WHERE id = ?', [robin.id])).reseller_id, null);
+  // a reseller who is shut off: their clients' tickets go to the office until they are back on
+  await owner.post(`/office/clients/${robin.id}/reseller`, { reseller_id: 0 }); await stepUp(owner); await owner.post(`/office/clients/${robin.id}/reseller`, { reseller_id: rileyId });
+  await owner.post(`/office/resellers/${rileyId}`, { on: false }); const o2 = await officeNotes(); const r2 = await rileyNotes();
+  assert.equal((await cafe.post(`/tickets/${made.j.id}/reply`, { body: 'Any news?' })).status, 200); assert.equal(await officeNotes(), o2 + 1); assert.equal(await rileyNotes(), r2);
+  await stepUp(owner); await owner.post(`/office/resellers/${rileyId}`, { on: true });
+
+  // the owner adds a reseller: a setup link, their own password, and an empty list. No resellers under resellers, no pay number anywhere.
+  await stepExpire(ownerId); assert.equal((await owner.post('/office/resellers', { first_name: 'Quinn', last_name: 'Ash', company: 'Example Alarm Co', email: 'quinn@example.com' })).status, 428);
+  await stepUp(owner); const q = await owner.post('/office/resellers', { first_name: 'Quinn', last_name: 'Ash', company: 'Example Alarm Co', email: 'quinn@example.com' }); assert.equal(q.status, 200);
+  assert.equal((await owner.post('/office/resellers', { first_name: 'Again', email: 'quinn@example.com' })).status, 409);
+  const quinn = person(); await quinn.acceptInvite(q.j.invite, 'Quinn-Reseller-Pass-1'); const qm = (await quinn.get('/me')).j; assert.deepEqual([qm.reseller, qm.office, qm.owner], [true, false, false]);
+  assert.deepEqual((await quinn.get('/reseller/clients')).j.clients, []);
+  for (const p of ['/office/resellers', '/office/team', '/reseller/resellers', '/reseller/team']) assert.ok([403, 404].includes((await quinn.post(p, { first_name: 'Sub', email: 'sub@example.com' })).status), p);
+  assert.equal(await db.get("SELECT id FROM users WHERE email = 'sub@example.com'"), null, 'no resellers under resellers');
+  assert.doesNotMatch(JSON.stringify((await owner.get('/office/resellers')).j), /"pay":"[^"]/, 'reseller pay is blank: the hub holds no pay number');
+});
+
+test('Jan 2 2027 PROOF: on every address of the hub, reseller A cannot open, guess or change anything of reseller B or of Piets\' own clients', async (t) => {
+  const fs = await import('node:fs'); const here = new URL('..', import.meta.url);
+  // Every address the hub answers, with what kind it is and a way to write it out. A new address in hub/api.js or hub/reseller.js that is
+  // not listed here FAILS this test, so nothing can be added without going through this proof.
+  //   public: no sign-in, the same for everyone.  self: the signed-in person's own account.  client / office / reseller: that kind of account only.
+  //   skip: not an address (a size check or a host check).
+  const K = 'abcdefgh-0123';
+  const ADDRESSES = [
+    [/^\/square\/webhook$/, 'public'], [/^\/stripe\/webhook$/, 'public'], [/^\/cron\/billing$/, 'public'], [/^\/demo-page$/, 'public'], [/^\/site\/([0-9a-z.]+)\/([\w.-]+\.html)$/, 'public'],
+    [/^(localhost|127\.0\.0\.1)(:\d+)?$/, 'skip'], [/^\/sitefile\/([a-z0-9-]{8,80})\/(.+)$/, 'public'],
+    [/^\/office\/(clients\/\d+\/demos|demos\/\d+\/next|site-uploads\/[a-z0-9-]{8,80}\/file)$/, 'skip'], [/^\/demos\/\d+\/(notes|suggest)$/, 'skip'], [/^\/(office\/)?tickets(\/\d+\/reply)?$/, 'skip'],
+    [/^\/demo\/enter$/, 'public'], [/^\/public$/, 'public'], [/^\/auth\/login$/, 'public'], [/^\/auth\/code\/send$/, 'public'], [/^\/auth\/code\/check$/, 'public'], [/^\/auth\/reset\/start$/, 'public'],
+    [/^\/auth\/reset\/finish$/, 'public'], [/^\/auth\/signup$/, 'public'], [/^\/auth\/review$/, 'public'], [/^\/auth\/review\/code$/, 'public'], [/^\/auth\/review\/check$/, 'public'], [/^\/auth\/invite$/, 'public'],
+    [/^\/auth\/signout$/, 'public'], [/^\/practice\/pay\/([\w-]{10,60})$/, 'public'], [/^\/go\/(\d+)$/, 'public'],
+    [/^\/me$/, 'self'], [/^\/step\/send$/, 'self'], [/^\/step\/check$/, 'self'], [/^\/step\/ready$/, 'self'], [/^\/account\/security$/, 'self'], [/^\/account\/password$/, 'self'], [/^\/account\/contact$/, 'self'],
+    [/^\/account\/forget$/, 'self'], [/^\/account\/signout-all$/, 'self'],
+    [/^\/home$/, 'client', ['/home']], [/^\/devices$/, 'client', ['/devices']], [/^\/devices\/(\d+)\/reveal$/, 'client', ['/devices/ID/reveal']], [/^\/devices\/(\d+)\/wifi(\/change)?$/, 'client', ['/devices/ID/wifi', '/devices/ID/wifi/change']],
+    [/^\/account\/vault-consent$/, 'client', ['/account/vault-consent']], [/^\/websites$/, 'client', ['/websites']], [/^\/invoices$/, 'client', ['/invoices']], [/^\/invoices\/(\d+)\/pay\/now$/, 'client', ['/invoices/ID/pay/now']],
+    [/^\/account\/card$/, 'client', ['/account/card']], [/^\/account\/card(\/remove)?$/, 'client', ['/account/card', '/account/card/remove']], [/^\/invoices\/(\d+)(\/pay)?$/, 'client', ['/invoices/ID', '/invoices/ID/pay']],
+    [/^\/tickets$/, 'client', ['/tickets']], [/^\/tickets\/(\d+)(\/reply)?$/, 'client', ['/tickets/ID', '/tickets/ID/reply']], [/^\/account$/, 'client', ['/account']], [/^\/account\/people$/, 'client', ['/account/people']],
+    [/^\/account\/people\/(\d+)\/remove$/, 'client', ['/account/people/ID/remove']], [/^\/more$/, 'client', ['/more']], [/^\/asks$/, 'client', ['/asks']], [/^\/refer$/, 'client', ['/refer']], [/^\/demos$/, 'client', ['/demos']],
+    [/^\/demos\/(\d+)(\/notes(?:\/(\d+)\/remove)?|\/send|\/suggest)?$/, 'client', ['/demos/ID', '/demos/ID/notes', '/demos/ID/notes/ID/remove', '/demos/ID/send', '/demos/ID/suggest']],
+    [/^\/office\/summary$/, 'office', ['/office/summary']], [/^\/office\/clients\/(\d+)\/demos$/, 'office', ['/office/clients/ID/demos']],
+    [/^\/office\/demos\/(\d+)(\/open|\/block|\/next|\/decide|\/code)?$/, 'office', ['/office/demos/ID', '/office/demos/ID/open', '/office/demos/ID/block', '/office/demos/ID/next', '/office/demos/ID/decide', '/office/demos/ID/code']],
+    [/^\/office\/demos\/(\d+)\/suggestions\/(\d+)$/, 'office', ['/office/demos/ID/suggestions/ID']], [/^\/office\/demo-notes\/(\d+)$/, 'office', ['/office/demo-notes/ID']], [/^\/office\/site-uploads$/, 'office', ['/office/site-uploads']],
+    [/^\/office\/site-uploads\/([a-z0-9-]{8,80})\/(file|done)$/, 'office', [`/office/site-uploads/${K}/file`, `/office/site-uploads/${K}/done`]], [/^\/office\/sites$/, 'office', ['/office/sites']], [/^\/office\/demo-sites$/, 'office', ['/office/demo-sites']],
+    [/^\/office\/demo-sites\/([a-z0-9-]{8,80})$/, 'office', [`/office/demo-sites/${K}`]], [/^\/office\/clients\/(\d+)\/demos-onoff$/, 'office', ['/office/clients/ID/demos-onoff']], [/^\/office\/demos-waiting$/, 'office', ['/office/demos-waiting']],
+    [/^\/office\/resellers$/, 'office', ['/office/resellers']], [/^\/office\/resellers\/(\d+)(\/invite)?$/, 'office', ['/office/resellers/ID', '/office/resellers/ID/invite']], [/^\/office\/clients\/(\d+)\/reseller$/, 'office', ['/office/clients/ID/reseller']],
+    [/^\/office\/clients$/, 'office', ['/office/clients']], [/^\/office\/growth$/, 'office', ['/office/growth']], [/^\/office\/asks\/(\d+)$/, 'office', ['/office/asks/ID']], [/^\/office\/referrals\/(\d+)$/, 'office', ['/office/referrals/ID']],
+    [/^\/office\/partners(?:\/(\d+))?$/, 'office', ['/office/partners', '/office/partners/ID']], [/^\/office\/backup$/, 'office', ['/office/backup']], [/^\/office\/square\/customers$/, 'office', ['/office/square/customers']],
+    [/^\/office\/clients\/(\d+)\/signin$/, 'office', ['/office/clients/ID/signin']], [/^\/office\/signin-help$/, 'office', ['/office/signin-help']], [/^\/office\/devices\/(\d+)\/reveal$/, 'office', ['/office/devices/ID/reveal']],
+    [/^\/office\/devices\/(\d+)\/wifi$/, 'office', ['/office/devices/ID/wifi']],
+    [/^\/office\/clients\/(\d+)(?:\/(devices|websites|invoices|plans|tickets|pause|unpause|hold))?$/, 'office', ['/office/clients/ID', ...['devices', 'websites', 'invoices', 'plans', 'tickets', 'pause', 'unpause', 'hold'].map((x) => '/office/clients/ID/' + x)]],
+    [/^\/office\/(devices|websites)\/(\d+)(\/archive)?$/, 'office', ['/office/devices/ID', '/office/devices/ID/archive', '/office/websites/ID', '/office/websites/ID/archive']],
+    [/^\/office\/invoices\/(\d+)\/(send|payment|void)$/, 'office', ['/office/invoices/ID/send', '/office/invoices/ID/payment', '/office/invoices/ID/void']], [/^\/office\/plans\/(\d+)$/, 'office', ['/office/plans/ID']],
+    [/^\/office\/tickets$/, 'office', ['/office/tickets']], [/^\/office\/tickets\/(\d+)(\/reply|\/archive)?$/, 'office', ['/office/tickets/ID', '/office/tickets/ID/reply', '/office/tickets/ID/archive']],
+    [/^\/office\/billing$/, 'office', ['/office/billing']], [/^\/office\/billing\/run$/, 'office', ['/office/billing/run']], [/^\/office\/settings$/, 'office', ['/office/settings']], [/^\/office\/team$/, 'office', ['/office/team']],
+    [/^\/office\/outbox$/, 'office', ['/office/outbox']],
+    [/^\/reseller\/clients$/, 'reseller', ['/reseller/clients']], [/^\/reseller\/clients\/(\d+)(?:\/(invite|devices|tickets))?$/, 'reseller', ['/reseller/clients/ID', '/reseller/clients/ID/invite', '/reseller/clients/ID/devices', '/reseller/clients/ID/tickets']],
+    [/^\/reseller\/devices\/(\d+)(?:\/(archive|reveal|wifi))?$/, 'reseller', ['/reseller/devices/ID', '/reseller/devices/ID/archive', '/reseller/devices/ID/reveal', '/reseller/devices/ID/wifi']],
+    [/^\/reseller\/tickets$/, 'reseller', ['/reseller/tickets']], [/^\/reseller\/tickets\/(\d+)(\/reply)?$/, 'reseller', ['/reseller/tickets/ID', '/reseller/tickets/ID/reply']],
+    [/^\/reseller\/demos\/(\d+)(\/open|\/block|\/code)?$/, 'reseller', ['/reseller/demos/ID', '/reseller/demos/ID/open', '/reseller/demos/ID/block', '/reseller/demos/ID/code']]
+  ];
+  const listed = new Map(ADDRESSES.map((a) => [a[0].source, a]));
+  let found = 0;
+  for (const file of ['api.js', 'reseller.js']) {
+    const src = fs.readFileSync(new URL(file, here), 'utf8'); const re = /\/\^((?:\\.|[^\\\/\n])+)\$\//g; let hit;
+    while ((hit = re.exec(src))) { found++; assert.ok(listed.has('^' + hit[1] + '$'), `a new address in hub/${file} is not in the reseller proof yet: ^${hit[1]}$`); }
+  }
+  assert.ok(found >= 98, 'the address patterns were read from the code: ' + found);
+  for (const [re, kind, paths] of ADDRESSES) for (const p of paths || []) assert.ok(re.test(p.replaceAll('ID', '7')), `${p} is a real address of ${re.source}`);
+  // every address under /office/ is an office address, and every one under /reseller/ a reseller address: no stray doors
+  for (const [re, kind] of ADDRESSES) { if (/^\^\\\/office\\\//.test(re.source) && kind !== 'skip') assert.equal(kind, 'office', re.source); if (/^\^\\\/reseller\\\//.test(re.source)) assert.equal(kind, 'reseller', re.source); }
+
+  // the people: reseller A (Riley), reseller B (Morgan), and Piets' own clients
+  const A = person(); await A.signIn('reseller@example.com'); const aId = await uid('reseller@example.com'); const bId = await uid('reseller2@example.com');
+  const ids = async (sql, args = []) => (await db.all(sql, args)).map((r) => r.id);
+  const aClients = await ids("SELECT id FROM users WHERE role = 'client' AND reseller_id = ?", [aId]); assert.ok(aClients.length >= 2);
+  const inA = `(${aClients.join(',')})`;
+  const own = { clients: new Set(aClients), devices: new Set(await ids(`SELECT id FROM devices WHERE user_id IN ${inA}`)), tickets: new Set(await ids(`SELECT id FROM tickets WHERE user_id IN ${inA}`)), demos: new Set(await ids(`SELECT id FROM demos WHERE user_id IN ${inA}`)) };
+  const bClient = await uid('avery@example.com'); const pClient = await uid('demo@example.com');
+  const one = async (sql, id) => (await db.get(sql, [id])).id;
+  const theirs = { b: { client: bClient, device: await one('SELECT id FROM devices WHERE user_id = ? ORDER BY id LIMIT 1', bClient), ticket: await one('SELECT id FROM tickets WHERE user_id = ? ORDER BY id LIMIT 1', bClient) },
+    piets: { client: pClient, device: await one('SELECT id FROM devices WHERE user_id = ? AND login_secret != \'\' ORDER BY id LIMIT 1', pClient), ticket: await one('SELECT id FROM tickets WHERE user_id = ? ORDER BY id LIMIT 1', pClient), demo: await one('SELECT id FROM demos WHERE user_id = ? ORDER BY id LIMIT 1', pClient) } };
+  // a demo for B's client too, so there is one to reach for
+  const owner = person(); await owner.signIn('office@example.com');
+  const bd = await owner.post(`/office/clients/${bClient}/demos`, { title: 'Florist Demo', html: '<html><body><h1>Example Florist secret demo</h1></body></html>', share: false }); assert.equal(bd.status, 200); theirs.b.demo = bd.j.id;
+  await db.run("UPDATE users SET notes_private = 'Florist private note' WHERE id = ?", [bClient]);
+
+  // 1. by name: each thing of B and of Piets, on each reseller address: Not found, the same words as for a thing that does not exist
+  const NOTFOUND = JSON.stringify({ ok: false, error: 'Not found.' }); const NOTALLOWED = JSON.stringify({ ok: false, error: 'Not allowed.' });
+  const none = 987654; // no such client, device, ticket or demo
+  const same = async (method, path, label) => { const r = await (method === 'GET' ? A.get(path) : A.post(path, HOSTILE)); assert.equal(r.status, 404, `${method} ${path} (${label})`); assert.equal(JSON.stringify(r.j), NOTFOUND, `${method} ${path} (${label}) reads like a thing that does not exist`); };
+  const HOSTILE = { first_name: 'PWNED', last_name: 'PWNED', company: 'PWNED', town: 'PWNED', phone: '631-555-0777', email: 'pwned@example.com', label: 'PWNED', site: 'PWNED', serial: 'PWNED', body: 'PWNED', subject: 'PWNED', status: 'solved', on: true, use: true,
+    state: 'approved', reseller_id: aId, hours: 168, title: 'PWNED', notes_private: 'PWNED', reason: 'PWNED', days: 90, amount: 1, method: 'Cash', reference: 'PWNED', do: 'link', archive: true, active: false, password: 'Pwned-Pass-123', agree: true,
+    html: '<html><body>PWNED</body></html>', wifi_ssid: 'PWNED', wifi_pass: 'Pwned-Pass-123', login_user: 'PWNED', login_pass: 'Pwned-Pass-123', login_consent: true, signup_open: true, pilot_on: false, items: [{ what: 'PWNED', amount: 1 }], send: true, what: 'name',
+    value: 'PWNED', service: 'cameras', note: 'PWNED', path: 'x.html', data: 'AAAA', seq: 0, name: 'PWNED', url: 'https://pwned.example', urgent: true, private: true, owner_name: 'PWNED', about: 'Cameras', kind: 'recorder', token: 'pwned-token-12345', consent: true };
+  for (const [who, t] of Object.entries(theirs)) {
+    for (const id of [t.client, none]) { await same('GET', `/reseller/clients/${id}`, who); for (const part of ['', '/invite', '/devices', '/tickets']) await same('POST', `/reseller/clients/${id}${part}`, who); }
+    for (const id of [t.device, none]) for (const part of ['', '/archive', '/reveal', '/wifi']) await same('POST', `/reseller/devices/${id}${part}`, who);
+    for (const id of [t.ticket, none]) { await same('GET', `/reseller/tickets/${id}`, who); await same('POST', `/reseller/tickets/${id}/reply`, who); }
+    for (const id of [t.demo, none]) { await same('GET', `/reseller/demos/${id}`, who); for (const part of ['/open', '/block', '/code']) await same('POST', `/reseller/demos/${id}${part}`, who); }
+  }
+  // the lists hold only A's own
+  const listA = (await A.get('/reseller/clients')).j; assert.deepEqual(listA.clients.map((x) => x.id).sort(), [...aClients].sort());
+  assert.equal(listA.clients.some((x) => x.id === bClient || x.id === pClient), false);
+  assert.equal((await A.get('/reseller/tickets?all=1')).j.tickets.every((t) => own.tickets.has(t.id)), true);
+  // a pass A holds for a demo of their own client cannot be bent to open someone else's demo
+  const ownDemo = [...own.demos][0]; const pass = (await A.get('/reseller/demos/' + ownDemo)).j.page; assert.ok(pass);
+  for (const other of [theirs.b.demo, theirs.piets.demo]) assert.equal((await fetch(`${base}/api/hub/demo-page?t=${encodeURIComponent(pass.replace(/^\d+\./, other + '.'))}`)).status, 404);
+  // odd spellings of an address get nowhere
+  for (const p of [`/reseller/clients/${bClient}/`, `/reseller/clients/0${bClient}`, `/reseller/clients/${bClient}.0`, `/reseller/clients/${bClient}%2f..%2f${aClients[0]}`, `/RESELLER/clients/${bClient}`, `/reseller/../office/clients/${bClient}`, `/reseller//clients/${bClient}`, `/reseller/clients/${aClients[0]}/../${bClient}`])
+    { const r = await A.get(p); assert.ok([403, 404].includes(r.status), `GET ${p} gave ${r.status}`); assert.doesNotMatch(JSON.stringify(r.j), /Avery|Florist|avery@/, p); }
+
+  // 2. the sweep: EVERY client address, EVERY office address and EVERY reseller address, with every number that is any client, device, ticket, demo, bill,
+  //    plan, note or website in the hub, opened (GET) and changed (POST, with a body that tries to change everything). Nothing of B or Piets answers or changes.
+  const SNAP = ['users', 'devices', 'websites', 'invoices', 'payments', 'plans', 'tickets', 'ticket_msgs', 'ticket_photos', 'demos', 'demo_notes', 'demo_links', 'demo_suggestions', 'demo_old', 'settings', 'partners', 'asks', 'referrals', 'hub_sites', 'invites', 'trusted_devices', 'pay_pending'];
+  const snap = async () => { const o = {}; for (const t of SNAP) o[t] = JSON.stringify(await db.all(`SELECT * FROM ${t} ORDER BY rowid`)); return o; };
+  const before = await snap();
+  let top = 0; for (const t of ['users', 'devices', 'websites', 'invoices', 'plans', 'tickets', 'demos', 'demo_notes', 'demo_suggestions', 'partners', 'asks', 'referrals']) top = Math.max(top, (await db.get(`SELECT COALESCE(MAX(id), 0) AS n FROM ${t}`)).n);
+  const pool = [...Array(top + 1).keys()].map((i) => i + 1); pool.push(none);
+  const ownSet = (p) => (p.startsWith('/reseller/clients/') ? own.clients : p.startsWith('/reseller/devices/') ? own.devices : p.startsWith('/reseller/tickets/') ? own.tickets : p.startsWith('/reseller/demos/') ? own.demos : null);
+  const jobs = [];
+  for (const [re, kind, paths] of ADDRESSES) {
+    if (!['client', 'office', 'reseller'].includes(kind)) continue;
+    for (const tpl of paths) {
+      const nums = tpl.includes('ID') ? pool : [null];
+      for (const id of nums) {
+        const path = id === null ? tpl : tpl.replaceAll('ID', String(id));
+        for (const method of ['GET', 'POST']) {
+          if (kind === 'reseller' && (id === null || ownSet(tpl).has(id))) continue; // A's own clients and things, and A's own lists: the tests above cover those
+          jobs.push({ kind, method, path });
+        }
+      }
+    }
+  }
+  assert.ok(jobs.length > 1500 && jobs.length > pool.length * 100, 'the sweep is wide: ' + jobs.length + ' tries');
+  const markers = /Avery|Chen|Florist|avery@example\.com|555-0121|EXAMPLE0000003301|floristview|Example-Cam-Pass-3|Morgan|Vale|reseller2@example\.com|555-0120|demo@example\.com|555-0100|EXAMPLE0000004417|shopviewer|Example-Cam-Pass-1|Example-WiFi-Pass-1|Example Deli|Sam Rivera|sam@example\.com|Pat Kim|pat@example\.com|Corner Market|private note|_cents|INV-\d/;
+  let done = 0;
+  const run = async (j) => {
+    const r = j.method === 'GET' ? await A.get(j.path) : await A.post(j.path, HOSTILE); const text = JSON.stringify(r.j); done++;
+    if (j.kind === 'reseller') { assert.equal(r.status, 404, `${j.method} ${j.path}`); assert.equal(text, NOTFOUND, `${j.method} ${j.path}`); }
+    else { assert.equal(r.status, 403, `${j.method} ${j.path}`); assert.equal(text, NOTALLOWED, `${j.method} ${j.path}`); }
+    assert.doesNotMatch(text, markers, `${j.method} ${j.path}`);
+  };
+  for (let i = 0; i < jobs.length; i += 40) await Promise.all(jobs.slice(i, i + 40).map(run));
+  assert.equal(done, jobs.length); t.diagnostic(`reseller proof: ${found} address patterns read from the code, ${jobs.length} tries in the sweep, every one refused`);
+  // nothing changed anywhere: every row of every table is the same as before the sweep, and the tried values are nowhere in the hub
+  const after = await snap(); for (const t of SNAP) assert.equal(after[t], before[t], `table ${t} is untouched`);
+  assert.doesNotMatch(JSON.stringify((await H.backup(db)).tables), /PWNED|pwned@example\.com|Pwned-Pass|pwned-token|pwned\.example/);
+  assert.equal((await A.get('/reseller/clients')).status, 200, 'and A is still signed in, with their own clients');
+
+  // 3. the same doors from the other side: B cannot reach A's clients either, a client cannot use a reseller address, and a signed-out stranger gets nothing
+  const B = person(); await B.signIn('reseller2@example.com');
+  assert.equal((await B.get('/reseller/clients/' + aClients[0])).status, 404); assert.equal((await B.post('/reseller/clients/' + aClients[0], HOSTILE)).status, 404);
+  const cl = person(); await goodStanding('demo@example.com'); await cl.signIn('demo@example.com');
+  for (const p of ['/reseller/clients', `/reseller/clients/${aClients[0]}`, `/reseller/tickets`]) assert.equal((await cl.get(p)).status, 404, 'a client: ' + p);
+  const out = person(); for (const p of ['/reseller/clients', `/reseller/clients/${aClients[0]}`, '/office/resellers']) assert.equal((await out.get(p)).status, 401, 'signed out: ' + p);
+  const tech = person(); await tech.signIn('tech@example.com'); assert.equal((await tech.get('/reseller/clients')).status, 404, 'the office has its own addresses');
+});

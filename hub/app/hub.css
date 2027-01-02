@@ -198,6 +198,7 @@ input[type=search]{margin-bottom:6px}
 .trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 form.inline{display:flex;align-items:flex-end;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:8px}
 form.inline .f{flex:0 1 260px}
+#managed form.inline .f{flex:1 1 280px;max-width:400px}
 
 /* fold-open rows (office) */
 .item{border-top:1px solid var(--line)}
@@ -824,6 +825,8 @@ main.legal>.head p{max-width:62ch;margin-left:auto;margin-right:auto}
 .rv-st-new{background:var(--info-bg);color:var(--info)}.rv-st-doing{background:var(--warn-bg);color:var(--warn)}.rv-st-done{background:var(--good-bg);color:var(--good)}.rv-st-not-doing{background:var(--bad-bg);color:var(--bad)}
 .rv-drow>a{flex:1 1 230px;min-width:0;color:var(--ink);text-decoration:none}
 .rv-drow>a:hover strong{text-decoration:underline}
+/* phones: a demo row stacks, so its name must not keep the 230px it asks for side by side (that left a tall empty gap above the buttons) */
+@media (max-width:640px){.rv-drow>a{flex:none;max-width:100%}}
 .rv-onoff{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;margin:6px 0 10px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14)}
 .rv-onoff small{display:block;color:var(--muted);font-size:13px}
 .rv-site-top{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin-bottom:8px}

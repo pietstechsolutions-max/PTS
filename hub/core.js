@@ -169,6 +169,17 @@ export async function tellOffice(db, c, body, kind = 'office') {
   const owners = await db.all("SELECT * FROM users WHERE role = 'owner' AND archived = 0");
   for (const o of owners) await tell(db, c, o, `${c.name} hub`, body, kind, true);
 }
+/** The reseller (VAR) level, Jan 2 2027. A client belongs to the reseller who brought them on (users.reseller_id) or, when that is empty, to Piets.
+ *  A reseller the owner shut off (status 'off') counts as no reseller: their clients' notices go to the office until he turns them back on. */
+export const activeReseller = async (db, id) => (id ? db.get("SELECT * FROM users WHERE id = ? AND role = 'reseller' AND archived = 0 AND status != 'off'", [Number(id)]) : null);
+/** Who hears first about a client's ticket (the owner's rule: "Their clients' tickets go to them first; I still see all of it and can step in"):
+ *  the client's reseller while that reseller is switched on, otherwise the office. Every ticket stays in the owner's own list either way. */
+export const BILL_TICKET = 'Billing'; // a ticket about a bill is always the office's: Piets does the billing, and a reseller never sees amounts
+export async function tellFirst(db, c, client, body, path, officeOnly = false) {
+  const r = officeOnly ? null : await activeReseller(db, client && client.reseller_id);
+  if (r) return tell(db, c, r, `${c.name} hub`, `${body} ${c.base}/hub/reseller${path}`, 'office', true);
+  return tellOffice(db, c, `${body} ${c.base}/hub/office${path}`);
+}
 
 // ---------- people and sign-in ----------
 export async function findUser(db, identifier) {
@@ -270,13 +281,20 @@ export async function saveLogin(db, c, actor, userId, id, b) {
 /** Wi-Fi details and the controller link the office keeps for a network device. Passwords and keys are scrambled; empty keeps the saved one. */
 const CONN_KEYS = ['base', 'omadacId', 'clientId', 'clientSecret', 'siteId', 'wlanId', 'ssidId', 'guestSsidId', 'deviceMac', 'apiKey', 'wifiId', 'guestId', 'deviceId'];
 const CONN_SECRET = ['clientSecret', 'apiKey'];
-export async function saveNetwork(db, c, actor, userId, id, b, owner) {
+export async function saveNetwork(db, c, actor, userId, id, b, owner, keepLink = false) {
   if (!['wifi_ssid', 'wifi_pass', 'guest_ssid', 'net_brand', 'conn_base'].some((k) => k in b)) return { ok: true };
   const row = await db.get('SELECT * FROM devices WHERE id = ? AND user_id = ?', [id, userId]); if (!row) return { ok: false, error: 'Device not found.' };
   const ssid = text(b.wifi_ssid, 32); const guest = text(b.guest_ssid, 32);
   const wp = String(b.wifi_pass ?? ''); const gp = String(b.guest_pass ?? '');
   for (const p of [wp, gp]) if (p && (p.length < 8 || p.length > 63)) return { ok: false, error: 'Wi-Fi passwords are 8 to 63 characters.' };
   const brand = BRANDS[b.net_brand] ? b.net_brand : row.net_brand || 'other';
+  if (keepLink) { // a reseller (Jan 2 2027): the Wi-Fi names and passwords only. The controller link, its keys, the maker portal link and the owner's OK stay exactly as they are.
+    await db.run('UPDATE devices SET wifi_ssid = ?, wifi_secret = ?, wifi_security = ?, guest_ssid = ?, guest_secret = ?, guest_on = ?, net_brand = ?, updated_at = ? WHERE id = ?',
+      [ssid, wp ? seal(c, wp, 'wifi:' + id) : row.wifi_secret, ['WPA', 'WEP', 'nopass'].includes(b.wifi_security) ? b.wifi_security : row.wifi_security || 'WPA', guest, gp ? seal(c, gp, 'guest:' + id) : row.guest_secret,
+        b.guest_on ? 1 : 0, row.net_conn ? row.net_brand : brand, now(), id]);
+    if (wp || gp) await log(db, actor.id, userId, 'wifi details saved', row.label);
+    return { ok: true };
+  }
   let conn = {}; if (row.net_conn) { try { conn = JSON.parse(unseal(c, row.net_conn, 'net:' + id) || '{}'); } catch { conn = {}; } }
   for (const k of CONN_KEYS) { const v = text(b['conn_' + k], 300); if (v || !CONN_SECRET.includes(k)) conn[k] = CONN_SECRET.includes(k) ? v || conn[k] || '' : v; }
   conn.base = safeUrl(conn.base).replace(/\/+$/, '');
@@ -750,15 +768,20 @@ const plural2 = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 export const TICKET_STATES = { open: 'Open', working: 'Being worked on', waiting: 'Waiting on you', solved: 'Solved' };
 export const tktNo = (id) => 'TKT-' + (1000 + Number(id));
 const shapeTicket = (t) => ({ id: t.id, number: tktNo(t.id), user_id: t.user_id, about: t.about, urgent: !!t.urgent, subject: t.subject, status: t.status, status_name: TICKET_STATES[t.status] || t.status, owner_name: t.owner_name, device_id: t.device_id, website_id: t.website_id, created_at: t.created_at, updated_at: t.updated_at, closed_at: t.closed_at });
-export async function listTickets(db, { userId = null, openOnly = false } = {}) {
-  const rows = await db.all(`SELECT t.*, u.first_name, u.last_name, u.company, (SELECT COUNT(*) FROM ticket_msgs m WHERE m.ticket_id = t.id AND m.private = 0) AS msgs FROM tickets t JOIN users u ON u.id = t.user_id
-    WHERE t.archived = 0 ${userId ? 'AND t.user_id = ?' : ''} ${openOnly ? "AND t.status != 'solved'" : ''} ORDER BY CASE t.status WHEN 'solved' THEN 1 ELSE 0 END, t.urgent DESC, t.updated_at DESC`, userId ? [userId] : []);
-  return rows.map((t) => ({ ...shapeTicket(t), msgs: t.msgs, client: fullName(t), company: t.company }));
+/** resellerId: only the tickets of that reseller's own clients. withReseller: the office also sees which reseller a ticket is with (a client never does). */
+export async function listTickets(db, { userId = null, openOnly = false, resellerId = null, withReseller = false } = {}) {
+  const rows = await db.all(`SELECT t.*, u.first_name, u.last_name, u.company, r.first_name AS r_first, r.last_name AS r_last, (SELECT COUNT(*) FROM ticket_msgs m WHERE m.ticket_id = t.id AND m.private = 0) AS msgs
+    FROM tickets t JOIN users u ON u.id = t.user_id LEFT JOIN users r ON r.id = u.reseller_id AND r.role = 'reseller'
+    WHERE t.archived = 0 ${userId ? 'AND t.user_id = ?' : ''} ${resellerId ? "AND u.reseller_id = ? AND u.role = 'client' AND u.archived = 0" : ''} ${openOnly ? "AND t.status != 'solved'" : ''} ORDER BY CASE t.status WHEN 'solved' THEN 1 ELSE 0 END, t.urgent DESC, t.updated_at DESC`, [...(userId ? [userId] : []), ...(resellerId ? [Number(resellerId)] : [])]);
+  return rows.map((t) => ({ ...shapeTicket(t), msgs: t.msgs, client: fullName(t), company: t.company, ...(withReseller ? { reseller: t.r_first || t.r_last ? [t.r_first, t.r_last].filter(Boolean).join(' ') : '' } : {}) }));
 }
-export async function getTicket(db, id, { withPrivate = false } = {}) {
+/** authors: who wrote each message (id, role, name), for the office and a reseller only. A client's copy never carries it: to a client every reply is from Piets. */
+export async function getTicket(db, id, { withPrivate = false, authors = false } = {}) {
   const t = await db.get('SELECT * FROM tickets WHERE id = ? AND archived = 0', [id]);
   if (!t) return null;
-  const msgs = await db.all(`SELECT id, who, name, body, private, created_at FROM ticket_msgs WHERE ticket_id = ? ${withPrivate ? '' : 'AND private = 0'} ORDER BY id`, [id]);
+  const msgs = (await db.all(`SELECT m.id, m.who, m.name, m.body, m.private, m.created_at, m.by_id, b.role AS by_role, b.first_name AS by_first, b.last_name AS by_last FROM ticket_msgs m LEFT JOIN users b ON b.id = m.by_id
+    WHERE m.ticket_id = ? ${withPrivate ? '' : 'AND m.private = 0'} ORDER BY m.id`, [id]))
+    .map(({ by_id, by_role, by_first, by_last, ...m }) => (authors ? { ...m, by_id: by_id || null, by_role: by_role || '', by_name: [by_first, by_last].filter(Boolean).join(' ') } : m));
   const dev = t.device_id ? await db.get('SELECT id, label, site, kind FROM devices WHERE id = ?', [t.device_id]) : null;
   const site = t.website_id ? await db.get('SELECT id, name, domain FROM websites WHERE id = ?', [t.website_id]) : null;
   const photos = await db.all('SELECT id, who, data, created_at FROM ticket_photos WHERE ticket_id = ? ORDER BY id', [id]);
@@ -793,19 +816,21 @@ export async function openTicket(db, c, actor, user, b) {
   if (byClient && !dev && !site && !ALWAYS_OURS.includes(b.about)) return { ok: false, not_ours: true, error: 'Pick one of your own systems from Piets first. For anything else, use Ask Piets About It.' };
   const about = dev ? KIND_ABOUT[(await db.get('SELECT kind FROM devices WHERE id = ?', [dev.id])).kind] || 'Other' : site ? 'Website' : ABOUT.includes(b.about) ? b.about : 'Other';
   const r = await db.run("INSERT INTO tickets (user_id, device_id, website_id, about, urgent, subject, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)", [user.id, dev?.id || null, site?.id || null, about, b.urgent ? 1 : 0, subject || about + ' help', now(), now()]);
-  if (body) await db.run('INSERT INTO ticket_msgs (ticket_id, who, name, body, private, created_at) VALUES (?, ?, ?, ?, 0, ?)', [r.id, byClient ? 'client' : 'piets', byClient ? fullName(actor) : c.name, body, now()]);
+  if (body) await db.run('INSERT INTO ticket_msgs (ticket_id, who, name, body, private, by_id, created_at) VALUES (?, ?, ?, ?, 0, ?, ?)', [r.id, byClient ? 'client' : 'piets', byClient ? fullName(actor) : c.name, body, actor.id, now()]);
   await keepPhotos(db, r.id, actor, b.photos, byClient);
   await log(db, actor.id, user.id, 'ticket opened', tktNo(r.id));
-  if (byClient) await tellOffice(db, c, `${b.urgent ? 'URGENT ' : ''}Ticket ${tktNo(r.id)} from ${fullName(actor)} (${prettyPhone(actor.phone) || actor.email}): ${about} - ${subject}.${(b.photos || []).length ? ` ${plural2(b.photos.length, 'photo')} attached.` : ''} ${c.base}/hub/office/tickets/${r.id}`);
+  // a reseller's client: the reseller hears first; everyone else: the office (Jan 2 2027)
+  if (byClient) await tellFirst(db, c, user, `${b.urgent ? 'URGENT ' : ''}Ticket ${tktNo(r.id)} from ${fullName(actor)} (${prettyPhone(actor.phone) || actor.email}): ${about} - ${subject}.${(b.photos || []).length ? ` ${plural2(b.photos.length, 'photo')} attached.` : ''}`, `/tickets/${r.id}`, about === BILL_TICKET);
   return { ok: true, id: r.id };
 }
 export async function replyTicket(db, c, actor, id, b) {
   const t = await db.get('SELECT * FROM tickets WHERE id = ? AND archived = 0', [id]);
   if (!t) return { ok: false, error: 'Ticket not found.', status: 404 };
-  const byClient = actor.role === 'client'; const body = text(b.body, 4000); const priv = !byClient && !!b.private;
+  const byClient = actor.role === 'client'; const body = text(b.body, 4000);
+  const priv = (actor.role === 'owner' || actor.role === 'tech') && !!b.private; // private notes are the office's own: a reseller never writes one and never reads one
   const pp = photoProblem(b.photos); if (pp) return { ok: false, error: pp };
   await keepPhotos(db, id, actor, b.photos, byClient);
-  if (body) await db.run('INSERT INTO ticket_msgs (ticket_id, who, name, body, private, created_at) VALUES (?, ?, ?, ?, ?, ?)', [id, byClient ? 'client' : 'piets', byClient ? fullName(actor) : c.name, body, priv ? 1 : 0, now()]);
+  if (body) await db.run('INSERT INTO ticket_msgs (ticket_id, who, name, body, private, by_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [id, byClient ? 'client' : 'piets', byClient ? fullName(actor) : c.name, body, priv ? 1 : 0, actor.id, now()]);
   let next = t.status;
   if (byClient) next = b.solved ? 'solved' : body && (t.status === 'solved' || t.status === 'waiting') ? 'open' : t.status;
   else if (TICKET_STATES[b.status]) next = b.status; else if (body && !priv && t.status === 'open') next = 'working';
@@ -814,7 +839,7 @@ export async function replyTicket(db, c, actor, id, b) {
   await db.run("UPDATE tickets SET status = ?, closed_at = CASE WHEN ? = 'solved' THEN COALESCE(closed_at, ?) ELSE NULL END, updated_at = ? WHERE id = ?", [next, next, now(), now(), id]);
   await log(db, actor.id, t.user_id, priv ? 'private note on ticket' : 'wrote on ticket', tktNo(id));
   if (!priv && (body || next !== t.status || (b.photos || []).length)) {
-    if (byClient) await tellOffice(db, c, `Reply on ${tktNo(id)} from ${fullName(actor)}: "${body.slice(0, 120)}" ${c.base}/hub/office/tickets/${id}`);
+    if (byClient) await tellFirst(db, c, await db.get('SELECT * FROM users WHERE id = ?', [t.user_id]), `Reply on ${tktNo(id)} from ${fullName(actor)}: "${body.slice(0, 120)}"`, `/tickets/${id}`, t.about === BILL_TICKET);
     else { const u = await db.get('SELECT * FROM users WHERE id = ?', [t.user_id]); await tell(db, c, u, `Ticket ${tktNo(id)}`, next === 'solved' && !body ? `${c.name}: ticket ${tktNo(id)} is marked solved. Still a problem? Write back: ${c.base}/hub/help/${id}`
       : next !== t.status ? `${c.name}: ticket ${tktNo(id)} is now "${TICKET_STATES[next]}".${body ? ' There is a new reply too.' : ''} ${c.base}/hub/help/${id}` : `${c.name}: new reply on ticket ${tktNo(id)}. Read it: ${c.base}/hub/help/${id}`, 'ticket'); }
   }
@@ -851,18 +876,19 @@ const publicUser = (u) => ({ id: u.id, role: u.role, first_name: u.first_name, l
 export { publicUser, fullName };
 export async function officeClients(db, today = day()) {
   const users = await db.all("SELECT * FROM users WHERE role = 'client' AND archived = 0 AND account_of IS NULL ORDER BY first_name, last_name");
+  const resellers = Object.fromEntries((await db.all("SELECT id, first_name, last_name FROM users WHERE role = 'reseller' AND archived = 0")).map((r) => [r.id, fullName(r)])); // who manages each client (empty = Piets)
   const out = [];
   for (const u of users) {
     const st = await accountState(db, u, today);
     const d = await db.get('SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN status IN (\'look\', \'down\') THEN 1 ELSE 0 END), 0) AS bad FROM devices WHERE user_id = ? AND archived = 0', [u.id]);
     const t = await db.get("SELECT COUNT(*) AS n FROM tickets WHERE user_id = ? AND archived = 0 AND status != 'solved'", [u.id]);
-    out.push({ ...publicUser(u), account: st, devices: d.n, devices_bad: Number(d.bad), tickets_open: t.n, created_at: u.created_at });
+    out.push({ ...publicUser(u), account: st, devices: d.n, devices_bad: Number(d.bad), tickets_open: t.n, created_at: u.created_at, reseller_id: resellers[u.reseller_id] ? u.reseller_id : null, reseller: resellers[u.reseller_id] || '' });
   }
   return out;
 }
 export async function officeSummary(db, today = day()) {
   const clients = await officeClients(db, today);
-  const tickets = await listTickets(db, { openOnly: true });
+  const tickets = await listTickets(db, { openOnly: true, withReseller: true });
   const dev = await db.all("SELECT d.id, d.label, d.kind, d.status, d.status_note, d.site, u.id AS user_id, u.first_name, u.last_name FROM devices d JOIN users u ON u.id = d.user_id WHERE d.archived = 0 AND u.archived = 0 AND d.status IN ('look', 'down') ORDER BY d.status");
   return { clients: clients.length, late: clients.filter((c) => c.account.late_days > 0 && !c.account.paused), paused: clients.filter((c) => c.account.paused), owed_cents: clients.reduce((s, c) => s + c.account.owes_cents, 0),
     tickets, urgent: tickets.filter((t) => t.urgent).length, devices_bad: dev.map((d) => ({ id: d.id, label: d.label || KINDS[d.kind], status_name: DEVICE_STATES[d.status], status_note: d.status_note, site: d.site, user_id: d.user_id, client: fullName(d) })) };
