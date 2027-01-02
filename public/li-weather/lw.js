@@ -340,7 +340,7 @@ function initMap() {
   if (PAGE !== "app") { map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation(); }
   const show = () => { if (mapOK) return; mapOK = true; box.classList.add("on"); };
   map.once("idle", show); setTimeout(show, 6500);
-  map.on("load", () => { addLiveLayers(); loadRadar(); loadTemps(); mapCams(); drawPins(); });
+  map.on("load", () => { if (PAGE === "app") map.setLayoutProperty("place", "visibility", "none"); addLiveLayers(); loadRadar(); loadTemps(); mapCams(); drawPins(); });
   map.on("dragstart", () => { userMoved = true; }); map.on("zoomstart", e => { if (e.originalEvent) userMoved = true; });
   map.on("move", () => { cancelAnimationFrame(declutter.raf); declutter.raf = requestAnimationFrame(declutter); });
   let rz = 0; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (!userMoved) fit(0); declutter(); }, 200); });
@@ -355,7 +355,7 @@ function addLiveLayers() {
   map.addLayer({ id: "areas", type: "fill", source: "areas", layout: { visibility: "none" }, paint: { "fill-color": ["get", "c"], "fill-opacity": 0.26 } });
   map.addLayer({ id: "areasl", type: "line", source: "areas", layout: { visibility: "none" }, paint: { "line-color": ["get", "c"], "line-width": 1.6, "line-opacity": 0.95 } });
   map.addSource("readers", { type: "geojson", data: fc([]) });
-  map.addLayer({ id: "readers", type: "circle", source: "readers", layout: { visibility: "none" }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 2.2, 12, 4.5, 15, 7], "circle-color": "rgba(7,22,31,.8)", "circle-stroke-color": "#ffd95a", "circle-stroke-width": 1.5 } });
+  map.addLayer({ id: "readers", type: "circle", source: "readers", layout: { visibility: "none" }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 1.5, 12, 4.2, 15, 7], "circle-color": "rgba(7,22,31,.8)", "circle-stroke-color": "#ffd95a", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 8, 0.9, 12, 1.6] } });
   map.addSource("cams", { type: "geojson", data: fc([]) });
   map.addLayer({ id: "cams", type: "circle", source: "cams", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 1.7, 11, 3.4, 14, 6.5], "circle-color": "#fff", "circle-stroke-color": "rgba(4,20,30,.85)", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 12, 1.4], "circle-opacity": 0.95 } });
   map.addLayer({ id: "camnear", type: "circle", source: "cams", filter: ["in", ["get", "id"], ["literal", []]], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 4.2, 12, 7, 15, 10], "circle-color": "#ff4b4e", "circle-stroke-color": "#fff", "circle-stroke-width": 1.8 } });

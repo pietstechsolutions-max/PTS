@@ -272,8 +272,8 @@ body.explore .deck{transform:translateY(calc(100% + 40px));opacity:0}
 .ctx dd{font-weight:600}
 .close{position:absolute;right:12px;top:12px;z-index:2;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14);font:500 22px/1 var(--f)}
 .close:hover{background:rgba(255,255,255,.24)}
-#toast{position:fixed;z-index:70;left:50%;bottom:26px;transform:translate(-50%,80px);padding:11px 18px;border-radius:999px;background:rgba(7,22,31,.94);font:600 14px/1.2 var(--f);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 18px 40px -12px rgba(1,12,19,.9);transition:transform .45s var(--ease);max-width:calc(100% - 32px);text-align:center}
-#toast.show{transform:translate(-50%,0)}
+#toast{position:fixed;z-index:70;left:50%;bottom:26px;transform:translate(-50%,80px);padding:11px 18px;border-radius:999px;background:rgba(7,22,31,.94);font:600 14px/1.2 var(--f);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 18px 40px -12px rgba(1,12,19,.9);transition:transform .45s var(--ease),opacity .3s,visibility .3s;max-width:calc(100% - 32px);text-align:center;opacity:0;visibility:hidden}
+#toast.show{transform:translate(-50%,0);opacity:1;visibility:visible}
 
 /* phone menu sheet */
 .msheet{position:fixed;inset:0;z-index:55;display:flex;flex-direction:column;gap:6px;padding:84px 22px 28px;background:rgba(6,22,31,.86);-webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%)}
@@ -283,8 +283,14 @@ body.explore .deck{transform:translateY(calc(100% + 40px));opacity:0}
 
 /* ---------- narrower screens ---------- */
 @media (max-width:1120px){.links a{padding:10px 9px;font-size:14px}.brand i{letter-spacing:.14em}}
-@media (max-height:880px) and (min-width:900px){.big{font-size:88px}.now{gap:9px}.rain .bars,.rain .axis{display:none}.sky .ico{width:42px;height:42px}.cam .pic{aspect-ratio:2/1}.day .sf{display:none}}
-@media (max-height:760px) and (min-width:900px){.hero{padding-top:78px}.stats div{padding-top:8px;padding-bottom:7px}.dk{display:none}}
+@media (max-height:880px) and (min-width:900px){
+  [data-page=site] .big{font-size:86px}[data-page=site] .now{gap:8px;padding-bottom:13px}[data-page=site] .sky .ico{width:40px;height:40px}
+  [data-page=site] .cam .pic{aspect-ratio:2/1}[data-page=site] .day .sf{display:none}[data-page=site] .stats div{padding-top:8px;padding-bottom:7px}
+  [data-page=site] .alert span{flex-wrap:nowrap;min-width:0}[data-page=site] .alert small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  [data-page=site] .listen small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}[data-page=site] .listen>span:last-child{min-width:0}
+  [data-page=site] .rain span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}[data-page=site] .live{padding-top:11px;padding-bottom:12px}[data-page=site] .hero{padding-top:80px;gap:12px}[data-page=site] .col{gap:12px}
+}
+@media (max-height:760px) and (min-width:900px){[data-page=site] .dk{display:none}[data-page=site] .rain span{display:none}}
 @media (max-width:899px){
   :root{--pad:15px}
   .links,.nav>.btn{display:none}.menu{display:grid}
@@ -310,7 +316,7 @@ body.explore .deck{transform:translateY(calc(100% + 40px));opacity:0}
 .desk{position:fixed;inset:0;z-index:0;display:flex;align-items:flex-start;justify-content:space-between;padding:22px 26px;pointer-events:none}
 .desk>*{pointer-events:auto}
 .btn.ghost{color:var(--ink);background:rgba(255,255,255,.1);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.3),inset 0 0 0 1px rgba(255,255,255,.1)}
-.deskby{position:absolute;left:0;right:0;bottom:16px;text-align:center;font:600 12px/1 var(--f);color:var(--ink3)}
+.deskby{position:absolute;left:26px;bottom:18px;font:600 12px/1 var(--f);color:var(--ink3)}
 .phone{position:relative;z-index:2;width:390px;height:min(844px,calc(100svh - 36px));border-radius:54px;overflow:hidden;isolation:isolate;background:var(--ocean);
   box-shadow:0 0 0 1.5px rgba(255,255,255,.2),0 0 0 11px #061219,0 0 0 12.5px rgba(255,255,255,.16),0 60px 120px -34px rgba(0,7,12,.95)}
 [data-page=app] #map,[data-page=app] .grade{position:absolute}
