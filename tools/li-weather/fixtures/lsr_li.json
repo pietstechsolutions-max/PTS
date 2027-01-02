@@ -1,0 +1,7 @@
+{
+ "id": "00000000-aaaa-4bbb-8ccc-000000000001",
+ "issuanceTime": "2026-12-29T02:04:00+00:00",
+ "productCode": "LSR",
+ "productName": "Local Storm Report",
+ "productText": "\n000\nNWUS51 KOKX 290204\nLSROKX\n\nPreliminary Local Storm Report...Summary\nNational Weather Service Upton NY\n904 PM EST Mon Dec 28 2026\n\n..TIME...   ...EVENT...      ...CITY LOCATION...     ...LAT.LON...\n..DATE...   ....MAG....      ..COUNTY LOCATION..ST.. ...SOURCE....\n            ..REMARKS..\n\n0741 AM     Non-Tstm Wnd Dmg 1 SW Old Field          40.96N 73.14W\n12/28/2026                   Suffolk            NY   Law Enforcement\n\n            Tree across road on Crane Neck Rd.\n\n0949 AM     Non-Tstm Wnd Dmg 3 N Yaphank             40.87N 72.91W\n12/28/2026                   Suffolk            NY   Law Enforcement\n\n            tree blocking Longwood Rd near Smith Road with wires\n            down.\n\n1024 AM     Non-Tstm Wnd Gst Eatons Neck             40.95N 73.40W\n12/28/2026  M65 mph          Suffolk            NY   Mesonet\n\n            Elevation 80 ft.\n\n1045 AM     Non-Tstm Wnd Dmg 1 S Hempstead           40.69N 73.61W\n12/28/2026                   Nassau             NY   Department of Hig\n\n            Downed tree on Southern State Parkway eastbound at Exit\n            20N - Baldwin Road (Hempstead) 1 Left lane of 4 lanes\n            closed.\n\n0635 AM     Snow             1 E North Caldwell      40.86N 74.24W\n12/30/2026  M3.3 inch        Essex              NJ   Public\n\n            Elevation 570 ft.\n\n&&\n\n$$\n"
+}

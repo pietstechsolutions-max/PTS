@@ -441,7 +441,7 @@ async function loadTemps() {
   if (chips.length < 6 && (loadTemps.tries = (loadTemps.tries || 0) + 1) <= 3) setTimeout(loadTemps, 15000); else if (chips.length >= 6) loadTemps.tries = 0;
 }
 function declutter() {
-  if (!map || !map.getSource) return; const ui = $$(".nav,.now,.deck,.layers,.zoom,.radar,.credit,.lkey,.top,.appnow,.card,[data-page=app] .alert,[data-page=site] .live").filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()), mb = $("#map").getBoundingClientRect(), taken = [];
+  if (!map || !map.getSource) return; const ui = $$(".nav,.now,.deck,.newsp,.layers,.zoom,.radar,.credit,.lkey,.top,.appnow,.card,[data-page=app] .alert,[data-page=site] .live").filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()), mb = $("#map").getBoundingClientRect(), taken = [];
   const hit = (a, b, g) => a.left < b.right + g && a.right > b.left - g && a.top < b.bottom + g && a.bottom > b.top - g;
   const tp = towns.map(t => { const p = map.project([t.lon, t.lat]); return { left: mb.left + p.x - 46, right: mb.left + p.x + 46, top: mb.top + p.y - 34, bottom: mb.top + p.y + 12 }; });
   chips.forEach(c => { const p = map.project(c.o.c), w = Math.max(54, c.e.offsetWidth), h = Math.max(38, c.e.offsetHeight), r = { left: mb.left + p.x - w / 2, right: mb.left + p.x + w / 2, top: mb.top + p.y - h - 4, bottom: mb.top + p.y - 4 };

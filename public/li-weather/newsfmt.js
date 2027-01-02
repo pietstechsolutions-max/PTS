@@ -7,6 +7,7 @@
 "use strict";
 const API = "https://api.weather.gov";
 const TYPES = ["AFD", "HWO", "SPS", "WSW", "NPW", "CFW", "FFA", "PNS", "LSR", "HLS"];
+const REPORTS = new Set(["PNS", "LSR"]);     /* totals and storm reports */
 const ONE = new Set(["AFD", "HWO"]);          /* sent many times a day: only the newest one is a story */
 const LIZ = ["NYZ078", "NYZ079", "NYZ080", "NYZ081", "NYZ177", "NYZ179"];   /* Suffolk (NW, NE, SW, SE), Nassau (north, south) */
 const TZ = "America/New_York";
@@ -78,7 +79,7 @@ function blocksOf(lines) {
     if (list) { out.push({ t: "li", x: one(list.join(" ")) }); list = null; }
     if (!text.length) return;
     const joined = one(text.join(" "));
-    if (/^\.\.\..+\.\.\.$/.test(joined) && joined.length < 260) out.push({ t: "h", x: nice(joined.slice(3, -3)) });
+    if (/^\.\.\..+\.\.\.$/.test(joined) && joined.length < 420) joined.slice(3, -3).split(/\.\.\.\s*\.\.\./).forEach(x => { if (one(x)) out.push({ t: "h", x: nice(x) }); });
     else if (pre && text.length > 1) out.push({ t: "pre", x: text.join("\n").replace(/^\n+|\s+$/g, "") });
     else out.push({ t: "p", x: joined });
     text = []; pre = false;
@@ -97,6 +98,8 @@ function blocksOf(lines) {
       else { out.push({ t: "s", x: name }); if (rest) text.push(rest); }
       continue;
     }
+    const st = l.match(/^(CT|NY|NJ|MARINE)\.\.\.(.+)$/);
+    if (st) { flush(); list = [(st[1] === "MARINE" ? "Marine" : st[1]) + ": " + st[2].trim()]; continue; }
     const b = l.match(/^\* (.*)$/), nb = l.match(/^(\d{1,2})\) (.*)$/);
     if (b || nb) {
       flush();
@@ -143,20 +146,35 @@ function reportBlocks(lines) {
   return { headline, blocks: out, rows };
 }
 
-/* ---------- storm reports: one entry per report; only Nassau and Suffolk are kept ---------- */
-function stormBlocks(lines) {
+/* ---------- storm reports: one entry per report; only Nassau and Suffolk are kept ----------
+   The Weather Service types them in fixed columns:
+   0200 PM     Coastal Flood    Flanders                40.91N 72.60W
+   12/28/2026  M65 mph          Suffolk            NY   Fire Dept/Rescue
+               what happened, on the lines below                                  */
+const LSR_WORD = { Tstm: "Thunderstorm", Wnd: "Wind", Dmg: "Damage", Gst: "Gust", Hvy: "Heavy" };
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function stormReports(lines) {
   const ents = []; let cur = null;
   for (const raw of lines) {
     const l = raw.replace(/\s+$/, "");
-    if (/^\d{4} [AP]M\s/.test(l)) { cur = [l]; ents.push(cur); continue; }
+    if (/^\d{4} [AP]M {2,}\S/.test(l)) { cur = [l]; ents.push(cur); continue; }
     if (l.trim() === "&&") { cur = null; continue; }
     if (cur && l.trim()) cur.push(l);
   }
-  const mine = ents.filter(e => e[1] && /\b(Suffolk|Nassau)\s+NY\b/.test(e[1]));
-  if (!mine.length) return null;
-  const cols = mine[0][0].trim().split(/\s{2,}/), mag = (mine[0][1].trim().split(/\s{2,}/)[1] || "").replace(/^[ME]/, "");
-  const title = cols.length >= 3 ? one(cols[1] + (mag ? " " + mag : "") + ", " + cols[2]) : "";
-  return { title, blocks: mine.map(e => ({ t: "pre", x: e.join("\n") })) };
+  const out = [];
+  for (const e of ents) {
+    const a = e[0], b = e[1] || ""; if (!/^\d\d\/\d\d\/\d{4}/.test(b)) continue;
+    const county = b.slice(29, 48).trim(), st = b.slice(48, 53).trim(); if (st !== "NY" || !/^(Suffolk|Nassau)$/.test(county)) continue;
+    const ll = a.slice(53).trim().match(/^([\d.]+)N\s+([\d.]+)W$/), t = a.slice(0, 7).match(/^(\d\d)(\d\d) ([AP]M)$/), d = b.slice(0, 10).match(/^(\d\d)\/(\d\d)\/(\d{4})$/);
+    const magRaw = b.slice(12, 29).trim(), mm = magRaw.match(/^([MEU])?\s*(.+)$/);
+    out.push({
+      ev: a.slice(12, 29).trim().replace(/\b(Tstm|Wnd|Dmg|Gst|Hvy)\b/g, w => LSR_WORD[w]), city: a.slice(29, 53).trim(), county,
+      mag: mm && mm[2] ? mm[2] + (mm[1] === "M" ? " (measured)" : mm[1] === "E" ? " (estimated)" : "") : "",
+      when: (d ? MON[+d[1] - 1] + " " + (+d[2]) : "") + (t ? ", " + (+t[1] || 12) + ":" + t[2] + " " + t[3] : ""),
+      src: b.slice(53).trim(), note: one(e.slice(2).map(x => x.trim()).join(" ")), lat: ll ? +ll[1] : null, lon: ll ? -ll[2] : null
+    });
+  }
+  return out;
 }
 
 const firstSentence = s => { const m = one(s).match(/^(.{12,140}?[.!?])(\s|$)/); return m ? m[1] : one(s); };
@@ -178,8 +196,10 @@ function story(d) {
       teaser = top.join(", ") + (r.rows.length > 3 ? ", and " + (r.rows.length - 3) + " more reports from Nassau and Suffolk." : ".");
     } else blocks = blocksOf(first);
   } else if (kind === "LSR") {
-    const r = stormBlocks(segs[0] ? segs[0].lines : []); if (!r) return null;
-    blocks = r.blocks; title = r.title ? "Storm report: " + r.title : label; teaser = r.blocks.length + (r.blocks.length === 1 ? " report" : " reports") + " from Nassau and Suffolk.";
+    const r = stormReports(segs[0] ? segs[0].lines : []); if (!r.length) return null;
+    blocks = r.map(x => ({ t: "rep", x }));
+    title = r.length === 1 ? r[0].ev + (r[0].mag ? " " + r[0].mag.replace(/ \(.*\)$/, "") : "") + ", " + r[0].city : r.length + " storm reports from Nassau and Suffolk";
+    teaser = r.slice(0, 2).map(x => x.city + ": " + (x.note || x.ev + (x.mag ? " " + x.mag : "") + ".")).join(" ");
   } else if (zoned.length) {
     const mine = zoned.filter(s => forLI(s.zones)); if (!mine.length) return null;
     mine.forEach(s => { blocks = blocks.concat(blocksOf(s.lines)); });
@@ -189,6 +209,7 @@ function story(d) {
   }
   if (!blocks.length) return null;
   const paras = blocks.filter(b => (b.t === "p" || b.t === "li") && !BOILER.test(b.x));
+  const spots = blocks.filter(b => b.t === "rep" && b.x.lat != null).map(b => ({ lat: b.x.lat, lon: b.x.lon, ev: b.x.ev, mag: b.x.mag, city: b.x.city, when: b.x.when, note: b.x.note }));
   if (!title) {
     const s1 = blocks.findIndex(b => b.t === "s"), hi = blocks.findIndex(b => b.t === "h");
     const h = hi >= 0 && (s1 < 0 || hi < s1) ? blocks[hi] : null;      /* a headline sits at the top of a bulletin, above its first section */
@@ -201,22 +222,23 @@ function story(d) {
     if (title.length > 150) title = clip(title, 150);
   }
   if (!teaser) { const rest = paras.map(b => b.x).filter(x => one(x).replace(/\.$/, "") !== title); teaser = clip(rest.slice(0, 2).join(" "), 260); }
-  return { id: "nws-" + d.id, src: "nws", kind, label, by: "National Weather Service", time: d.issuanceTime, title, teaser: clip(teaser, 260), blocks,
+  return { id: "nws-" + d.id, src: "nws", kind, label, by: "National Weather Service", time: d.issuanceTime, title, teaser: clip(teaser, 260), blocks, spots,
     url: "/li-weather-news/nws-" + d.id, official: "https://forecast.weather.gov/product.php?site=OKX&issuedby=OKX&product=" + kind };
 }
 
 /* ---------- the list: the newest bulletins that are about Long Island ---------- */
 async function loadFeed(getJSON, max) {
   const list = await getJSON(API + "/products?location=OKX&type=" + TYPES.join(",") + "&limit=60");
-  const g = (list && (list["@graph"] || list.products)) || [], seen = new Set(), pick = [], week = Date.now() - 7 * 864e5;
+  const g = (list && (list["@graph"] || list.products)) || [], seen = new Set(), pick = [], now = Date.now(), week = now - 7 * 864e5, twoDays = now - 48 * 36e5;
   for (const p of g) {
-    const k = p.productCode; if (!TYPES.includes(k)) continue;
+    const k = p.productCode, t = new Date(p.issuanceTime).getTime(); if (!TYPES.includes(k)) continue;
     if (ONE.has(k)) { if (seen.has(k)) continue; seen.add(k); }
-    else if (new Date(p.issuanceTime).getTime() < week) continue;
-    pick.push(p); if (pick.length >= (max || 14)) break;
+    else if (t < (REPORTS.has(k) ? week : twoDays)) continue;      /* a warning or statement is news for two days; totals and storm reports for a week */
+    pick.push(p); if (pick.length >= (max || 18)) break;
   }
-  const got = await Promise.all(pick.map(p => getJSON(API + "/products/" + p.id).then(story).catch(() => null)));
-  return got.filter(Boolean).sort((a, b) => (a.time < b.time ? 1 : -1));
+  const got = (await Promise.all(pick.map(p => getJSON(API + "/products/" + p.id).then(story).catch(() => null)))).filter(Boolean).sort((a, b) => (a.time < b.time ? 1 : -1));
+  const titles = new Set();                                           /* an updated bulletin repeats its headline: the newest one stays */
+  return got.filter(s => { const k = s.kind + "|" + s.title; if (titles.has(k)) return false; titles.add(k); return true; }).slice(0, 12);
 }
 
 /* ---------- blocks -> HTML (used by the server page and by the app's reader) ---------- */
@@ -229,6 +251,7 @@ function html(blocks) {
     if (b.t === "s") h += "<h3>" + esc(b.x) + "</h3>";
     else if (b.t === "h") h += '<p class="hl">' + esc(b.x) + "</p>";
     else if (b.t === "pre") h += "<pre>" + esc(b.x) + "</pre>";
+    else if (b.t === "rep") h += '<div class="rep"><b>' + esc(b.x.ev) + (b.x.mag ? " <i>" + esc(b.x.mag) + "</i>" : "") + "</b><span>" + esc([b.x.city, b.x.county + " County", b.x.when, b.x.src].filter(Boolean).join(" \u00B7 ")) + "</span>" + (b.x.note ? "<p>" + esc(b.x.note) + "</p>" : "") + "</div>";
     else if (b.t === "rows") h += '<div class="tbl"><table><tbody>' + b.x.map(r => "<tr><th>" + esc(r[0]) + "</th><td>" + esc(r[1]) + "</td><td>" + esc(r[2]) + "</td><td>" + esc(r[3]) + "</td></tr>").join("") + "</tbody></table></div>";
     else h += "<p>" + esc(b.x) + "</p>";
   }
@@ -261,5 +284,5 @@ function article(st, clientName) {
 /* the short form of a story that a list needs (and the share picture) */
 const brief = st => ({ id: st.id, src: st.src, kind: st.kind, label: st.label, by: st.by, time: st.time, title: st.title, teaser: st.teaser, url: st.url });
 
-G.LIWNews = { API, TYPES, story, loadFeed, html, article, brief, when, fbPost, clip, esc, segments, ugc, blocksOf, nice };
+G.LIWNews = { API, TYPES, story, loadFeed, html, article, brief, when, fbPost, clip, esc, segments, ugc, blocksOf, nice, stormReports };
 })(typeof globalThis !== "undefined" ? globalThis : window);

@@ -434,7 +434,8 @@ body.explore .deck{transform:translateY(calc(100% + 40px));opacity:0}
 /* ---------- News (Jan 1 2027): the stories on the same sea glass, the live map beside them ----------
    Website: "News" is a mode of the one page (body.news). A story opens in the same glass (body.reading) at its own address.
    App: the News tab is its own scroll view; a story opens in a sheet inside the phone. */
-.newsp{display:none;grid-column:1;grid-row:1/3;align-self:start;flex-direction:column;min-width:0;padding:4px 20px 20px}
+/* a reading column holds long text: its glass is a little deeper than the weather cards so the radar colors behind never fight the words */
+.newsp{--glass:rgba(4,36,44,.68);display:none;grid-column:1;grid-row:1/3;align-self:start;flex-direction:column;min-width:0;padding:4px 20px 20px}
 body.news .newsp{display:flex}
 body.news .col,body.news .deck{display:none}
 body.news .hero{grid-template-columns:minmax(0,min(640px,44vw)) minmax(0,1fr)}
@@ -487,6 +488,12 @@ body.news .stage{grid-row:1/3;position:sticky;top:84px;height:calc(100svh - 100p
 .tbl th{font-weight:650}
 .tbl td:nth-child(2){font-weight:700;color:#fff}
 .tbl td:nth-child(n+3){color:var(--ink2)}
+/* one storm report */
+.rep{margin-top:10px;padding:12px 14px 13px;border-radius:14px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.rep b{display:block;font:700 16.5px/1.2 var(--f);font-stretch:92%}
+.rep b i{font-style:normal;color:var(--warn)}
+.rep span{display:block;margin-top:4px;font:600 12px/1.35 var(--f);color:var(--ink2)}
+.rep p{margin-top:7px!important;font:500 15px/1.5 var(--f)}
 .art .src{margin-top:20px;font:500 12.5px/1.5 var(--f);color:var(--ink2)}
 .art .src a{font-weight:650;color:#fff;text-decoration:underline;text-decoration-color:rgba(255,255,255,.4);text-underline-offset:2px}
 .sharerow{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
@@ -524,7 +531,7 @@ body.reading .nlist .nh h2{font-size:22px}
 .newsc .nsec{padding-bottom:6px}
 [data-page=app] .sty b{font-size:17.5px}
 [data-page=app] .sty.lead b{font-size:22px}
-.modal .rsheet{display:block;width:100%;padding:6px 16px 14px}
+.modal .rsheet{--glass:rgba(4,36,44,.74);display:block;width:100%;padding:6px 16px 14px}
 .rsheet .art h1{font-size:27px;padding-right:34px}
 .rsheet .kick{padding-right:40px;margin-top:14px}
 .rsheet .abody{font-size:15.5px}

@@ -32,6 +32,16 @@ ok(JSON.stringify(pns.blocks).includes('Not all data listed are considered offic
 
 ok(N.story(fx('lsr')) === null, 'storm report from New Jersey only: left out (not Long Island)');
 
+const lsr = N.story(fx('lsr_li'));
+const reps = lsr.blocks.filter(b => b.t === 'rep').map(b => b.x);
+ok(lsr && reps.length === 4 && lsr.title === '4 storm reports from Nassau and Suffolk', 'storm reports: 4 Long Island reports kept, the New Jersey one left out -> ' + (lsr && lsr.title));
+ok(reps[0].ev === 'Non-Thunderstorm Wind Damage' && reps[0].city === '1 SW Old Field' && reps[0].county === 'Suffolk' && reps[0].when === 'Dec 28, 7:41 AM' && reps[0].src === 'Law Enforcement' && reps[0].note === 'Tree across road on Crane Neck Rd.', 'storm reports: event, place, county, time, who and what happened are read from their columns -> ' + JSON.stringify(reps[0]));
+ok(reps[2].mag === '65 mph (measured)' && reps[2].lat === 40.95 && reps[2].lon === -73.4, 'storm reports: a measured gust and its spot on the map -> ' + reps[2].mag + ' at ' + reps[2].lat + ',' + reps[2].lon);
+ok(lsr.spots.length === 4 && lsr.teaser.startsWith('1 SW Old Field: Tree across road on Crane Neck Rd.'), 'storm reports: map spots and a teaser from the first reports');
+const two = N.blocksOf(['...COASTAL FLOOD ADVISORY REMAINS IN EFFECT UNTIL 6 AM EST TUESDAY...', '...COASTAL FLOOD WARNING HAS EXPIRED...', '', 'CT...None.', 'NY...None.', 'MARINE...Small Craft Advisory until 6 AM EST Sunday for', '     ANZ350-353-355.']);
+ok(two.filter(b => b.t === 'h').map(b => b.x).join('|') === 'Coastal Flood Advisory remains in effect until 6 AM EST Tuesday|Coastal Flood Warning has expired', 'two headlines typed together are read as two -> ' + two.filter(b => b.t === 'h').map(b => b.x).join('|'));
+ok(two.filter(b => b.t === 'li').map(b => b.x).join('|') === 'CT: None.|NY: None.|Marine: Small Craft Advisory until 6 AM EST Sunday for ANZ350-353-355.', 'the watches and warnings list reads one line per area');
+
 // FORMAT CHECKS (made-up layout lines, not real weather; these never reach a page)
 const u = N.ugc(['NYZ069>075-078>081-', '176>179-021900-']);
 ok(u && u.zones.has('NYZ079') && u.zones.has('NYZ177') && !u.zones.has('NYZ076') && u.used === 2, 'zone line that wraps: ranges are read');
