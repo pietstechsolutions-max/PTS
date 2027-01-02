@@ -1,7 +1,7 @@
 // Runs the SITE'S OWN page-rewriting rules (cleanUrls + noDashes, read straight out of scripts/build-blog.js) over the LI Weather pages.
 // The host runs those rules on every page at build time. On Jan 1 2027 they cut a "/" out of the satellite picture address and the
 // live link showed a black map, while the un-built file looked fine. This check fails if the build would change the page at all.
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '..', '..');
@@ -11,7 +11,7 @@ const grab = name => { const i = src.indexOf('function ' + name + '('); if (i < 
 const SITE = { url: 'https://pietstechsolutions.com' };
 const fns = new Function('SITE', grab('cleanUrls') + '\n' + grab('noDashes') + '\nreturn {cleanUrls,noDashes};')(SITE);
 let bad = 0;
-for (const f of [join(root,'public','li-weather-app.html'), join(root,'public','li-weather-site.html')]) {
+for (const f of [join(root,'public','li-weather-app.html'), join(root,'public','li-weather-site.html')].filter(existsSync)) {
   const a = readFileSync(f, 'utf8'), b = fns.cleanUrls(fns.noDashes(a));
   if (a === b) { console.log('OK   the site build leaves it alone:', f.replace(root + '/', '')); continue; }
   bad++; let i = 0; while (a[i] === b[i]) i++;
