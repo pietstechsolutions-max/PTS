@@ -43,16 +43,24 @@ A TV weather wall you can touch: the real island fills the screen, live weather 
 ## The app's Radar screen and the map's live layers (added Jan 2 2027, 12:20 AM, same chat)
 - The Radar tab is the live map itself, full screen inside the phone, and it can be moved (`body.radarview`; lw.js `LW.radarScreen`). The Weather screen's map stays a picture.
   It opens on the whole island. Two buttons: whole island, my town. A town picked in the top bar flies there.
-- Eight layers, one tap each, in a two-row glass panel (all eight visible, nothing to scroll): Radar, Alerts, Temps, Satellite / Cameras, Radio, Plates, Reports.
+- Seven layers, one tap each, in a two-row glass panel (all visible, nothing to scroll): Radar, Alerts, Temps, Cameras / Radio, Plates, Reports. A last row with fewer buttons is stretched to the full width.
   It opens with Radar, Alerts, Temps and Cameras on. The choice is kept in `layApp` (the website keeps its own in `lay3`).
-- Bottom, above the tabs: the key ("On the map", folds, starts folded on short phones), Listen live, then the radar bar (the one bar is MOVED between the Weather screen's map window and here).
+- Bottom, above the tabs: the key ("On the map"; it starts FOLDED so the map comes first, one tap opens it, it stays the way it was left), Listen live, then the radar bar (the one bar is MOVED between the Weather screen's map window and here). The bar's steps can be dragged to look back over the last hour.
+- The (i) button opens "Where this comes from": every source and the credit lines that must stay.
+- An opened sheet (camera, story, warning) covers the phone cleanly: the top bar, the tabs and the map controls step back while it is open. In the app's camera window the name sits above the video with the close button beside it (the button must never cover the camera's own time stamp), and "Radio here" has a Listen button.
 - A tap on a warning area or a storm report shows a card above the radar bar (app) or a box on the map (website) with what it is, then "Read all of it" / "Read the story" in the same reader as News.
 - Three new live layers (public/li-weather/layers.js), on the website map too:
   - Warnings: every active Weather Service alert for the 18 Long Island land and water zones, drawn over the zone shapes the Weather Service publishes, in its own colors. On by default.
+    "Active" includes alerts that have not started yet: those say "from Sat 11 AM to Sun 6 AM", are drawn lighter with a DASHED edge, and the key says what the dashed edge means. Never "until" alone for one that has not started.
   - Storm reports: the spots from the News list's Local Storm Reports (last 7 days). Off by default.
-  - Satellite: the newest GOES-East "GeoColor" picture from NASA GIBS, asked for by its exact time (the page steps back 10 minutes at a time until one exists). Off by default.
-    It is as sharp as that satellite sees. At night its lights are a fixed night map and only the clouds are live: the page says so.
-- Cameras show as single dots from the whole-island view in. Counts only when zoomed far out.
+  - Satellite: the newest GOES-East "GeoColor" picture from NASA GIBS, asked for by its exact time (the page steps back 10 minutes at a time until one exists).
+    BUILT BUT HELD BACK: `satellite: false` in client.js hides its button. At night the picture is dark and blocky (the blind reviewer failed it, Jan 2). Look at it in daylight before switching it on.
+- The radar picture is cleaned before it goes on the map (lw.js `radarFrame`): NOAA's faintest class (grey-lavender) is left out, the next one (blue) fades in, everything stronger is untouched, and cell edges are softened.
+  Why: on a quiet night that class lay on the wide map like a lavender fog of hard squares. What strength that class is in dBZ: NOT CONFIRMED (the classes were read off the picture's own colors).
+  The picture is asked for wider than the map's own limits, so its straight edge is never in view.
+- Cameras show as single dots from the whole-island view in. Counts only when zoomed far out. The red "near your town" dots show from closer in. Plate reader counts draw above camera dots.
+  Matt's pick, still open: single dots (now) or count bubbles at the whole-island view. Two blind reviewers disagreed (one failed temperature tags sitting on count bubbles, one wanted bubbles you can hit with a thumb).
+- The key: one mark and one row per thing. Storm reports have their own orange target mark; each radio area is named by its color.
 - With `radio: false` in client.js the Radio layer button and Listen live are not offered at all.
 - NOT built: road closures. New York 511's closure feed is 22 MB for the whole state; it needs a small server step that trims it to Long Island.
 
@@ -122,6 +130,10 @@ A TV weather wall you can touch: the real island fills the screen, live weather 
 - tools/li-weather/test_news.mjs + fixtures: the reader checked against real bulletins saved on Jan 1 2027. Run it before every push.
 - tools/li-weather/check_build.mjs: proves the site build leaves the pages alone. Run it before every push.
 - Never end a web address with "/" before a quote inside the .html files (the site build cuts it).
+
+## Review history: the Radar screen (Jan 2 2027)
+- Blind review 1 (12:34 AM), real-link pictures, Islandwide's radar page as the bar: "fix", 8 items. Beats the bar: pass overall. Fixed the same night: the lavender radar film, the key, the camera window, sheets that half-covered the screen, alert start times, a sources note, the key folded. Held back: the satellite layer. Not done: rain, mix and snow radar colors; count bubbles for cameras (Matt's pick).
+- What the bar does better (reviewer 1): rain, mix and snow color key; a street map with road numbers and town names; step and drag radar controls (drag is now built); store apps.
 
 ## Review history (Jan 1 2027)
 - Blind review 1 (9:27 PM): fix, 8 items. Blind review 2 (10:12 PM): fix, 8 items; it judged the first and last screens stronger than Islandwide's. Two passes is the limit.
