@@ -40,6 +40,22 @@ A TV weather wall you can touch: the real island fills the screen, live weather 
 - "Make the Facebook post" is the page owner's tool (`ownerTools` in client.js). It shows to everyone only on the private preview.
 - Never make up a story, a quote or a number to fill the list.
 
+## The app's Radar screen and the map's live layers (added Jan 2 2027, 12:20 AM, same chat)
+- The Radar tab is the live map itself, full screen inside the phone, and it can be moved (`body.radarview`; lw.js `LW.radarScreen`). The Weather screen's map stays a picture.
+  It opens on the whole island. Two buttons: whole island, my town. A town picked in the top bar flies there.
+- Eight layers, one tap each, in a two-row glass panel (all eight visible, nothing to scroll): Radar, Alerts, Temps, Satellite / Cameras, Radio, Plates, Reports.
+  It opens with Radar, Alerts, Temps and Cameras on. The choice is kept in `layApp` (the website keeps its own in `lay3`).
+- Bottom, above the tabs: the key ("On the map", folds, starts folded on short phones), Listen live, then the radar bar (the one bar is MOVED between the Weather screen's map window and here).
+- A tap on a warning area or a storm report shows a card above the radar bar (app) or a box on the map (website) with what it is, then "Read all of it" / "Read the story" in the same reader as News.
+- Three new live layers (public/li-weather/layers.js), on the website map too:
+  - Warnings: every active Weather Service alert for the 18 Long Island land and water zones, drawn over the zone shapes the Weather Service publishes, in its own colors. On by default.
+  - Storm reports: the spots from the News list's Local Storm Reports (last 7 days). Off by default.
+  - Satellite: the newest GOES-East "GeoColor" picture from NASA GIBS, asked for by its exact time (the page steps back 10 minutes at a time until one exists). Off by default.
+    It is as sharp as that satellite sees. At night its lights are a fixed night map and only the clouds are live: the page says so.
+- Cameras show as single dots from the whole-island view in. Counts only when zoomed far out.
+- With `radio: false` in client.js the Radio layer button and Listen live are not offered at all.
+- NOT built: road closures. New York 511's closure feed is 22 MB for the whole state; it needs a small server step that trims it to Long Island.
+
 ## Background (always real, never drawn)
 - Land, whole-island view: one evenly toned satellite picture (Sentinel-2 cloudless 2016 by EOX, CC BY 4.0). No state seams.
   Paint: saturation 0.7, contrast -0.3 (lifts the dark picture). From zoom 9.5 to 10.2 the sharper USGS aerials fade in, so town zoom is razor sharp.
@@ -91,7 +107,7 @@ A TV weather wall you can touch: the real island fills the screen, live weather 
 
 ## Live data rules
 - No sample data, not even labeled. If a source does not answer, the page says so in plain words.
-- Sources: api.weather.gov (forecast, hourly, alerts, airport readings), opengeo.ncep.noaa.gov (radar), NY 511 (road cameras),
+- Sources: api.weather.gov (forecast, hourly, alerts and the zone shapes, airport readings), gibs.earthdata.nasa.gov (the GOES-East satellite picture), opengeo.ncep.noaa.gov (radar), NY 511 (road cameras),
   basemap.nationalmap.gov (USGS), tiles.openfreemap.org (OpenStreetMap), nominatim.openstreetmap.org (finding a typed town; photon.komoot.io refused this site), NOAA tides.
 - NOT CONFIRMED for a public client launch: NY 511's terms inside a client app; the radio owner's OK (suffolkscanner.com). OpenStreetMap's town search is for light use only: ship a built-in town list before launch.
 - NOT CONFIRMED for a public client launch, added Jan 1 9:50 PM: the satellite picture and the sea depth tiles are loaded straight from EOX's and Amazon's public servers. EOX's free server is "best effort"; the 2016 picture itself is CC BY 4.0 (free to copy with credit). Before launch: copy the Long Island tiles into Matt's own hosting, and read both terms pages (s2maps.eu and the AWS "Terrain Tiles" open data page).
@@ -100,6 +116,7 @@ A TV weather wall you can touch: the real island fills the screen, live weather 
 - public/li-weather-site.html, public/li-weather-app.html: the two pages (plain HTML, no build step).
 - public/li-weather/lw.css, lw.js: the look and the live logic, shared by both pages. client.js: every client setting (one master, many copies).
 - public/li-weather/radio.js: the scanner engine, copied from Area Watch. Never edit Area Watch itself.
+- public/li-weather/layers.js: the warnings, storm reports and satellite layers, the tap card, the key, and the Radar screen's own buttons.
 - public/li-weather/newsfmt.js: turns a Weather Service bulletin into a story (shared by the pages and the server). news.js: the News list, the story reader and the Facebook post tool.
 - api/li-news.js (the list), api/li-story.js (one page per story), api/li-share.js (the share picture), api/_liw (what they share, the fonts, the island picture). vercel.json holds their two addresses.
 - tools/li-weather/test_news.mjs + fixtures: the reader checked against real bulletins saved on Jan 1 2027. Run it before every push.
@@ -120,6 +137,12 @@ A TV weather wall you can touch: the real island fills the screen, live weather 
 - On a phone the page is one column: a glass block there must stretch. `align-self:start` let one wide table widen the whole page.
 - `[hidden]` must win over buttons that set their own display (one rule at the top of the News styles).
 - Never give a block the id that a menu link points at (`#news`): the browser jumps to it on its own.
+- The map's own land picture is the layer named `sat`. The live weather satellite layer is `goes`. A second `sat` would hide the land.
+- NEVER run `npm run build` inside the repo folder: it rewrites 59 tracked files in public/. Run only tools/li-weather/check_build.mjs.
+- A map box must not use the map engine's close-on-click: the old close fires right after a new box opens on the second click. layers.js closes it itself.
+- Opening the very same address again does not reload the page: add `?v=2` to see a new build, and check that the running page has it.
+- A white "clouds" layer made from the infrared satellite picture was tried and dropped: on a cold clear night the ground reads as cloud (Jan 1, 11:55 PM: clear-sky stations read 147 to 175 on the grey scale, cloudy ones 155 to 191).
+- A test in Matt's browser changes HIS saved towns and layer choices. Put them back (remove the added town, remove `liw2_layApp`).
 - The preview opens only for a signed-in Vercel user. Making a public copy of the pages to get around that is not allowed. Ask Matt to sign in, or mark the real link NOT CHECKED.
 
 ## Anti "vibe coded" checks used (researched Jan 1 2027)
