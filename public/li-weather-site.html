@@ -6,7 +6,7 @@
 <title>Long Island Weather &amp; Storm Center</title>
 <meta name="description" content="Live Long Island weather by town: radar, hour by hour, the 7 day forecast, live road cameras and the local scanner.">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#0e4a66">
+<meta name="theme-color" content="#15708a">
 <!-- client page: the Piets form helper /assets/js/fieldhq-intake.js is not loaded here -->
 <link rel="icon" href="/li-weather/icon.svg" type="image/svg+xml">
 <link rel="preload" href="/li-weather/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
@@ -81,9 +81,9 @@
     <div class="layers glass pill" role="group" aria-label="Map layers">
       <button type="button" data-layer="radar" aria-pressed="true">Radar</button>
       <button type="button" data-layer="temps" aria-pressed="true" style="--lc:#9fd8ff">Temps</button>
-      <button type="button" data-layer="cams" aria-pressed="true" style="--lc:#ffffff">Cameras</button>
-      <button type="button" data-layer="areas" aria-pressed="false" style="--lc:#7fd4ff">Radio areas</button>
-      <button type="button" data-layer="readers" aria-pressed="false" style="--lc:#ffd95a">Plate readers</button>
+      <button type="button" data-layer="cams" aria-pressed="true" style="--lc:#ffffff"><span class="l">Cameras</span><span class="s">Cams</span></button>
+      <button type="button" data-layer="areas" aria-pressed="false" style="--lc:#7fd4ff"><span class="l">Radio areas</span><span class="s">Radio</span></button>
+      <button type="button" data-layer="readers" aria-pressed="false" style="--lc:#ffd95a"><span class="l">Plate readers</span><span class="s">Plates</span></button>
     </div>
     <div class="zoom glass" role="group" aria-label="Zoom">
       <button type="button" id="zin" aria-label="Zoom in"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg></button>
@@ -93,10 +93,11 @@
       <button class="pp" type="button" id="rplay" aria-label="Pause the radar"><svg viewBox="0 0 12 12" fill="currentColor"><rect x="1.5" y="1" width="3.2" height="10" rx="1"/><rect x="7.3" y="1" width="3.2" height="10" rx="1"/></svg></button>
       <b>Radar</b><time id="rtime">loading</time>
       <span class="ticks" id="ticks" aria-hidden="true"></span>
+      <span class="key" role="img" aria-label="Radar colors run from light to heavy"><i>Light</i><u></u><i>Heavy</i></span>
     </div>
     <div class="credit">
-      <a class="piets" href="tel:+16318715957" aria-label="Built by Piets Technology Solutions, 631 871 5957">Built by Piets Technology Solutions<span class="ph">&nbsp;&middot; 631-871-5957</span></a>
-      <span class="attr">Map: USGS, OpenStreetMap, OpenFreeMap. Radar: NOAA.</span>
+      <a class="piets" href="tel:+16318715957" aria-label="Built by Piets Technology Solutions, 631 871 5957"><span class="bb">Built by</span>Piets Technology Solutions<span class="ph">&middot; 631-871-5957</span></a>
+      <span class="attr">Pictures: Sentinel-2 (EOX), USGS. Sea depth: NOAA and USGS surveys. Map: OpenStreetMap. Radar: NOAA.</span>
     </div>
   </div>
 
@@ -124,11 +125,13 @@
       <li><a href="#marine" data-act="marine">Marine</a></li>
       <li><a href="#news" data-act="news">News</a></li>
       <li><a href="/li-weather-app">Get the app</a></li>
+      <li><a data-social="facebook" href="#news" target="_blank" rel="noopener">Facebook</a></li>
+      <li><a data-social="youtube" href="#news" target="_blank" rel="noopener">YouTube</a></li>
     </ul>
   </div>
   <div>
     <h3>Where the numbers come from</h3>
-    <p class="src">National Weather Service forecasts, alerts and airport readings. NOAA radar. New York State 511 road cameras. USGS aerial pictures. OpenStreetMap.</p>
+    <p class="src">National Weather Service forecasts, alerts and airport readings. NOAA radar. New York State 511 road cameras. Sentinel-2 satellite picture (EOX) and USGS aerial pictures. Sea depth from NOAA and USGS surveys. OpenStreetMap.</p>
   </div>
   <div class="legal">
     <span>Parts of this site were made with AI. Spot a mistake? Tell us so we can fix it.</span>
@@ -154,8 +157,9 @@
     <div class="ctx">
       <h2 id="camT">&nbsp;</h2>
       <div class="where" id="camW"></div>
-      <dl id="camD"></dl>
     </div>
+    <dl class="facts" id="camD"></dl>
+    <p class="by">Built by Piets Technology Solutions &middot; 631-871-5957</p>
   </div>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>

@@ -231,7 +231,7 @@ function drawWeather() {
   /* next 24 hours */
   const hb = $("#hours"); if (hb) { hb.replaceChildren(); H24.forEach((p, i) => { const d = el("div", "hr" + (i ? "" : " nowh")), ic = el("div", "ico"), v = pop(p); ic.innerHTML = icon(kindOf(p.shortForecast), p.isDaytime); d.title = p.shortForecast + (p.windSpeed ? ", wind " + p.windDirection + " " + p.windSpeed : "");
       const pb = el("i", "pb"), pu = el("u"); pu.style.width = v + "%"; pb.append(pu);
-      d.append(el("time", null, i ? tH(new Date(p.startTime)) : "Now"), ic, el("b", null, p.temperature + "\u00B0"), pb, el("small", v >= 25 ? "wet" : "", v >= 15 ? v + "%" : "")); hb.append(d); }); }
+      d.append(el("time", null, i ? tH(new Date(p.startTime)) : "Now"), ic, el("b", null, (i || tf == null ? p.temperature : Math.round(tf)) + "\u00B0"), pb, el("small", v >= 25 ? "wet" : "", v >= 15 ? v + "%" : "")); hb.append(d); }); }
   /* the week */
   const wb = $("#week"); if (wb && D.length) { wb.replaceChildren(); const days = []; let i = 0;
     if (!D[0].isDaytime) { days.push({ n: "Tonight", hi: null, lo: D[0].temperature, p: D[0], day: false }); i = 1; }
@@ -241,7 +241,7 @@ function drawWeather() {
       if (d.hi != null) hl.append(el("b", null, d.hi + "\u00B0")); if (d.lo != null) hl.append(el(d.hi == null ? "b" : "i", null, d.lo + "\u00B0"));
       const lo = d.lo == null ? d.hi : d.lo, hi = d.hi == null ? d.lo : d.hi; u.style.left = ((lo - mn) / sp * 100) + "%"; u.style.right = Math.min(94, (mxx - hi) / sp * 100) + "%"; u.style.minWidth = "6px"; u.style.background = `linear-gradient(90deg,${tcol(lo)},${tcol(hi)})`; rg.append(u);
       c.append(el("div", "dn", d.n), ic, hl, rg, el("div", "sf", sentence(d.p.shortForecast)), el("div", "pp" + (v >= 30 ? " wet" : ""), v >= 15 ? v + "%" : "\u00A0")); wb.append(c); }); }
-  const up = W.pt && D.length ? "National Weather Service" : ""; setT("fcStamp", up ? "National Weather Service forecast, checked " + tHM(new Date(W.at)) : "\u00A0");
+  const up = W.pt && D.length ? "National Weather Service" : ""; setT("fcStamp", up ? "National Weather Service \u00B7 " + tHM(new Date(W.at)) : "\u00A0"); const fs = $("#fcStamp"); if (fs && up) fs.title = "Forecast from the National Weather Service, checked " + tHM(new Date(W.at));
   document.body.classList.add("ready");
   drawPins(); declutter();
 }
@@ -267,7 +267,7 @@ function drawCams() {
   l.forEach(x => { const c = x.c, b = el("button", "cam"), pic = el("span", "pic"), im = el("img"), pl = el("span", "pl"); b.type = "button"; im.alt = ""; im.decoding = "async"; im.referrerPolicy = "no-referrer"; im.onerror = () => { im.remove(); };
     im.src = minuteStamp(c.p || c.u); pl.innerHTML = '<svg viewBox="0 0 12 12" fill="#fff"><path d="M2.5 1.2v9.6L10.5 6z"/></svg>'; pic.append(im, pl);
     b.append(pic, el("b", null, c.n), el("small", null, (x.a < 0.15 ? "Right in " : x.a.toFixed(1) + " mi from ") + cur().name)); b.setAttribute("aria-label", "Watch live: " + c.n); b.onclick = () => openCam(c.id); box.append(b); });
-  if (map && map.getLayer("camnear")) map.setFilter("camnear", ["in", ["get", "id"], ["literal", l.map(x => x.c.id)]]);
+  if (map && map.getSource("camnear")) map.getSource("camnear").setData(fc(l.map(x => ({ type: "Feature", geometry: { type: "Point", coordinates: [x.c.lon, x.c.lat] }, properties: { id: x.c.id, n: x.c.n } }))));
 }
 let vid = null, hls = null, stillT = 0;
 function stopCam() { clearInterval(stillT); try { if (hls) { hls.destroy(); hls = null; } if (vid) { vid.pause(); vid.removeAttribute("src"); vid.load(); } } catch (e) {} vid = null; }
@@ -287,10 +287,14 @@ function openCam(id) {
     if (v.canPlayType("application/vnd.apple.mpegurl")) { let moved = false; v.addEventListener("timeupdate", () => { moved = true; }, { once: true }); v.addEventListener("error", () => { if (vid === v && !moved) viaHls(); }, { once: true }); setTimeout(() => { if (vid === v && !moved && !hls) viaHls(); }, 7000); v.src = c.u; v.play().catch(() => {}); }
     else viaHls(); }
   /* where it is: the aerial picture around the camera */
-  const wbox = $("#camW"); wbox.replaceChildren(); const z = 15, n = 2 ** z, xt = (c.lon + 180) / 360 * n, yt = (1 - Math.asinh(Math.tan(c.lat * Math.PI / 180)) / Math.PI) / 2 * n, x0 = Math.floor(xt) - 1, y0 = Math.floor(yt) - 1, tiles = el("div", "tiles");
-  for (let yy = 0; yy < 3; yy++) for (let xx = 0; xx < 3; xx++) { const im = el("img"); im.alt = ""; im.src = `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y0 + yy}/${x0 + xx}`; tiles.append(im); }
-  tiles.style.transform = `translate(${-(xt - x0) * 256}px,${-(yt - y0) * 256}px)`; wbox.append(tiles, el("div", "pin"), el("small", null, "Aerial picture: USGS"));
-  const dl = $("#camD"); dl.replaceChildren(); const row = (k, v) => { if (v) dl.append(el("dt", null, k), el("dd", null, v)); };
+  const wbox = $("#camW"); wbox.replaceChildren();
+  { const cv = el("canvas"), dpr = Math.min(2, window.devicePixelRatio || 1), bw = Math.max(240, wbox.clientWidth || 330), bh = Math.max(150, wbox.clientHeight || 206), z = 16, n = 2 ** z, ts = 128 * dpr;
+    cv.width = Math.round(bw * dpr); cv.height = Math.round(bh * dpr); const g = cv.getContext("2d"), xt = (c.lon + 180) / 360 * n, yt = (1 - Math.asinh(Math.tan(c.lat * Math.PI / 180)) / Math.PI) / 2 * n, hx = cv.width / 2 / ts, hy = cv.height / 2 / ts;
+    for (let ty = Math.floor(yt - hy); ty <= Math.floor(yt + hy); ty++) for (let tx = Math.floor(xt - hx); tx <= Math.floor(xt + hx); tx++) { const im = new Image(); im.referrerPolicy = "no-referrer";
+      im.onload = () => { const x0 = Math.round(cv.width / 2 + (tx - xt) * ts), y0 = Math.round(cv.height / 2 + (ty - yt) * ts), x1 = Math.round(cv.width / 2 + (tx + 1 - xt) * ts), y1 = Math.round(cv.height / 2 + (ty + 1 - yt) * ts); g.drawImage(im, x0, y0, x1 - x0, y1 - y0); };
+      im.src = `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${ty}/${tx}`; }
+    wbox.append(cv, el("div", "pin"), el("small", null, "Aerial picture: USGS")); }
+  const dl = $("#camD"); dl.replaceChildren(); const row = (k, v) => { if (v) { const d = el("div"); d.append(el("dt", null, k), el("dd", null, v)); dl.append(d); } };
   row("Road", c.rt); row("How far", d < 0.15 ? "Right in " + t.name : d.toFixed(1) + " miles from " + t.name); row("Run by", /NYSDOT/i.test(c.o) ? "New York State DOT" : c.o);
   if (typeof Radio !== "undefined") { const near = KNOWN.map(k => ({ k, d: miles(k.lat, k.lon, c.lat, c.lon) })).sort((a, b) => a.d - b.d)[0]; if (near && near.d < 5) { const g = Radio.towns[near.k.name.toLowerCase()]; row("Radio here", (Radio.zoneOf[g[2][0]] || {}).n + " (" + near.k.name + ")"); } }
 }
@@ -314,20 +318,28 @@ function initRadio() {
 
 /* ---------- the map: real aerial land, clean water, live layers. No flying camera. It appears in one fade. ---------- */
 let map = null, mapOK = false, userMoved = false;
-const OCEAN = "#0e4a66", LI = [[-73.74, 40.56], [-71.86, 41.16]];
+const OCEAN = "#2a8c9b", LI = [[-73.74, 40.56], [-71.86, 41.16]];
+/* the sea is colored by its real depth (open elevation data built from NOAA and USGS surveys): bright in the bays, deeper offshore. Land (above 0) stays clear. */
+const DEPTH = ["interpolate", ["linear"], ["elevation"], -4000, "#07303f", -300, "#0a3f52", -80, "#0f5670", -40, "#15708a", -18, "#1f8a9c", -7, "#37a6ab", -2.5, "#5cc0b8", -0.6, "rgba(120,214,200,0.92)", 0, "rgba(120,214,200,0)", 9000, "rgba(0,0,0,0)"];
 const styleSpec = () => ({ version: 8, glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
-  sources: { omt: { type: "vector", url: "https://tiles.openfreemap.org/planet" }, air: { type: "raster", tiles: ["https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}"], tileSize: 256, maxzoom: 16 } },
+  sources: { omt: { type: "vector", url: "https://tiles.openfreemap.org/planet" },
+    /* one evenly toned satellite picture for the whole-island view (Sentinel-2 cloudless 2016, EOX, CC BY 4.0); the sharper USGS aerials take over when you zoom in */
+    sat: { type: "raster", tiles: ["https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg"], tileSize: 256, maxzoom: 13 },
+    air: { type: "raster", tiles: ["https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}"], tileSize: 256, maxzoom: 16 },
+    dem: { type: "raster-dem", tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding: "terrarium", tileSize: 256, maxzoom: 12 } },
   layers: [
     { id: "land", type: "background", paint: { "background-color": "#31503f" } },
-    { id: "air", type: "raster", source: "air", paint: { "raster-saturation": 0.42, "raster-contrast": 0.2, "raster-brightness-min": 0.1, "raster-brightness-max": 1, "raster-fade-duration": 260 } },
+    { id: "sat", type: "raster", source: "sat", maxzoom: 12.6, paint: { "raster-saturation": 0.36, "raster-contrast": 0.08, "raster-brightness-min": 0.13, "raster-brightness-max": 1, "raster-fade-duration": 260 } },
+    { id: "air", type: "raster", source: "air", minzoom: 11.2, paint: { "raster-saturation": 0.42, "raster-contrast": 0.2, "raster-brightness-min": 0.1, "raster-brightness-max": 1, "raster-fade-duration": 260, "raster-opacity": ["interpolate", ["linear"], ["zoom"], 11.2, 0, 12, 1] } },
     { id: "water", type: "fill", source: "omt", "source-layer": "water", paint: { "fill-color": OCEAN } },
+    { id: "depth", type: "color-relief", source: "dem", paint: { "color-relief-color": DEPTH, "color-relief-opacity": 1 } },
     { id: "roads", type: "line", source: "omt", "source-layer": "transportation", filter: ["any", ["match", ["get", "class"], ["motorway", "trunk"], true, false], ["all", [">=", ["zoom"], 10.6], ["==", ["get", "class"], "primary"]], ["all", [">=", ["zoom"], 12.5], ["match", ["get", "class"], ["secondary", "tertiary"], true, false]]], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "rgba(255,255,255,.34)", "line-width": ["interpolate", ["linear"], ["zoom"], 7, 0.25, 10, 0.8, 13, 2, 16, 5] } },
-    { id: "wname", type: "symbol", source: "omt", "source-layer": "water_name", layout: { "text-field": ["coalesce", ["get", "name_en"], ["get", "name"]], "text-font": ["Noto Sans Italic"], "text-size": ["interpolate", ["linear"], ["zoom"], 7, 11, 12, 15], "text-letter-spacing": 0.14, "text-max-width": 7 }, paint: { "text-color": "rgba(198,234,247,.74)", "text-halo-color": "rgba(5,34,50,.55)", "text-halo-width": 1 } },
+    { id: "wname", type: "symbol", source: "omt", "source-layer": "water_name", layout: { "text-field": ["coalesce", ["get", "name_en"], ["get", "name"]], "text-font": ["Noto Sans Italic"], "text-size": ["interpolate", ["linear"], ["zoom"], 7, 11, 12, 15], "text-letter-spacing": 0.14, "text-max-width": 7 }, paint: { "text-color": "rgba(240,252,252,.86)", "text-halo-color": "rgba(5,44,56,.6)", "text-halo-width": 1 } },
     { id: "place", type: "symbol", source: "omt", "source-layer": "place", filter: ["any", ["==", ["get", "class"], "city"], ["all", [">=", ["zoom"], 9.5], ["==", ["get", "class"], "town"]], ["all", [">=", ["zoom"], 10.8], ["==", ["get", "class"], "village"]], ["all", [">=", ["zoom"], 12], ["match", ["get", "class"], ["hamlet", "suburb"], true, false]]], layout: { "text-field": ["coalesce", ["get", "name_en"], ["get", "name"]], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 7, 10.5, 11, 13.5, 14, 17], "text-transform": "uppercase", "text-letter-spacing": 0.07, "text-max-width": 8, "text-padding": 14, "symbol-sort-key": ["get", "rank"] }, paint: { "text-color": "rgba(255,255,255,.93)", "text-halo-color": "rgba(3,18,27,.8)", "text-halo-width": 1.4 } }
   ] });
 function pads() {
   const vw = innerWidth, vh = innerHeight, box = $("#map").getBoundingClientRect(); let p;
-  if (PAGE === "app") p = { top: 128, left: 16, right: 16, bottom: Math.max(60, Math.round(box.height - 268)) };
+  if (PAGE === "app") { const f = $(".phone").getBoundingClientRect(), tb = $(".top").getBoundingClientRect(), w = $(".mapwin"), wh = w ? w.offsetHeight : 322; return { top: Math.max(40, Math.round(tb.bottom) - 4), left: Math.round(f.left) + 18, right: Math.round(vw - f.right) + 18, bottom: Math.max(40, Math.round(vh - (f.top + wh)) + 48) }; }
   else if (document.body.classList.contains("explore")) p = { top: 130, left: 44, right: 44, bottom: 110 };
   else if (vw < 900) p = { top: 124, left: 12, right: 12, bottom: Math.round(vh * 0.56) };
   else { const c = $(".col").getBoundingClientRect(), d = $(".deck").getBoundingClientRect(); p = { top: 112, left: Math.max(20, Math.round(c.right) - 34), right: 26, bottom: Math.max(40, Math.round(vh - d.top) + 26) }; }
@@ -356,12 +368,18 @@ const LAY = PAGE === "app" ? { radar: true, temps: true, cams: false, areas: fal
 function addLiveLayers() {
   map.addSource("areas", { type: "geojson", data: fc(typeof Radio === "undefined" ? [] : Object.entries(Radio.towns).map(([k, v]) => ({ type: "Feature", geometry: { type: "Polygon", coordinates: [ringPoly(v[0], v[1], 2.5)] }, properties: { n: title(k), c: ZONE[v[2][0]] || "#fff", z: (Radio.zoneOf[v[2][0]] || {}).n || "" } }))) });
   map.addLayer({ id: "areas", type: "fill", source: "areas", layout: { visibility: "none" }, paint: { "fill-color": ["get", "c"], "fill-opacity": 0.26 } });
-  map.addLayer({ id: "areasl", type: "line", source: "areas", layout: { visibility: "none" }, paint: { "line-color": ["get", "c"], "line-width": 1.6, "line-opacity": 0.95 } });
-  map.addSource("readers", { type: "geojson", data: fc([]) });
-  map.addLayer({ id: "readers", type: "circle", source: "readers", layout: { visibility: "none" }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 1.5, 12, 4.2, 15, 7], "circle-color": "rgba(7,22,31,.8)", "circle-stroke-color": "#ffd95a", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 8, 0.9, 12, 1.6] } });
-  map.addSource("cams", { type: "geojson", data: fc([]) });
-  map.addLayer({ id: "cams", type: "circle", source: "cams", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 1.7, 11, 3.4, 14, 6.5], "circle-color": "#fff", "circle-stroke-color": "rgba(4,20,30,.85)", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 12, 1.4], "circle-opacity": 0.95 } });
-  map.addLayer({ id: "camnear", type: "circle", source: "cams", filter: ["in", ["get", "id"], ["literal", []]], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 4.2, 12, 7, 15, 10], "circle-color": "#ff4b4e", "circle-stroke-color": "#fff", "circle-stroke-width": 1.8 } });
+  map.addLayer({ id: "areasl", type: "line", source: "areas", layout: { visibility: "none" }, paint: { "line-color": ["get", "c"], "line-width": 1.8, "line-opacity": 0.95 } });
+  map.addLayer({ id: "areasn", type: "symbol", source: "areas", minzoom: 9.7, layout: { visibility: "none", "text-field": ["get", "n"], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 9.7, 10.5, 12, 13.5], "text-max-width": 7, "text-padding": 4 }, paint: { "text-color": "#fff", "text-halo-color": "rgba(3,26,33,.9)", "text-halo-width": 1.6 } });
+  map.addSource("readers", { type: "geojson", data: fc([]), cluster: true, clusterMaxZoom: 10, clusterRadius: 38 });
+  map.addLayer({ id: "readersc", type: "circle", source: "readers", filter: ["has", "point_count"], layout: { visibility: "none" }, paint: { "circle-radius": ["step", ["get", "point_count"], 11, 10, 14, 40, 18], "circle-color": "rgba(6,30,36,.86)", "circle-stroke-color": "#ffd95a", "circle-stroke-width": 2 } });
+  map.addLayer({ id: "readersn", type: "symbol", source: "readers", filter: ["has", "point_count"], layout: { visibility: "none", "text-field": ["get", "point_count_abbreviated"], "text-font": ["Noto Sans Bold"], "text-size": 11.5, "text-allow-overlap": true }, paint: { "text-color": "#ffe98f" } });
+  map.addLayer({ id: "readers", type: "circle", source: "readers", filter: ["!", ["has", "point_count"]], layout: { visibility: "none" }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 1.5, 12, 4.2, 15, 7], "circle-color": "rgba(7,22,31,.8)", "circle-stroke-color": "#ffd95a", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 8, 0.9, 12, 1.6] } });
+  map.addSource("cams", { type: "geojson", data: fc([]), cluster: true, clusterMaxZoom: 8, clusterRadius: 34 });
+  map.addSource("camnear", { type: "geojson", data: fc([]) });
+  map.addLayer({ id: "camsc", type: "circle", source: "cams", filter: ["has", "point_count"], paint: { "circle-radius": ["step", ["get", "point_count"], 11, 10, 14, 40, 18], "circle-color": "rgba(255,255,255,.95)", "circle-stroke-color": "rgba(4,30,38,.85)", "circle-stroke-width": 1.5 } });
+  map.addLayer({ id: "camsn", type: "symbol", source: "cams", filter: ["has", "point_count"], layout: { "text-field": ["get", "point_count_abbreviated"], "text-font": ["Noto Sans Bold"], "text-size": 11.5, "text-allow-overlap": true }, paint: { "text-color": "#06303a" } });
+  map.addLayer({ id: "cams", type: "circle", source: "cams", filter: ["!", ["has", "point_count"]], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 1.7, 11, 3.4, 14, 6.5], "circle-color": "#fff", "circle-stroke-color": "rgba(4,20,30,.85)", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 12, 1.4], "circle-opacity": 0.95 } });
+  map.addLayer({ id: "camnear", type: "circle", source: "camnear", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 4.2, 12, 7, 15, 10], "circle-color": "#ff4b4e", "circle-stroke-color": "#fff", "circle-stroke-width": 1.8 } });
   map.addImage("bxc", { width: 70, height: 48, data: new Uint8Array(70 * 48 * 4) }); map.addImage("bxp", { width: 104, height: 58, data: new Uint8Array(104 * 58 * 4) });
   map.addSource("bxc", { type: "geojson", data: fc([]) }); map.addSource("bxp", { type: "geojson", data: fc([]) });
   map.addLayer({ id: "bxc", type: "symbol", source: "bxc", layout: { "icon-image": "bxc", "icon-anchor": "bottom", "icon-allow-overlap": true } });
@@ -375,16 +393,29 @@ function addLiveLayers() {
   map.on("mouseleave", "areas", () => { map.getCanvas().style.cursor = ""; tip.remove(); });
   map.on("mousemove", "readers", e => { map.getCanvas().style.cursor = "default"; tip.setLngLat(e.lngLat).setText("Plate reader camera (public map data). These have no public live video.").addTo(map); });
   map.on("mouseleave", "readers", () => tip.remove());
+  ["camsc", "readersc"].forEach(id => { map.on("click", id, e => { const f = e.features && e.features[0]; if (!f) return; userMoved = true; map.easeTo({ center: f.geometry.coordinates, zoom: Math.min(13, map.getZoom() + 1.6), duration: 700 }); });
+    map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; }); map.on("mouseleave", id, () => { map.getCanvas().style.cursor = ""; }); });
   $$("[data-layer]").forEach(b => { const k = b.dataset.layer; b.setAttribute("aria-pressed", LAY[k] ? "true" : "false"); b.onclick = () => { LAY[k] = !LAY[k]; store.set("layers", LAY); b.setAttribute("aria-pressed", LAY[k] ? "true" : "false"); applyLayers(k); }; });
   applyLayers();
 }
 let readersLoaded = false;
 function applyLayers(changed) {
   if (!map || !map.getLayer("cams")) return; const vis = on => on ? "visible" : "none";
-  ["cams", "camnear"].forEach(i => map.setLayoutProperty(i, "visibility", vis(LAY.cams))); ["areas", "areasl"].forEach(i => map.setLayoutProperty(i, "visibility", vis(LAY.areas))); map.setLayoutProperty("readers", "visibility", vis(LAY.readers));
+  ["cams", "camsc", "camsn", "camnear"].forEach(i => map.setLayoutProperty(i, "visibility", vis(LAY.cams))); ["areas", "areasl", "areasn"].forEach(i => map.setLayoutProperty(i, "visibility", vis(LAY.areas))); ["readers", "readersc", "readersn"].forEach(i => map.setLayoutProperty(i, "visibility", vis(LAY.readers))); drawKey();
   $$(".tchip").forEach(e => e.classList.toggle("gone", !LAY.temps)); declutter(); showFrame(R.i);
   if (LAY.readers && !readersLoaded) { readersLoaded = true; J("/li-weather/readers.json", 864e5, 1).then(a => { map.getSource("readers").setData(fc(a.map(p => ({ type: "Feature", geometry: { type: "Point", coordinates: [p[1], p[0]] }, properties: {} })))); toast(a.length + " plate readers from the public map. Spots only: they have no public live video."); }).catch(() => { readersLoaded = false; toast("The plate reader list did not load. Try again."); }); }
-  if (changed === "areas" && LAY.areas) toast("Each color is one radio area. Click a circle to hear only that area.");
+  if (changed === "areas" && LAY.areas) { toast("Each color is one radio area. Click a circle to hear only that area.");
+    /* bring the radio areas up close so each one is big enough to click */
+    if (typeof Radio !== "undefined" && map.getZoom() < 10) { const v = Object.values(Radio.towns), lo = v.map(x => x[1]), la = v.map(x => x[0]); userMoved = true; try { map.fitBounds([[Math.min(...lo) - 0.05, Math.min(...la) - 0.04], [Math.max(...lo) + 0.05, Math.max(...la) + 0.04]], { padding: pads(), maxZoom: 11.4, duration: 900 }); } catch (e) {} } }
+}
+/* a small key for whatever is switched on */
+function drawKey() {
+  const st = $(".stage"); if (!st) return; let k = $("#lkey"); if (!k) { k = el("div", "lkey"); k.id = "lkey"; st.append(k); } k.replaceChildren();
+  const add = (c, t, ring) => { const r = el("span"), i = el("i"); i.style.setProperty("--kc", c); if (ring) i.className = "ring"; r.append(i, document.createTextNode(t)); k.append(r); };
+  if (LAY.cams) add("#fff", "Live road camera");
+  if (LAY.areas && typeof Radio !== "undefined") { const seen = {}; Object.values(Radio.towns).forEach(v => { const z = v[2][0]; if (!seen[z] && ZONE[z] && Radio.zoneOf[z]) { seen[z] = 1; add(ZONE[z], Radio.zoneOf[z].n); } }); }
+  if (LAY.readers) add("#ffd95a", "Plate reader (spot only)", true);
+  k.hidden = !(LAY.areas || LAY.readers);
 }
 function mapCams() { if (!map || !map.getSource("cams") || !RC.list.length) return; map.getSource("cams").setData(fc(RC.list.map(c => ({ type: "Feature", geometry: { type: "Point", coordinates: [c.lon, c.lat] }, properties: { id: c.id, n: c.n } })))); drawCams(); }
 let pins = [];
@@ -403,7 +434,7 @@ async function loadTemps() {
   if (chips.length < 6 && (loadTemps.tries = (loadTemps.tries || 0) + 1) <= 3) setTimeout(loadTemps, 15000); else if (chips.length >= 6) loadTemps.tries = 0;
 }
 function declutter() {
-  if (!map || !map.getSource) return; const ui = $$(".nav,.now,.deck,.layers,.zoom,.radar,.credit,.top,.nowtx,[data-page=site] .live").filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()), mb = $("#map").getBoundingClientRect(), taken = [];
+  if (!map || !map.getSource) return; const ui = $$(".nav,.now,.deck,.layers,.zoom,.radar,.credit,.lkey,.top,.appnow,.card,[data-page=app] .alert,[data-page=site] .live").filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()), mb = $("#map").getBoundingClientRect(), taken = [];
   const hit = (a, b, g) => a.left < b.right + g && a.right > b.left - g && a.top < b.bottom + g && a.bottom > b.top - g;
   const tp = towns.map(t => { const p = map.project([t.lon, t.lat]); return { left: mb.left + p.x - 46, right: mb.left + p.x + 46, top: mb.top + p.y - 34, bottom: mb.top + p.y + 12 }; });
   chips.forEach(c => { const p = map.project(c.o.c), w = Math.max(54, c.e.offsetWidth), h = Math.max(38, c.e.offsetHeight), r = { left: mb.left + p.x - w / 2, right: mb.left + p.x + w / 2, top: mb.top + p.y - h - 4, bottom: mb.top + p.y - 4 };
@@ -417,7 +448,7 @@ function declutter() {
 const R = { frames: [], i: 0, play: true, timer: 0, ok: {}, n: 10, built: false };
 const merc = (lon, lat) => [lon * 20037508.34 / 180, Math.log(Math.tan((90 + lat) * Math.PI / 360)) * 20037508.34 / Math.PI];
 const RB = { w: -76.4, s: 39.0, e: -69.6, n: 43.0 };
-const radarUrl = t => { const a = merc(RB.w, RB.s), b = merc(RB.e, RB.n), wpx = 1536, hpx = Math.round(wpx * (b[1] - a[1]) / (b[0] - a[0])); return "https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows?service=WMS&request=GetMap&version=1.1.1&layers=conus_bref_qcd&styles=&format=image/png&transparent=true&srs=EPSG:3857&width=" + wpx + "&height=" + hpx + "&time=" + encodeURIComponent(t) + "&bbox=" + [a[0], a[1], b[0], b[1]].map(v => v.toFixed(0)).join(","); };
+const radarUrl = t => { const a = merc(RB.w, RB.s), b = merc(RB.e, RB.n), wpx = 680, hpx = Math.round(wpx * (b[1] - a[1]) / (b[0] - a[0])); return "https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows?service=WMS&request=GetMap&version=1.1.1&layers=conus_bref_qcd&styles=&format=image/png&transparent=true&srs=EPSG:3857&width=" + wpx + "&height=" + hpx + "&time=" + encodeURIComponent(t) + "&bbox=" + [a[0], a[1], b[0], b[1]].map(v => v.toFixed(0)).join(","); };
 async function loadRadar() {
   if (!map) return;
   try { const r = await fetch("https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows?service=WMS&request=GetCapabilities&version=1.3.0"); if (!r.ok) throw 0; const m = (await r.text()).match(/<Dimension[^>]*time[^>]*>([^<]*)</i); if (!m) throw 0;
@@ -434,7 +465,7 @@ async function loadRadar() {
 }
 function showFrame(i) {
   if (!map || !R.frames.length) return; R.i = i; R.frames.forEach((t, k) => { if (map.getLayer("rad" + k)) map.setPaintProperty("rad" + k, "raster-opacity", LAY.radar && k === i ? 0.82 : 0); });
-  setT("rtime", LAY.radar ? tHM(new Date(R.frames[i])) : "off"); $$("#ticks i").forEach((e, k) => e.classList.toggle("on", LAY.radar && k === i));
+  setT("rtime", LAY.radar ? tHM(new Date(R.frames[i])) : "off"); $$("#ticks i").forEach((e, k) => e.classList.toggle("on", LAY.radar && k === i)); const rb = $("#radarBar"); if (rb) rb.classList.toggle("is-off", !LAY.radar);
 }
 
 /* ---------- when the towns change ---------- */
@@ -468,6 +499,8 @@ function initChrome() {
     else if (k === "marine") marineNow();
     else if (k === "news") { window.open(CLIENT.facebook, "_blank", "noopener"); } }));
   const bk = $("#back"); if (bk) bk.onclick = () => explore(false);
+  $$("[data-social]").forEach(a => { const u = CLIENT[a.dataset.social]; if (u) a.href = u; else a.closest("li") ? a.closest("li").remove() : a.remove(); });
+  const sc = $(".scroll"); if (sc) sc.addEventListener("scroll", () => { cancelAnimationFrame(declutter.raf); declutter.raf = requestAnimationFrame(declutter); }, { passive: true });
   const cx = $("#camX"), cm = $("#cam"); if (cx) cx.onclick = closeCam; if (cm) cm.addEventListener("click", e => { if (e.target === cm) closeCam(); });
   $$("[data-tab]").forEach(b => b.onclick = () => { const k = b.dataset.tab; if (k === "weather") { const sc = $(".scroll"); if (sc) sc.scrollTo({ top: 0, behavior: "smooth" }); } else toast(b.dataset.say || "That screen is the next piece."); });
 }

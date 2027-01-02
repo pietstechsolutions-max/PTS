@@ -6,7 +6,7 @@
 <title>Long Island Weather &amp; Storm Center: the app</title>
 <meta name="description" content="The Long Island Weather and Storm Center app: your town's weather, radar, live road cameras and the local scanner.">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#0e4a66">
+<meta name="theme-color" content="#15708a">
 <!-- client page: the Piets form helper /assets/js/fieldhq-intake.js is not loaded here -->
 <link rel="icon" href="/li-weather/icon.svg" type="image/svg+xml">
 <link rel="preload" href="/li-weather/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
@@ -14,20 +14,18 @@
 <link rel="stylesheet" href="/li-weather/lw.css">
 </head>
 <body data-page="app">
+<div id="map" role="img" aria-label="Live map around your town with radar and temperatures"></div>
+<div class="grade" aria-hidden="true"></div>
 <div class="desk">
-  <a class="brand" href="/li-weather-site" aria-label="Long Island Weather and Storm Center, the website">
-    <svg class="mk" viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="mkg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8bf0b9"/><stop offset="1" stop-color="#3ee08d" stop-opacity=".05"/></linearGradient></defs><circle cx="17" cy="17" r="15" fill="rgba(7,22,31,.45)" stroke="#fff" stroke-width="1.6"/><circle cx="17" cy="17" r="8.6" fill="none" stroke="#fff" stroke-opacity=".42" stroke-width="1.1"/><path d="M17 17 L17 2 A15 15 0 0 1 30 9.5 Z" fill="url(#mkg)"/><path d="M17 17 L17 2" stroke="#8bf0b9" stroke-width="1.6" stroke-linecap="round"/><circle cx="17" cy="17" r="2.6" fill="#3ee08d"/><circle cx="22.6" cy="11.6" r="1.7" fill="#fff"/></svg>
-    <span><b>Long Island Weather</b><i>&amp; Storm Center</i></span>
-  </a>
   <a class="btn ghost" href="/li-weather-site"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3L2.5 8 7 13M3 8h11"/></svg>The website</a>
-  <p class="deskby"><a href="tel:+16318715957">Built by Piets Technology Solutions &middot; 631-871-5957</a></p>
 </div>
 
 <main class="phone" aria-label="The app, Weather home screen">
-  <div id="map" role="img" aria-label="Live map around your town with radar and temperatures"></div>
-  <div class="grade" aria-hidden="true"></div>
-
   <div class="top">
+  <a class="brand" href="/li-weather-site" aria-label="Long Island Weather and Storm Center">
+    <svg class="mk" viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="mkg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8bf0b9"/><stop offset="1" stop-color="#3ee08d" stop-opacity=".05"/></linearGradient></defs><circle cx="17" cy="17" r="15" fill="rgba(7,22,31,.45)" stroke="#fff" stroke-width="1.6"/><circle cx="17" cy="17" r="8.6" fill="none" stroke="#fff" stroke-opacity=".42" stroke-width="1.1"/><path d="M17 17 L17 2 A15 15 0 0 1 30 9.5 Z" fill="url(#mkg)"/><path d="M17 17 L17 2" stroke="#8bf0b9" stroke-width="1.6" stroke-linecap="round"/><circle cx="17" cy="17" r="2.6" fill="#3ee08d"/><circle cx="22.6" cy="11.6" r="1.7" fill="#fff"/></svg>
+    <span><b>Long Island Weather</b><i>&amp; Storm Center</i></span>
+  </a>
     <form class="find" id="find" role="search" autocomplete="off">
       <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="9" r="6"/><path d="m14 14 4 4"/></svg>
       <label class="vh" for="q">Type a town, or several</label>
@@ -38,20 +36,21 @@
   </div>
 
   <div class="scroll">
-    <section class="apptemp" aria-label="Weather right now">
-      <div class="nowtx">
-        <div class="head">
-          <h1 id="town">Riverhead</h1>
-          <p class="stamp"><i class="dot" id="dot"></i><span id="stamp">Asking the National Weather Service</span></p>
-        </div>
-        <div class="cur">
-          <div class="big num" id="temp" aria-live="polite">&nbsp;</div>
-          <div class="sky"><div class="ico" id="ico"></div><b id="cond">&nbsp;</b><span id="feels">&nbsp;</span><span id="hilo">&nbsp;</span></div>
-        </div>
-      </div>
+    <div class="mapwin">
       <div class="radar glass pill" id="radarBar">
         <button class="pp" type="button" id="rplay" aria-label="Pause the radar"><svg viewBox="0 0 12 12" fill="currentColor"><rect x="1.5" y="1" width="3.2" height="10" rx="1"/><rect x="7.3" y="1" width="3.2" height="10" rx="1"/></svg></button>
         <b>Radar</b><time id="rtime">loading</time>
+      </div>
+    </div>
+
+    <section class="appnow glass" aria-label="Weather right now">
+      <div class="head">
+        <h1 id="town">Riverhead</h1>
+        <p class="stamp"><i class="dot" id="dot"></i><span id="stamp">Asking the National Weather Service</span></p>
+      </div>
+      <div class="cur">
+        <div class="big num" id="temp" aria-live="polite">&nbsp;</div>
+        <div class="sky"><div class="ico" id="ico"></div><b id="cond">&nbsp;</b><span id="feels">&nbsp;</span><span id="hilo">&nbsp;</span></div>
       </div>
     </section>
 
@@ -94,7 +93,7 @@
       </dl>
     </section>
 
-    <p class="appfoot">Live from the National Weather Service, NOAA radar, New York State 511 cameras, USGS and OpenStreetMap. Parts of this app were made with AI. Spot a mistake? Tell us so we can fix it.</p>
+    <p class="appfoot"><a data-social="facebook" href="#" target="_blank" rel="noopener">Follow us on Facebook</a><br>Live from the National Weather Service, NOAA radar, New York State 511 cameras, Sentinel-2 (EOX), USGS and OpenStreetMap. Parts of this app were made with AI. Spot a mistake? Tell us so we can fix it.</p>
   </div>
 
   <nav class="tabs glass" aria-label="App sections">
@@ -115,8 +114,9 @@
       <div class="ctx">
         <h2 id="camT">&nbsp;</h2>
         <div class="where" id="camW"></div>
-        <dl id="camD"></dl>
       </div>
+      <dl class="facts" id="camD"></dl>
+      <p class="by">Built by Piets Technology Solutions &middot; 631-871-5957</p>
     </div>
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
