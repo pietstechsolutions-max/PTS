@@ -36,7 +36,7 @@ def route(r):
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a): pass
 sv=http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Q,directory=str(ROOT/"public")));threading.Thread(target=sv.serve_forever,daemon=True).start();base="http://127.0.0.1:%d/li-weather-"%sv.server_address[1]
-OUTSIDE="""()=>{const r=[],W=document.querySelector('.phone')?document.querySelector('.phone').getBoundingClientRect():{left:0,right:innerWidth};document.querySelectorAll('main *,footer *,.tabs *,.bar *').forEach(e=>{const b=e.getBoundingClientRect();if(b.width>0&&(b.right>W.right+2||b.left<W.left-2)&&!e.closest('[data-towns],.hours,.shot,#stage'))r.push(e.tagName+'.'+String(e.className).slice(0,20)+Math.round(b.left)+'-'+Math.round(b.right))});return r.slice(0,5)}"""
+OUTSIDE="""()=>{const r=[],W=document.querySelector('.phone')?document.querySelector('.phone').getBoundingClientRect():{left:0,right:innerWidth};document.querySelectorAll('main *,.foot *,.tabs *,.bar *').forEach(e=>{const b=e.getBoundingClientRect();if(b.width>0&&(b.right>W.right+2||b.left<W.left-2)&&!e.closest('[data-towns],.hours,.shot,#stage'))r.push(e.tagName+'.'+String(e.className).slice(0,20)+Math.round(b.left)+'-'+Math.round(b.right))});return r.slice(0,5)}"""
 OVER="""()=>{const q=s=>document.querySelector(s),b=s=>q(s)&&q(s).getBoundingClientRect(),hit=(a,c)=>a&&c&&a.left<c.right-2&&a.right>c.left+2&&a.top<c.bottom-2&&a.bottom>c.top+2,r=[];[['.center','.facts'],['.center','.watch'],['.center','.deck'],['.facts','.deck'],['.watch','.deck']].forEach(p=>{if(hit(b(p[0]),b(p[1])))r.push(p.join(' over '))});return r}"""
 with sync_playwright() as p:
     b=p.chromium.launch(channel="chrome",args=["--use-angle=swiftshader","--enable-unsafe-swiftshader"])

@@ -13,6 +13,9 @@ const fns = new Function('SITE', grab('cleanUrls') + '\n' + grab('noDashes') + '
 let bad = 0;
 for (const f of [join(root,'public','li-weather-app.html'), join(root,'public','li-weather-site.html')]) {
   const a = readFileSync(f, 'utf8'), b = fns.cleanUrls(fns.noDashes(a));
+  // Jan 1 2027: the site build also swaps the Piets menu bar and footer into any page that has both a <header> and a <footer> tag (scripts/lib/shell14.js).
+  if (/<header[\s>]/.test(a) && /<footer[\s>]/.test(a)) { bad++; console.log('FAIL the site build would put the Piets menu bar and footer on', f.replace(root + '/', ''), '(it has <header> and <footer> tags: use div role=banner / role=contentinfo)'); continue; }
+  if (a.includes('/assets/css/main.css')) { bad++; console.log('FAIL page links the Piets site stylesheet', f); continue; }
   if (a === b) { console.log('OK   the site build leaves it alone:', f.replace(root + '/', '')); continue; }
   bad++; let i = 0; while (a[i] === b[i]) i++;
   console.log('FAIL the site build would change', f.replace(root + '/', ''), 'near:\n   ', JSON.stringify(a.slice(Math.max(0, i - 70), i + 50)), '\n ->', JSON.stringify(b.slice(Math.max(0, i - 70), i + 50)));
