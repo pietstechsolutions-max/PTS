@@ -99,9 +99,9 @@ const cur = () => towns[act] || towns[0];
 async function geocode(name) {
   const k = name.trim().toLowerCase(), hit = KNOWN.find(t => t.name.toLowerCase() === k); if (hit) return hit;
   const saved = store.get("geo_" + k); if (okTown(saved)) return saved;
-  const j = await J("https://photon.komoot.io/api/?q=" + encodeURIComponent(name.trim()) + "&limit=6&lang=en&bbox=-74.06,40.5,-71.8,41.32", 864e5, 1);
-  const f = (j.features || []).find(x => /city|town|village|hamlet|district|locality|suburb|borough/i.test((x.properties || {}).type || "")) || (j.features || [])[0];
-  if (!f) return null; const t = { name: title((f.properties.name || name).trim()), lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] };
+  const j = await J("https://nominatim.openstreetmap.org/search?q=" + encodeURIComponent(name.trim() + ", New York") + "&format=jsonv2&limit=3&countrycodes=us&viewbox=-74.06,41.32,-71.8,40.5&bounded=1", 864e5, 1);
+  const f = (Array.isArray(j) ? j : []).find(x => /place|boundary/.test(x.category || "")) || (Array.isArray(j) ? j[0] : null);
+  if (!f) return null; const t = { name: NAMES.find(n => n.toLowerCase() === k) || title(String(f.name || name).trim()), lat: +f.lat, lon: +f.lon };
   if (!okTown(t)) return null; store.set("geo_" + k, t); return t;
 }
 async function addTown(name) {
@@ -257,7 +257,7 @@ async function loadCams() {
   } catch (e) { RC.bad = true; }
   drawCams(); mapCams();
 }
-function nearCams(n) { const seen = new Set(), out = []; RC.list.map(c => ({ c, d: Math.min(...towns.map(t => miles(t.lat, t.lon, c.lat, c.lon))), a: miles(cur().lat, cur().lon, c.lat, c.lon) })).filter(x => x.d <= 30 && (x.c.p || x.c.still)).sort((a, b) => a.a - b.a).forEach(x => { if (out.length < n && !seen.has(x.c.n)) { seen.add(x.c.n); out.push(x); } }); return out; }
+function nearCams(n) { const seen = new Set(), out = []; RC.list.map(c => ({ c, d: Math.min(...towns.map(t => miles(t.lat, t.lon, c.lat, c.lon))), a: miles(cur().lat, cur().lon, c.lat, c.lon) })).filter(x => x.d <= 30 && (x.c.p || x.c.still)).sort((a, b) => a.a - b.a).forEach(x => { if (out.length < n && !seen.has(x.c.n) && !out.some(o => miles(o.c.lat, o.c.lon, x.c.lat, x.c.lon) < 0.35)) { seen.add(x.c.n); out.push(x); } }); return out; }
 function drawCams() {
   const box = $("#cams"); if (!box) return; const n = +box.dataset.n || 2; box.replaceChildren();
   if (!RC.list.length) { box.append(el("p", "note", RC.bad ? "The state road cameras did not answer just now. Trying again on its own." : "Loading the live road cameras")); return; }
@@ -281,8 +281,9 @@ function openCam(id) {
   if (c.still) showStill();
   else { const v = el("video"); v.muted = true; v.autoplay = true; v.playsInline = true; v.controls = true; if (c.p) v.poster = minuteStamp(c.p); vid = v; view.append(v, badge);
     const fail = () => showStill("Live video did not start. Showing the newest picture instead.");
-    if (v.canPlayType("application/vnd.apple.mpegurl")) { v.src = c.u; v.addEventListener("error", fail, { once: true }); v.play().catch(() => {}); }
-    else needHls().then(() => { if (vid !== v) return; if (!window.Hls || !Hls.isSupported()) return fail(); hls = new Hls({ liveDurationInfinity: true }); hls.on(Hls.Events.ERROR, (e, x) => { if (x && x.fatal) fail(); }); hls.loadSource(c.u); hls.attachMedia(v); v.play().catch(() => {}); }, fail); }
+    const viaHls = () => needHls().then(() => { if (vid !== v) return; if (!window.Hls || !Hls.isSupported()) return fail(); v.removeAttribute("src"); hls = new Hls({ liveDurationInfinity: true }); hls.on(Hls.Events.ERROR, (e, x) => { if (x && x.fatal) fail(); }); hls.loadSource(c.u); hls.attachMedia(v); v.play().catch(() => {}); }, fail);
+    if (v.canPlayType("application/vnd.apple.mpegurl")) { let moved = false; v.addEventListener("timeupdate", () => { moved = true; }, { once: true }); v.addEventListener("error", () => { if (vid === v && !moved) viaHls(); }, { once: true }); setTimeout(() => { if (vid === v && !moved && !hls) viaHls(); }, 7000); v.src = c.u; v.play().catch(() => {}); }
+    else viaHls(); }
   /* where it is: the aerial picture around the camera */
   const wbox = $("#camW"); wbox.replaceChildren(); const z = 15, n = 2 ** z, xt = (c.lon + 180) / 360 * n, yt = (1 - Math.asinh(Math.tan(c.lat * Math.PI / 180)) / Math.PI) / 2 * n, x0 = Math.floor(xt) - 1, y0 = Math.floor(yt) - 1, tiles = el("div", "tiles");
   for (let yy = 0; yy < 3; yy++) for (let xx = 0; xx < 3; xx++) { const im = el("img"); im.alt = ""; im.src = `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y0 + yy}/${x0 + xx}`; tiles.append(im); }
@@ -320,7 +321,7 @@ const styleSpec = () => ({ version: 8, glyphs: "https://tiles.openfreemap.org/fo
     { id: "water", type: "fill", source: "omt", "source-layer": "water", paint: { "fill-color": OCEAN } },
     { id: "roads", type: "line", source: "omt", "source-layer": "transportation", filter: ["any", ["match", ["get", "class"], ["motorway", "trunk"], true, false], ["all", [">=", ["zoom"], 10.6], ["==", ["get", "class"], "primary"]], ["all", [">=", ["zoom"], 12.5], ["match", ["get", "class"], ["secondary", "tertiary"], true, false]]], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "rgba(255,255,255,.34)", "line-width": ["interpolate", ["linear"], ["zoom"], 7, 0.25, 10, 0.8, 13, 2, 16, 5] } },
     { id: "wname", type: "symbol", source: "omt", "source-layer": "water_name", layout: { "text-field": ["coalesce", ["get", "name_en"], ["get", "name"]], "text-font": ["Noto Sans Italic"], "text-size": ["interpolate", ["linear"], ["zoom"], 7, 11, 12, 15], "text-letter-spacing": 0.14, "text-max-width": 7 }, paint: { "text-color": "rgba(198,234,247,.74)", "text-halo-color": "rgba(5,34,50,.55)", "text-halo-width": 1 } },
-    { id: "place", type: "symbol", source: "omt", "source-layer": "place", filter: ["any", ["==", ["get", "class"], "city"], ["all", [">=", ["zoom"], 8.8], ["==", ["get", "class"], "town"]], ["all", [">=", ["zoom"], 10.4], ["==", ["get", "class"], "village"]], ["all", [">=", ["zoom"], 12], ["match", ["get", "class"], ["hamlet", "suburb"], true, false]]], layout: { "text-field": ["coalesce", ["get", "name_en"], ["get", "name"]], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 7, 10.5, 11, 13.5, 14, 17], "text-transform": "uppercase", "text-letter-spacing": 0.07, "text-max-width": 8, "text-padding": 14, "symbol-sort-key": ["get", "rank"] }, paint: { "text-color": "rgba(255,255,255,.93)", "text-halo-color": "rgba(3,18,27,.8)", "text-halo-width": 1.4 } }
+    { id: "place", type: "symbol", source: "omt", "source-layer": "place", filter: ["any", ["==", ["get", "class"], "city"], ["all", [">=", ["zoom"], 9.5], ["==", ["get", "class"], "town"]], ["all", [">=", ["zoom"], 10.8], ["==", ["get", "class"], "village"]], ["all", [">=", ["zoom"], 12], ["match", ["get", "class"], ["hamlet", "suburb"], true, false]]], layout: { "text-field": ["coalesce", ["get", "name_en"], ["get", "name"]], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 7, 10.5, 11, 13.5, 14, 17], "text-transform": "uppercase", "text-letter-spacing": 0.07, "text-max-width": 8, "text-padding": 14, "symbol-sort-key": ["get", "rank"] }, paint: { "text-color": "rgba(255,255,255,.93)", "text-halo-color": "rgba(3,18,27,.8)", "text-halo-width": 1.4 } }
   ] });
 function pads() {
   const vw = innerWidth, vh = innerHeight, box = $("#map").getBoundingClientRect(); let p;
@@ -354,10 +355,14 @@ function addLiveLayers() {
   map.addLayer({ id: "areas", type: "fill", source: "areas", layout: { visibility: "none" }, paint: { "fill-color": ["get", "c"], "fill-opacity": 0.26 } });
   map.addLayer({ id: "areasl", type: "line", source: "areas", layout: { visibility: "none" }, paint: { "line-color": ["get", "c"], "line-width": 1.6, "line-opacity": 0.95 } });
   map.addSource("readers", { type: "geojson", data: fc([]) });
-  map.addLayer({ id: "readers", type: "circle", source: "readers", layout: { visibility: "none" }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 2.2, 12, 4.5, 15, 7], "circle-color": "rgba(7,22,31,.75)", "circle-stroke-color": "#fff", "circle-stroke-width": 1.4 } });
+  map.addLayer({ id: "readers", type: "circle", source: "readers", layout: { visibility: "none" }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 2.2, 12, 4.5, 15, 7], "circle-color": "rgba(7,22,31,.8)", "circle-stroke-color": "#ffd95a", "circle-stroke-width": 1.5 } });
   map.addSource("cams", { type: "geojson", data: fc([]) });
   map.addLayer({ id: "cams", type: "circle", source: "cams", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 1.7, 11, 3.4, 14, 6.5], "circle-color": "#fff", "circle-stroke-color": "rgba(4,20,30,.85)", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 12, 1.4], "circle-opacity": 0.95 } });
   map.addLayer({ id: "camnear", type: "circle", source: "cams", filter: ["in", ["get", "id"], ["literal", []]], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 4.2, 12, 7, 15, 10], "circle-color": "#ff4b4e", "circle-stroke-color": "#fff", "circle-stroke-width": 1.8 } });
+  map.addImage("bxc", { width: 70, height: 48, data: new Uint8Array(70 * 48 * 4) }); map.addImage("bxp", { width: 104, height: 58, data: new Uint8Array(104 * 58 * 4) });
+  map.addSource("bxc", { type: "geojson", data: fc([]) }); map.addSource("bxp", { type: "geojson", data: fc([]) });
+  map.addLayer({ id: "bxc", type: "symbol", source: "bxc", layout: { "icon-image": "bxc", "icon-anchor": "bottom", "icon-allow-overlap": true } });
+  map.addLayer({ id: "bxp", type: "symbol", source: "bxp", layout: { "icon-image": "bxp", "icon-anchor": "bottom", "icon-offset": [0, 12], "icon-allow-overlap": true } });
   const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 10, className: "lwtip" });
   ["cams", "camnear"].forEach(id => { map.on("click", id, e => { const f = e.features && e.features[0]; if (f) openCam(f.properties.id); });
     map.on("mousemove", id, e => { const f = e.features && e.features[0]; if (!f) return; map.getCanvas().style.cursor = "pointer"; tip.setLngLat(f.geometry.coordinates).setText("Watch live: " + f.properties.n).addTo(map); });
@@ -393,11 +398,14 @@ async function loadTemps() {
   declutter();
 }
 function declutter() {
-  if (!map || !chips.length) return; const ui = $$(".nav,.now,.deck,.layers,.zoom,.radar,.credit,.top,.nowtx,[data-page=site] .live").filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()), mb = $("#map").getBoundingClientRect(), taken = [];
+  if (!map || !map.getSource) return; const ui = $$(".nav,.now,.deck,.layers,.zoom,.radar,.credit,.top,.nowtx,[data-page=site] .live").filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()), mb = $("#map").getBoundingClientRect(), taken = [];
   const hit = (a, b, g) => a.left < b.right + g && a.right > b.left - g && a.top < b.bottom + g && a.bottom > b.top - g;
   const tp = towns.map(t => { const p = map.project([t.lon, t.lat]); return { left: mb.left + p.x - 46, right: mb.left + p.x + 46, top: mb.top + p.y - 34, bottom: mb.top + p.y + 12 }; });
   chips.forEach(c => { const p = map.project(c.o.c), w = Math.max(54, c.e.offsetWidth), h = Math.max(38, c.e.offsetHeight), r = { left: mb.left + p.x - w / 2, right: mb.left + p.x + w / 2, top: mb.top + p.y - h - 4, bottom: mb.top + p.y - 4 };
     const bad = !LAY.temps || r.left < mb.left + 6 || r.right > mb.right - 6 || r.top < mb.top + 6 || r.bottom > mb.bottom - 6 || ui.some(u => hit(r, u, 4)) || tp.some(u => hit(r, u, 0)) || taken.some(u => hit(r, u, 3)); c.e.classList.toggle("off", bad); if (!bad) taken.push(r); });
+  const key = chips.filter(c => !c.e.classList.contains("off")).map(c => c.o.id).join() + "|" + towns.map(t => t.name).join();
+  if (key !== declutter.key && map.getSource("bxc")) { declutter.key = key; const P = (lon, lat) => ({ type: "Feature", geometry: { type: "Point", coordinates: [lon, lat] }, properties: {} });
+    map.getSource("bxc").setData(fc(chips.filter(c => !c.e.classList.contains("off")).map(c => P(c.o.c[0], c.o.c[1])))); map.getSource("bxp").setData(fc(towns.map(t => P(t.lon, t.lat)))); }
 }
 
 /* NOAA radar loop: the last hour, one picture per frame so it never builds in pieces */
@@ -442,7 +450,7 @@ async function marineNow() {
 }
 function initChrome() {
   const nav = $("#nav"); let last = scrollY;
-  if (nav) addEventListener("scroll", () => { const y = scrollY; nav.classList.toggle("glassy", y > 18); nav.classList.toggle("away", y > last && y > 140); last = y; }, { passive: true });
+  if (nav) { nav.classList.add("glassy"); addEventListener("scroll", () => { const y = scrollY; nav.classList.toggle("away", y > last && y > 140); last = y; }, { passive: true }); }
   const ms = $("#msheet"), mb = $("#menuBtn"), shut = () => { if (ms) { ms.hidden = true; mb && mb.setAttribute("aria-expanded", "false"); } };
   if (mb && ms) mb.onclick = () => { ms.hidden = !ms.hidden; mb.setAttribute("aria-expanded", ms.hidden ? "false" : "true"); };
   addEventListener("keydown", e => { if (e.key === "Escape") { closeCam(); shut(); if (document.body.classList.contains("explore")) explore(false); } });
