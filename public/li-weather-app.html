@@ -22,7 +22,7 @@
 
 <main class="phone" aria-label="The app, Weather home screen">
   <div class="top">
-  <a class="brand" href="/li-weather-site" aria-label="Long Island Weather and Storm Center">
+  <a class="brand" href="/li-weather-app" aria-label="Long Island Weather and Storm Center, home">
     <svg class="mk" viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="mkg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8bf0b9"/><stop offset="1" stop-color="#3ee08d" stop-opacity=".05"/></linearGradient></defs><circle cx="17" cy="17" r="15" fill="rgba(7,22,31,.45)" stroke="#fff" stroke-width="1.6"/><circle cx="17" cy="17" r="8.6" fill="none" stroke="#fff" stroke-opacity=".42" stroke-width="1.1"/><path d="M17 17 L17 2 A15 15 0 0 1 30 9.5 Z" fill="url(#mkg)"/><path d="M17 17 L17 2" stroke="#8bf0b9" stroke-width="1.6" stroke-linecap="round"/><circle cx="17" cy="17" r="2.6" fill="#3ee08d"/><circle cx="22.6" cy="11.6" r="1.7" fill="#fff"/></svg>
     <span><b>Long Island Weather</b><i>&amp; Storm Center</i></span>
   </a>
@@ -40,6 +40,7 @@
       <div class="radar glass pill" id="radarBar">
         <button class="pp" type="button" id="rplay" aria-label="Pause the radar"><svg viewBox="0 0 12 12" fill="currentColor"><rect x="1.5" y="1" width="3.2" height="10" rx="1"/><rect x="7.3" y="1" width="3.2" height="10" rx="1"/></svg></button>
         <b>Radar</b><time id="rtime">loading</time>
+        <span class="key" role="img" aria-label="Radar colors run from light to heavy"><i>Light</i><u></u><i>Heavy</i></span>
       </div>
     </div>
 
@@ -93,7 +94,8 @@
       </dl>
     </section>
 
-    <p class="appfoot"><a data-social="facebook" href="#" target="_blank" rel="noopener">Follow us on Facebook</a><br>Live from the National Weather Service, NOAA radar, New York State 511 cameras, USGS and OpenStreetMap. Satellite picture: <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless - https://s2maps.eu</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017). Parts of this app were made with AI. Spot a mistake? Tell us so we can fix it.</p>
+    <a class="btn ghost fbbtn" data-social="facebook" href="#" target="_blank" rel="noopener">Follow us on Facebook</a>
+    <p class="appfoot">Live from the National Weather Service, NOAA radar, New York State 511 cameras, USGS and OpenStreetMap. Satellite picture: <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless - https://s2maps.eu</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017). Parts of this app were made with AI. Spot a mistake? Tell us so we can fix it.</p>
   </div>
 
   <nav class="tabs glass" aria-label="App sections">
