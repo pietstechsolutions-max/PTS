@@ -329,7 +329,7 @@ const styleSpec = () => ({ version: 8, glyphs: "https://tiles.openfreemap.org/fo
     dem: { type: "raster-dem", tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding: "terrarium", tileSize: 256, maxzoom: 12 } },
   layers: [
     { id: "land", type: "background", paint: { "background-color": "#31503f" } },
-    { id: "sat", type: "raster", source: "sat", maxzoom: 12.6, paint: { "raster-saturation": 0.36, "raster-contrast": 0.08, "raster-brightness-min": 0.13, "raster-brightness-max": 1, "raster-fade-duration": 260 } },
+    { id: "sat", type: "raster", source: "sat", maxzoom: 12.6, paint: { "raster-saturation": 0.7, "raster-contrast": -0.3, "raster-brightness-min": 0.02, "raster-brightness-max": 1, "raster-fade-duration": 260 } },
     { id: "air", type: "raster", source: "air", minzoom: 11.2, paint: { "raster-saturation": 0.42, "raster-contrast": 0.2, "raster-brightness-min": 0.1, "raster-brightness-max": 1, "raster-fade-duration": 260, "raster-opacity": ["interpolate", ["linear"], ["zoom"], 11.2, 0, 12, 1] } },
     { id: "water", type: "fill", source: "omt", "source-layer": "water", paint: { "fill-color": OCEAN } },
     { id: "depth", type: "color-relief", source: "dem", paint: { "color-relief-color": DEPTH, "color-relief-opacity": 1 } },
@@ -364,7 +364,7 @@ const fc = f => ({ type: "FeatureCollection", features: f });
 const ringPoly = (lat, lon, km) => { const a = 1 / 110.574, b = 1 / (111.32 * Math.cos(lat * Math.PI / 180)), o = []; for (let i = 0; i <= 48; i++) { const t = i / 48 * 2 * Math.PI; o.push([lon + Math.cos(t) * km * b, lat + Math.sin(t) * km * a]); } return o; };
 const ZONE = { riverhead: "#ffd95a", pct7: "#7fd4ff", shamp: "#ff9ec4" };
 /* the app's home screen has no layer buttons: its small map always shows radar and temperatures only, whatever was picked on the website */
-const LAY = PAGE === "app" ? { radar: true, temps: true, cams: false, areas: false, readers: false } : (store.get("layers", null) || { radar: true, temps: true, cams: true, areas: false, readers: false });
+const LAY = PAGE === "app" ? { radar: true, temps: true, cams: false, areas: false, readers: false } : (store.get("lay3", null) || { radar: true, temps: true, cams: true, areas: false, readers: false });
 function addLiveLayers() {
   map.addSource("areas", { type: "geojson", data: fc(typeof Radio === "undefined" ? [] : Object.entries(Radio.towns).map(([k, v]) => ({ type: "Feature", geometry: { type: "Polygon", coordinates: [ringPoly(v[0], v[1], 2.5)] }, properties: { n: title(k), c: ZONE[v[2][0]] || "#fff", z: (Radio.zoneOf[v[2][0]] || {}).n || "" } }))) });
   map.addLayer({ id: "areas", type: "fill", source: "areas", layout: { visibility: "none" }, paint: { "fill-color": ["get", "c"], "fill-opacity": 0.26 } });
@@ -395,7 +395,7 @@ function addLiveLayers() {
   map.on("mouseleave", "readers", () => tip.remove());
   ["camsc", "readersc"].forEach(id => { map.on("click", id, e => { const f = e.features && e.features[0]; if (!f) return; userMoved = true; map.easeTo({ center: f.geometry.coordinates, zoom: Math.min(13, map.getZoom() + 1.6), duration: 700 }); });
     map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; }); map.on("mouseleave", id, () => { map.getCanvas().style.cursor = ""; }); });
-  $$("[data-layer]").forEach(b => { const k = b.dataset.layer; b.setAttribute("aria-pressed", LAY[k] ? "true" : "false"); b.onclick = () => { LAY[k] = !LAY[k]; store.set("layers", LAY); b.setAttribute("aria-pressed", LAY[k] ? "true" : "false"); applyLayers(k); }; });
+  $$("[data-layer]").forEach(b => { const k = b.dataset.layer; b.setAttribute("aria-pressed", LAY[k] ? "true" : "false"); b.onclick = () => { LAY[k] = !LAY[k]; store.set("lay3", LAY); b.setAttribute("aria-pressed", LAY[k] ? "true" : "false"); applyLayers(k); }; });
   applyLayers();
 }
 let readersLoaded = false;
