@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "echo none",
+  "buildCommand": "echo static",
+  "outputDirectory": "public",
+  "headers": [{ "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] }],
+  "rewrites": [{ "source": "/:path*", "destination": "https://www.autonat.com/:path*" }]
+}
