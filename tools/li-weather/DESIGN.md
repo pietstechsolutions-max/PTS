@@ -34,6 +34,7 @@ A TV weather wall you can touch: the real island fills the screen, live weather 
 - Sea: colored by its REAL depth. Open elevation tiles (Mapzen terrain on AWS, built from NOAA and USGS surveys) drawn with the
   map engine's color-relief layer. Table `DEPTH` in lw.js: bays bright sea-green (#5cc0b8), 18 m #1f8a9c, 80 m #0f5670, deep #07303f.
   Land (above 0) is left clear. Under it sits one base sea color (#2a8c9b) from the OpenStreetMap coastline.
+  The depth tiles stop at zoom 8 and fade as you zoom in (1 at zoom 9, 0.6 at 11, 0.35 at 13): sharper tiles turn into squares near the shore.
 - Roads and town names: OpenStreetMap through OpenFreeMap. Town names only around the island, so no half word at the screen edge.
 - The map is hidden until every first tile is in, then it fades in once (1.1 s). No camera moves on its own.
 - Scrolling the page over the map never dims or blurs it. The "hold a key to zoom" hint is one small pill.
