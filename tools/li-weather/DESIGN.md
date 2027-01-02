@@ -28,11 +28,11 @@ The real island is the picture, and the weather is told on it. The words start j
 - Brand lockup in type only until Nick sends a logo: LONG ISLAND WEATHER (900, caps) over & STORM CENTER (700, caps, tracked, yellow).
 
 ## Glass
-- Clear and glossy, never grey, never foggy: white gradient fill (22% to 7% to 11%), backdrop blur 22px + saturate 1.7 + brightness 0.8, 1px white edge at 28%, bright inner top edge, a diagonal sheen, a deep soft shadow.
+- Clear and glossy, never grey, never foggy, never khaki over land: ONE sea-teal tint rgba(6,76,92,.52) under a white sheen (20% to 5% to 9%), backdrop blur 26px + saturate 1.15 + brightness 0.94, 1px white edge at 28%, bright inner top edge, a diagonal sheen, a deep soft shadow. Inner wells: rgba(4,48,60,.45). The opened camera sheet is almost solid (rgba(6,62,76,.93)).
 - Radius 26px for cards, full pills for bars, chips, buttons and the town box.
 
 ## Layout
-- Website, wide: glossy pill menu bar (brand, 4 links, the town box) that slips away on the way down and pops back on the way up. Three columns under the island: "Right now" card (left, below the south shore), the centered headline block (LIVE pill + alert sign, giant temperature, 2 to 4 giant words, one small line), "Live near" card (right: live camera video, scanner, layer chips, radar). Full-width forecast deck at the bottom: next 12 hours with a temperature curve, 7 days with range bars. Then the Piets credit and a glass footer on the same sea.
+- Website, wide: glossy pill menu bar (brand, 4 links, the town box) that slips away on the way down and pops back on the way up. Three columns under the island: "Right now" card (left, below the south shore), the centered headline block (LIVE pill + alert sign, giant temperature, 2 to 4 giant words, one small line), "Live near" card (right: live camera video, scanner, layer chips, radar). Full-width forecast deck at the bottom: hour by hour (12 at a time, a two-button pager to 24, temperature curve, rain chance, wind) and 7 days (day word, rain chance, high, range bar, low). A rain or snow picture shows only once the chance reaches the same mark the headline uses (45% by the hour, 35% by the day). Then the Piets credit and a glass footer on the same sea.
 - Narrower: island on top, everything stacks under its shore. The town box moves under the headline.
 - App: the same parts in a phone: glass top bar, island strip, now block, forecast, live card, facts, credit; glass tab bar (Weather, Radar live; News, Marine, More come next).
 - Content is centered. Nothing covers the island except the menu bar.
@@ -40,3 +40,10 @@ The real island is the picture, and the weather is told on it. The words start j
 ## Always on the page
 - Nick's name only. Piets credit on every screen: "Built by Piets Technology Solutions · 631-871-5957", the watermark on camera pictures, the footer credit and the short AI note. Never "sponsor", "ad" or "licensed".
 - Sources line (NWS, NOAA, NASA, NY 511, OpenStreetMap). No sample data anywhere.
+
+## Small rules that came out of the blind review (Jan 1 2027)
+- A tag or pin that would sit under the menu bar hangs below its spot instead. Tags and pins step aside while the page is scrolled, so words never run over them.
+- The featured camera is the clearest picture within 8 miles of the town; glare counts against a picture. The LIVE chip sits bottom left, off the camera's own caption. Once a camera is showing, the order never changes under it.
+- Camera dots are thinned on a grid; at most 5 camera pins, never stacked.
+- The big number always has clear space above it (the alert sign must never touch it).
+- App: the scrolling content fades out under the top bar and the tab bar.
