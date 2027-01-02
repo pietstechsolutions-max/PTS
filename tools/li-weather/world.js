@@ -13,12 +13,12 @@ async function islandTile(p,ctl){const [mode,z0,x0,y0]=p.url.slice(7).split("/")
  const [d,b]=await Promise.all([bmp(`${GIBS}/HLS_S30_Nadir_BRDF_Adjusted_Reflectance/default/${CLEAR_DAY}/GoogleMapsCompatible_Level12/${z}/${y}/${x}.jpg`,sig),night?lightPic(`${GIBS}/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/${z-k}/${Math.floor(y/n)}/${Math.floor(x/n)}.png`):null]);
  g.drawImage(d,0,0,N,N);const im=g.getImageData(0,0,N,N),a=im.data;let B=null;
  if(b){const s=b.width/n;g.imageSmoothingQuality="high";g.drawImage(b,(x%n)*s,(y%n)*s,s,s,0,0,N,N);B=g.getImageData(0,0,N,N).data}
- for(let i=0;i<a.length;i+=4){const r=a[i],q=a[i+1],u=a[i+2],l=(r*.4+q*.45+u*.15)/255,bad=q+u<60&&r<120,w=bad?1:1-ss(14,44,r);let R,G,U;
+ for(let i=0;i<a.length;i+=4){const r=a[i],q=a[i+1],u=a[i+2],l=(r*.4+q*.45+u*.15)/255,bad=a[i+3]<250||q+u<60&&r<120,w=bad?1:1-ss(14,44,r);let R,G,U;
   if(!night){const f=v=>255*Math.pow(v/255,.86)*1.06;R=f(r);G=f(q);U=f(u);const m=(R+G+U)/3,wl=Math.pow((bad?22:Math.max(r,q,u,22))/255,.8);R=m+(R-m)*1.4+8;G=m+(G-m)*1.15-1;U=m+(U-m)*1.3-2;
    R=R*(1-w)+w*(20+wl*70);G=G*(1-w)+w*(64+wl*160);U=U*(1-w)+w*(78+wl*145)}
   else{const m=Math.pow(bad?.09:Math.max(l,.09),.74);let L=B?Math.min(1,Math.max(0,(B[i]*.5+B[i+1]*.4+B[i+2]*.1)/255-.15)*1.2):0;const t=Math.pow(Math.min(1.15,Math.max(0,l-.19)*3.1),2.1),e=L*(t*1.05+.14)*(1-w);
    R=(24+m*92)*(1-w)+w*(22+m*62);G=(36+m*108)*(1-w)+w*(44+m*98);U=(42+m*106)*(1-w)+w*(52+m*104);R+=e*255;G+=e*172;U+=e*84}
-  a[i]=R;a[i+1]=G;a[i+2]=U}
+  a[i]=R;a[i+1]=G;a[i+2]=U;a[i+3]=255}
  g.putImageData(im,0,0);return{data:await toBuf(c)}}
 async function aerialTile(p,ctl){const [mode,z,x,y]=p.url.slice(7).split("/"),c=mkCanvas(256),g=c.getContext("2d"),d=await bmp(`https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`,ctl&&ctl.signal);
  g.drawImage(d,0,0,256,256);if(mode==="night"){g.globalCompositeOperation="multiply";g.fillStyle="#7c95a0";g.fillRect(0,0,256,256)}return{data:await toBuf(c)}}
@@ -67,7 +67,7 @@ function drawAreas(){if(!W.ok)return;const f=[],T=Radio.towns,sel=S.towns.map(t=
  for(const g in Radio.zoneOf){const m=Object.keys(T).filter(k=>T[k][2].includes(g));let s=90,n=-90,w=180,e=-180;m.forEach(k=>{s=Math.min(s,T[k][0]);n=Math.max(n,T[k][0]);w=Math.min(w,T[k][1]);e=Math.max(e,T[k][1])});
   const la=(s+n)/2,lo=(w+e)/2,km=Math.max(...m.map(k=>miles(la,lo,T[k][0],T[k][1])*1.609))+3.3,z=Radio.zoneOf[g];f.push({type:"Feature",geometry:{type:"Polygon",coordinates:[ring(la,lo,km)]},properties:{t:"zone",c:z.c,on:false}});
   const b=el("button","zone");b.type="button";b.style.setProperty("--c",z.c);b.append(el("i"),document.createTextNode(z.n));b.title="Hear only this area";b.onclick=ev=>{ev.stopPropagation();pickTowns(m.map(townByName),{listen:true})};
-  const top=ring(la,lo,km)[g==="shamp"?36:12];zoneMk.push(new maplibregl.Marker({element:b,anchor:"center"}).setLngLat(top).addTo(W.map))}
+  const top=ring(la,lo,km)[g==="shamp"?44:12];zoneMk.push(new maplibregl.Marker({element:b,anchor:"center"}).setLngLat(top).addTo(W.map))}
  for(const k in T)f.push({type:"Feature",geometry:{type:"Polygon",coordinates:[ring(T[k][0],T[k][1],2.1)]},properties:{t:"town",n:k,c:Radio.zoneOf[T[k][2][0]].c,on:sel.includes(k)}});
  W.map.getSource("areas").setData(fc(f))}
 let pins=[];

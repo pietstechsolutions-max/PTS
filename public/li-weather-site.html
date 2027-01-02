@@ -278,12 +278,12 @@ async function islandTile(p,ctl){const [mode,z0,x0,y0]=p.url.slice(7).split("/")
  const [d,b]=await Promise.all([bmp(`${GIBS}/HLS_S30_Nadir_BRDF_Adjusted_Reflectance/default/${CLEAR_DAY}/GoogleMapsCompatible_Level12/${z}/${y}/${x}.jpg`,sig),night?lightPic(`${GIBS}/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/${z-k}/${Math.floor(y/n)}/${Math.floor(x/n)}.png`):null]);
  g.drawImage(d,0,0,N,N);const im=g.getImageData(0,0,N,N),a=im.data;let B=null;
  if(b){const s=b.width/n;g.imageSmoothingQuality="high";g.drawImage(b,(x%n)*s,(y%n)*s,s,s,0,0,N,N);B=g.getImageData(0,0,N,N).data}
- for(let i=0;i<a.length;i+=4){const r=a[i],q=a[i+1],u=a[i+2],l=(r*.4+q*.45+u*.15)/255,bad=q+u<60&&r<120,w=bad?1:1-ss(14,44,r);let R,G,U;
+ for(let i=0;i<a.length;i+=4){const r=a[i],q=a[i+1],u=a[i+2],l=(r*.4+q*.45+u*.15)/255,bad=a[i+3]<250||q+u<60&&r<120,w=bad?1:1-ss(14,44,r);let R,G,U;
   if(!night){const f=v=>255*Math.pow(v/255,.86)*1.06;R=f(r);G=f(q);U=f(u);const m=(R+G+U)/3,wl=Math.pow((bad?22:Math.max(r,q,u,22))/255,.8);R=m+(R-m)*1.4+8;G=m+(G-m)*1.15-1;U=m+(U-m)*1.3-2;
    R=R*(1-w)+w*(20+wl*70);G=G*(1-w)+w*(64+wl*160);U=U*(1-w)+w*(78+wl*145)}
   else{const m=Math.pow(bad?.09:Math.max(l,.09),.74);let L=B?Math.min(1,Math.max(0,(B[i]*.5+B[i+1]*.4+B[i+2]*.1)/255-.15)*1.2):0;const t=Math.pow(Math.min(1.15,Math.max(0,l-.19)*3.1),2.1),e=L*(t*1.05+.14)*(1-w);
    R=(24+m*92)*(1-w)+w*(22+m*62);G=(36+m*108)*(1-w)+w*(44+m*98);U=(42+m*106)*(1-w)+w*(52+m*104);R+=e*255;G+=e*172;U+=e*84}
-  a[i]=R;a[i+1]=G;a[i+2]=U}
+  a[i]=R;a[i+1]=G;a[i+2]=U;a[i+3]=255}
  g.putImageData(im,0,0);return{data:await toBuf(c)}}
 async function aerialTile(p,ctl){const [mode,z,x,y]=p.url.slice(7).split("/"),c=mkCanvas(256),g=c.getContext("2d"),d=await bmp(`https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`,ctl&&ctl.signal);
  g.drawImage(d,0,0,256,256);if(mode==="night"){g.globalCompositeOperation="multiply";g.fillStyle="#7c95a0";g.fillRect(0,0,256,256)}return{data:await toBuf(c)}}
@@ -332,7 +332,7 @@ function drawAreas(){if(!W.ok)return;const f=[],T=Radio.towns,sel=S.towns.map(t=
  for(const g in Radio.zoneOf){const m=Object.keys(T).filter(k=>T[k][2].includes(g));let s=90,n=-90,w=180,e=-180;m.forEach(k=>{s=Math.min(s,T[k][0]);n=Math.max(n,T[k][0]);w=Math.min(w,T[k][1]);e=Math.max(e,T[k][1])});
   const la=(s+n)/2,lo=(w+e)/2,km=Math.max(...m.map(k=>miles(la,lo,T[k][0],T[k][1])*1.609))+3.3,z=Radio.zoneOf[g];f.push({type:"Feature",geometry:{type:"Polygon",coordinates:[ring(la,lo,km)]},properties:{t:"zone",c:z.c,on:false}});
   const b=el("button","zone");b.type="button";b.style.setProperty("--c",z.c);b.append(el("i"),document.createTextNode(z.n));b.title="Hear only this area";b.onclick=ev=>{ev.stopPropagation();pickTowns(m.map(townByName),{listen:true})};
-  const top=ring(la,lo,km)[g==="shamp"?36:12];zoneMk.push(new maplibregl.Marker({element:b,anchor:"center"}).setLngLat(top).addTo(W.map))}
+  const top=ring(la,lo,km)[g==="shamp"?44:12];zoneMk.push(new maplibregl.Marker({element:b,anchor:"center"}).setLngLat(top).addTo(W.map))}
  for(const k in T)f.push({type:"Feature",geometry:{type:"Polygon",coordinates:[ring(T[k][0],T[k][1],2.1)]},properties:{t:"town",n:k,c:Radio.zoneOf[T[k][2][0]].c,on:sel.includes(k)}});
  W.map.getSource("areas").setData(fc(f))}
 let pins=[];
@@ -416,10 +416,13 @@ function paintAlerts(){const here=(S.alerts||[]).map(f=>f.properties).filter(Boo
 function picGrade(im){try{const c=mkCanvas(40),g=c.getContext("2d",{willReadFrequently:true});g.drawImage(im,0,0,40,40);const d=g.getImageData(0,0,40,40).data,L=(x,y)=>{const i=(y*40+x)*4;return(d[i]+d[i+1]+d[i+2])/3};let sum=0,k=0,smear=0;
  for(let y=5;y<40;y++)for(let x=0;x<40;x++){const v=L(x,y);sum+=v;if(v<24)k++}for(let y=27;y<37;y++){let df=0;for(let x=0;x<40;x++)df+=Math.abs(L(x,y)-L(x,y+1));if(df/40<1.1)smear++}
  const mean=sum/1400;if(k>1400*.9||(smear>=5&&mean>12))return 0;return mean<42?1:2}catch(e){return 2}}
-function camImg(c){return new Promise(ok=>{const src=c.p||(isStill(c)?c.u:"");if(!src)return ok(null);const go=cors=>{const im=new Image();if(cors)im.crossOrigin="anonymous";im.decoding="async";im.alt="";im.onload=()=>{const q=cors?picGrade(im):2;im.grade=q;ok(q?im:null)};im.onerror=()=>cors?go(false):ok(null);im.src=stamp(src)};go(true);setTimeout(()=>ok(null),9000)})}
+function camImg(c){return new Promise(ok=>{const src=c.p||(isStill(c)?c.u:"");if(!src)return ok(null);const go=cors=>{const im=new Image();if(cors)im.crossOrigin="anonymous";im.decoding="async";im.alt="";im.onload=()=>{const q=cors?picGrade(im):2;im.grade=q;ok(q?im:null)};im.onerror=()=>cors?go(false):ok(null);im.src=stamp(src)};go(true);setTimeout(()=>ok(null),30000)})}
 let camTok=0;async function fillCams(){const my=++camTok,boxes=$$("[data-cams]");if(!boxes.length)return;if(!RC.list.length){if(RC.bad)boxes.forEach(b=>b.replaceChildren(el("p","soft","The state's road cameras are not answering. Trying again shortly.")));return}
- const want=Math.max(...boxes.map(b=>+b.dataset.cams)),near=nearCams(want*4,40),got=(await Promise.all(near.map(async x=>({x,im:await camImg(x.c)})))).filter(o=>o.im).sort((a,b)=>b.im.grade-a.im.grade||a.x.d-b.x.d);if(my!==camTok)return;
- boxes.forEach(b=>{b.replaceChildren();const from=+(b.dataset.from||0);got.slice(from,from+ +b.dataset.cams).forEach(({x,im})=>{const t=el("button","cam"),p=el("span","shot");t.type="button";const i=im.cloneNode();p.append(i,el("span","live","LIVE"),el("span","wmk","Piets Technology Solutions"));t.append(p,el("b",null,x.c.n),el("small",null,fmtMi(x.d)+" from "+S.town));t.setAttribute("aria-label","Watch live: "+x.c.n);t.onclick=()=>openCam(x.c.id);b.append(t)});if(!b.children.length)b.append(el("p","soft","No road camera near "+S.town+" is sending a picture right now."))})}
+ const want=Math.max(...boxes.map(b=>+b.dataset.cams+ +(b.dataset.from||0))),near=nearCams(want*3,40),found=[];let left=near.length,last="";
+ const show=()=>{if(my!==camTok)return;const got=found.slice().sort((a,b)=>b.im.grade-a.im.grade||a.x.d-b.x.d).slice(0,want),key=got.map(o=>o.x.c.id).join();if(key===last)return;last=key;drawTiles(boxes,got,!left)};
+ near.forEach(x=>camImg(x.c).then(im=>{left--;if(im)found.push({x,im});if(!left||found.length===want||(found.length>want&&im&&im.grade>1))show()}));if(!left)drawTiles(boxes,[],true)}
+function drawTiles(boxes,got,done){if(!got.length){if(done)boxes.forEach(b=>{if(!b.children.length)b.append(el("p","soft","No road camera near "+S.town+" is sending a picture right now."))});return}
+ boxes.forEach(b=>{b.replaceChildren();const from=+(b.dataset.from||0);got.slice(from,from+ +b.dataset.cams).forEach(({x,im})=>{const t=el("button","cam"),p=el("span","shot");t.type="button";const i=im.cloneNode();p.append(i,el("span","live","LIVE"),el("span","wmk","Piets Technology Solutions"));t.append(p,el("b",null,x.c.n),el("small",null,fmtMi(x.d)+" from "+S.town));t.setAttribute("aria-label","Watch live: "+x.c.n);t.onclick=()=>openCam(x.c.id);b.append(t)});})}
 /* an opened camera always says where it is, what the weather is there and which radio covers it */
 const _open=openCam;openCam=function(id){_open(id);const c=RC.byId[id],box=$("#camMore");if(!c||!box)return;const f=nowFacts(),near=Object.keys(TOWNS).map(n=>({n,d:miles(c.lat,c.lon,TOWNS[n][0],TOWNS[n][1])})).sort((a,b)=>a.d-b.d)[0];box.replaceChildren();
  const r=el("div","cfacts"),add=(k,v)=>{const d=el("div");d.append(el("small",null,k),el("b",null,v));r.append(d)};if(f.temp!=null)add(S.town+" now",f.temp+"\u00B0 "+f.cond);if(f.wind!=null)add("Wind",f.wind?(f.dir+" "+f.wind+" mph"):"Calm");add("Closest town",near&&near.d<12?near.n+", "+fmtMi(near.d):fmtMi(miles(S.lat,S.lon,c.lat,c.lon))+" from "+S.town);box.append(r);
