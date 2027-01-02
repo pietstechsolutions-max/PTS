@@ -396,6 +396,8 @@ async function loadTemps() {
   chips.forEach(c => c.m.remove());
   chips = got.filter(Boolean).map((o, i) => { const e = el("div", "tchip" + (LAY.temps ? "" : " gone")); e.style.setProperty("--tc", tcol(o.f)); e.append(el("b", null, o.f + "\u00B0"), el("span", null, STN[o.id] || o.id)); e.title = `${STN[o.id] || o.id}: ${o.f}\u00B0 ${o.tx}. Airport reading at ${tHM(o.at)}.`; return { o, e, pr: i, m: new maplibregl.Marker({ element: e, anchor: "bottom", offset: [0, -4] }).setLngLat(o.c).addTo(map) }; });
   declutter();
+  /* the Weather Service sometimes refuses a burst of readings: if most are missing, ask again shortly (3 tries) */
+  if (chips.length < 6 && (loadTemps.tries = (loadTemps.tries || 0) + 1) <= 3) setTimeout(loadTemps, 15000); else if (chips.length >= 6) loadTemps.tries = 0;
 }
 function declutter() {
   if (!map || !map.getSource) return; const ui = $$(".nav,.now,.deck,.layers,.zoom,.radar,.credit,.top,.nowtx,[data-page=site] .live").filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()), mb = $("#map").getBoundingClientRect(), taken = [];
