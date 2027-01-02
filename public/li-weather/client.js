@@ -11,6 +11,9 @@ const CLIENT = {
   /* The scanner is shown to Matt only. It stays OFF in any public copy until the radio source is cleared. */
   radio: true,
   radioHost: "wss://suffolkscanner.com/",
+  /* The live satellite picture (GOES-East, from NASA) is built into the map as a layer. It is OFF until it has been looked at in daylight:
+     at night it is dark and blocky (a blind reviewer failed it on Jan 2 2027). Set to true to show its button. */
+  satellite: false,
   /* News: "Make the Facebook post" is the page owner's tool. It shows to everyone on this private preview so Matt can try it.
      Once the owner's sign-in is on, only the owner sees it. Set this to false in any public copy until then. */
   ownerTools: true,

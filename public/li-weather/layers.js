@@ -15,6 +15,9 @@ const fc = f => ({ type: "FeatureCollection", features: f });
 const TZ = "America/New_York", hm = d => new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(d);
 const dayHour = d => new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", hour: "numeric" }).format(d);
 const app = PAGE === "app";
+/* "until Sun 6 AM" for an alert in effect, "Sat 11 AM to Sun 6 AM" for one that has not started yet */
+const later = a => !!a.on && new Date(a.on) - Date.now() > 6e5;
+const span = (a, cap) => { const e = a.end ? dayHour(new Date(a.end)) : "", t = later(a) ? "from " + dayHour(new Date(a.on)) + (e ? " to " + e : "") : e ? "until " + e : "in effect now"; return cap ? t[0].toUpperCase() + t.slice(1) : t; };
 
 /* ---------- satellite: find the newest picture that exists, then ask for that one by its time ---------- */
 const GIBS = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GOES-East_ABI_GeoColor/default/", SET = "/GoogleMapsCompatible_Level7/";
@@ -52,7 +55,7 @@ function loadAlerts() {
         const p = f.properties || {}; if (!p.event || p.status === "Test" || seen.has(p.id)) continue; seen.add(p.id);
         const ugc = ((p.geocode && p.geocode.UGC) || []).filter(z => MINE.has(z)), urls = (p.affectedZones || []).filter(u => MINE.has(u.split("/").pop()));
         const shapes = f.geometry ? [f.geometry] : (await Promise.all(urls.map(zoneShape))).filter(Boolean);
-        out.push({ id: p.id, ev: p.event, c: colorOf(p.event), rank: RANK[p.severity] || 0, end: p.ends || p.expires, sent: p.sent, head: p.headline || "", desc: p.description || "", todo: p.instruction || "", area: p.areaDesc || "", sea: ugc.length > 0 && ugc.every(z => z[0] === "A"), shapes });
+        out.push({ id: p.id, ev: p.event, c: colorOf(p.event), rank: RANK[p.severity] || 0, end: p.ends || p.expires, on: p.onset || p.effective, sent: p.sent, head: p.headline || "", desc: p.description || "", todo: p.instruction || "", area: p.areaDesc || "", sea: ugc.length > 0 && ugc.every(z => z[0] === "A"), shapes });
       }
       out.sort((a, b) => a.rank - b.rank); ALERTS = out; alertsErr = false;
     } catch (e) { alertsErr = true; }
@@ -65,7 +68,7 @@ function alertStory(a) {
   const read = t => (N ? N.blocksOf(String(t).split("\n")) : [{ t: "p", x: String(t) }]), blocks = read(a.desc);
   if (a.todo) { blocks.push({ t: "s", x: "What to do" }); read(a.todo).forEach(b => blocks.push(b)); }
   if (a.area) blocks.unshift({ t: "p", x: "For " + a.area.replace(/;\s*/g, ", ") + "." });
-  return { id: "alert", src: "nws", kind: "ALERT", label: a.ev, by: "National Weather Service", time: a.sent, title: a.ev + (a.end && N ? " until " + N.when(a.end) : ""), teaser: "", blocks, url: "", official: "https://www.weather.gov/okx/" };
+  return { id: "alert", src: "nws", kind: "ALERT", label: a.ev, by: "National Weather Service", time: a.sent, title: a.ev + (N ? (later(a) ? " from " + N.when(a.on) + (a.end ? " to " + N.when(a.end) : "") : a.end ? " until " + N.when(a.end) : "") : ""), teaser: "", blocks, url: "", official: "https://www.weather.gov/okx/" };
 }
 
 /* ---------- storm reports: the spots from the News list ---------- */
@@ -114,10 +117,10 @@ function build() {
     const ids = [...new Set((e.features || []).map(f => f.properties.id))], list = ids.map(i => ALERTS.find(a => a.id === i)).filter(Boolean).sort((a, b) => b.rank - a.rank); if (!list.length) return;
     const box = document.createElement("div"), read = a => () => { hide(); if (window.LWNews) window.LWNews.peek(alertStory(a), false); }; box.className = "tipc";
     if (list.length === 1) { const a = list[0], what = (String(a.desc).match(/\*\s*WHAT\.\.\.([^*]+)/) || [])[1];
-      box.innerHTML = '<span class="k"><i class="sw"></i>' + (a.sea ? "On the water" : "In effect here") + "</span><b>" + esc(a.ev) + "</b><small>" + (a.end ? "Until " + esc(dayHour(new Date(a.end))) : "In effect now") + " \u00B7 National Weather Service</small>" + (what ? "<p>" + esc(what.replace(/\s+/g, " ").trim()) + "</p>" : "") + '<button type="button" class="tgo">Read all of it</button>';
+      box.innerHTML = '<span class="k"><i class="sw"></i>' + (a.sea ? "On the water" : "For this area") + "</span><b>" + esc(a.ev) + "</b><small>" + esc(span(a, true)) + " \u00B7 National Weather Service</small>" + (what ? "<p>" + esc(what.replace(/\s+/g, " ").trim()) + "</p>" : "") + '<button type="button" class="tgo">Read all of it</button>';
       box.querySelector(".sw").style.setProperty("--c", a.c); box.querySelector("button").onclick = read(a); }
     else list.slice(0, 4).forEach(a => { const b = document.createElement("button"); b.type = "button"; b.className = "al"; b.style.setProperty("--c", a.c);
-      b.innerHTML = "<i></i><span><b>" + esc(a.ev) + "</b><small>" + (a.end ? "Until " + esc(dayHour(new Date(a.end))) : "In effect now") + " \u00B7 read all of it</small></span>"; b.onclick = read(a); box.append(b); });
+      b.innerHTML = "<i></i><span><b>" + esc(a.ev) + "</b><small>" + esc(span(a, true)) + " \u00B7 read all of it</small></span>"; b.onclick = read(a); box.append(b); });
     show(e.lngLat, box); });
   const x = $("#rinfoX"); if (x) x.onclick = hide;
   /* a tap on open map puts the card away (the map's own close-on-click would also close a card that was just opened) */
@@ -145,11 +148,15 @@ async function fillSpots() {
 /* ---------- the key: what the marks on the map mean, for the layers that are on ---------- */
 function key() {
   const lines = [];
-  if (LAY.alerts) { const seen = new Set(); ALERTS.slice().reverse().forEach(a => { if (!seen.has(a.ev)) { seen.add(a.ev); lines.push([a.c, a.ev, "sq", a.end ? "until " + dayHour(new Date(a.end)) : ""]); } });
+  if (LAY.alerts) { const seen = new Set(); ALERTS.slice().reverse().forEach(a => { if (!seen.has(a.ev)) { seen.add(a.ev); lines.push([a.c, a.ev, "sq", a.end || later(a) ? span(a) : ""]); } });
     if (!ALERTS.length && (app || alertsErr)) lines.push([null, alertsErr ? "The Weather Service did not answer about warnings" : alertsAt ? "No warnings for Long Island right now" : "Asking for warnings"]); }
-  if (LAY.reports) lines.push(SPOTS.length ? ["#ffd95a", SPOTS.length + (SPOTS.length === 1 ? " storm report" : " storm reports") + ", last 7 days", "ring"] : [null, spotsAt ? "No storm reports in the last 7 days" : "Asking for storm reports"]);
+  if (LAY.reports) lines.push(SPOTS.length ? ["#ffb36b", SPOTS.length + (SPOTS.length === 1 ? " storm report" : " storm reports") + ", last 7 days", "tgt"] : [null, spotsAt ? "No storm reports in the last 7 days" : "Asking for storm reports"]);
   if (LAY.sat) lines.push([null, satErr ? "The satellite did not answer" : SAT ? "Satellite picture from " + hm(SAT) : "Asking the satellite"]);
-  if (app) { if (LAY.cams) lines.push(["#ffffff", "Live road camera: tap to watch"]); if (LAY.areas) lines.push(["#7fd4ff", "Radio area: tap to hear only it"]); if (LAY.readers) lines.push(["#ffd95a", "Plate reader spot (no video exists)", "ring"]); }
+  if (app) {
+    if (LAY.cams) { lines.push(["#ffffff", "Live road camera: tap to watch"]); lines.push(["#ff4b4e", "Camera near your town (shows when you zoom in)"]); }
+    if (LAY.areas && typeof Radio !== "undefined") { const seen = {}; Object.values(Radio.towns).forEach(v => { const z = v[2][0]; if (!seen[z] && LW.ZONE[z] && Radio.zoneOf[z]) { seen[z] = 1; lines.push([LW.ZONE[z], Radio.zoneOf[z].n, "area"]); } }); lines.push([null, "Tap a circle to hear only that area"]); }
+    if (LAY.readers) lines.push(["#ffd95a", "Plate reader spot (no video exists)", "ring"]);
+  }
   const k = $(app ? "#rkey" : "#lkey"); if (!k) return;
   $$("[data-lk]", k).forEach(e => e.remove());
   const before = app ? null : $("small", k);
@@ -186,6 +193,10 @@ window.LWLayers = { apply, alerts: loadAlerts, alertStory, night };
 
 /* the radio is the page owner's call (client.js): with it off, its map layer and its button are not offered at all */
 if (!C.radio) $$('[data-layer="areas"],#onair').forEach(e => e.remove());
+/* the satellite picture is a setting too: its button is in the page, hidden, and shows only when the setting is on */
+if (C.satellite) $$('[data-layer="sat"]').forEach(b => { b.hidden = false; }); else { $$('[data-layer="sat"]').forEach(b => b.remove()); LAY.sat = false; }
+/* the app's layer panel is rows of four; a last row with fewer buttons is stretched to the full width */
+{ const g = $(".rlayers"); if (g) { const bs = $$("button", g).filter(b => !b.hidden), r = bs.length % 4; if (r) bs.slice(-r).forEach(b => { b.style.gridColumn = "span " + 12 / r; }); } }
 
 /* the map may have been ready before this file ran */
 const go = (n) => { if (LW.map && LW.map.getLayer && LW.map.getLayer("cams")) LW.applyLayers(); else if (n < 150) setTimeout(() => go(n + 1), 400); };
@@ -195,6 +206,7 @@ go(0);
 if (app) {
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
   on("#rhome", () => LW.whole()); on("#rme", () => LW.toTown());
+  { const b = $("#rsrc"), c = $("#rcredit"); if (b && c) { const set = open => { c.hidden = !open; b.setAttribute("aria-expanded", open ? "true" : "false"); }; b.onclick = () => set(c.hidden); const x = $("#rcreditX"); if (x) x.onclick = () => set(false); } }
   /* On Air: the same switch as Listen live on the Weather screen, kept in step with it */
   const pill = $("#onair"), btn = $("#listen");
   if (pill && btn) {
@@ -204,6 +216,6 @@ if (app) {
   }
   /* the key folds away with one tap and stays the way it was left */
   const k = $("#rkey"), kt = $("#rkeyT");
-  if (k && kt) { const set = shut => { k.classList.toggle("shut", shut); kt.setAttribute("aria-expanded", shut ? "false" : "true"); }; set(!!LW.store.get("keyShut", innerHeight < 720)); kt.onclick = () => { const s = !k.classList.contains("shut"); set(s); LW.store.set("keyShut", s); }; }
+  if (k && kt) { const set = shut => { k.classList.toggle("shut", shut); kt.setAttribute("aria-expanded", shut ? "false" : "true"); }; set(!!LW.store.get("keyShut", true));   /* starts folded: the map comes first. One tap opens it and it stays the way it was left. */ kt.onclick = () => { const s = !k.classList.contains("shut"); set(s); LW.store.set("keyShut", s); }; }
 }
 })();

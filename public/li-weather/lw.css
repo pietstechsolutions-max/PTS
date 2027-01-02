@@ -620,3 +620,31 @@ body.radarview #map{cursor:grab}
 .mapwin .radar .ticks{display:none}
 @media (max-width:520px){.zoom.rside #zin,.zoom.rside #zout{display:none}}
 @media (max-width:359px){.layers.rlayers button{font-size:11.5px;gap:4px}.rbar .radar .key i{display:none}}
+
+
+/* ---------- after the blind review of the Radar screen (Jan 2 2027) ---------- */
+.lkey i.tgt{width:7px;height:7px;margin:2px;background:var(--kc);box-shadow:0 0 0 2px rgba(3,30,37,.9),0 0 0 3.5px var(--kc)}
+.lkey i.area{background:color-mix(in srgb,var(--kc) 34%,transparent);box-shadow:inset 0 0 0 1.6px var(--kc)}
+.ticks{cursor:pointer;padding:9px 0}
+.facts .lis{display:inline-flex;align-items:center;height:26px;margin:6px 0 0;padding:0 12px;border-radius:999px;font:700 12px/1 var(--f);color:var(--go-ink);background:linear-gradient(180deg,#a6f6cb,var(--go) 46%,#27c877);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.75),inset 0 -2px 0 rgba(0,0,0,.14)}
+.facts dd .lis{display:flex;width:max-content}
+/* the app: an opened sheet (camera, story, warning) covers the screen cleanly: the top bar and the tabs step back, nothing half-shows at its edges */
+[data-page=app] .modal{padding:10px;background:rgba(2,26,32,.62)}
+[data-page=app] .sheet{max-height:calc(100% - 4px)}
+.phone:has(.modal:not([hidden])) .top,.phone:has(.modal:not([hidden])) .tabs,.phone:has(.modal:not([hidden])) .rview{visibility:hidden}
+.modal .rsheet{height:calc(100% - 4px)}
+/* the app's camera window: its name sits above the video with the close button beside it, so the button never covers the camera's own time stamp */
+[data-page=app] #cam .ctx{display:contents}
+[data-page=app] #cam #camT{order:-1;padding:6px 46px 0 6px;min-height:36px;display:flex;align-items:center}
+[data-page=app] #cam .close{right:8px;top:8px}
+[data-page=app] #cam .ctx .where{flex:none}
+/* the Radar screen: where the information comes from */
+.rcredit{position:absolute;left:10px;right:58px;top:240px;padding:13px 40px 13px 15px;border-radius:20px;--glass:rgba(4,36,44,.82);pointer-events:auto}
+.rcredit[hidden]{display:none}
+.rcredit b{display:block;font:700 14px/1.2 var(--f);margin-bottom:6px}
+.rcredit p{margin:0 0 6px;font:500 12px/1.42 var(--f);color:var(--ink)}
+.rcredit p:last-child{margin:0;color:var(--ink2)}
+.rcredit a{text-decoration:underline;text-decoration-color:rgba(255,255,255,.4);text-underline-offset:2px}
+.rcredit .close{right:7px;top:7px;width:30px;height:30px}
+.layers.rlayers{grid-template-columns:repeat(12,minmax(0,1fr))}
+.layers.rlayers button{grid-column:span 3}

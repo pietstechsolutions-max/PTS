@@ -112,7 +112,7 @@
       <button type="button" data-layer="radar" aria-pressed="true">Radar</button>
       <button type="button" data-layer="alerts" aria-pressed="true" style="--lc:#ff7a7c">Alerts</button>
       <button type="button" data-layer="temps" aria-pressed="true" style="--lc:#9fd8ff">Temps</button>
-      <button type="button" data-layer="sat" aria-pressed="false" style="--lc:#e8f1f6">Satellite</button>
+      <button type="button" data-layer="sat" aria-pressed="false" hidden style="--lc:#e8f1f6">Satellite</button>
       <button type="button" data-layer="cams" aria-pressed="true" style="--lc:#ffffff">Cameras</button>
       <button type="button" data-layer="areas" aria-pressed="false" style="--lc:#7fd4ff">Radio</button>
       <button type="button" data-layer="readers" aria-pressed="false" style="--lc:#ffd95a">Plates</button>
@@ -123,6 +123,13 @@
       <button type="button" id="zout" aria-label="Zoom out"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 7h10"/></svg></button>
       <button type="button" id="rhome" aria-label="Show the whole island" title="The whole island"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6V2.5h3.5M14 6V2.5h-3.5M2 10v3.5h3.5M14 10v3.5h-3.5"/></svg></button>
       <button type="button" id="rme" aria-label="Go to my town" title="My town"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v2.2M8 12.3v2.2M1.5 8h2.2M12.3 8h2.2"/></svg></button>
+      <button type="button" id="rsrc" aria-label="Where this map's information comes from" aria-expanded="false" title="Where this comes from"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.3v4"/><circle cx="8" cy="4.9" r=".6" fill="currentColor"/></svg></button>
+    </div>
+    <div class="rcredit glass" id="rcredit" hidden>
+      <button class="close" id="rcreditX" type="button" aria-label="Close"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
+      <b>Where this comes from</b>
+      <p>Radar: NOAA. Warnings, storm reports and temperatures: National Weather Service. Cameras: New York State 511. Plate reader spots: volunteers of OpenStreetMap (a public map; it is never every camera). Radio areas are approximate.</p>
+      <p>Map picture: <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless - https://s2maps.eu</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017), USGS. Sea depth: NOAA, USGS. Roads and names: OpenStreetMap.</p>
     </div>
     <div class="rfoot">
       <div class="rrow">
