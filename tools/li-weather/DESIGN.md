@@ -30,14 +30,16 @@ A TV weather wall you can touch: the real island fills the screen, live weather 
 
 ## Background (always real, never drawn)
 - Land, whole-island view: one evenly toned satellite picture (Sentinel-2 cloudless 2016 by EOX, CC BY 4.0). No state seams.
-  Paint: saturation 0.7, contrast -0.3 (lifts the dark picture). Above zoom 11.2 the sharper USGS aerials fade in.
+  Paint: saturation 0.7, contrast -0.3 (lifts the dark picture). From zoom 9.5 to 10.2 the sharper USGS aerials fade in, so town zoom is razor sharp.
 - Sea: colored by its REAL depth. Open elevation tiles (Mapzen terrain on AWS, built from NOAA and USGS surveys) drawn with the
-  map engine's color-relief layer. Table `DEPTH` in lw.js: bays bright sea-green (#5cc0b8), 18 m #1f8a9c, 80 m #0f5670, deep #07303f.
+  map engine's color-relief layer. Table `DEPTH` in lw.js: bays bright sea-green (#5cc0b8), 18 m #1f8a9c, 80 m #146b84, deep #0e566c (never darker: the second review called a darker deep sea "still dark").
   Land (above 0) is left clear. Under it sits one base sea color (#2a8c9b) from the OpenStreetMap coastline.
-  The depth tiles stop at zoom 8 and fade as you zoom in (1 at zoom 9, 0.6 at 11, 0.35 at 13): sharper tiles turn into squares near the shore.
+  The depth tiles stop at zoom 8 and fade out as you zoom in (1 at zoom 8.9, 0.5 at 9.8, 0 at 11.4): sharper tiles turn into squares, and the coarse tint spills over the shore at town zoom.
 - Roads and town names: OpenStreetMap through OpenFreeMap. Town names only around the island, so no half word at the screen edge.
 - The map is hidden until every first tile is in, then it fades in once (1.1 s). No camera moves on its own.
 - Scrolling the page over the map never dims or blurs it. The "hold a key to zoom" hint is one small pill.
+- Nothing is blurred behind the camera window either: a light dim only (rgba(2,24,30,.3)).
+- Phone and app: when the cards cover the map, its marks and words are put away (`body.covered`, `cover()` in lw.js), so nothing shows half-cut between cards.
 - A soft light from the top right and a light shade at the very top sit over the map (class `grade`).
 
 ## Glass ("sea glass": light and glossy, the picture shows through)
@@ -88,6 +90,10 @@ A TV weather wall you can touch: the real island fills the screen, live weather 
 - public/li-weather/radio.js: the scanner engine, copied from Area Watch. Never edit Area Watch itself.
 - tools/li-weather/check_build.mjs: proves the site build leaves the pages alone. Run it before every push.
 - Never end a web address with "/" before a quote inside the .html files (the site build cuts it).
+
+## Review history (Jan 1 2027)
+- Blind review 1 (9:27 PM): fix, 8 items. Blind review 2 (10:12 PM): fix, 8 items; it judged the first and last screens stronger than Islandwide's. Two passes is the limit.
+- Open after review 2 (Matt's calls and later work): overlapping or unnamed radio rings; temperature tags on camera counts on small maps; cameras as dots or counts on a computer; a pale triangle in the depth data far east; no Piets line mid-page on the phone website; one-scale radar key.
 
 ## Traps (Jan 1 2027)
 - The site build swaps the Piets menu bar and footer into any page with both a header tag and a footer tag: the pages use div role=banner and div role=contentinfo.
