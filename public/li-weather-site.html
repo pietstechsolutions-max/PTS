@@ -417,7 +417,7 @@ function picGrade(im){try{const c=mkCanvas(40),g=c.getContext("2d",{willReadFreq
  for(let y=5;y<40;y++)for(let x=0;x<40;x++){const v=L(x,y);sum+=v;if(v<24)k++}for(let y=27;y<37;y++){let df=0;for(let x=0;x<40;x++)df+=Math.abs(L(x,y)-L(x,y+1));if(df/40<1.1)smear++}
  const mean=sum/1400;if(k>1400*.9||(smear>=5&&mean>12))return 0;return mean<42?1:2}catch(e){return 2}}
 function camImg(c){return new Promise(ok=>{const src=c.p||(isStill(c)?c.u:"");if(!src)return ok(null);const go=cors=>{const im=new Image();if(cors)im.crossOrigin="anonymous";im.decoding="async";im.alt="";im.onload=()=>{const q=cors?picGrade(im):2;im.grade=q;ok(q?im:null)};im.onerror=()=>cors?go(false):ok(null);im.src=stamp(src)};go(true);setTimeout(()=>ok(null),30000)})}
-let camTok=0;async function fillCams(){const my=++camTok,boxes=$$("[data-cams]");if(!boxes.length)return;if(!RC.list.length){if(RC.bad)boxes.forEach(b=>b.replaceChildren(el("p","soft","The state's road cameras are not answering. Trying again shortly.")));return}
+let camTok=0;async function fillCams(){const my=++camTok,boxes=$$("[data-cams]");if(!boxes.length)return;if(!RC.list.length){if(RC.bad&&performance.now()>26000)boxes.forEach(b=>b.replaceChildren(el("p","soft","The state's road cameras are not answering. Trying again shortly.")));return}
  const want=Math.max(...boxes.map(b=>+b.dataset.cams+ +(b.dataset.from||0))),near=nearCams(want*3,40),found=[];let left=near.length,last="";
  const show=()=>{if(my!==camTok)return;const got=found.slice().sort((a,b)=>b.im.grade-a.im.grade||a.x.d-b.x.d).slice(0,want),key=got.map(o=>o.x.c.id).join();if(key===last)return;last=key;drawTiles(boxes,got,!left)};
  near.forEach(x=>camImg(x.c).then(im=>{left--;if(im)found.push({x,im});if(!left||found.length===want||(found.length>want&&im&&im.grade>1))show()}));if(!left)drawTiles(boxes,[],true)}
@@ -462,17 +462,19 @@ function paint(){const f=nowFacts(),o=outlook(),tw=twoLows(),set=(k,v)=>$$('[dat
   const V=R.flatMap(r=>[r.hi,r.lo]).filter(v=>v!=null),a=Math.min(...V),z=Math.max(1,Math.max(...V)-a);R.slice(0,8).forEach(r=>{const d=el("div","day"),g=el("span","g"),bar=el("span","bar"),i=el("i");g.innerHTML=glyph(kindOf(r.x),r.d);const lo=r.lo==null?r.hi:r.lo,hi=r.hi==null?r.lo:r.hi;i.style.left=(lo-a)/z*100+"%";i.style.right=(100-(hi-a)/z*100)+"%";if(r.lo!=null&&r.hi!=null)bar.append(i);else bar.style.opacity=0;d.append(el("b",null,r.n),g,el("em",null,r.pop>=15?r.pop+"%":""),el("span","lo",r.lo==null?"":r.lo+"\u00B0"),bar,el("span","hi",r.hi==null?"":r.hi+"\u00B0"));d.title=r.x;b.append(d)})});
  paintAlerts();if(typeof pagePaint==="function")pagePaint(f,o)}
 const pp=p=>(p.probabilityOfPrecipitation&&p.probabilityOfPrecipitation.value)||0;
+/* the state feed sometimes misses a call: ask again after 2, 6 and 15 seconds before saying anything */
+function roads(n){return loadRoad().then(()=>{if(RC.list.length){drawCams();return fillCams()}if(n<3)setTimeout(()=>roads(n+1),[2000,6000,15000][n]);else fillCams()})}
 let loadN=0;async function load(){const my=++loadN;await loadWeather(S.town,S.lat,S.lon);if(my!==loadN)return;paint();fillCams();drawCams();drawTown()}
 
 function go(view){const sv=store.get("towns",null);if(Array.isArray(sv)){const g=sv.filter(t=>t&&typeof t.n==="string"&&isFinite(t.lat)&&isFinite(t.lon)).slice(0,30);if(g.length){S.towns=g;S.town=g[0].n;S.lat=+g[0].lat;S.lon=+g[0].lon}}
  paintTowns();Radio.on(radioUI);Radio.setPlaces(S.towns.map(t=>t.n));if(!CLIENT.radio)$$(".radio").forEach(r=>r.remove());$$(".search input").forEach(searchBox);
  $$("[data-listen]").forEach(b=>{b.onclick=listen});$$("[data-layer]").forEach(b=>{b.onclick=()=>{W.on[b.dataset.layer]=!W.on[b.dataset.layer];applyLayers()}});$$(".pp").forEach(b=>{b.onclick=()=>play(!W.playing)});$$(".scrub").forEach(s=>{s.oninput=()=>{play(false);showFrame(+s.value)}});
  $$("[data-explore]").forEach(b=>{b.onclick=()=>explore(true)});$$("[data-back]").forEach(b=>{b.onclick=()=>explore(false)});$$("[data-soon]").forEach(b=>{b.onclick=()=>toast(b.dataset.soon+" gets built after this screen is approved.")});addEventListener("keydown",e=>{if(e.key==="Escape"&&W.explore)explore(false)});$("#cam").addEventListener("click",e=>{if(e.target.id==="cam")closeCam()});
- startWorld(Object.assign({},shotNow()||view));if(W.map)sway();load();loadAlerts();loadRoad().then(()=>{drawCams();fillCams()});
- setInterval(()=>{if(!document.hidden){load();loadAlerts();if(W.ok)loadTemps()}},300000);setInterval(()=>{if(!document.hidden&&W.ok){loadRadar()}},360000);setInterval(()=>{if(!document.hidden){if(RC.list.length)fillCams();else loadRoad().then(()=>{drawCams();fillCams()})}},60000)}
+ startWorld(Object.assign({},shotNow()||view));if(W.map)sway();load();loadAlerts();roads(0);
+ setInterval(()=>{if(!document.hidden){load();loadAlerts();if(W.ok)loadTemps()}},300000);setInterval(()=>{if(!document.hidden&&W.ok){loadRadar()}},360000);setInterval(()=>{if(!document.hidden){if(RC.list.length)fillCams();else roads(3)}},60000)}
 setShots(()=>{const w=innerWidth>960,H=innerHeight,P=(l,t,b)=>({left:l,right:0,top:t||0,bottom:b||0}),L=Math.min(innerWidth*.4,560);
  return w?[{center:[S.lon,S.lat-.02],zoom:10.3,pitch:50,bearing:-26,padding:P(L,40,60)},{center:[S.lon,S.lat],zoom:12.15,pitch:62,bearing:16,padding:P(0,0,0)},{center:[-72.75,40.85],zoom:9.5,pitch:46,bearing:-14,padding:P(0,0,0)},{center:[-71.95,41.05],zoom:11.2,pitch:60,bearing:-68,padding:P(0,0,H*.3)}]
-  :[{center:[S.lon,S.lat],zoom:9.35,pitch:44,bearing:-22,padding:P(0,0,H*.52)},{center:[S.lon,S.lat],zoom:11.9,pitch:58,bearing:14,padding:P(0)},{center:[-72.75,40.85],zoom:8.9,pitch:40,bearing:-14,padding:P(0)},{center:[-71.95,41.05],zoom:10.8,pitch:56,bearing:-68,padding:P(0,0,H*.3)}]});
+  :[{center:[S.lon,S.lat],zoom:9.35,pitch:44,bearing:-22,padding:P(0,0,H*.62)},{center:[S.lon,S.lat],zoom:11.9,pitch:58,bearing:14,padding:P(0)},{center:[-72.75,40.85],zoom:8.9,pitch:40,bearing:-14,padding:P(0)},{center:[-71.95,41.05],zoom:10.8,pitch:56,bearing:-68,padding:P(0,0,H*.3)}]});
 go();
 (()=>{const n=$("#nav");let last=scrollY,t=0;const f=()=>{const y=scrollY;n.classList.toggle("top",y<30);if(Math.abs(y-last)>4)n.classList.toggle("up",y>last&&y>160);last=y;clearTimeout(t);t=setTimeout(()=>n.classList.remove("up"),420)};addEventListener("scroll",f,{passive:true});f()})();
 </script></body></html>
