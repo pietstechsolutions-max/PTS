@@ -77,6 +77,9 @@ function fillCams(box,n,max){box.replaceChildren();if(RC.bad&&!RC.list.length){b
 /* live view (HLS video with a still-picture fallback) */
 const SRI={"hls.js":"sha384-OYXwUsBNRex9vwWB4Qxhv5BJQXmysScivKT6Q/AC3xiCOcczxtUcVMrTZ4DbM7M2"};
 function needHls(ok,bad){if(window.Hls)return ok();const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js";s.integrity=SRI["hls.js"];s.crossOrigin="anonymous";s.onload=ok;s.onerror=bad;document.head.append(s)}
+/* Chrome's own HLS player trips on some state camera streams (seen Jan 1 2027: "could not parse"), so hls.js goes first wherever it can run; Safari and iPhones use their built-in player. */
+function playHls(v,u,fail,alive,set){const go=()=>{const p=v.play();if(p)p.catch(()=>{})},own=()=>{if(!alive())return;if(v.canPlayType("application/vnd.apple.mpegurl")){v.onerror=fail;v.src=u;go()}else fail()};
+ needHls(()=>{if(!alive())return;if(window.Hls&&Hls.isSupported()){const h=new Hls({maxBufferLength:10});set(h);h.on(Hls.Events.ERROR,(e,x)=>{if(x&&x.fatal)fail()});h.loadSource(u);h.attachMedia(v);go()}else own()},own)}
 let vid=null,hlsObj=null,vidT=0;
 function stopVid(){clearInterval(vidT);try{if(hlsObj){hlsObj.destroy();hlsObj=null}if(vid){vid.pause();vid.removeAttribute("src");vid.load()}}catch(e){}vid=null}
 function closeCam(){const m=$("#cam");if(!m)return;stopVid();m.hidden=true;document.body.classList.remove("modal")}
@@ -87,7 +90,7 @@ function openCam(id){const c=RC.byId[id],m=$("#cam");if(!c||!m)return;stopVid();
  const toStill=()=>{stopVid();box.replaceChildren();if(!poster){age.textContent="This camera is not sending a picture right now.";return}const im=el("img");im.alt="";im.onerror=()=>{im.style.visibility="hidden";age.textContent="This camera is not sending a picture right now. Try another one."};im.onload=()=>{im.style.visibility="";age.textContent="Newest picture, "+hm12(new Date())+". Looks again every 20 seconds."};im.src=stamp(poster);box.append(im);vidT=setInterval(()=>{im.src=poster+(poster.includes("?")?"&":"?")+"t="+Date.now()},20000)};
  if(still)toStill();else{const v=el("video");v.muted=true;v.autoplay=true;v.controls=true;v.playsInline=true;v.setAttribute("playsinline","");if(poster)v.poster=stamp(poster);v.onplaying=()=>{age.textContent="Live video, playing now"};box.append(v);vid=v;age.textContent="Starting the live video\u2026";
   const fail=()=>{if(vid!==v)return;toStill();age.textContent=(poster?"The live video is not answering, so this is the newest still picture. ":"")+age.textContent};const go=()=>{const p=v.play();if(p)p.catch(()=>{})};
-  if(v.canPlayType("application/vnd.apple.mpegurl")){v.onerror=fail;v.src=c.u;go()}else needHls(()=>{if(vid!==v)return;if(window.Hls&&Hls.isSupported()){hlsObj=new Hls();hlsObj.on(Hls.Events.ERROR,(e,x)=>{if(x&&x.fatal)fail()});hlsObj.loadSource(c.u);hlsObj.attachMedia(v);go()}else fail()},fail)}
+  playHls(v,c.u,fail,()=>vid===v,h=>{hlsObj=h})}
  const a=$("#camMap");a.href="https://www.google.com/maps?q="+c.lat+","+c.lon;a.rel="noopener"}
 addEventListener("keydown",e=>{if(e.key==="Escape")closeCam()});
 
